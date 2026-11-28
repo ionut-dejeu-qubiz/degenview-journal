@@ -14,6 +14,7 @@ fn styled() -> ChartAppearance {
     appearance.canvas.background.top = Some([9, 9, 9, 255]);
     appearance.canvas.horizontal_grid.visible = false;
     appearance.canvas.margins.right = 33;
+    appearance.canvas.bar_countdown = false;
     appearance.style.chart_type = ChartType::Renko;
     appearance.style.renko.size.method = SizeMethod::Traditional;
     appearance.style.renko.size.amount = 25.0;
@@ -360,6 +361,17 @@ fn appearance_and_canvas_takes_the_template_whole_but_the_axis_decimals() {
 }
 
 #[test]
+fn a_template_decides_the_countdown_whichever_way_it_is_set() {
+    let mut off = ChartAppearance::default();
+    off.canvas.bar_countdown = false;
+    let on = ChartAppearance::default();
+    for scope in [ApplyScope::AppearanceAndCanvas, ApplyScope::ColorsAndCanvas] {
+        assert!(!scope.merge(&on, &off).canvas.bar_countdown, "{scope:?}");
+        assert!(scope.merge(&off, &on).canvas.bar_countdown, "{scope:?}");
+    }
+}
+
+#[test]
 fn colors_and_canvas_keeps_the_target_type_and_what_its_bars_are_built_from() {
     let mut target = ChartAppearance::default();
     target.style.chart_type = ChartType::Kagi;
@@ -494,4 +506,31 @@ fn the_apply_to_all_message_counts_and_explains() {
         "{text}"
     );
     assert_eq!(skipped.steps.len(), 2);
+}
+
+#[test]
+fn a_new_chart_takes_the_chart_type_only_where_its_market_draws_it() {
+    let look = styled();
+    // A market drawn as a line has no chart types.
+    assert_eq!(
+        scope_for_new_chart(&look, DataSource::Polymarket),
+        ApplyScope::ColorsAndCanvas
+    );
+    for market in [
+        DataSource::Binance,
+        DataSource::Coinbase,
+        DataSource::CoinGecko,
+    ] {
+        let draws = ChartType::Renko.supported_by(market) && !market.is_line_chart();
+        assert_eq!(
+            scope_for_new_chart(&look, market) == ApplyScope::AppearanceAndCanvas,
+            draws,
+            "{market:?}"
+        );
+    }
+    // The app's own look is candles, which every market that has types draws.
+    assert_eq!(
+        scope_for_new_chart(&ChartAppearance::default(), DataSource::Binance),
+        ApplyScope::AppearanceAndCanvas
+    );
 }

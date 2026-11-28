@@ -46,14 +46,21 @@ impl ChartWorkspace {
     }
 
     /// An open menu of the bar takes Escape before the charts do: the key must close it and
-    /// nothing behind it (a draft, the armed tool, the selection). Call before the charts are drawn.
+    /// nothing behind it (a draft, the armed tool, the selection). Call it before anything that
+    /// can show a popup is drawn (`ChartWorkspace::ui` does, first).
     pub(in crate::workspace) fn reserve_escape_for_favorites_menu(&self, ctx: &Context) {
         favorites_bar::close_menu_on_escape(ctx, self.favorites_bar_id());
     }
 
-    /// Draws the bar over `area` (the charts) and applies what it asks for. It is not shown while
-    /// a mode that owns the whole chart area is up.
-    pub(in crate::workspace) fn show_favorites_bar(&mut self, ctx: &Context, area: Rect) {
+    /// Draws the bar and applies what it asks for. It sits in `area` (the charts) until it is
+    /// moved, and may be moved anywhere in `window`. It is not shown while a mode that owns the
+    /// whole chart area is up.
+    pub(in crate::workspace) fn show_favorites_bar(
+        &mut self,
+        ctx: &Context,
+        area: Rect,
+        window: Rect,
+    ) {
         if self.is_selecting_portion() || self.replay.is_selecting_start() {
             return;
         }
@@ -72,6 +79,7 @@ impl ChartWorkspace {
             zoom_armed: self.tools.is_zoom_armed(),
             prefs: *prefs,
             area,
+            window,
         };
         for action in favorites_bar::show(ctx, &input) {
             match action {
@@ -79,9 +87,10 @@ impl ChartWorkspace {
                     self.press_favorite(item);
                     self.save_drawing_prefs();
                 }
-                FavoritesBarAction::Moved(placement) => {
-                    self.change_favorites_bar(|bar| bar.placement = Some(placement))
-                }
+                FavoritesBarAction::Moved(moved) => self.change_favorites_bar(|bar| {
+                    bar.placement = moved.placement;
+                    bar.window = moved.window;
+                }),
                 FavoritesBarAction::Hide => self.change_favorites_bar(|bar| bar.hidden = true),
             }
         }
@@ -152,7 +161,7 @@ mod tests {
         workspace.press_favorite(Favorite::Cursor(CursorMode::Dot));
         assert_eq!(workspace.tools.active_tool(), Tool::Cursor);
         assert_eq!(workspace.tools.cursor(), CursorMode::Dot);
-        workspace.toggle_zoom_in();
+        workspace.arm_zoom_in();
         workspace.press_favorite(Favorite::Cursor(CursorMode::Dot));
         assert!(
             !workspace.tools.is_zoom_armed(),

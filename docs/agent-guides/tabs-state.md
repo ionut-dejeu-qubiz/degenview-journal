@@ -4,7 +4,9 @@
 
 - Each tab owns one `ChartWorkspace`, never app-global. The app's `TabState` owns `TabSlot`s holding
   a workspace, portfolio tab, or Pine Studio; window callbacks reach them through `SharedTabs`.
-- Live feeds/refreshes follow the workspace window's visibility/occlusion; hidden tabs suspend.
+- Live feeds/refreshes follow the workspace window's visibility/occlusion; hidden tabs suspend,
+  except a tab with an armed script alert, which the app keeps current from its own loop
+  (`ChartWorkspace::update_market_data`). Fetching never belongs in `ui` alone.
   Stores and portfolio/paper/alert/webhook/Pine hosts are shared `Arc<Mutex>`; presentation state is
   per tab/window.
 - Layout dirty state is a `LayoutSnapshot` fingerprint, not a flag: timeframe, chart configs,
@@ -55,7 +57,10 @@
 
 - Every tab kind's top bar is the shared `ui::kit::bar` (44 pt, `theme::chrome()`); see [Workspace toolbar](../workspace-toolbar.md). macOS's View menu (between Edit and Window) opens the Pine Studio and Portfolio tabs.
 - Tabs are app-owned on every OS; native automatic tabbing off. Each deferred viewport renders one
-  `TabWindow` with `ui::window::tab_bar` as title bar. The coordinator window stays hidden.
+  `TabWindow` with `ui::window::tab_bar` as title bar. The coordinator window stays hidden. On
+  Wayland a window cannot be hidden, so the root is built hidden and the `degenview-eframe` crate
+  (eframe plus a Wayland fix, see its README) never presents it: it never maps, so its passes (which create and remove every other window) never
+  wait on a frame callback the compositor may withhold while it is minimized or on another desktop.
 - macOS: transparent full-size content, traffic-light `leading_inset` (zero fullscreen).
   Windows/Linux: undecorated, `trailing_inset` for controls; Linux draws resize edges.
   `TabBarOutput::strip` excludes both. Empty strip drags; double-click maximizes. Strip height
@@ -75,8 +80,9 @@
 - Window callbacks look up content live via `TabWindowHost`/`TabRegistry`, under
   `ui.push_id(tab_id)`. Never capture content or key tab state by viewport.
 - Select/reorder/move/detach mutate `TabWindows` immediately. New and Close are `TabRequest`s for
-  `DegenViewApp::process_commands`. OS close becomes `CloseWindow`; Windows/Linux quit after the
-  last window.
+  `DegenViewApp::process_commands`. OS close becomes `CloseWindow`: it closes the window's tabs, except
+  the last window on Windows/Linux (`LAST_WINDOW_QUITS`), which quits like Quit and keeps its tabs
+  for the next launch. Closing the last *tab* still removes it, then quits.
 
 ## Dragging and restore
 

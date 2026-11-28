@@ -773,7 +773,7 @@ mod tests {
         let store = Store::open_in_memory().unwrap();
         let mut candle = rectangle(7);
         candle.mode = RectangleMode::CandleClose {
-            timeframe: crate::model::Timeframe::Hour,
+            timeframe: crate::model::Timeframe::HOUR_1,
         };
         store
             .enqueue_rectangle_command(&RectangleCommand::new(

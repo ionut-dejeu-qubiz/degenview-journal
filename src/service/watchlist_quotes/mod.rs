@@ -20,8 +20,8 @@ pub use provider::QuoteProvider;
 #[cfg(test)]
 pub use provider::{QuoteFailure, QuoteRequest};
 
+use crate::clock::now_ms;
 use crate::model::alert::AlertProviderHealth;
-use crate::model::watchlist::now_ms;
 use crate::model::{DataSource, InstrumentId};
 use engine::Engine;
 use provider::LiveProvider;
@@ -50,7 +50,12 @@ impl WatchlistQuoteCoordinator {
     /// Starts the background loop. `repaint` is called (from that thread) whenever a
     /// quote changed.
     pub fn new(book: WatchlistQuoteBook, repaint: Arc<dyn Fn() + Send + Sync>) -> Self {
-        Self::with_provider(book, repaint, Arc::new(LiveProvider), Config::default())
+        Self::with_provider(
+            book,
+            repaint,
+            Arc::new(LiveProvider::default()),
+            Config::default(),
+        )
     }
 
     pub fn with_provider(

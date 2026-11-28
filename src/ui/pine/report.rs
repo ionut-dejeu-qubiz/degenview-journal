@@ -3,6 +3,7 @@
 //! touches the store. A port of `PineStrategyReportView` / `PineEquityCurveView` /
 //! `PineReportFormat`.
 
+use crate::i18n::tr;
 use crate::pine::strategy::StrategyReport;
 use crate::ui::theme;
 use eframe::egui::{self, Align2, Color32, FontId, RichText, Stroke};
@@ -88,6 +89,17 @@ impl PineReportFormat {
         }
     }
 
+    /// A value on a chart's scale, as precise as the chart's `span` needs: whole units once it
+    /// covers a hundred or more (`10,720`), two decimals below that (`1,000.35`).
+    pub fn axis(value: f64, span: f64) -> String {
+        grouped(value, if span.abs() >= 100.0 { 0 } else { 2 })
+    }
+
+    /// A count, grouped: `1,000`.
+    pub fn count(value: usize) -> String {
+        group(&value.to_string())
+    }
+
     /// A plain ratio with two decimals: `1.23`.
     pub fn ratio(value: f64) -> String {
         format!("{value:.2}")
@@ -128,7 +140,7 @@ pub fn show(ui: &mut egui::Ui, report: Option<&StrategyReport>) {
     report_box(ui, |ui| {
         ui.spacing_mut().item_spacing.y = 10.0;
         ui.label(
-            RichText::new("Strategy report")
+            RichText::new(tr!("Strategy report"))
                 .size(10.0)
                 .strong()
                 .color(theme::text_primary()),
@@ -141,13 +153,7 @@ pub fn show(ui: &mut egui::Ui, report: Option<&StrategyReport>) {
             );
         }
         metric_grid(ui, report, neutral);
-        equity_curve(
-            ui,
-            &report.equity,
-            report.settings.initial_capital,
-            EQUITY_HEIGHT,
-            true,
-        );
+        equity_curve(ui, &report.equity, report.settings.initial_capital);
         if !report.trades.is_empty() {
             trade_list(ui, report, neutral);
         }
@@ -161,19 +167,20 @@ pub fn synthetic_fill_notice(chart: crate::model::ChartKind) -> Option<String> {
     use crate::model::ChartKind;
     let name = match chart {
         ChartKind::Standard => return None,
-        ChartKind::HeikinAshi => "Heikin Ashi",
-        ChartKind::Renko => "Renko",
-        ChartKind::Kagi => "Kagi",
-        ChartKind::LineBreak => "Line Break",
-        ChartKind::PointAndFigure => "Point & Figure",
-        ChartKind::Range => "Range",
+        ChartKind::HeikinAshi => tr!("Heikin Ashi"),
+        ChartKind::Renko => tr!("Renko"),
+        ChartKind::Kagi => tr!("Kagi"),
+        ChartKind::LineBreak => tr!("Line Break"),
+        ChartKind::PointAndFigure => tr!("Point & Figure"),
+        ChartKind::Range => tr!("Range"),
     };
-    Some(format!(
-        "Run on a {name} chart: orders filled at its constructed prices, not at prices the market traded at. Treat the results as indicative only."
+    Some(tr!(
+        "Run on a {name} chart: orders filled at its constructed prices, not at prices the market traded at. Treat the results as indicative only.",
+        name = name
     ))
 }
 
-pub(crate) fn metric_grid(ui: &mut egui::Ui, report: &StrategyReport, neutral: Color32) {
+fn metric_grid(ui: &mut egui::Ui, report: &StrategyReport, neutral: Color32) {
     let drawdown = report.max_drawdown();
     let net = report.net_profit();
     let win_rate = report
@@ -188,7 +195,7 @@ pub(crate) fn metric_grid(ui: &mut egui::Ui, report: &StrategyReport, neutral: C
 
     let metrics: [(&str, String, f64); 8] = [
         (
-            "Net profit",
+            tr!("Net profit"),
             format!(
                 "{}  {}",
                 PineReportFormat::signed_money(net),
@@ -196,11 +203,11 @@ pub(crate) fn metric_grid(ui: &mut egui::Ui, report: &StrategyReport, neutral: C
             ),
             net,
         ),
-        ("Closed trades", report.trades.len().to_string(), 0.0),
-        ("Win rate", win_rate, 0.0),
-        ("Profit factor", profit_factor, 0.0),
+        (tr!("Closed trades"), report.trades.len().to_string(), 0.0),
+        (tr!("Win rate"), win_rate, 0.0),
+        (tr!("Profit factor"), profit_factor, 0.0),
         (
-            "Max drawdown",
+            tr!("Max drawdown"),
             format!(
                 "{}  {}",
                 PineReportFormat::money(drawdown.0),
@@ -208,14 +215,14 @@ pub(crate) fn metric_grid(ui: &mut egui::Ui, report: &StrategyReport, neutral: C
             ),
             0.0,
         ),
-        ("Avg trade", avg_trade, 0.0),
+        (tr!("Avg trade"), avg_trade, 0.0),
         (
-            "Open P&L",
+            tr!("Open P&L"),
             PineReportFormat::signed_money(report.open_profit),
             report.open_profit,
         ),
         (
-            "Final equity",
+            tr!("Final equity"),
             PineReportFormat::money(report.final_equity()),
             0.0,
         ),
@@ -255,7 +262,7 @@ pub(crate) fn metric_grid(ui: &mut egui::Ui, report: &StrategyReport, neutral: C
 fn trade_list(ui: &mut egui::Ui, report: &StrategyReport, neutral: Color32) {
     let latest: Vec<_> = report.trades.iter().rev().take(100).collect();
     egui::CollapsingHeader::new(
-        RichText::new(format!("Trades ({})", report.trades.len()))
+        RichText::new(tr!("Trades ({count})", count = report.trades.len()))
             .size(10.0)
             .color(theme::text_primary()),
     )
@@ -284,7 +291,12 @@ fn trade_list(ui: &mut egui::Ui, report: &StrategyReport, neutral: Color32) {
                         cell(
                             ui,
                             38.0,
-                            if trade.is_long { "Long" } else { "Short" }.to_owned(),
+                            if trade.is_long {
+                                tr!("Long")
+                            } else {
+                                tr!("Short")
+                            }
+                            .to_owned(),
                         );
                         ui.label(
                             RichText::new(format!(
@@ -314,11 +326,11 @@ fn trade_list(ui: &mut egui::Ui, report: &StrategyReport, neutral: Color32) {
 
 /// What hovering a trade says: its entry and exit ids, its size, and the comments of its orders.
 pub(crate) fn trade_summary(trade: &crate::pine::strategy::Trade) -> String {
-    let mut text = format!(
-        "{} \u{2192} {} \u{b7} qty {}",
-        trade.entry_id,
-        trade.exit_id,
-        PineReportFormat::price(trade.quantity)
+    let mut text = tr!(
+        "{entry} \u{2192} {exit} \u{b7} qty {quantity}",
+        entry = trade.entry_id,
+        exit = trade.exit_id,
+        quantity = PineReportFormat::price(trade.quantity)
     );
     let comments = trade.comments();
     if !comments.is_empty() {
@@ -332,14 +344,8 @@ pub(crate) fn trade_summary(trade: &crate::pine::strategy::Trade) -> String {
 const EQUITY_HEIGHT: f32 = 64.0;
 
 /// Draws the equity curve against the starting capital, downsampled to `POINT_LIMIT` points, with
-/// its name in the corner when `labelled`.
-pub(crate) fn equity_curve(
-    ui: &mut egui::Ui,
-    equity: &[f64],
-    initial_capital: f64,
-    height: f32,
-    labelled: bool,
-) {
+/// its name in the corner.
+fn equity_curve(ui: &mut egui::Ui, equity: &[f64], initial_capital: f64) {
     const POINT_LIMIT: usize = 400;
     const INSET: f32 = 2.0;
 
@@ -349,7 +355,7 @@ pub(crate) fn equity_curve(
     }
     let rect = ui
         .allocate_exact_size(
-            egui::vec2(ui.available_width(), height),
+            egui::vec2(ui.available_width(), EQUITY_HEIGHT),
             egui::Sense::hover(),
         )
         .0;
@@ -394,25 +400,32 @@ pub(crate) fn equity_curve(
         .collect();
     painter.add(egui::Shape::line(points, Stroke::new(1.5, tone)));
 
-    if labelled {
-        painter.text(
-            rect.min + egui::vec2(4.0, 4.0),
-            Align2::LEFT_TOP,
-            "Equity",
-            FontId::proportional(9.0),
-            weak,
-        );
-    }
+    painter.text(
+        rect.min + egui::vec2(4.0, 4.0),
+        Align2::LEFT_TOP,
+        tr!("Equity"),
+        FontId::proportional(9.0),
+        weak,
+    );
 }
 
 /// Keeps the first and last points and evenly spaced ones between.
-fn downsample(values: &[f64], limit: usize) -> Vec<f64> {
+pub(crate) fn downsample(values: &[f64], limit: usize) -> Vec<f64> {
     if values.len() <= limit || limit <= 1 {
         return values.to_vec();
     }
     (0..limit)
-        .map(|index| values[index * (values.len() - 1) / (limit - 1)])
+        .map(|index| values[sampled_index(values.len(), limit, index)])
         .collect()
+}
+
+/// Which of `len` values the `index`th point of [`downsample`]`(_, limit)` is.
+pub(crate) fn sampled_index(len: usize, limit: usize, index: usize) -> usize {
+    if len <= limit || limit <= 1 {
+        index
+    } else {
+        index * (len - 1) / (limit - 1)
+    }
 }
 
 #[cfg(test)]
@@ -453,6 +466,19 @@ mod tests {
         assert_eq!(sampled.first(), Some(&0.0));
         assert_eq!(sampled.last(), Some(&99.0));
         assert_eq!(sampled.len(), 11);
+        assert_eq!(sampled_index(100, 11, 10), 99);
+        assert_eq!(sampled_index(100, 11, 5), 49);
+        assert_eq!(sampled_index(5, 11, 3), 3, "a short list is not sampled");
+    }
+
+    #[test]
+    fn axis_values_are_as_precise_as_the_span_needs() {
+        assert_eq!(PineReportFormat::axis(1_074_760.71, 74_760.0), "1,074,761");
+        assert_eq!(PineReportFormat::axis(10_000.0, 720.0), "10,000");
+        assert_eq!(PineReportFormat::axis(1_000.354, 12.0), "1,000.35");
+        assert_eq!(PineReportFormat::axis(-42.0, 300.0), "-42");
+        assert_eq!(PineReportFormat::count(1_000), "1,000");
+        assert_eq!(PineReportFormat::count(200), "200");
     }
 
     #[test]

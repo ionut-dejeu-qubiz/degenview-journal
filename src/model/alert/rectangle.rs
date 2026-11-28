@@ -155,7 +155,7 @@ pub fn render_webhook(event: &RectangleLiveEvent, template: Option<&str>, now_ms
     crate::model::alert::message::render(
         template,
         &crate::model::alert::message::AlertMessageContext {
-            ticker: Some(event.alert.asset.instrument.api_symbol()),
+            ticker: Some(event.alert.asset.instrument.canonical_symbol()),
             exchange: Some(
                 event
                     .alert

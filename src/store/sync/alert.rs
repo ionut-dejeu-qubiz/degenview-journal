@@ -17,7 +17,7 @@ impl Store {
             alert_id,
             evaluate_here,
             origin,
-            crate::model::watchlist::now_ms(),
+            crate::clock::now_ms(),
         )
     }
 

@@ -1,16 +1,21 @@
 pub mod alert;
 pub mod annotation;
 pub mod cache;
+pub mod depth;
 pub mod editor_theme;
 pub mod image;
 pub mod keychain;
+pub mod liquidation;
 pub mod llm;
 pub mod market;
 pub mod net;
 pub mod portfolio;
 pub mod snapshot;
 pub mod sound;
+pub mod stream;
 pub mod system;
+pub mod taker_flow;
+pub mod tradingview;
 pub mod update;
 pub mod watchlist_quotes;
 pub mod webhook;
@@ -18,8 +23,11 @@ pub mod work_queue;
 
 pub use market::alpaca::test_connection as alpaca_test_connection;
 pub use market::error::ProviderError;
+pub use market::oanda::test_connection as oanda_test_connection;
 
-use crate::model::{DataSource, Kline, PmSeries, Timeframe};
+use crate::model::exchange::Market;
+use crate::model::market::asset_name::AssetNames;
+use crate::model::{DataSource, InstrumentId, Kline, PmSeries, Timeframe};
 pub(crate) use market::candles::normalize;
 pub(crate) use market::search_rank::rank_results;
 
@@ -40,6 +48,9 @@ pub struct SearchResult {
     pub base: Option<String>,
     /// What the pair is priced in (`USDT`, `USD`).
     pub quote: Option<String>,
+    /// What the provider calls the two sides (`Bitcoin`, `Tether`), when it says. Boxed, like an
+    /// event's figures, to keep a hit small enough to be an enum's variant.
+    pub names: Box<AssetNames>,
 }
 
 /// What separates an equity's ticker from its company name in [`SearchResult::symbol`].
@@ -60,13 +71,25 @@ impl SearchResult {
             event: None,
             base: None,
             quote: None,
+            names: Box::default(),
         }
+    }
+
+    /// The provider's own names for the market's two sides.
+    pub fn named(mut self, base: Option<&str>, quote: Option<&str>) -> Self {
+        self.names = Box::new(AssetNames::new(base, quote));
+        self
     }
 
     pub fn pair(mut self, base: impl Into<String>, quote: impl Into<String>) -> Self {
         self.base = Some(base.into());
         self.quote = Some(quote.into());
         self
+    }
+
+    /// Which of the source's markets the hit is.
+    pub fn market(&self) -> Market {
+        InstrumentId::new(self.source, self.full_symbol.as_str()).market()
     }
 
     /// The market's own name, without a company: `AAPL` for `AAPL — Apple Inc.`.
@@ -90,6 +113,13 @@ impl SearchResult {
             || self.source.base_asset(&self.symbol),
             |base| base.to_uppercase(),
         )
+    }
+
+    /// What the market is priced in: the provider's own quote, else read out of the symbol.
+    pub fn quote_asset(&self) -> Option<String> {
+        self.quote
+            .clone()
+            .or_else(|| self.source.quote_asset(&self.symbol))
     }
 
     /// `BASE/QUOTE` for a pair, else the symbol: the label portfolios keep for a market.
@@ -174,6 +204,12 @@ pub trait MarketSource {
         let _ = query;
         Ok(Vec::new())
     }
+
+    /// The names this venue publishes for the assets it lists, as `(upper-case ticker, name)`.
+    /// They describe the same assets on venues that publish none. Blocks: not for the frame loop.
+    fn asset_names(&self) -> Vec<(String, String)> {
+        Vec::new()
+    }
 }
 
 pub fn for_source(source: DataSource) -> &'static dyn MarketSource {
@@ -188,6 +224,7 @@ pub fn for_source(source: DataSource) -> &'static dyn MarketSource {
         DataSource::CoinGecko => &market::coingecko::COINGECKO,
         DataSource::DexScreener => &market::dexscreener::DEXSCREENER,
         DataSource::Alpaca => &market::alpaca::ALPACA,
+        DataSource::Oanda => &market::oanda::OANDA,
         DataSource::Polymarket => &market::polymarket::POLYMARKET,
         DataSource::Kalshi => &market::kalshi::KALSHI,
         DataSource::CoinMarketCap => &market::cmc::COIN_MARKET_CAP,
@@ -209,10 +246,53 @@ pub fn fetch_klines(
             .fetch_klines(symbol, timeframe, limit)
             .map(normalize)
     };
-    match cache::policy(source, timeframe) {
+    match cache::policy(InstrumentId::new(source, symbol).listing(), timeframe) {
         Some(policy) => cache::fetch(source, symbol, timeframe, limit, policy, fetch),
         None => fetch(limit),
     }
+}
+
+/// A chart's candles and, for a streamed source that folds its candles, the base candles the
+/// newest of them is made of.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct LiveCandles {
+    pub candles: Vec<Kline>,
+    /// The base candles of the newest candle's bucket, which a live feed's klines of the same
+    /// length merge with bar by bar. Empty when the candles are native, the source has no feed or
+    /// the request for them failed.
+    pub bars: Vec<Kline>,
+}
+
+impl From<Vec<Kline>> for LiveCandles {
+    fn from(candles: Vec<Kline>) -> Self {
+        Self {
+            candles,
+            bars: Vec::new(),
+        }
+    }
+}
+
+/// [`fetch_klines`], and for a source in [`DataSource::CANDLE_STREAMS`] that folds `timeframe`
+/// from finer candles, one more small request for those candles of the newest bucket (one bucket's
+/// worth, after the folded answer). A failed second request leaves `bars` empty: the candles are
+/// still good.
+pub fn fetch_klines_live(
+    source: DataSource,
+    symbol: &str,
+    timeframe: Timeframe,
+    limit: u32,
+) -> Result<LiveCandles, ProviderError> {
+    let candles = fetch_klines(source, symbol, timeframe, limit)?;
+    let bars = InstrumentId::new(source, symbol)
+        .listing()
+        .plan(timeframe)
+        .filter(|plan| !plan.is_native() && DataSource::CANDLE_STREAMS.contains(&source))
+        .and_then(|plan| {
+            let base = fetch_klines(source, symbol, plan.base(), plan.per_target() as u32).ok()?;
+            Some(plan.newest_bucket(&base))
+        })
+        .unwrap_or_default();
+    Ok(LiveCandles { candles, bars })
 }
 
 /// `MarketSource::fetch_klines_range` of the provider behind `source`.
@@ -275,13 +355,6 @@ pub fn trending(source: DataSource, limit: usize) -> Result<Vec<SearchResult>, P
         DataSource::Polymarket => market::polymarket::trending(limit),
         _ => Ok(Vec::new()),
     }
-}
-
-/// Milliseconds since the Unix epoch, now.
-pub(crate) fn now_ms() -> i64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |elapsed| elapsed.as_millis() as i64)
 }
 
 /// Thin to at most `count` points by uniform stride, always keeping the newest one.

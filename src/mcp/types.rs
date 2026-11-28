@@ -85,6 +85,8 @@ wire_words! {
     TradeDirection { Long, Short }
     /// Where a script alert subscription stands.
     ScriptAlertState { Active, Paused, ScriptChanged, ScriptDeleted }
+    /// Where an active script alert's script fails.
+    PineAlertFailureStage { Compile, Runtime }
     /// Which edit a script edit was.
     EditAction { UpdateDraft, Save }
     /// What a script edit did.
@@ -588,6 +590,14 @@ pub struct PineReportResult {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
+pub struct PineAlertFailureInfo {
+    /// `compile` (the script does not compile) or `runtime` (it stopped with an error, on history
+    /// or on a live bar).
+    pub stage: PineAlertFailureStage,
+    pub diagnostic: PineDiagnosticInfo,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
 pub struct PineAlertInfo {
     pub subscription_id: String,
     pub script_id: Option<String>,
@@ -597,7 +607,14 @@ pub struct PineAlertInfo {
     pub timeframe: String,
     /// `active`, `paused`, `script_changed` or `script_deleted`.
     pub state: ScriptAlertState,
+    /// Set when an `active` alert's script cannot run, so the alert does not fire. Known only for
+    /// alerts the app has run since it started: absent says nothing about one whose chart has not
+    /// been open.
+    pub cannot_run: Option<PineAlertFailureInfo>,
     pub note: String,
+    /// The tab holding the chart; with `chart_id` it names the chart. Null for an alert saved
+    /// before alerts named their tab, until its chart is open.
+    pub workspace_id: Option<String>,
     pub chart_id: String,
     pub instance_id: Option<String>,
     pub source_hash: String,
@@ -641,22 +658,20 @@ pub struct PineEditResult {
     pub compile_warning: Option<String>,
 }
 
-/// The built-in indicators the app actually has, from the same list the chart menu uses.
+/// The indicators `degenview_add_indicator` takes: the built-ins and RSI, the bundled one that
+/// stands with them.
 pub fn indicator_catalog() -> Vec<IndicatorSpecInfo> {
     use crate::model::{
         BOLLINGER_MULTIPLIER, BOLLINGER_PERIOD, BuiltIn, EMA_DEFAULT_PERIOD, EMA_PERIODS,
-        RSI_OVERBOUGHT, RSI_OVERSOLD, RSI_PERIOD, SUPERTREND_MULTIPLIER, SUPERTREND_PERIOD,
+        SUPERTREND_MULTIPLIER, SUPERTREND_PERIOD,
     };
-    BuiltIn::ALL
+    let mut specs: Vec<IndicatorSpecInfo> = BuiltIn::ALL
         .into_iter()
         .map(|kind| IndicatorSpecInfo {
             id: kind.id().to_owned(),
             title: kind.menu_title().to_owned(),
             description: match kind {
                 BuiltIn::Volume => "Traded volume bars under the price.".to_owned(),
-                BuiltIn::Rsi => format!(
-                    "Relative Strength Index over {RSI_PERIOD} periods, with {RSI_OVERSOLD}/{RSI_OVERBOUGHT} levels. Fixed settings."
-                ),
                 BuiltIn::Ema => "Exponential moving average of closes.".to_owned(),
                 BuiltIn::Bollinger => format!(
                     "Bollinger Bands: {BOLLINGER_PERIOD}-period average with bands {BOLLINGER_MULTIPLIER} standard deviations out. Fixed settings."
@@ -686,7 +701,21 @@ pub fn indicator_catalog() -> Vec<IndicatorSpecInfo> {
                 Vec::new()
             },
         })
-        .collect()
+        .collect();
+    // RSI is a bundled Pine indicator with a pane of its own, listed where it always was.
+    specs.insert(
+        1,
+        IndicatorSpecInfo {
+            id: "rsi".to_owned(),
+            title: "RSI".to_owned(),
+            description: "Relative Strength Index over 14 periods, with 30/70 levels, in a pane of its own. Fixed settings."
+                .to_owned(),
+            placement: IndicatorPlacement::Pane,
+            chart_types: vec!["candles".to_owned(), "line".to_owned()],
+            parameters: Vec::new(),
+        },
+    );
+    specs
 }
 
 #[cfg(test)]

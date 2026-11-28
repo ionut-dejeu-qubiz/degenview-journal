@@ -4,6 +4,7 @@
 //! resolver. The `strategy.*` reads live in `strategy::builtins::strategy_value`.
 
 use super::ta;
+use crate::clock::now_ms;
 use crate::model::{ChartKind, Kline};
 use crate::pine::compiler::program::SymbolInfo;
 use crate::pine::runtime::state::RuntimeState;
@@ -37,11 +38,11 @@ pub fn read(name: &str, context: &MarketContext) -> Option<RuntimeValue> {
         "time_tradingday" => Some(RuntimeValue::Int(
             context.bar.open_time.div_euclid(MILLIS_PER_DAY) * MILLIS_PER_DAY,
         )),
-        "timenow" => Some(RuntimeValue::Int(now_millis())),
-        "ta.tr" => Some(RuntimeValue::Float(ta::true_range(
-            context.bar,
-            previous_close(context.state),
-        ))),
+        "timenow" => Some(RuntimeValue::Int(now_ms())),
+        "ta.tr" => Some(
+            ta::true_range_checked(context.bar, previous_close(context.state), false)
+                .map_or(RuntimeValue::Na, RuntimeValue::Float),
+        ),
         "syminfo.prefix" => Some(
             exchange_prefix(context.symbol)
                 .map(RuntimeValue::String)
@@ -137,7 +138,8 @@ fn chart_is(context: &MarketContext, kind: ChartKind) -> RuntimeValue {
     RuntimeValue::Bool(context.symbol.chart == kind)
 }
 
-fn previous_close(state: &RuntimeState) -> Option<f64> {
+/// The chart's `close[1]`: the close of the bar before the one running, whichever calls ran on it.
+pub(crate) fn previous_close(state: &RuntimeState) -> Option<f64> {
     state
         .histories
         .get("close")?
@@ -153,13 +155,6 @@ fn exchange_prefix(symbol: &SymbolInfo) -> Option<String> {
     } else {
         Some(prefix.to_uppercase())
     }
-}
-
-fn now_millis() -> i64 {
-    use std::time::{SystemTime, UNIX_EPOCH};
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |duration| duration.as_millis() as i64)
 }
 
 #[cfg(test)]
@@ -241,6 +236,12 @@ mod tests {
             .insert("close".to_owned(), vec![RuntimeValue::Float(9.0)]);
         // max(high, prev_close) - min(low, prev_close) = 15 - 8 = 7.
         assert_eq!(fixture.read("ta.tr"), Some(RuntimeValue::Float(7.0)));
+    }
+
+    #[test]
+    fn true_range_is_na_without_a_previous_close() {
+        let fixture = Fixture::new(1_000, 60.0);
+        assert_eq!(fixture.read("ta.tr"), Some(RuntimeValue::Na));
     }
 
     #[test]

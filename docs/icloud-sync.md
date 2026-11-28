@@ -38,7 +38,7 @@ against SQLite, and every sync problem leaves the app fully usable.
 | Rectangle-alert definitions | one `rectanglealert` record per alert | storage/sync foundation only; the tool and evaluation are not implemented |
 | Portfolios | one per portfolio, and one per transaction | valuation history is not synced; it is rebuilt on each Mac |
 | Paper trading | one record per account holding the account, its orders, fills, positions, events, closed trades and journal, and which Mac runs it | see [Portfolios and paper trading](#portfolios-and-paper-trading) |
-| Preferences | `appTheme`, `drawing.defaults`, `drawing.prefs`, `drawing.favorites` (the starred drawing tools and cursors, in the order starred; an older build keeps the cursors' names it does not know), `snapshot.prefs` (which provider is on, each provider's non-secret settings merged per provider, scale, include-trading only), `editor.prefs` (which editor theme, the editor font, size and line height), `indicatorPicker.favorites`, `timeframePicker.pinned` (the custom timeframes pinned in the picker) | |
+| Preferences | `appTheme`, `drawing.defaults`, `drawing.prefs`, `drawing.favorites` (the starred drawing tools and cursors, in the order starred; an older build keeps the cursors' names it does not know), `snapshot.prefs` (which provider is on, each provider's non-secret settings merged per provider, scale, include-trading only), `editor.prefs` (which editor theme, the editor font, size and line height), `indicatorPicker.favorites`, `timeframePicker.pinned` (the custom timeframes pinned in the picker), `chart.defaultTemplate` (the id of the chart template new charts start from; a Mac that does not have that template yet starts them from the app's look until it arrives) | |
 
 Never synced: market and icon caches, portfolio valuation history, which paper account or
 portfolio is selected, live paper quotes, webhook endpoints and their Keychain secrets, API keys, **live trading** (broker credentials, orders sent and not yet confirmed, and how to trade: a Mac must never act on another Mac's live orders, and a trading credential never leaves the Mac it was entered on), MCP clients/tokens/port and the MCP activity log, Pine alert subscriptions
@@ -203,6 +203,11 @@ A chart's compared markets (`overlays` in the layout's chart rows, [chart overla
 are the same: no marker, dropped by an older build that re-saves the layout, which makes a "conflict
 from" copy. The field is left out of a row while it is empty, so a layout that compares nothing is
 unchanged for older builds.
+
+A chart's countdown to the bar's close (`canvas.bar_countdown`, [chart canvas](chart-canvas.md)) is
+written only while it is off. A build that predates it drops the key when it re-saves the layout, which
+turns the countdown back on and, by changing `layout_structure_hash`, can make a "conflict from" copy.
+The default is part of the format: changing it later would silently change every row that has no key.
 
 A chart's price-scale mode (`scale_mode` in the layout's chart rows) is not a drawing field and has no
 such marker. A layout field an older build does not know is dropped when that build re-saves the

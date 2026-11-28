@@ -50,7 +50,7 @@ impl OverlayBackend for Fake {
         symbol: &str,
         _: Timeframe,
         _: u32,
-    ) -> Result<Vec<Kline>, ProviderError> {
+    ) -> Result<LiveCandles, ProviderError> {
         self.calls.lock().unwrap().push(format!("klines {symbol}"));
         self.answers
             .lock()
@@ -58,6 +58,7 @@ impl OverlayBackend for Fake {
             .get(symbol)
             .cloned()
             .unwrap_or_else(|| Ok(vec![candle(10 * HOUR, 1.0), candle(11 * HOUR, 2.0)]))
+            .map(LiveCandles::from)
     }
 
     fn page(
@@ -151,6 +152,36 @@ fn removing_an_overlay_while_its_request_is_in_flight_is_safe() {
     );
 }
 
+/// An overlay of a source that answers a window of its latest candles keeps the ones the window
+/// has left, and starts again when an answer does not join them.
+#[test]
+fn a_refresh_adds_to_an_overlays_candles_and_a_gap_starts_them_again() {
+    let (mut hub, fake) = hub();
+    let mut list = OverlayList::new();
+    let bitcoin = InstrumentId::new(DataSource::CoinGecko, "bitcoin");
+    list.add(&market("BTCUSDT"), bitcoin.clone(), None);
+    let mut now = Instant::now();
+    let mut refresh = |hours: [i64; 2]| {
+        fake.answer(
+            &bitcoin.symbol,
+            Ok(hours.map(|hour| candle(hour * HOUR, 1.0)).to_vec()),
+        );
+        frame(&mut hub, 1, &list, now);
+        fake.run_jobs();
+        hub.poll(Timeframe::HOUR_1, &egui::Context::default(), now);
+        now += refresh_after(DataSource::CoinGecko, 1);
+        hub.feed(&bitcoin)
+            .unwrap()
+            .candles
+            .iter()
+            .map(|bar| bar.open_time / HOUR)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(refresh([10, 11]), [10, 11]);
+    assert_eq!(refresh([11, 12]), [10, 11, 12]);
+    assert_eq!(refresh([20, 21]), [20, 21]);
+}
+
 #[test]
 fn a_market_that_stays_keeps_its_candles_when_the_chart_changes() {
     let (mut hub, fake) = hub();
@@ -200,11 +231,14 @@ fn hidden_overlays_are_not_fetched_until_shown() {
     list.set_visible(id, false);
     frame(&mut hub, 1, &list, now);
     assert_eq!(fake.pending(), 0);
-    assert!(hub.streamed_symbols(DataSource::Binance).is_empty());
+    assert!(hub.streamed_symbols(DataSource::Binance.into()).is_empty());
     list.set_visible(id, true);
     frame(&mut hub, 1, &list, now);
     assert_eq!(fake.pending(), 1);
-    assert_eq!(hub.streamed_symbols(DataSource::Binance), ["ETHUSDT"]);
+    assert_eq!(
+        hub.streamed_symbols(DataSource::Binance.into()),
+        ["ETHUSDT"]
+    );
 }
 
 #[test]
@@ -383,7 +417,7 @@ fn an_overlay_spelled_any_way_the_source_takes_streams_and_takes_the_bar_by_its_
     hub.poll(Timeframe::HOUR_1, &egui::Context::default(), now);
 
     // The feed streams and names the market as OKX does.
-    assert_eq!(hub.streamed_symbols(DataSource::Okx), ["BTC-USDT"]);
+    assert_eq!(hub.streamed_symbols(DataSource::Okx.into()), ["BTC-USDT"]);
     hub.apply_live(
         DataSource::Okx,
         Timeframe::HOUR_1,

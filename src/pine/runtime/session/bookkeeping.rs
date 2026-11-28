@@ -122,7 +122,7 @@ impl Session {
 
     /// The value of each builtin variable the script reads a history of, as this bar left it. A name
     /// the script declares itself is a variable and is recorded with the others.
-    pub(super) fn read_history_builtins(
+    pub(crate) fn read_history_builtins(
         &mut self,
         context: &mut RuntimeContext,
     ) -> Vec<(String, RuntimeValue)> {
@@ -173,7 +173,7 @@ impl Session {
         series.insert("time".to_owned(), RuntimeValue::Int(bar.open_time));
         series.insert(
             "time_close".to_owned(),
-            RuntimeValue::Int(bar.open_time + (self.bar_seconds * 1000.0) as i64),
+            RuntimeValue::Int(self.bar_end(&bar)),
         );
         series.insert(
             "bar_index".to_owned(),

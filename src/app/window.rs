@@ -15,7 +15,9 @@ use crate::host::portfolio::card::PortfolioCardEnv;
 use crate::host::settings::{SettingsHost, SettingsHostAction};
 use crate::host::snapshot::SnapshotHost;
 use crate::host::tab::window::TabWindowHost;
+use crate::host::tradingview::offer::ImportOffer;
 use crate::host::update::{Phase, UpdateHost, UpdateView};
+use crate::i18n::tr;
 use crate::lock::lock;
 use crate::model::alert::{AlertRuntimeCommand, AlertRuntimeCommandPayload};
 use crate::model::tab::windows::WindowId;
@@ -29,6 +31,7 @@ use crate::ui::settings::window;
 use crate::ui::shortcut;
 use crate::ui::theme;
 use crate::ui::window::tab_bar::{self, TabBar, TabView, WindowChoice};
+use crate::ui::window::update_sheet;
 use eframe::egui;
 use std::sync::{Arc, Mutex};
 
@@ -70,7 +73,11 @@ pub(super) struct WindowEnv {
     pub(super) app_actions: Arc<Mutex<Vec<AppAction>>>,
     pub(super) session_save_error: SessionSaveError,
     pub(super) updates: UpdateHost,
+    pub(super) import_offer: ImportOffer,
     pub(super) snapshots: SnapshotHost,
+    pub(super) liquidations: crate::host::liquidation::LiquidationHost,
+    pub(super) taker_flow: crate::host::taker_flow::TakerFlowHost,
+    pub(super) depth: crate::host::depth::DepthHost,
     pub(super) mcp_questions: McpQuestions,
     /// The shared quotes the tab strip reads its prices from.
     pub(super) quote_book: WatchlistQuoteBook,
@@ -84,11 +91,12 @@ fn show_window(
     chart_info: Option<crate::pine_studio::ChartInfo>,
 ) {
     let ctx = ui.ctx().clone();
-    crate::crash_report::confirm_first_frame(&ctx);
+    crate::graphics::observe_frame(&ctx);
     if ui.input(|input| input.viewport().close_requested()) {
         // The app closes the window's tabs (a script with edits asks first) and drops the
         // window itself; until then it stays up.
         ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+        env.updates.close_review_in(ctx.viewport_id());
         env.tabs.windows().request_close_window(window_id);
         ctx.request_repaint_of(egui::ViewportId::ROOT);
         return;
@@ -198,10 +206,17 @@ fn show_window(
     if events.contains(&tab_bar::TabBarEvent::UpdateClicked) {
         env.updates.activate(&ctx);
     }
+    update_sheet::show_review(&ctx, &env.updates, &update);
     if focused {
         show_restart_prompt(&ctx, env, &update);
         show_session_save_error(&ctx, &env.session_save_error);
         env.mcp_questions.show(&ctx);
+        if env.import_offer.show(&ctx)
+            && let Ok(mut pending) = env.app_actions.lock()
+        {
+            pending.push(AppAction::AcceptImportOffer);
+            ctx.request_repaint_of(egui::ViewportId::ROOT);
+        }
         let cycle = ui.input_mut(|input| {
             // macOS reaches these two through File ▸ New Tab / Close Tab.
             if !shortcut::is_mac() && shortcut::NEW_TAB.consume(input) {
@@ -255,8 +270,10 @@ fn show_session_save_error(ctx: &egui::Context, error: &SessionSaveError) {
     let spec = kit::Notice {
         icon: Icon::Triangle,
         tint: kit::ORANGE,
-        title: "Couldn\u{2019}t Save Open Tabs",
-        message: "DegenView couldn\u{2019}t save which tabs are open, so they may not reopen after a restart. It keeps trying in the background.",
+        title: tr!("Couldn\u{2019}t Save Open Tabs"),
+        message: tr!(
+            "DegenView couldn\u{2019}t save which tabs are open, so they may not reopen after a restart. It keeps trying in the background."
+        ),
     };
     let dismissed = kit::notice_with(ctx, egui::Id::new("session-save-error"), &spec, |ui| {
         ui.add_space(10.0);
@@ -285,17 +302,20 @@ fn show_restart_prompt(ctx: &egui::Context, env: &WindowEnv, update: &UpdateView
     if !env.updates.restart_prompt_pending() {
         return;
     }
-    let message = format!("DegenView {version} is ready. DegenView will close and reopen.");
+    let message = tr!(
+        "DegenView {version} is ready. DegenView will close and reopen.",
+        version = version
+    );
     let outcome = kit::alert(
         ctx,
         egui::Id::new("update-restart-prompt"),
         &kit::Alert {
             icon: Icon::Cycle,
             tint: kit::ORANGE,
-            title: "Restart to finish updating?",
+            title: tr!("Restart to finish updating?"),
             message: &message,
-            accept: "Restart Now",
-            dismiss: "Later",
+            accept: tr!("Restart Now"),
+            dismiss: tr!("Later"),
             cautious: false,
         },
     );
@@ -320,7 +340,7 @@ impl DegenViewApp {
         let chart_info = self
             .focused_pine_target()
             .map(|target| crate::pine_studio::ChartInfo {
-                chart_id: target.chart_id,
+                on: target.on,
                 title: target
                     .instrument
                     .source
@@ -341,7 +361,11 @@ impl DegenViewApp {
             app_actions: Arc::clone(&self.actions),
             session_save_error: self.session.error().clone(),
             updates: self.updates.clone(),
+            import_offer: self.import_offer.clone(),
             snapshots: self.snapshots.clone(),
+            liquidations: self.liquidations.clone(),
+            taker_flow: self.taker_flow.clone(),
+            depth: self.depth.clone(),
             mcp_questions: self.mcp.questions().clone(),
             quote_book: self.quote_book.clone(),
         };
@@ -410,7 +434,7 @@ impl DegenViewApp {
         let trading_hub = Arc::clone(&self.trading_hub);
         let builder = crate::ui::window::chrome::branded(
             egui::ViewportBuilder::default()
-                .with_title("Settings")
+                .with_title(tr!("Settings"))
                 .with_inner_size(window::WINDOW_SIZE)
                 .with_min_inner_size(window::MIN_SIZE),
         );
@@ -419,6 +443,8 @@ impl DegenViewApp {
                 if let Ok(mut host) = host.lock() {
                     host.set_open(false);
                 }
+                // The viewport id is reused when Settings opens again.
+                updates.close_review_in(settings_viewport_id());
                 return;
             }
             if let Ok(mut host) = host.lock() {
@@ -518,6 +544,12 @@ impl DegenViewApp {
                             // about before the app goes.
                             if let Ok(mut pending) = app_actions.lock() {
                                 pending.push(AppAction::Quit);
+                            }
+                            ui.ctx().request_repaint();
+                        }
+                        SettingsHostAction::Restart => {
+                            if let Ok(mut pending) = app_actions.lock() {
+                                pending.push(AppAction::Restart);
                             }
                             ui.ctx().request_repaint();
                         }

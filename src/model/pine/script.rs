@@ -2,6 +2,7 @@
 //! store keeps them and Pine Studio, charts, sync and MCP read them. Ported from
 //! `Model/Script/*.swift`.
 
+use crate::i18n::tr;
 use crate::pine::compiler::program::ScriptType as PineScriptType;
 use crate::pine::syntax::token::{Diagnostic, DiagnosticSeverity};
 use serde::{Deserialize, Serialize};
@@ -21,9 +22,9 @@ pub enum ScriptType {
 impl ScriptType {
     pub fn display_name(self) -> &'static str {
         match self {
-            Self::Indicator => "Indicator",
-            Self::Strategy => "Strategy",
-            Self::Library => "Library",
+            Self::Indicator => tr!("Indicator"),
+            Self::Strategy => tr!("Strategy"),
+            Self::Library => tr!("Library"),
         }
     }
 }
@@ -106,11 +107,4 @@ pub struct ScriptVersion {
     pub created_at_ms: i64,
     pub source: String,
     pub compile_status: CompileStatus,
-}
-
-pub fn now_ms() -> i64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_millis() as i64)
-        .unwrap_or(0)
 }

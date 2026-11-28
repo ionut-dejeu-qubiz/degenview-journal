@@ -8,10 +8,11 @@ pub mod batch;
 pub mod chart;
 pub mod subscription;
 
+use crate::clock::now_ms;
 use crate::lock::lock;
 use crate::model::chart::synthetic::ticker;
-use crate::model::market::bucket;
-use crate::model::{DataSource, Kline, Timeframe};
+use crate::model::market::bucket::{FoldPlan, Grid};
+use crate::model::{DataSource, InstrumentId, Kline, Timeframe};
 use crate::pine::compiler;
 use crate::pine::compiler::program::{InputValue, SymbolInfo, VisualOutput};
 use crate::pine::runtime::session::{RunError, Session};
@@ -20,10 +21,12 @@ use crate::pine::runtime::support::{
 };
 use crate::pine::syntax::token::{Diagnostic, DiagnosticSeverity, Limits};
 use crate::pine::time::bucket::timeframe_of;
-use crate::pine_studio::library::registry::LibraryRegistry;
+use crate::service::ProviderError;
+use crate::service::market::retry::while_transient;
+use crate::store::scripts::registry::LibraryRegistry;
 use std::collections::HashMap;
 use std::sync::{LazyLock, Mutex};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::Duration;
 
 /// Fetches `request.security` series through the REST kline service, so a script can read a symbol
 /// the chart does not carry. `candles` is blocking: one synchronous request per distinct key, which
@@ -32,62 +35,64 @@ pub struct KlineSecurityDataProvider;
 
 /// ~30 s TTL so repeated runs do not re-fetch a foreign symbol each bar.
 const SECURITY_CACHE_TTL_MS: i64 = 30_000;
+/// How long an intrabar fetch waits before asking again after a failure that may pass (a busy
+/// provider, a dropped connection); the script waits for it, so the wait is short.
+const INTRABAR_RETRY_DELAYS: [Duration; 2] =
+    [Duration::from_millis(500), Duration::from_millis(1_500)];
 type SecurityCache = HashMap<(SecurityKey, Option<ChartSpan>), (Vec<Kline>, i64)>;
 static SECURITY_CACHE: LazyLock<Mutex<SecurityCache>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
-
-/// The candle sizes the intrabar series are built from: a series of `request.security_lower_tf`
-/// is folded from the coarsest of these that nests in its length (12 minutes from 1-minute
-/// candles, 4 hours from 1-hour ones).
-const INTRABAR_BASES: [Timeframe; 6] = [
-    Timeframe::DAY_1,
-    Timeframe::HOUR_1,
-    Timeframe::MINUTE_30,
-    Timeframe::MINUTE_15,
-    Timeframe::MINUTE_5,
-    Timeframe::MINUTE_1,
-];
 
 impl KlineSecurityDataProvider {
     fn cached(key: &(SecurityKey, Option<ChartSpan>)) -> Option<Vec<Kline>> {
         let cache = lock(&SECURITY_CACHE);
         let (candles, fetched_at) = cache.get(key)?;
-        (now_millis() - fetched_at < SECURITY_CACHE_TTL_MS).then(|| candles.clone())
+        (now_ms() - fetched_at < SECURITY_CACHE_TTL_MS).then(|| candles.clone())
     }
 
     fn remember(key: (SecurityKey, Option<ChartSpan>), candles: &[Kline]) {
-        lock(&SECURITY_CACHE).insert(key, (candles.to_vec(), now_millis()));
+        lock(&SECURITY_CACHE).insert(key, (candles.to_vec(), now_ms()));
     }
 
     /// The series of finer bars over the chart's whole span (or its `calc_bars_count` newest bars).
-    fn intrabars(key: &SecurityKey, chart: ChartSpan) -> Option<Vec<Kline>> {
-        let target = timeframe_of(key.interval)?;
-        let base = bucket::fold_base(target, &INTRABAR_BASES)?;
+    /// `Ok(None)` when there is nothing to build them from (the source has no candles that fold to
+    /// the length, or none in the span); an error when the source has them and did not answer.
+    fn intrabars(key: &SecurityKey, chart: ChartSpan) -> Result<Option<Vec<Kline>>, ProviderError> {
+        let Some(target) = timeframe_of(key.interval) else {
+            return Ok(None);
+        };
         let (plain, modifier) = ticker::split(&key.symbol);
-        let (source, symbol) = resolve_symbol(plain)?;
-        let base_ms = base.nominal_ms();
+        let Some((source, symbol)) = resolve_symbol(plain) else {
+            return Ok(None);
+        };
+        // The candles the source itself has that `target` folds from, so a length it serves only
+        // by folding (30 s on Gate.io, from its 10 s) is asked for in a length it can answer.
+        let listing = InstrumentId::new(source, symbol.as_str()).listing();
+        let Some(plan) = listing.plan(target) else {
+            return Ok(None);
+        };
+        let base_ms = plan.base().nominal_ms();
         let mut start = chart
             .start_ms
             .max(chart.end_ms - base_ms * MAX_INTRABAR_CANDLES as i64);
         if key.recent_bars > 0 {
             start = start.max(chart.end_ms - chart.spacing_ms * key.recent_bars as i64);
         }
-        let candles = crate::service::fetch_klines_range(
-            source,
-            &symbol,
-            base,
-            start,
-            chart.end_ms,
-            MAX_INTRABAR_CANDLES,
-        )
-        .ok()
-        .filter(|candles| !candles.is_empty())?;
-        let candles = if base == target {
-            candles
-        } else {
-            bucket::fold(&candles, target, false)
-        };
-        Some(construct(modifier, candles))
+        let start = intrabar_start(plan.grid(), target, start);
+        let candles = while_transient(&INTRABAR_RETRY_DELAYS, || {
+            crate::service::fetch_klines_range(
+                source,
+                &symbol,
+                plan.base(),
+                start,
+                chart.end_ms,
+                MAX_INTRABAR_CANDLES,
+            )
+        })?;
+        if candles.is_empty() {
+            return Ok(None);
+        }
+        Ok(Some(construct(modifier, fold_intrabars(plan, candles))))
     }
 
     fn series(key: &SecurityKey, chart: Option<ChartSpan>) -> Option<Vec<Kline>> {
@@ -108,6 +113,11 @@ impl KlineSecurityDataProvider {
 }
 
 impl SecurityDataProvider for KlineSecurityDataProvider {
+    fn grid(&self, symbol: &str) -> Grid {
+        let (plain, _) = ticker::split(symbol);
+        resolve_symbol(plain).map_or(Grid::Utc, |(source, _)| source.grid())
+    }
+
     fn candles(&self, key: &SecurityKey) -> Option<Vec<Kline>> {
         let cache_key = (key.clone(), None);
         if let Some(candles) = Self::cached(&cache_key) {
@@ -125,7 +135,9 @@ impl SecurityDataProvider for KlineSecurityDataProvider {
         }
         let finer = (key.interval * 1_000.0) < chart.spacing_ms as f64;
         let candles = if finer {
-            Self::intrabars(key, chart).or_else(|| Self::series(key, Some(chart)))?
+            intrabars_or_series(Self::intrabars(key, chart), || {
+                Self::series(key, Some(chart))
+            })?
         } else {
             Self::series(key, Some(chart))?
         };
@@ -134,18 +146,43 @@ impl SecurityDataProvider for KlineSecurityDataProvider {
     }
 }
 
-/// The bars `modifier` builds from the real `candles`, or the candles themselves for a plain ticker.
-fn construct(modifier: Option<ticker::TickerModifier>, candles: Vec<Kline>) -> Vec<Kline> {
-    match modifier {
-        Some(modifier) => ticker::apply(&modifier, &candles, now_millis()),
-        None => candles,
+/// Where the fetch of `target`'s intrabars starts: the opening of the bucket that holds `start_ms`.
+/// The chart's first bar and the window `MAX_INTRABAR_CANDLES` allows do not sit on the target's
+/// grid (a `59s` bucket opens 2 s before 02:00:00), so asking from them would make the first bucket
+/// a fragment whenever the history reaches further back.
+fn intrabar_start(grid: Grid, target: Timeframe, start_ms: i64) -> i64 {
+    grid.bucket_start_ms(target, start_ms)
+}
+
+/// The target candles of `plan` from `candles`, base candles that start where the request did and
+/// not necessarily where the market did (a history cap, the window). A first bucket the series
+/// starts inside of is a fragment with its first seconds missing and stamped as a whole candle:
+/// it is dropped. A native plan has nothing to fold.
+fn fold_intrabars(plan: FoldPlan, candles: Vec<Kline>) -> Vec<Kline> {
+    plan.fold(candles, true)
+}
+
+/// The intrabars when there are some. Nothing to build them from (`Ok(None)`): the source's own
+/// series of that length, which is the best there is. The source has them and did not answer, even
+/// asked again: nothing. Its newest candles of that length would leave every older bar without
+/// intrabars and no word of why, and with no answer the run reports it and the next run asks again.
+fn intrabars_or_series(
+    intrabars: Result<Option<Vec<Kline>>, ProviderError>,
+    series: impl FnOnce() -> Option<Vec<Kline>>,
+) -> Option<Vec<Kline>> {
+    match intrabars {
+        Ok(Some(intrabars)) => Some(intrabars),
+        Ok(None) => series(),
+        Err(_) => None,
     }
 }
 
-fn now_millis() -> i64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |duration| duration.as_millis() as i64)
+/// The bars `modifier` builds from the real `candles`, or the candles themselves for a plain ticker.
+fn construct(modifier: Option<ticker::TickerModifier>, candles: Vec<Kline>) -> Vec<Kline> {
+    match modifier {
+        Some(modifier) => ticker::apply(&modifier, &candles, now_ms()),
+        None => candles,
+    }
 }
 
 /// `SOURCE:SYMBOL` resolves to that source; a bare symbol defaults to Binance, the chart's default
@@ -169,6 +206,7 @@ fn source_for_slug(slug: &str) -> Option<DataSource> {
         "COINGECKO" => Some(DataSource::CoinGecko),
         "DEXSCREENER" => Some(DataSource::DexScreener),
         "ALPACA" => Some(DataSource::Alpaca),
+        "OANDA" => Some(DataSource::Oanda),
         "POLYMARKET" => Some(DataSource::Polymarket),
         "KALSHI" => Some(DataSource::Kalshi),
         "CMC" => Some(DataSource::CoinMarketCap),
@@ -227,7 +265,7 @@ pub fn run_script_checked_in_range(
     );
     // History loads the way the Swift controller does: the bar length and last bar index are
     // known from the first bar on, so `timeframe.*` and `barstate.islast` read correctly.
-    let failure = match session.load_history(bars, false, None) {
+    let failure = match session.load_history(bars, None, None) {
         Err(RunError::Script(diagnostic)) => Some(diagnostic),
         Ok(_) | Err(RunError::Rejection) => None,
     };
@@ -237,6 +275,73 @@ pub fn run_script_checked_in_range(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn bar(open_time: i64) -> Kline {
+        Kline {
+            open_time,
+            close_time: open_time + 999,
+            open: 1.0,
+            high: 1.0,
+            low: 1.0,
+            close: 1.0,
+            volume: 1.0,
+        }
+    }
+
+    const TWO_AM: i64 = 7_200_000;
+
+    fn seconds(start: i64, count: i64) -> Vec<Kline> {
+        (0..count).map(|index| bar(start + index * 1_000)).collect()
+    }
+
+    #[test]
+    fn the_fetch_starts_where_the_target_bucket_that_holds_the_window_opens() {
+        let fifty_nine = Timeframe::new(59, crate::model::TimeUnit::Second).unwrap();
+        // 7,200 s is 2 s into a bucket that opened at 7,198 s.
+        assert_eq!(intrabar_start(Grid::Utc, fifty_nine, TWO_AM), 7_198_000);
+        assert_eq!(intrabar_start(Grid::Utc, fifty_nine, 7_198_000), 7_198_000);
+    }
+
+    #[test]
+    fn a_history_that_starts_inside_a_bucket_loses_that_fragment_not_its_first_seconds() {
+        let fifty_nine = Timeframe::new(59, crate::model::TimeUnit::Second).unwrap();
+        let plan = DataSource::Okx.plan(fifty_nine).unwrap();
+        // OKX's 1 s history begins at 02:00:00, 2 s after the bucket that holds it opened.
+        let folded = fold_intrabars(plan, seconds(TWO_AM, 200));
+        assert_eq!(folded[0].open_time, 7_257_000, "the first whole bucket");
+        assert!(folded.iter().all(|candle| candle.open_time >= 7_257_000));
+        // From the start of its bucket the first one is whole and stays.
+        let whole = fold_intrabars(plan, seconds(7_198_000, 200));
+        assert_eq!(whole[0].open_time, 7_198_000);
+    }
+
+    #[test]
+    fn a_source_with_the_length_itself_has_nothing_to_fold() {
+        let plan = DataSource::Okx.plan(Timeframe::MINUTE_1).unwrap();
+        let minutes: Vec<Kline> = (0..5).map(|index| bar(TWO_AM + index * 60_000)).collect();
+        assert_eq!(fold_intrabars(plan, minutes.clone()), minutes);
+    }
+
+    #[test]
+    fn intrabars_that_arrived_are_used_without_asking_for_the_series() {
+        let got = intrabars_or_series(Ok(Some(vec![bar(0)])), || {
+            panic!("the series is not asked for")
+        });
+        assert_eq!(got.map(|bars| bars.len()), Some(1));
+    }
+
+    #[test]
+    fn a_source_with_nothing_to_build_them_from_gives_its_own_series() {
+        let got = intrabars_or_series(Ok(None), || Some(vec![bar(0), bar(1_000)]));
+        assert_eq!(got.map(|bars| bars.len()), Some(2));
+    }
+
+    #[test]
+    fn a_source_that_did_not_answer_gives_nothing_not_its_newest_candles() {
+        let failed = ProviderError::from(crate::service::net::http::Error::Status(503));
+        let got = intrabars_or_series(Err(failed), || panic!("the series is not asked for"));
+        assert_eq!(got, None);
+    }
 
     /// A run at the script's default inputs.
     fn run_script(source: &str, bars: &[Kline], symbol: &SymbolInfo) -> VisualOutput {
@@ -376,6 +481,21 @@ mod tests {
             Some((DataSource::Coinbase, "BTC-USD".to_owned()))
         );
         assert_eq!(resolve_symbol("NOPE:ETHUSDT"), None);
+    }
+}
+
+#[cfg(test)]
+mod grid_tests {
+    use super::*;
+
+    #[test]
+    fn the_provider_says_which_grid_a_symbols_market_cuts() {
+        let provider = KlineSecurityDataProvider;
+        assert_eq!(provider.grid("ALPACA:AAPL"), Grid::UsEquities);
+        assert_eq!(provider.grid("BINANCE:BTCUSDT"), Grid::Utc);
+        assert_eq!(provider.grid("COINBASE:ETH-USD"), Grid::Utc);
+        // A symbol that names no market the host knows is not a stock.
+        assert_eq!(provider.grid("NOWHERE:XYZ"), Grid::Utc);
     }
 }
 
@@ -593,6 +713,10 @@ mod call_site_tests {
             "//@version=6\nindicator(\"T\")\nplot(ta.cum(timeframe.change(\"1D\") ? 1 : 0))\n",
             &HashMap::new(),
         );
-        assert_eq!(changes, Some(40.0), "every daily bar opens a new day");
+        assert_eq!(
+            changes,
+            Some(39.0),
+            "every daily bar opens a new day but the first, which has no earlier call to compare with"
+        );
     }
 }

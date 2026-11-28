@@ -2,7 +2,9 @@
 
 use super::alerts::AlertRequest;
 use super::{ChartWorkspace, WorkspaceAction};
-use crate::model::{ChartType, DataSource, Timeframe};
+use crate::host::tradingview::Start;
+use crate::i18n::tr;
+use crate::model::{ChartType, DataSource, InstrumentId, Listing, Timeframe};
 use crate::ui::chart::settings::ChartSettingsState;
 use crate::ui::workspace::layout_prompts::NamePrompt;
 use crate::ui::workspace::toolbar::{self, ToolbarAction};
@@ -47,17 +49,17 @@ impl ChartWorkspace {
             .lock()
             .map(|store| store.pinned_timeframes_cached())
             .unwrap_or_default();
-        let sources: Vec<DataSource> = self
+        let sources: Vec<Listing> = self
             .charts
             .iter()
             .filter(|chart| chart.is_market())
-            .map(|chart| chart.source)
+            .map(|chart| InstrumentId::new(chart.source, chart.symbol.as_str()).listing())
             .collect();
         let input = toolbar::ToolbarInput {
             timeframe: self.timeframe,
             pinned: &pinned,
             sources: &sources,
-            layout_name: self.layout.active_view_name().unwrap_or("Unnamed"),
+            layout_name: self.layout.active_view_name().unwrap_or(tr!("Unnamed")),
             // Autosave keeps a layout clean in the user's eyes: "(unsaved)" only shows while
             // nothing is going to save it.
             unsaved: dirty && !(autosave_on && !self.layout.autosave_failed()),
@@ -69,6 +71,7 @@ impl ChartWorkspace {
             layouts,
             active_layout: active_view_id,
             watchlist_visible: self.watchlist_pane.is_visible(),
+            market_flow_visible: self.market_flow.is_visible(),
             symbol: symbol.as_deref(),
             chart: self
                 .focused_market_chart()
@@ -109,10 +112,14 @@ impl ChartWorkspace {
                 ToolbarAction::RenameLayout => rename_clicked = true,
                 ToolbarAction::ToggleAutosave => autosave_toggled = true,
                 ToolbarAction::OpenLayout(id) => open_id = Some(id),
+                ToolbarAction::ImportTradingView => {
+                    self.open_tradingview_import(Start::Welcome, ctx)
+                }
                 ToolbarAction::DeleteLayout(id) => delete_id = Some(id),
                 ToolbarAction::ToggleWatchlist => {
                     self.watchlist_pane.toggle();
                 }
+                ToolbarAction::ToggleMarketFlow => self.market_flow.toggle(),
                 ToolbarAction::OpenPortfolio => actions.push(WorkspaceAction::OpenPortfolio),
                 ToolbarAction::OpenPineStudio => {
                     actions.push(WorkspaceAction::OpenPineScripts);

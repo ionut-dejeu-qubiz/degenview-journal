@@ -3,7 +3,9 @@
 use super::{Chart, displayed_candles};
 use crate::host::portfolio::card::PortfolioCardEnv;
 use crate::host::trading::TradingHub;
+use crate::i18n::tr;
 use crate::model::chart::price_scale::PriceScaleMode;
+use crate::model::pine::bundled;
 use crate::model::portfolio::card::PortfolioCard;
 use crate::model::watchlist::WatchlistInstrument;
 use crate::model::{
@@ -37,6 +39,8 @@ pub struct ChartSummary {
     pub indicators: IndicatorConfig,
     /// `(instance id, script name)` of each applied Pine script.
     pub pine_instances: Vec<(u64, String)>,
+    /// The ids of the bundled indicators drawn on the chart: applied, with their eye on.
+    pub bundled_shown: Vec<&'static str>,
 }
 
 /// What the MCP candle and drawing tools read off one market chart. Borrowed from the workspace,
@@ -96,6 +100,19 @@ impl ChartWorkspace {
                     .pine_instances()
                     .iter()
                     .map(|instance| (instance.id, instance.name.clone()))
+                    .collect(),
+                bundled_shown: chart
+                    .chart
+                    .pine_instances()
+                    .iter()
+                    .filter(|instance| instance.visible)
+                    .filter_map(|instance| {
+                        let id = instance
+                            .script_id
+                            .as_deref()?
+                            .strip_prefix(bundled::SCRIPT_ID_PREFIX)?;
+                        bundled::find(id).map(|indicator| indicator.id)
+                    })
                     .collect(),
             })
             .collect()
@@ -209,10 +226,29 @@ impl ChartWorkspace {
         self.charts.first().map(|chart| chart.id)
     }
 
+    /// A chart on `symbol` that starts fetching, in the look the user chose for new charts (see
+    /// `default_chart_template`), or the app's own when none is chosen. Charts that are restored
+    /// or duplicated keep their own look and do not come through here.
+    pub(in crate::workspace) fn new_chart(
+        &self,
+        id: u64,
+        symbol: impl Into<String>,
+        source: DataSource,
+        ctx: &egui::Context,
+    ) -> Chart {
+        let mut chart = Chart::new(id, symbol, source, self.timeframe, ctx);
+        let chosen = crate::lock::lock(&self.store).default_chart_template_cached();
+        if let Some(look) = &chosen.look {
+            let scope = crate::model::chart::template::scope_for_new_chart(look, source);
+            chart.chart.apply_template(look, scope);
+        }
+        chart
+    }
+
     fn add_chart_with_symbol(&mut self, symbol: &str, source: DataSource, ctx: &egui::Context) {
         let id = self.fresh_id();
-        self.charts
-            .push(Chart::new(id, symbol, source, self.timeframe, ctx));
+        let chart = self.new_chart(id, symbol, source, ctx);
+        self.charts.push(chart);
         self.place_in_grid(id);
         self.focused = Some(id);
     }
@@ -284,15 +320,17 @@ impl ChartWorkspace {
             self.removing_chart = None;
             return;
         };
-        let title = format!("Remove {}?", chart.display_title());
+        let title = tr!("Remove {chart}?", chart = chart.display_title());
         let result = crate::ui::kit::confirm(
             ctx,
             egui::Id::new("remove-chart"),
             &crate::ui::kit::Confirm {
                 icon: crate::ui::icons::Icon::Trash,
                 title: &title,
-                message: "The chart leaves this tab. You can add it again from the symbol search.",
-                destructive: "Remove",
+                message: tr!(
+                    "The chart leaves this tab. You can add it again from the symbol search."
+                ),
+                destructive: tr!("Remove"),
             },
         );
         if result == Some(crate::ui::kit::ConfirmOutcome::Confirmed) {
@@ -479,6 +517,101 @@ mod tests {
     use std::sync::{Arc, Mutex};
 
     #[test]
+    fn a_new_chart_starts_from_the_default_template_and_the_others_keep_their_look() {
+        let ctx = egui::Context::default();
+        let mut workspace = empty_workspace(8);
+        let before =
+            workspace.add_chart_for(&InstrumentId::new(DataSource::Binance, "BTCUSDT"), &ctx);
+        let app_look = crate::model::ChartAppearance::default();
+        let look_of = |workspace: &ChartWorkspace, id: u64| {
+            workspace
+                .charts
+                .iter()
+                .find(|chart| chart.id == id)
+                .expect("chart")
+                .chart
+                .appearance()
+        };
+        assert_eq!(
+            look_of(&workspace, before.chart_id),
+            app_look,
+            "none chosen"
+        );
+
+        let preset = &crate::model::chart::template::BUILT_INS[3];
+        crate::lock::lock(&workspace.store)
+            .set_default_chart_template(Some(preset.id))
+            .expect("chosen");
+        let after =
+            workspace.add_chart_for(&InstrumentId::new(DataSource::Binance, "ETHUSDT"), &ctx);
+        assert_eq!(
+            look_of(&workspace, after.chart_id).canvas,
+            preset.appearance().canvas
+        );
+        assert_ne!(preset.appearance().canvas, app_look.canvas);
+        assert_eq!(
+            look_of(&workspace, before.chart_id),
+            app_look,
+            "an open chart is left alone"
+        );
+
+        // Choosing none again puts the app's look back for the next chart.
+        crate::lock::lock(&workspace.store)
+            .set_default_chart_template(None)
+            .expect("cleared");
+        let last =
+            workspace.add_chart_for(&InstrumentId::new(DataSource::Binance, "SOLUSDT"), &ctx);
+        assert_eq!(look_of(&workspace, last.chart_id), app_look);
+    }
+
+    #[test]
+    fn a_new_chart_on_a_market_that_cannot_draw_the_templates_type_keeps_its_own() {
+        use crate::model::chart::template::ChartAppearanceTemplate;
+        let ctx = egui::Context::default();
+        let mut workspace = empty_workspace(9);
+        let look = crate::model::ChartAppearance {
+            bullish: [1, 2, 3],
+            style: crate::model::ChartStyle {
+                chart_type: ChartType::Renko,
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        {
+            let store = crate::lock::lock(&workspace.store);
+            store
+                .replace_chart_templates(&[ChartAppearanceTemplate {
+                    id: 2_000,
+                    name: "Renko".into(),
+                    description: None,
+                    appearance: look,
+                    created_at: 1,
+                    updated_at: 1,
+                }])
+                .expect("saved");
+            store
+                .set_default_chart_template(Some(2_000))
+                .expect("chosen");
+        }
+        let prediction = workspace
+            .add_chart_for(&InstrumentId::new(DataSource::Polymarket, "111"), &ctx)
+            .chart_id;
+        let appearance = workspace
+            .charts
+            .iter()
+            .find(|chart| chart.id == prediction)
+            .expect("chart")
+            .chart
+            .appearance();
+        assert_eq!(appearance.bullish, [1, 2, 3], "the colors come");
+        assert_ne!(
+            appearance.style.chart_type,
+            ChartType::Renko,
+            "a line has no types"
+        );
+    }
+
+    #[test]
     fn add_chart_for_places_focuses_and_reuses() {
         let ctx = egui::Context::default();
         let mut workspace = empty_workspace(7);
@@ -609,6 +742,7 @@ mod tests {
             event: None,
             base: None,
             quote: None,
+            names: Default::default(),
         };
 
         workspace.add_from_search(&result, &ctx);

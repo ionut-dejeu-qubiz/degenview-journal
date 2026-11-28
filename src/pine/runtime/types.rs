@@ -93,6 +93,11 @@ pub struct RuntimeFunction {
     pub body: std::sync::Arc<Vec<Statement>>,
     /// Parameters and every name declared in the body; restored after each call.
     pub locals: std::sync::Arc<HashSet<String>>,
+    /// `locals` in the order of a call's `saved`: the `global_locals` that are also the names of
+    /// script globals come first.
+    pub saved_order: std::sync::Arc<Vec<String>>,
+    /// How many of `saved_order`'s names, from the start, a script global has too.
+    pub global_locals: usize,
     /// `var`/`varip` locals, which persist per call site between calls.
     pub persistent_locals: std::sync::Arc<HashSet<String>>,
     /// The locals (and parameters) whose history the body reads: only those keep a series.
@@ -101,10 +106,13 @@ pub struct RuntimeFunction {
     pub scope: Option<String>,
     /// Whether the importing script may call it (a library's helpers are private).
     pub is_exported: bool,
+    /// Where its declaration starts in the source: what names the function to the profiler. The
+    /// body cannot, since the session may put statements of its own ahead of the first one.
+    pub declared_at: usize,
 }
 
 impl RuntimeFunction {
-    pub fn new(parameters: Vec<Parameter>, body: Vec<Statement>) -> Self {
+    pub fn new(parameters: Vec<Parameter>, body: Vec<Statement>, declared_at: usize) -> Self {
         let mut locals: HashSet<String> = parameters.iter().map(|p| p.name.clone()).collect();
         let mut persistent = HashSet::new();
         collect_declarations(&body, &mut locals, &mut persistent);
@@ -114,15 +122,32 @@ impl RuntimeFunction {
             .into_iter()
             .filter(|name| locals.contains(name))
             .collect();
+        let saved_order: Vec<String> = locals.iter().cloned().collect();
         Self {
             parameters: parameters.into(),
             body: body.into(),
             locals: locals.into(),
+            saved_order: saved_order.into(),
+            global_locals: 0,
             persistent_locals: persistent.into(),
             history_locals: history.into(),
             scope: None,
             is_exported: true,
+            declared_at,
         }
+    }
+
+    /// Puts the locals that share a name with one of the script's `globals` first in
+    /// `saved_order`: the names a call of this function hides a global under.
+    pub fn mark_globals(&mut self, globals: &HashSet<String>) {
+        let (mut order, others): (Vec<String>, Vec<String>) = self
+            .saved_order
+            .iter()
+            .cloned()
+            .partition(|local| globals.contains(local));
+        self.global_locals = order.len();
+        order.extend(others);
+        self.saved_order = order.into();
     }
 }
 

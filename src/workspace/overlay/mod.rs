@@ -18,13 +18,14 @@
 pub(in crate::workspace) mod actions;
 
 use super::chart::CANDLE_LIMIT;
+use crate::i18n::tr;
 use crate::model::market;
 use crate::model::market::history::OlderHistory;
-use crate::model::market::live::{self, LiveFold, LiveMark};
+use crate::model::market::live::{LiveFold, LiveMark};
 use crate::model::overlay::feed::{OverlayFeed, OverlayStatus};
 use crate::model::overlay::{OverlayId, OverlayList};
-use crate::model::{DataSource, InstrumentId, Kline, Timeframe};
-use crate::service::{self, ProviderError};
+use crate::model::{DataSource, InstrumentId, Kline, Listing, Timeframe};
+use crate::service::{self, LiveCandles, ProviderError};
 use eframe::egui;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -48,13 +49,15 @@ const SLOW_RETRY_AFTER: Duration = Duration::from_secs(45);
 pub(super) trait OverlayBackend: Send + Sync + 'static {
     /// Runs `job` off the UI thread, on `source`'s lane of the work queue.
     fn submit(&self, source: DataSource, job: Box<dyn FnOnce() + Send>);
+    /// The newest candles, with the base candles of the newest one's bucket when a live feed
+    /// folds them.
     fn klines(
         &self,
         source: DataSource,
         symbol: &str,
         timeframe: Timeframe,
         limit: u32,
-    ) -> Result<Vec<Kline>, ProviderError>;
+    ) -> Result<LiveCandles, ProviderError>;
     /// A page of candles ending before `end_ms`.
     fn page(
         &self,
@@ -78,8 +81,8 @@ impl OverlayBackend for ServiceBackend {
         symbol: &str,
         timeframe: Timeframe,
         limit: u32,
-    ) -> Result<Vec<Kline>, ProviderError> {
-        service::fetch_klines(source, symbol, timeframe, limit)
+    ) -> Result<LiveCandles, ProviderError> {
+        service::fetch_klines_live(source, symbol, timeframe, limit)
     }
 
     fn page(
@@ -116,7 +119,7 @@ struct Series {
     status: OverlayStatus,
     /// Bumped by every request and reload; a queued job whose number is stale does nothing.
     generation: Arc<AtomicU64>,
-    inbox: Option<Receiver<Result<Vec<Kline>, ProviderError>>>,
+    inbox: Option<Receiver<Result<LiveCandles, ProviderError>>>,
     last_fetch: Option<Instant>,
     retry_at: Option<Instant>,
     older: OlderHistory,
@@ -186,13 +189,18 @@ impl Series {
         true
     }
 
+    /// Forgets what was learnt of the history behind the candles, and any page on its way.
+    fn forget_history(&mut self) {
+        self.older_inbox = None;
+        self.older = OlderHistory::default();
+    }
+
     /// Forgets the candles and everything learnt about the history behind them: they were
     /// another timeframe's. Anything in flight is abandoned.
     fn reset(&mut self) {
         self.generation.fetch_add(1, Ordering::AcqRel);
         self.inbox = None;
-        self.older_inbox = None;
-        self.older = OlderHistory::default();
+        self.forget_history();
         self.last_fetch = None;
         self.retry_at = None;
         self.live = None;
@@ -362,7 +370,7 @@ impl OverlayHub {
         }
         let mut changed = false;
         for series in self.series.values_mut() {
-            changed |= receive_fetch(series, now);
+            changed |= receive_fetch(series, timeframe, now);
             changed |= receive_older(series, now);
         }
         if changed {
@@ -433,7 +441,10 @@ impl OverlayHub {
     ) {
         for series in self.series.values_mut() {
             if series.instrument.source != source
-                || !series.instrument.api_symbol().eq_ignore_ascii_case(symbol)
+                || !series
+                    .instrument
+                    .canonical_symbol()
+                    .eq_ignore_ascii_case(symbol)
             {
                 continue;
             }
@@ -452,13 +463,13 @@ impl OverlayHub {
         }
     }
 
-    /// The `source` symbols the live feed should also stream: shown overlay markets.
-    pub(super) fn streamed_symbols(&self, source: DataSource) -> Vec<String> {
+    /// The symbols of `listing` the live feed should also stream: shown overlay markets.
+    pub(super) fn streamed_symbols(&self, listing: Listing) -> Vec<String> {
         let mut symbols: Vec<String> = self
             .series
             .values()
-            .filter(|series| series.instrument.source == source && series.shown())
-            .map(|series| series.instrument.api_symbol())
+            .filter(|series| series.instrument.listing() == listing && series.shown())
+            .map(|series| series.instrument.canonical_symbol())
             .collect();
         symbols.sort();
         symbols.dedup();
@@ -503,7 +514,8 @@ impl super::ChartWorkspace {
                         .feed(&overlay.instrument)
                         .unwrap_or_else(|| OverlayFeed::empty(OverlayStatus::Queued));
                     if overlay.instrument.key() == main {
-                        feed.status = OverlayStatus::Blocked("Same market as the chart".into());
+                        feed.status =
+                            OverlayStatus::Blocked(tr!("Same market as the chart").into());
                     }
                     feed
                 })
@@ -591,16 +603,16 @@ fn request_older(
     series.older_inbox = Some(receiver);
 }
 
-fn receive_fetch(series: &mut Series, now: Instant) -> bool {
+fn receive_fetch(series: &mut Series, timeframe: Timeframe, now: Instant) -> bool {
     let Some(receiver) = &series.inbox else {
         return false;
     };
     let result = match receiver.try_recv() {
         Ok(result) => result,
         Err(mpsc::TryRecvError::Empty) => return false,
-        Err(mpsc::TryRecvError::Disconnected) => Err(ProviderError::other(
-            "The request stopped before it answered",
-        )),
+        Err(mpsc::TryRecvError::Disconnected) => Err(ProviderError::other(tr!(
+            "The request stopped before it answered"
+        ))),
     };
     series.inbox = None;
     match result {
@@ -609,15 +621,20 @@ fn receive_fetch(series: &mut Series, now: Instant) -> bool {
                 .live
                 .zip(series.last_fetch)
                 .and_then(|(mark, begun)| mark.guard_for(begun));
-            if live_open.is_none() {
-                // The answer replaces the forming bucket: the socket's bars are of the past.
-                series.live_fold.reset();
+            let merged = series.live_fold.merge_fetched(
+                timeframe,
+                fresh.candles,
+                fresh.bars,
+                &series.candles,
+                live_open,
+                CANDLE_LIMIT as usize,
+            );
+            let refreshed =
+                market::history::refreshed(series.instrument.source, &series.candles, merged);
+            if refreshed.restarted {
+                series.forget_history();
             }
-            let merged =
-                live::merge_fetched(fresh, &series.candles, live_open, CANDLE_LIMIT as usize);
-            let candles =
-                market::history::with_older(&series.candles, merged, series.older.keeps_older());
-            series.set_candles(candles);
+            series.set_candles(refreshed.candles);
             series.status = OverlayStatus::Ready;
             series.retry_at = None;
         }
@@ -643,7 +660,7 @@ fn receive_older(series: &mut Series, now: Instant) -> bool {
         Ok(result) => result,
         Err(mpsc::TryRecvError::Empty) => return false,
         Err(mpsc::TryRecvError::Disconnected) => {
-            Err(ProviderError::other("Older candles stopped loading"))
+            Err(ProviderError::other(tr!("Older candles stopped loading")))
         }
     };
     series.older_inbox = None;

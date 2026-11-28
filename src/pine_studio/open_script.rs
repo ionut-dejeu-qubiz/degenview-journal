@@ -2,11 +2,13 @@
 //! and edits made outside the app (another editor, the MCP server) reaching it.
 
 use super::editor::EditorState;
-use super::library::registry::LibraryRegistry;
 use super::{OpenDiskState, OpenScript, PineStudio, compile_into, editor, library};
-use crate::model::pine::script::{ScriptDraft, ScriptType, now_ms};
+use crate::clock::now_ms;
+use crate::i18n::tr;
+use crate::model::pine::script::{ScriptDraft, ScriptType};
 use crate::pine::compiler;
 use crate::pine::syntax::token::Limits;
+use crate::store::scripts::registry::LibraryRegistry;
 use crate::store::scripts::{COMPILER_VERSION, hash_source};
 use eframe::egui;
 use std::time::Instant;
@@ -64,7 +66,7 @@ impl PineStudio {
         open.editor.mark_saved();
         open.watch.reloaded();
         open.editor
-            .set_notice("Reloaded: the file changed outside the app.");
+            .set_notice(tr!("Reloaded: the file changed outside the app."));
         self.editor_changed();
     }
 
@@ -80,14 +82,18 @@ impl PineStudio {
             (None, Some(name)) => scripts.iter().find(|script| {
                 script.script_type == ScriptType::Library
                     && (&script.name == name
-                        || library::registry::title_of(&script.source).as_ref() == Some(name))
+                        || crate::store::scripts::registry::title_of(&script.source).as_ref()
+                            == Some(name))
             }),
             (None, None) => None,
         };
         let Some(script) = found else {
             self.error = Some(match &target.library {
-                Some(name) => format!("The library “{name}” is not in the Pine Studio."),
-                None => "That script is no longer in the Pine Studio.".to_owned(),
+                Some(name) => tr!(
+                    "The library “{name}” is not in the Pine Studio.",
+                    name = name
+                ),
+                None => tr!("That script is no longer in the Pine Studio.").to_owned(),
             });
             return;
         };
@@ -105,7 +111,7 @@ impl PineStudio {
         }
         if changed {
             self.error = Some(
-                "This script was edited after that message was written, so the line may have moved."
+                tr!("This script was edited after that message was written, so the line may have moved.")
                     .to_owned(),
             );
         }

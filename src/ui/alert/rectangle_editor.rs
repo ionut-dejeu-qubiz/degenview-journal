@@ -231,7 +231,7 @@ fn form(
     ui.add_space(18.0);
 
     let context = AlertMessageContext {
-        ticker: Some(state.alert.asset.instrument.api_symbol()),
+        ticker: Some(state.alert.asset.instrument.canonical_symbol()),
         exchange: Some(
             state
                 .alert

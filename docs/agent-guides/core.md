@@ -26,7 +26,7 @@ Read [Architecture](../architecture.md) before changing module boundaries or dat
   rate-limit lane), `start_search(source, …)` (a picker's search, off the candle workers) or `SNAPSHOTS.start` (anything that waits on the user: panels, Keychain prompts),
   polled each frame; the job repaints when it ends, and a panicked job ends without an answer
   (`poll_or`). Views hold the `Pending` a host or service returned; they never spawn threads or build
-  channels.
+  channels (`layout_tests.rs` checks `ui/` and `pine_studio/`).
 - **Errors.** Each layer has its own `thiserror` enums, and the message a user sees is the variant's
   `#[error(...)]`. Market providers return `service::ProviderError` (`is_rate_limited()`,
   `MissingKey`, …), the sync engine `sync::engine::SyncError`, the updater's download `DownloadError`.
@@ -60,6 +60,7 @@ Finder-launchable app: `./tools/bundle.sh`, then open `target/DegenView.app`. Bi
 - Unit tests cover engines, parsing, layout, storage and policy. Manually verify affected UI; outside Pine Studio no complete GUI pass has been done.
 - Tests disable Keychain. Launch dev builds with `DEGENVIEW_NO_KEYCHAIN=1` to avoid signing prompts. The MCP credential seal is always off in debug and ignores this variable in release.
 - Optional cache override: `DEGENVIEW_CACHE_DIR=<scratch-dir>`.
+- `DEGENVIEW_LOCALE=<tag>` names the interface language for one run (`en-XA` is the pseudo-locale that shows clipped and untranslated text); see [Localization](../localization.md).
 - Live provider tests need `DEGENVIEW_ALPACA_KEY_ID`, `DEGENVIEW_ALPACA_SECRET_KEY`, or `DEGENVIEW_CMC_API_KEY`.
 
 ## Naming

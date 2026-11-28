@@ -273,7 +273,8 @@ pub fn setting_policy(key: &str) -> SettingPolicy {
         | "snapshot.prefs"
         | "editor.prefs"
         | "indicatorPicker.favorites"
-        | "timeframePicker.pinned" => SettingPolicy::Portable(Merge::LastWriterWins),
+        | "timeframePicker.pinned"
+        | "chart.defaultTemplate" => SettingPolicy::Portable(Merge::LastWriterWins),
         "watchlist.flags" => SettingPolicy::Portable(Merge::ThreeWay),
         _ => SettingPolicy::Local,
     }
@@ -350,6 +351,8 @@ mod tests {
             "alert.rejectedCommands",
             "alerts.lastSeenAt",
             "session.next_id",
+            // About the TradingView data on this computer.
+            "tradingview.offered",
             "pineStudio.layout",
             "pineLogs.prefs",
             "scriptDebug.state",
@@ -381,6 +384,9 @@ mod tests {
             // Which parts of a chart a Tab Linking colour keeps in step; the tabs' colours are in
             // the `tab` table, which is local too.
             "tab.link_toggles",
+            // The language is chosen per Mac, like the system's own: a Mac set to another
+            // language is not moved by this one.
+            "language",
             // Where the favorite drawing tools' bar sits suits this screen, not another Mac's.
             "drawing.favoritesBar",
         ] {

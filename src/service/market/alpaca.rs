@@ -1,6 +1,7 @@
 use super::candles::plan;
 use super::catalog::Catalog;
 use crate::model::market::bucket;
+use crate::model::market::feed::AlpacaFeed;
 use crate::model::{DataSource, Kline, TimeUnit, Timeframe};
 use crate::service::{MarketSource, ProviderError, SearchResult, rank_results};
 use serde::{Deserialize, Serialize};
@@ -8,16 +9,18 @@ use serde_json::Value;
 
 const BARS_URL: &str = "https://data.alpaca.markets/v2/stocks";
 const DAY_MS: i64 = 86_400_000;
+/// How far behind real time the free plan serves SIP data. A SIP request ending later than this
+/// is refused on that plan, one without an end is silently cut here. A minute of margin over
+/// Alpaca's 15.
+const SIP_DELAY_MS: i64 = 16 * 60_000;
 
 pub struct Alpaca;
 
 pub const ALPACA: Alpaca = Alpaca;
 
-/// What a search or a fetch says when no Alpaca keys are saved.
-pub const MISSING_KEY: &str = "Set up your Alpaca API key before using stock charts.";
-
 fn credentials() -> Result<(String, String), ProviderError> {
-    crate::service::keychain::api_keys::alpaca_credentials().ok_or(ProviderError::MissingKey)
+    crate::service::keychain::api_keys::alpaca_credentials()
+        .ok_or(ProviderError::MissingKey(DataSource::Alpaca))
 }
 
 /// Settings ▸ Alpaca ▸ Test Connection: one bar of one stock, asked for with the given keys (the
@@ -43,6 +46,7 @@ const MAX_BARS: usize = 10_000;
 fn token(timeframe: Timeframe) -> String {
     let count = timeframe.count();
     match timeframe.unit() {
+        TimeUnit::Second => unreachable!("Alpaca's natives hold no second bars"),
         TimeUnit::Minute => format!("{count}Min"),
         TimeUnit::Hour => format!("{count}Hour"),
         TimeUnit::Day => format!("{count}Day"),
@@ -55,7 +59,7 @@ fn token(timeframe: Timeframe) -> String {
 /// 6.5 of 24 hours and five days of seven, so intraday bars are far apart in time.
 fn gap_factor(timeframe: Timeframe) -> f64 {
     match timeframe.unit() {
-        TimeUnit::Minute | TimeUnit::Hour => 6.0,
+        TimeUnit::Second | TimeUnit::Minute | TimeUnit::Hour => 6.0,
         TimeUnit::Day => 2.0,
         TimeUnit::Week => 1.6,
         TimeUnit::Month => 1.5,
@@ -103,14 +107,9 @@ impl MarketSource for Alpaca {
     ) -> Result<Vec<Kline>, ProviderError> {
         let plan = plan(DataSource::Alpaca, timeframe)?;
         let requested = plan.base_count(limit as usize).min(MAX_BARS);
-        let bars = fetch_bars(
-            symbol,
-            plan.base(),
-            lookback_start_ms(plan.base(), requested as i64, crate::service::now_ms()),
-            None,
-            requested,
-        )?;
-        Ok(plan.shape(bars, requested, limit as usize))
+        let since = lookback_start_ms(plan.base(), requested as i64, crate::clock::now_ms());
+        let bars = fetch_bars(symbol, plan.base(), since, None, requested)?;
+        Ok(plan.shape_since(bars, requested, since, limit as usize))
     }
 
     fn fetch_klines_range(
@@ -129,7 +128,7 @@ impl MarketSource for Alpaca {
             .into_iter()
             .filter(|bar| bar.open_time < end_ms)
             .collect();
-        Ok(plan.shape(bars, requested, max))
+        Ok(plan.shape_since(bars, requested, start, max))
     }
 
     fn search_tickers(&self, query: &str) -> Result<Vec<SearchResult>, ProviderError> {
@@ -208,6 +207,38 @@ fn parse_assets(body: &str) -> Result<Vec<Asset>, ProviderError> {
 /// 2000-01-01.
 const EARLIEST_MS: i64 = 946_684_800_000;
 
+/// The window a request on `feed` asks Alpaca for, as `(start, end)`; `None` when no request is
+/// worth making: the caller's range is empty (`end` not after `start`), or a SIP `start` falls
+/// inside the free plan's delay.
+///
+/// Alpaca refuses a SIP `start` that recent on the free plan (403, with or without an `end`,
+/// measured on `1Day` and `1Min`). SIP only serves bars of a day and longer, and such a bar opens
+/// at the session start, so a bar opening at or after a `start` in the last minutes does not exist
+/// yet on any plan: skipping the request loses nothing.
+///
+/// A SIP `end` inside the free plan's delay is refused (403), so it is left out and Alpaca applies
+/// the account's own entitlement: real time on a paid plan, cut at the delay on Basic. Capping the
+/// `end` instead would hold a paid account 16 minutes behind, and differently from a request with
+/// no `end`. The caller drops the bars its range does not hold.
+fn bars_window(
+    feed: AlpacaFeed,
+    start_ms: i64,
+    end_ms: Option<i64>,
+    now_ms: i64,
+) -> Option<(i64, Option<i64>)> {
+    if end_ms.is_some_and(|end| end <= start_ms) {
+        return None;
+    }
+    if feed == AlpacaFeed::Sip && start_ms > now_ms - SIP_DELAY_MS {
+        return None;
+    }
+    let end = match (feed, end_ms) {
+        (AlpacaFeed::Sip, Some(end)) if end > now_ms - SIP_DELAY_MS => None,
+        (_, end) => end,
+    };
+    Some((start_ms, end))
+}
+
 /// The newest `limit` bars of `bar` that open from `start_ms` to `end_ms` (or now), oldest
 /// first.
 fn fetch_bars(
@@ -218,15 +249,20 @@ fn fetch_bars(
     limit: usize,
 ) -> Result<Vec<Kline>, ProviderError> {
     let (key, secret) = credentials()?;
+    let feed = AlpacaFeed::for_bars(bar);
+    let Some((start, end)) = bars_window(feed, start_ms, end_ms, crate::clock::now_ms()) else {
+        return Ok(Vec::new());
+    };
     let mut url = format!(
-        "{BARS_URL}/{}/bars?timeframe={}&start={}&limit={}&adjustment=all&feed=iex&sort=desc",
+        "{BARS_URL}/{}/bars?timeframe={}&start={}&limit={}&adjustment=all&feed={}&sort=desc",
         symbol.to_uppercase(),
         token(bar),
-        crate::format::iso8601(start_ms),
-        limit.clamp(1, MAX_BARS)
+        crate::format::iso8601(start),
+        limit.clamp(1, MAX_BARS),
+        feed.query()
     );
-    if let Some(end_ms) = end_ms {
-        url.push_str(&format!("&end={}", crate::format::iso8601(end_ms)));
+    if let Some(end) = end {
+        url.push_str(&format!("&end={}", crate::format::iso8601(end)));
     }
     let body = crate::service::net::http::get_text(
         &url,
@@ -239,8 +275,9 @@ fn fetch_bars(
     // the start of its history.
     if bars.is_empty() && end_ms.is_none() {
         return Err(ProviderError::Other(format!(
-            "No data is available for {} on Alpaca's free IEX feed.",
-            symbol.to_uppercase()
+            "No data is available for {} on Alpaca's free {} feed.",
+            symbol.to_uppercase(),
+            feed.query().to_uppercase()
         )));
     }
     bars.sort_by_key(|candle| candle.open_time);
@@ -360,7 +397,7 @@ mod tests {
                 volume: 1.0,
             },
         ];
-        let folded = bucket::fold(&bars, Timeframe::MONTH_3, false);
+        let folded = bucket::Grid::Utc.fold(&bars, Timeframe::MONTH_3, false);
         assert_eq!(folded.len(), 2);
         assert_eq!(folded[0].open_time, jan);
         assert_eq!(folded[0].high, 12.0);
@@ -434,16 +471,139 @@ mod tests {
 
     #[test]
     fn other_lengths_fold_the_coarsest_native_that_nests() {
-        assert_eq!(request("1h", 100), ("1Hour".to_owned(), 100));
-        assert_eq!(request("4h", 100), ("1Hour".to_owned(), 101 * 4));
-        // 3Hour and 20Min exist on Alpaca but are not on our grid: a fold of the hour is.
-        assert_eq!(request("3h", 100), ("1Hour".to_owned(), 101 * 3));
-        assert_eq!(request("45m", 100), ("15Min".to_owned(), 101 * 3));
-        assert_eq!(request("22m", 100), ("1Min".to_owned(), 101 * 22));
+        // A stock's session opens at 09:30, so its hours are not Alpaca's clock-hour bars: they
+        // fold from the half hours (a fold of two), and so do 3Hour and 4Hour.
+        // Each is asked for three times over: Alpaca's answer holds the pre and post market, which
+        // the session grid leaves out.
+        assert_eq!(request("30m", 100), ("30Min".to_owned(), 3 * 100));
+        assert_eq!(request("1h", 100), ("30Min".to_owned(), 3 * 101 * 2));
+        assert_eq!(request("4h", 100), ("30Min".to_owned(), 3 * 101 * 8));
+        assert_eq!(request("3h", 100), ("30Min".to_owned(), 3 * 101 * 6));
+        assert_eq!(request("45m", 100), ("15Min".to_owned(), 3 * 101 * 3));
+        assert_eq!(request("22m", 100), ("1Min".to_owned(), 3 * 101 * 22));
         assert_eq!(request("2d", 100), ("1Day".to_owned(), 101 * 2));
         assert_eq!(request("2w", 100), ("1Week".to_owned(), 101 * 2));
         assert_eq!(request("3M", 100), ("1Month".to_owned(), 101 * 3));
         assert_eq!(request("1Y", 500), ("1Month".to_owned(), 501 * 12));
+    }
+
+    /// A day of 30 minute bars, 08:00 to 20:00 New York on 24 Nov 2026 (13:00 to 01:00 UTC), as
+    /// Alpaca answers them: the pre and post market among them.
+    fn half_hours_of_the_24th() -> Vec<Kline> {
+        let bars: Vec<String> = (0..24)
+            .map(|index| {
+                let minutes = 13 * 60 + index * 30;
+                let (day, hour, minute) = (24 + minutes / 1440, minutes / 60 % 24, minutes % 60);
+                format!(
+                    r#"{{"t":"2026-11-{day:02}T{hour:02}:{minute:02}:00Z","o":1,"h":2,"l":0.5,"c":1.5,"v":10}}"#
+                )
+            })
+            .collect();
+        parse_bars(
+            &format!(r#"{{"bars":[{}]}}"#, bars.join(",")),
+            Timeframe::new(30, TimeUnit::Minute).unwrap(),
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn a_stocks_hours_are_cut_from_the_open_and_leave_out_the_extended_hours() {
+        let bars = half_hours_of_the_24th();
+        let hour = plan(DataSource::Alpaca, Timeframe::HOUR_1).unwrap();
+        let since = day_ms(2026, 11, 24);
+        let shown = hour.shape_since(bars.clone(), 1_000, since, 100);
+        let open = day_ms(2026, 11, 24) + 14 * 3_600_000 + 30 * 60_000;
+        let opens: Vec<i64> = shown.iter().map(|bar| bar.open_time).collect();
+        // TradingView, AAPL 24 Nov 2026: 09:30 10:30 ... 15:30 New York, nothing around them.
+        assert_eq!(
+            opens,
+            (0..7)
+                .map(|hour| open + hour * 3_600_000)
+                .collect::<Vec<_>>()
+        );
+        assert_eq!(shown[0].close_time, open + 3_600_000 - 1);
+        assert_eq!(
+            shown[6].close_time,
+            open + 6 * 3_600_000 + 30 * 60_000 - 1,
+            "the 15:30 candle is half an hour long: it closes at 16:00"
+        );
+        assert_eq!(shown[0].volume, 20.0);
+        let four = plan(
+            DataSource::Alpaca,
+            Timeframe::new(4, TimeUnit::Hour).unwrap(),
+        )
+        .unwrap();
+        let shown = four.shape_since(bars, 1_000, since, 100);
+        let opens: Vec<i64> = shown.iter().map(|bar| bar.open_time).collect();
+        assert_eq!(opens, [open, open + 4 * 3_600_000]);
+        assert_eq!(shown[1].close_time, open + 6 * 3_600_000 + 30 * 60_000 - 1);
+    }
+
+    /// 30 minute bars of Friday 20 Nov 2026 from 04:00 to 20:00 New York, as Alpaca's newest ones
+    /// on a weekend: the pre market, the session and the post market.
+    fn half_hours_of_friday_20th() -> Vec<Kline> {
+        let bars: Vec<String> = (0..32)
+            .map(|index| {
+                let minutes = 9 * 60 + index * 30;
+                let (hour, minute) = (minutes / 60, minutes % 60);
+                format!(
+                    r#"{{"t":"2026-11-20T{hour:02}:{minute:02}:00Z","o":1,"h":2,"l":0.5,"c":1.5,"v":10}}"#
+                )
+            })
+            .collect();
+        parse_bars(
+            &format!(r#"{{"bars":[{}]}}"#, bars.join(",")),
+            Timeframe::new(30, TimeUnit::Minute).unwrap(),
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn a_weekends_newest_answer_still_holds_fridays_session() {
+        // A tail refresh asks for the newest 3 * (4 + 1) * 2 = 30 half hours; on a weekend those are
+        // the extended hours and the session of Friday. The session's hours are all there.
+        let raw = half_hours_of_friday_20th();
+        let newest: Vec<Kline> = raw[raw.len() - 30..].to_vec();
+        let hour = plan(DataSource::Alpaca, Timeframe::HOUR_1).unwrap();
+        assert_eq!(hour.base_count(4), 30);
+        let shown = hour.shape_since(newest, 30, day_ms(2026, 11, 13), 4);
+        let friday_open = day_ms(2026, 11, 20) + 14 * 3_600_000 + 30 * 60_000;
+        assert_eq!(shown.len(), 4);
+        assert_eq!(
+            shown[3].open_time,
+            friday_open + 6 * 3_600_000,
+            "15:30, the last hour"
+        );
+        assert_eq!(shown[0].open_time, friday_open + 3 * 3_600_000, "12:30");
+    }
+
+    #[test]
+    fn an_early_close_is_not_modelled_so_its_last_bucket_still_ends_at_the_full_close() {
+        // 28 Nov 2025 closed at 13:00. Candles stop there; a bucket still closes at 16:00.
+        let thirty = 30 * 60_000;
+        let open = day_ms(2025, 11, 28) + 14 * 3_600_000 + 30 * 60_000;
+        let bars: Vec<Kline> = (0..7)
+            .map(|index| Kline {
+                open_time: open + index * thirty,
+                close_time: open + (index + 1) * thirty - 1,
+                open: 1.0,
+                high: 2.0,
+                low: 0.5,
+                close: 1.5,
+                volume: 10.0,
+            })
+            .collect();
+        let four = plan(
+            DataSource::Alpaca,
+            Timeframe::new(4, TimeUnit::Hour).unwrap(),
+        )
+        .unwrap();
+        let shown = four.shape_since(bars, 1_000, day_ms(2025, 11, 28), 10);
+        assert_eq!(shown.len(), 1);
+        assert_eq!(shown[0].open_time, open);
+        assert_eq!(shown[0].volume, 70.0);
+        // TradingView closes this candle at 13:00; here it is the 09:30 to 13:30 candle's end.
+        assert_eq!(shown[0].close_time, open + 4 * 3_600_000 - 1);
     }
 
     #[test]
@@ -461,6 +621,94 @@ mod tests {
         assert_eq!(
             lookback_start_ms(Timeframe::MONTH_1, 6_012, now),
             EARLIEST_MS
+        );
+    }
+
+    const MINUTE_MS: i64 = 60_000;
+
+    fn now() -> i64 {
+        day_ms(2026, 11, 19) + 20 * 3_600_000
+    }
+
+    #[test]
+    fn a_sip_end_inside_the_delay_is_left_to_the_accounts_entitlement() {
+        let start = now() - DAY_MS;
+        for end in [now(), now() - 5 * MINUTE_MS, now() - SIP_DELAY_MS + 1] {
+            assert_eq!(
+                bars_window(AlpacaFeed::Sip, start, Some(end), now()),
+                Some((start, None)),
+                "an end {} minutes back",
+                (now() - end) / MINUTE_MS
+            );
+        }
+    }
+
+    #[test]
+    fn an_end_the_plan_already_serves_is_sent() {
+        let start = now() - 3 * DAY_MS;
+        let older = now() - 20 * MINUTE_MS;
+        assert_eq!(
+            bars_window(AlpacaFeed::Sip, start, Some(older), now()),
+            Some((start, Some(older)))
+        );
+        assert_eq!(
+            bars_window(AlpacaFeed::Sip, start, None, now()),
+            Some((start, None))
+        );
+        assert_eq!(
+            bars_window(AlpacaFeed::Iex, start, Some(now()), now()),
+            Some((start, Some(now())))
+        );
+    }
+
+    #[test]
+    fn a_sip_start_inside_the_delay_asks_for_nothing() {
+        // The free plan answers 403 to these, with an end or without one.
+        for start in [now() - 5 * MINUTE_MS, now() - SIP_DELAY_MS + 1, now()] {
+            for end in [None, Some(now())] {
+                assert_eq!(
+                    bars_window(AlpacaFeed::Sip, start, end, now()),
+                    None,
+                    "a start {} minutes back",
+                    (now() - start) / MINUTE_MS
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_sip_start_just_outside_the_delay_is_sent_and_iex_is_never_held_back() {
+        let start = now() - SIP_DELAY_MS;
+        assert_eq!(
+            bars_window(AlpacaFeed::Sip, start, None, now()),
+            Some((start, None))
+        );
+        let recent = now() - MINUTE_MS;
+        assert_eq!(
+            bars_window(AlpacaFeed::Iex, recent, None, now()),
+            Some((recent, None))
+        );
+    }
+
+    #[test]
+    fn an_empty_range_asks_for_nothing() {
+        let start = now() - DAY_MS;
+        assert_eq!(
+            bars_window(AlpacaFeed::Sip, start, Some(start), now()),
+            None
+        );
+        assert_eq!(
+            bars_window(AlpacaFeed::Iex, start, Some(start - 1), now()),
+            None
+        );
+        assert_eq!(
+            bars_window(
+                AlpacaFeed::Sip,
+                now() - 10 * MINUTE_MS,
+                Some(now() - 17 * MINUTE_MS),
+                now()
+            ),
+            None
         );
     }
 }

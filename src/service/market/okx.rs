@@ -5,8 +5,8 @@
 //! paged back with `/market/history-candles` and an `after` cursor. Failures arrive as HTTP 200
 //! with a `code` other than `"0"`.
 
-use super::candles::plan;
 use super::catalog::Catalog;
+use super::kline_endpoint::{self, KlineEndpoint};
 use super::paging::Paging;
 use super::search_rank::normalize;
 use crate::model::market::bucket::next_bucket_start_ms;
@@ -41,7 +41,7 @@ pub(crate) fn bar(timeframe: Timeframe) -> Option<String> {
     let token = timeframe.interval();
     let (count, unit) = token.split_at(token.len() - 1);
     Some(match unit {
-        "m" => token,
+        "s" | "m" => token,
         "h" if count.parse::<u16>().ok()? < 6 => format!("{count}H"),
         _ => format!("{count}{}utc", unit.to_uppercase()),
     })
@@ -49,7 +49,29 @@ pub(crate) fn bar(timeframe: Timeframe) -> Option<String> {
 
 /// OKX's id of a market: `BTC-USDT`. `BTC/USDT` and a bare `BTC` (USDT) are accepted.
 pub(crate) fn instrument_id(symbol: &str) -> String {
-    InstrumentId::new(DataSource::Okx, symbol).api_symbol()
+    InstrumentId::new(DataSource::Okx, symbol).canonical_symbol()
+}
+
+/// OKX's candle endpoints.
+struct Klines;
+
+impl KlineEndpoint for Klines {
+    const SOURCE: DataSource = DataSource::Okx;
+    const PAGING: Paging = PAGING;
+
+    fn id(&self, symbol: &str) -> String {
+        instrument_id(symbol)
+    }
+
+    fn page(
+        &self,
+        id: &str,
+        base: Timeframe,
+        limit: usize,
+        before: Option<i64>,
+    ) -> Result<Vec<Kline>, ProviderError> {
+        fetch_page(id, base, limit, before)
+    }
 }
 
 impl MarketSource for Okx {
@@ -59,21 +81,7 @@ impl MarketSource for Okx {
         timeframe: Timeframe,
         limit: u32,
     ) -> Result<Vec<Kline>, ProviderError> {
-        let plan = plan(DataSource::Okx, timeframe)?;
-        let requested = PAGING.requested(plan, limit as usize);
-        if requested > PAGING.page {
-            // More base candles than one request holds: page back from now.
-            let end_ms = crate::service::now_ms() + 1;
-            return self.fetch_klines_range(symbol, timeframe, 0, end_ms, limit as usize);
-        }
-        let rows = fetch_page(
-            "candles",
-            &instrument_id(symbol),
-            plan.base(),
-            requested,
-            None,
-        )?;
-        Ok(plan.shape(rows, requested, limit as usize))
+        kline_endpoint::latest(&Klines, symbol, timeframe, limit as usize)
     }
 
     fn fetch_klines_range(
@@ -84,13 +92,7 @@ impl MarketSource for Okx {
         end_ms: i64,
         max: usize,
     ) -> Result<Vec<Kline>, ProviderError> {
-        let plan = plan(DataSource::Okx, timeframe)?;
-        let requested = PAGING.requested(plan, max);
-        let id = instrument_id(symbol);
-        let candles = PAGING.back(start_ms, end_ms, requested, |after, wanted| {
-            fetch_page("history-candles", &id, plan.base(), wanted, Some(after))
-        })?;
-        Ok(plan.shape(candles, requested, max))
+        kline_endpoint::range(&Klines, symbol, timeframe, start_ms, end_ms, max)
     }
 
     fn search_tickers(&self, query: &str) -> Result<Vec<SearchResult>, ProviderError> {
@@ -105,17 +107,23 @@ impl MarketSource for Okx {
     }
 }
 
+/// A page of candles: the newest 300 from `/market/candles`, those opening before `before` from
+/// `/market/history-candles`, which takes the `after` cursor.
 fn fetch_page(
-    endpoint: &str,
     id: &str,
     base: Timeframe,
     limit: usize,
-    after: Option<i64>,
+    before: Option<i64>,
 ) -> Result<Vec<Kline>, ProviderError> {
     let bar = bar(base).ok_or_else(|| ProviderError::unsupported(DataSource::Okx, base))?;
+    let endpoint = if before.is_some() {
+        "history-candles"
+    } else {
+        "candles"
+    };
     let mut url = format!("{BASE_URL}/market/{endpoint}?instId={id}&bar={bar}&limit={limit}");
-    if let Some(after) = after {
-        url.push_str(&format!("&after={after}"));
+    if let Some(before) = before {
+        url.push_str(&format!("&after={before}"));
     }
     let body = http::get_text(&url, &[], http::Retry::Transient)?;
     parse_candles(&body, base)
@@ -230,6 +238,7 @@ fn parse_pairs(body: &str) -> Result<Vec<Pair>, ProviderError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::service::market::candles::plan;
 
     #[test]
     fn every_native_has_its_bar_and_nothing_else_does() {
@@ -241,7 +250,7 @@ mod tests {
         assert_eq!(
             bars,
             [
-                "1m", "3m", "5m", "15m", "30m", "1H", "2H", "4H", "6Hutc", "12Hutc", "1Dutc",
+                "1s", "1m", "3m", "5m", "15m", "30m", "1H", "2H", "4H", "6Hutc", "12Hutc", "1Dutc",
                 "1Wutc", "1Mutc", "3Mutc"
             ]
         );
@@ -260,6 +269,7 @@ mod tests {
         // A request for 500 candles also asks for the one the start cuts.
         assert_eq!(base_of("1h"), ("1H".to_owned(), 500));
         assert_eq!(base_of("22m"), ("1m".to_owned(), 501 * 22));
+        assert_eq!(base_of("45s"), ("1s".to_owned(), 501 * 45));
         assert_eq!(base_of("3h"), ("1H".to_owned(), 501 * 3));
         assert_eq!(base_of("8h"), ("4H".to_owned(), 501 * 2));
         assert_eq!(base_of("3D"), ("1Dutc".to_owned(), 501 * 3));

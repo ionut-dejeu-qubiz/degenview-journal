@@ -18,6 +18,7 @@ use crate::app::tabs::TabContent;
 use crate::app::tabs::TabSlot;
 use crate::app::tabs::TabState;
 use crate::app::window::settings_viewport_id;
+use crate::clock::now_ms;
 use crate::host::alert::AlertHost;
 use crate::host::editor_theme::EditorThemeHost;
 use crate::host::paper::PaperHost;
@@ -29,10 +30,12 @@ use crate::host::snapshot::SnapshotHost;
 use crate::host::tab::link::TabLinkHost;
 use crate::host::tab::title::TabTitleHost;
 use crate::host::tab::window::Placement;
+use crate::host::tradingview::offer::ImportOffer;
 use crate::host::update::UpdateHost;
 use crate::lock::lock;
 use crate::model::Timeframe;
 use crate::model::alert::AlertState;
+use crate::model::alert::pine::ChartKey;
 use crate::model::watchlist::WatchlistInstrument;
 use crate::native_bridge;
 use crate::pine_studio::PineStudio;
@@ -54,17 +57,14 @@ fn open_system_settings(pane: &str) {
         .spawn();
 }
 
-fn now_ms() -> i64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|duration| duration.as_millis() as i64)
-        .unwrap_or(0)
-}
-
 #[derive(Clone, Debug, PartialEq)]
 enum AppAction {
+    /// An import added Pine scripts to the library.
+    ScriptsImported,
     /// Quit, after asking about unsaved scripts.
     Quit,
+    /// Quit, after asking about unsaved scripts, and open the app again.
+    Restart,
     /// A Pine Studio answered the "save changes?" question a quit raised.
     QuitDecided {
         proceed: bool,
@@ -73,8 +73,13 @@ enum AppAction {
     OpenPine,
     /// Open the Pine Studio on the source of a Pine logs message.
     OpenPineSource(crate::model::pine::logs_view::SourceTarget),
+    /// The TradingView import was asked for from outside a chart tab (the offer at launch).
+    /// The offer to import from TradingView was taken.
+    AcceptImportOffer,
     /// Open Settings on the Alpaca page.
     OpenAlpacaSettings,
+    /// Open Settings on the Oanda page.
+    OpenOandaSettings,
     OpenBrokerSettings,
     /// Open Settings on the AI Assistant page.
     OpenAiSettings,
@@ -113,7 +118,7 @@ enum AppAction {
     },
     /// Create a Pine alert subscription on the focused chart (the Pine Studio's "Create Alert").
     CreatePineAlert {
-        chart_id: u64,
+        on: ChartKey,
         instance_id: u64,
         script_id: Option<String>,
         script_name: String,
@@ -145,6 +150,12 @@ pub struct DegenViewApp {
     settings_host: Arc<Mutex<SettingsHost>>,
     /// What the user chose about chart snapshots, shared by every window and Settings.
     snapshots: SnapshotHost,
+    /// The forced-liquidation feed every window's panel reads.
+    liquidations: crate::host::liquidation::LiquidationHost,
+    /// The taker-flow feed every window's panel reads.
+    taker_flow: crate::host::taker_flow::TakerFlowHost,
+    /// The order-book feeds, one per market a panel is looking at.
+    depth: crate::host::depth::DepthHost,
     /// The editor's themes and typography, shared by every window and Settings.
     editor_themes: EditorThemeHost,
     /// The MCP server, the questions its clients raise, and what the app remembers between
@@ -155,6 +166,11 @@ pub struct DegenViewApp {
     pine_host: Arc<Mutex<PineSubscriptionHost>>,
     /// Looks for a newer release on a schedule; the tab bar and Settings ▸ About draw it.
     updates: UpdateHost,
+    /// The one-time offer to import from TradingView.
+    import_offer: ImportOffer,
+    /// Set by Settings' Restart: open the app again when it exits, so a choice that applies at
+    /// startup takes effect. Cleared when the quit is called off.
+    reopen_on_exit: bool,
     /// iCloud Sync: applies other Macs' changes and carries out the Settings page's requests.
     sync: crate::host::sync::SyncHost,
     /// The Pine Studio's library as last seen by sync, to notice a save.
@@ -163,7 +179,10 @@ pub struct DegenViewApp {
     actions: Arc<Mutex<Vec<AppAction>>>,
     session: SessionState,
     /// The root window is a hidden 1×1 surface; it is asked to hide once, because every viewport
-    /// command asks egui for another frame.
+    /// command asks egui for another frame. Windows, macOS and X11 show it for eframe's first frame
+    /// and this hides it. Wayland cannot hide a window, so the root is built hidden and
+    /// `degenview-eframe` (eframe with a Wayland fix) never presents it there; it never maps, and its
+    /// passes never wait on frame callbacks.
     root_hidden: bool,
 }
 
@@ -246,6 +265,7 @@ impl DegenViewApp {
             host
         };
         let updates = UpdateHost::load(&store);
+        let import_offer = ImportOffer::new(store.clone(), &creation.egui_ctx);
         let settings_host = Arc::new(Mutex::new(SettingsHost::new(
             snapshots.clone(),
             editor_themes.clone(),
@@ -272,7 +292,7 @@ impl DegenViewApp {
         }));
         let sync = {
             let ctx = creation.egui_ctx.clone();
-            let backups = crate::store::data_dir()
+            let backups = crate::paths::data_dir()
                 .map(|dir| dir.join("SyncBackups"))
                 .unwrap_or_else(|| std::env::temp_dir().join("DegenViewSyncBackups"));
             crate::host::sync::SyncHost::new(
@@ -396,11 +416,16 @@ impl DegenViewApp {
             trading_hub,
             settings_host,
             snapshots,
+            liquidations: crate::host::liquidation::LiquidationHost::default(),
+            taker_flow: crate::host::taker_flow::TakerFlowHost::default(),
+            depth: crate::host::depth::DepthHost::default(),
             editor_themes,
             mcp,
             alerts,
             pine_host,
             updates,
+            import_offer,
+            reopen_on_exit: false,
             sync,
             script_signature: 0,
             notifier,
@@ -429,9 +454,12 @@ impl eframe::App for DegenViewApp {
         self.sync_alerts_viewport(ctx);
         self.tick_alerts();
         // Runs once per frame (not in `ui`, which also fires for the root viewport).
-        self.tick_pine();
+        self.tick_pine(ctx);
         self.tick_mcp(ctx);
         self.updates.tick(ctx);
+        if self.import_offer.poll() {
+            self.tabs.repaint_windows(ctx);
+        }
         self.tick_sync(ctx);
         self.tick_editor_themes();
         self.tabs.tick_quotes(
@@ -477,6 +505,11 @@ impl eframe::App for DegenViewApp {
         // written about once a second, so a quit would lose the final moments).
         self.mcp.shutdown();
         if let Err(error) = self.updates.relaunch_if_armed() {
+            eprintln!("{error}");
+        }
+        if self.reopen_on_exit
+            && let Err(error) = crate::service::update::install::relaunch_running_app()
+        {
             eprintln!("{error}");
         }
     }

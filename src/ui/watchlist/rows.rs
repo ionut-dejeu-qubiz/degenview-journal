@@ -3,6 +3,7 @@
 //! line up exactly (see `watchlist_style`), and each returns the `Response` the
 //! sidebar uses for clicks, drags and menus.
 
+use crate::i18n::{tr, tr_c, tr_n};
 use crate::model::market::trend::Trend;
 use crate::model::watchlist;
 use crate::model::watchlist::layout::Flags;
@@ -50,19 +51,16 @@ fn fitted(
 pub fn icon_base_symbol(item: &WatchlistInstrument) -> String {
     let symbol = &item.instrument.symbol;
     match item.instrument.source {
-        DataSource::Binance | DataSource::Bybit | DataSource::Mexc => {
-            let upper = symbol.to_uppercase();
-            ["USDT", "USDC", "BUSD", "FDUSD", "USD"]
-                .iter()
-                .find_map(|quote| upper.strip_suffix(quote).filter(|base| !base.is_empty()))
-                .unwrap_or(&upper)
-                .to_owned()
+        source @ (DataSource::Binance | DataSource::Bybit | DataSource::Mexc) => {
+            source.base_asset(symbol)
         }
         DataSource::Coinbase | DataSource::Okx => {
             symbol.split('-').next().unwrap_or(symbol).to_uppercase()
         }
         DataSource::Kraken => symbol.split('/').next().unwrap_or(symbol).to_uppercase(),
-        DataSource::Gate => symbol.split('_').next().unwrap_or(symbol).to_uppercase(),
+        DataSource::Gate | DataSource::Oanda => {
+            symbol.split('_').next().unwrap_or(symbol).to_uppercase()
+        }
         DataSource::CoinGecko | DataSource::DexScreener => item
             .label
             .split('/')
@@ -175,7 +173,7 @@ pub fn column_header(
     if let Some(key) = paint_title(
         ui,
         "symbol",
-        "Symbol",
+        tr!("Symbol"),
         Some(WatchlistSortKey::Symbol),
         Align2::LEFT_CENTER,
         rect.left() + LEADING_INSET,
@@ -186,7 +184,7 @@ pub fn column_header(
     for (column, right) in edges {
         if let Some(key) = paint_title(
             ui,
-            column.title(),
+            &format!("{column:?}"),
             column.title(),
             column.sort_key(),
             Align2::RIGHT_CENTER,
@@ -196,7 +194,15 @@ pub fn column_header(
         }
     }
     if display.shows_chart {
-        paint_title(ui, "chart", "1M", None, Align2::RIGHT_CENTER, values_left);
+        paint_title(
+            ui,
+            "chart",
+            // The sparkline draws one month: "1M" is how English abbreviates that.
+            tr_c!("sparkline column", "1M"),
+            None,
+            Align2::RIGHT_CENTER,
+            values_left,
+        );
     }
     clicked
 }
@@ -598,12 +604,17 @@ pub fn section_row(
 
     accessibility::label(
         response,
-        format!("{} section, {} symbols", section.title, count),
+        tr_n!(
+            count,
+            "{title} section, {count} symbol",
+            "{title} section, {count} symbols",
+            title = section.title
+        ),
     )
     .on_hover_text(if section.is_collapsed {
-        "Expand section"
+        tr!("Expand section")
     } else {
-        "Collapse section"
+        tr!("Collapse section")
     })
 }
 
@@ -634,7 +645,7 @@ pub fn empty_section_row(ui: &mut egui::Ui) -> Response {
     painter.text(
         inner.center(),
         Align2::CENTER_CENTER,
-        "Drag symbols here",
+        tr!("Drag symbols here"),
         FontId::proportional(11.0),
         ui.visuals().weak_text_color().gamma_multiply(0.7),
     );
@@ -658,6 +669,8 @@ mod tests {
                 "BTC",
             ),
             (item(DataSource::Binance, "ethusdc", "ETH", "ETH"), "ETH"),
+            (item(DataSource::Binance, "BTCUSDT.P", "BTC", "BTC"), "BTC"),
+            (item(DataSource::Binance, "ETHBTC", "ETH", "ETH"), "ETH"),
             (item(DataSource::Binance, "USDT", "USDT", "USDT"), "USDT"),
             (
                 item(DataSource::Coinbase, "eth-usd", "ETH/USD", "ETH-USD"),

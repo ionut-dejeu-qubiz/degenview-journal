@@ -12,6 +12,7 @@ pub mod notification;
 pub mod pine;
 pub mod rectangle;
 
+use crate::model::exchange::Market;
 use crate::model::watchlist::new_id;
 use crate::model::{DataSource, InstrumentId};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
@@ -214,11 +215,11 @@ impl AlertCurrency {
 
     pub fn display_name(self) -> &'static str {
         match self {
-            Self::Usd => "US Dollar",
-            Self::Eur => "Euro",
-            Self::Gbp => "British Pound",
-            Self::Jpy => "Japanese Yen",
-            Self::Chf => "Swiss Franc",
+            Self::Usd => crate::i18n::tr!("US Dollar"),
+            Self::Eur => crate::i18n::tr!("Euro"),
+            Self::Gbp => crate::i18n::tr!("British Pound"),
+            Self::Jpy => crate::i18n::tr!("Japanese Yen"),
+            Self::Chf => crate::i18n::tr!("Swiss Franc"),
         }
     }
 
@@ -577,6 +578,9 @@ pub enum AlertNotificationPermission {
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub struct AlertProviderHealth {
     pub source: DataSource,
+    /// Which of the source's markets this is about: they are separate APIs, which fail apart.
+    #[serde(default)]
+    pub market: Market,
     #[serde(default)]
     pub last_successful_quote_ms: Option<i64>,
     #[serde(default)]

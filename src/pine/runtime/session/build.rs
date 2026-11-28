@@ -4,6 +4,7 @@
 use std::collections::{HashMap, HashSet};
 
 use super::{DEFAULT_MINTICK, STRATEGY_SERIES, Session};
+use crate::model::market::bucket::Grid;
 use crate::pine::Limits;
 use crate::pine::compiler::program::{CompiledProgram, InputValue, SymbolInfo};
 use crate::pine::outputs::drawings;
@@ -14,6 +15,7 @@ use crate::pine::runtime::support::{LibraryLinkage, SecurityDataProvider};
 use crate::pine::runtime::types::RuntimeFunction;
 use crate::pine::strategy::broker::Broker;
 use crate::pine::syntax::ast::{Expression, Statement};
+use crate::pine::syntax::scopes::ShadowNames;
 
 impl Session {
     #[allow(clippy::too_many_arguments)]
@@ -27,7 +29,10 @@ impl Session {
         visible_range: Option<(i64, i64)>,
     ) -> Self {
         let mut program = program;
+        crate::pine::runtime::call_binding::hoist::lazy_history(&mut program);
         crate::pine::runtime::call_binding::bind(&mut program);
+        let mut shadow_names = ShadowNames::default();
+        mark_shadowing(&mut program, &mut shadow_names);
         let supplied_mintick = mintick.filter(|m| *m > 0.0 && m.is_finite());
         let drawing_limits = drawings::DrawingLimits {
             max_lines: program.declaration.max_lines_count,
@@ -43,6 +48,8 @@ impl Session {
         let mut types = FastMap::default();
         let mut enums = FastMap::default();
         let linkage = LibraryLinkage::new(&program);
+        // A block's names are its own, and no function sees them.
+        let globals = crate::pine::syntax::scopes::top_level_declarations(&program.statements);
         for statement in &program.statements {
             match statement {
                 Statement::TypeDeclaration { name, fields, .. } => {
@@ -57,13 +64,15 @@ impl Session {
                     body,
                     ..
                 } => {
-                    let function = RuntimeFunction::new(
+                    let mut function = RuntimeFunction::new(
                         parameters
                             .iter()
                             .map(|p| linkage.canonical(p, "", &HashSet::new()))
                             .collect(),
                         body.clone(),
+                        statement.range().start.offset,
                     );
+                    function.mark_globals(&globals);
                     callables.push(function.clone());
                     if let Some(previous) = functions.insert(name.clone(), function.clone()) {
                         let known: &mut Vec<RuntimeFunction> =
@@ -105,7 +114,10 @@ impl Session {
         let history_builtins =
             history_builtin_names(&program.statements, &linkage, &shadowing_builtins);
         let security_slices = security_slice::build(&program.statements);
-        let tracks_chart_bars = requests_security(&program);
+        // A call a script skips is replayed from the log (`request.security`), and a stock's periods
+        // are named by the first bar the series has in them (`timeframe.change`).
+        let keeps_series_bars = calls(&program, "request.security")
+            || (symbol.grid != Grid::Utc && calls(&program, "timeframe.change"));
         let mut inputs = inputs;
         for input in &program.input_schema.inputs {
             inputs
@@ -156,6 +168,8 @@ impl Session {
             linkage,
             security_data,
             security_series: HashMap::new(),
+            security_retry_after: super::SECURITY_RETRY_AFTER,
+            security_live_refresh: super::SECURITY_LIVE_REFRESH,
             library_constants: FastMap::default(),
             constants_in_progress: HashSet::new(),
             committed: RuntimeState::default(),
@@ -169,16 +183,21 @@ impl Session {
             varip_fields,
             last_open_time: None,
             security_globals: None,
+            call_frames: Vec::new(),
             security_slices,
             theme: crate::pine::compiler::program::ChartTheme::DARK,
             security_depth: 0,
             shadowing_builtins,
+            shadow_names: shadow_names.into_names(),
+            shadow_stack: Vec::new(),
             history_builtins,
             #[cfg(any(test, feature = "corpus"))]
             ignore_routes: false,
             last_bar_index: -1,
             last_bar_time: None,
             first_bar_time: None,
+            history_end: None,
+            now_ms: None,
             visible_range,
             last_committed_open_time: None,
             once_per_bar_ledger: HashSet::new(),
@@ -187,12 +206,14 @@ impl Session {
             mintick: supplied_mintick.unwrap_or(DEFAULT_MINTICK),
             footprints: Default::default(),
             series_bars: Vec::new(),
+            request_grid: None,
             replay_globals: None,
-            tracks_chart_bars,
+            keeps_series_bars,
             bar_seconds: 0.0,
             chart_bar_seconds: None,
             alert_mode: false,
             fixed_bar_seconds: None,
+            configured_bar_seconds: None,
             drawing_limits,
             supplied_mintick,
             deadline_at: None,
@@ -218,9 +239,22 @@ impl Session {
         );
         RuntimeState {
             broker,
-            // The first bar executes as bar 0.
-            bar_index: -1,
-            ..RuntimeState::default()
+            ..RuntimeState::before_first_bar()
+        }
+    }
+}
+
+/// Flags the declarations of the program and of the libraries it imports that hide an outer name
+/// (`Declaration::shadows`), so that running a block saves only those.
+fn mark_shadowing(program: &mut CompiledProgram, names: &mut ShadowNames) {
+    crate::pine::syntax::scopes::mark_shadowing(
+        &mut program.statements,
+        &crate::pine::compiler::symbol_catalog::is_variable,
+        names,
+    );
+    for import in &mut program.imports {
+        if let Some(library) = &mut import.library {
+            mark_shadowing(library, names);
         }
     }
 }
@@ -313,18 +347,20 @@ fn history_builtin_names(
     names
 }
 
-/// Whether the script, or a library it imports, calls `request.security` anywhere (in a function
-/// body or a block too). Read off the parsed calls, so the way the call is spelled cannot hide it.
-fn requests_security(program: &CompiledProgram) -> bool {
+/// Whether the script, or a library it imports, calls `function` anywhere (in a function body or a
+/// block too). Read off the parsed calls, so the way the call is spelled cannot hide it.
+fn calls(program: &CompiledProgram, function: &str) -> bool {
     let mut found = false;
     crate::pine::syntax::traversal::for_each_call(&program.statements, &mut |name, _| {
-        found |= name == "request.security";
+        found |= name == function;
     });
     found
-        || program
-            .imports
-            .iter()
-            .any(|import| import.library.as_deref().is_some_and(requests_security))
+        || program.imports.iter().any(|import| {
+            import
+                .library
+                .as_deref()
+                .is_some_and(|library| calls(library, function))
+        })
 }
 
 #[cfg(test)]
@@ -337,7 +373,7 @@ mod request_detection_tests {
         let source = format!("//@version=6\nindicator(\"T\")\n{body}\n");
         let program = compiler::compile(&source, Limits::default(), &NoLibraries);
         assert!(program.is_valid(), "{:?}", program.diagnostics);
-        requests_security(&program)
+        calls(&program, "request.security")
     }
 
     #[test]

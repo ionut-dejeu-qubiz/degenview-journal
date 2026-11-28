@@ -66,6 +66,7 @@ pub enum Expression {
     Call {
         name: String,
         arguments: Vec<Argument>,
+        map_types: Option<Box<[TypeRef; 2]>>,
         site: usize,
         range: SourceRange,
         route: Option<Route>,
@@ -115,6 +116,10 @@ impl Expression {
     }
 }
 
+/// Identifies a name a block's declaration may hide, among the program's: an index into the names
+/// the session keeps.
+pub type ShadowId = u32;
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum Statement {
     Declaration {
@@ -126,6 +131,11 @@ pub enum Statement {
         mode: DeclarationMode,
         value: Expression,
         range: SourceRange,
+        /// Set when the session is built (`scopes::resolve_with`): the id of this name among the
+        /// ones a block's declaration hides from an outer variable, for an ordinary declaration in
+        /// a block whose name is already visible there. Only such a declaration saves and puts back
+        /// the outer value (`Session::run_block`).
+        shadows: Option<ShadowId>,
     },
     Assignment {
         name: String,
@@ -145,6 +155,8 @@ pub enum Statement {
         condition: Expression,
         when_true: Vec<Statement>,
         when_false: Vec<Statement>,
+        /// `when_false` is the chained `else if`, not an `else` block that holds an `if`.
+        else_if: bool,
         range: SourceRange,
     },
     /// `for i = from to end [by step]`
@@ -155,14 +167,20 @@ pub enum Statement {
         step: Option<Expression>,
         body: Vec<Statement>,
         range: SourceRange,
+        /// Like `Declaration::shadows`, for the counter: set when it hides a name visible at the
+        /// loop. The loop saves the outer value once its bounds are evaluated and puts it back
+        /// when it ends (`Session::run_for_range`).
+        shadows: Option<ShadowId>,
     },
-    /// `for value in array` / `for [index, value] in array`
+    /// `for value in array`, `for [index, value] in array` or `for [key, value] in map`.
     ForIn {
         index: Option<String>,
         value: String,
         collection: Expression,
         body: Vec<Statement>,
         range: SourceRange,
+        /// Like `ForRange::shadows`, for the index and the value, in that order.
+        shadows: [Option<ShadowId>; 2],
     },
     WhileLoop {
         condition: Expression,
@@ -188,6 +206,8 @@ pub enum Statement {
         names: Vec<String>,
         value: Expression,
         range: SourceRange,
+        /// Like `Declaration::shadows`, per name; empty when none of them shadows anything.
+        shadows: Vec<Option<ShadowId>>,
     },
     LoopControl(LoopControl, SourceRange),
     /// `type Name` and its indented field lines.
@@ -212,7 +232,17 @@ pub enum Statement {
     },
 }
 
+/// Starts the name of a declaration the session adds to its own copy of the program
+/// (`call_binding::hoist`). No script can write it, and nothing that shows names, stops at
+/// statements or times them (the debugger, the profiler) includes such a declaration.
+pub const SYNTHETIC: char = '\u{1}';
+
 impl Statement {
+    /// Whether the session added this statement: it is not in the script's text.
+    pub fn is_synthetic(&self) -> bool {
+        matches!(self, Self::Declaration { name, .. } if name.starts_with(SYNTHETIC))
+    }
+
     /// Where the statement starts, as the parser ranged it. Ranges are start-anchored: a
     /// declaration is ranged at its name, a block statement at its keyword, an expression
     /// statement at its first token.

@@ -29,31 +29,73 @@ const SIZES: [(f32, f32); 5] = [
     (900.0, 640.0),
 ];
 
+/// What the tabs draw that is data, not interface text: the script's own lines and alerts, the
+/// compiler's messages and codes, log lines, a symbol, and the words the tests hand a tab as a
+/// status or an input's title.
+const DATA: &[&str] = &[
+    "BTCUSDT",
+    "total",
+    "sq(",
+    "plot(",
+    "loop for i",
+    "w = weight",
+    "PINE",
+    "log.info(",
+    "input.int(",
+    "strategy.entry(",
+    "Crossed the signal line",
+    "signal",
+    "2023-11-14",
+    "The argument 'length'",
+    "Unused variable",
+    "Undefined variable",
+    "is called in a loop",
+    "The input",
+    "The script did not compile",
+    "The chart has no bars yet",
+];
+
 /// Draws `body` over several frames in a window of `size`, asserting it takes no more than the
-/// window, and writes the last frame when a gallery folder is set.
+/// window, and writes the last frame when a gallery folder is set. It is drawn twice: in English
+/// and in the pseudo-locale, whose longer text must fit as well.
 fn fits(tab: &str, state: &str, size: (f32, f32), mut body: impl FnMut(&mut Ui)) {
-    let mut screen = Screen::new(vec2(size.0, size.1));
-    let mut last = None;
-    for _ in 0..4 {
-        last = Some(screen.run(Vec::new(), |ui| {
-            let room = ui.max_rect();
-            ui.painter()
-                .rect_filled(room, 0.0, crate::ui::theme::background());
-            body(ui);
-            let used = ui.min_rect();
-            assert!(
-                used.height() <= room.height() + 1.0 && used.width() <= room.width() + 1.0,
-                "{tab} ({state}) at {size:?} used {:?} of {:?}",
-                used.size(),
-                room.size()
-            );
-        }));
-    }
-    if gallery_dir().is_some() {
-        screen.save(
-            &format!("drawer-{tab}-{state}-{}x{}", size.0, size.1),
-            last.expect("a frame"),
-        );
+    use crate::i18n::{Locale, with_locale};
+    for (locale, suffix) in [(Locale::ENGLISH, ""), (Locale::PSEUDO, "-pseudo")] {
+        with_locale(locale, || {
+            let mut screen = Screen::new(vec2(size.0, size.1));
+            let mut last = None;
+            for _ in 0..4 {
+                last = Some(screen.run(Vec::new(), |ui| {
+                    let room = ui.max_rect();
+                    ui.painter()
+                        .rect_filled(room, 0.0, crate::ui::theme::background());
+                    body(ui);
+                    let used = ui.min_rect();
+                    assert!(
+                        used.height() <= room.height() + 1.0 && used.width() <= room.width() + 1.0,
+                        "{tab} ({state}{suffix}) at {size:?} used {:?} of {:?}",
+                        used.size(),
+                        room.size()
+                    );
+                }));
+            }
+            if locale == Locale::PSEUDO {
+                let loose = crate::ui::trade::pseudo_text::untranslated(
+                    last.as_ref().expect("a frame"),
+                    DATA,
+                );
+                assert!(
+                    loose.is_empty(),
+                    "{tab} ({state}) has text that skipped tr!: {loose:?}"
+                );
+            }
+            if gallery_dir().is_some() {
+                screen.save(
+                    &format!("drawer-{tab}-{state}{suffix}-{}x{}", size.0, size.1),
+                    last.expect("a frame"),
+                );
+            }
+        });
     }
 }
 
@@ -103,17 +145,85 @@ fn alert(id: usize, live: bool) -> AlertEvent {
 }
 
 fn strategy(trades: usize) -> StrategyReport {
+    strategy_of((1..=trades).map(|id| if id % 3 == 0 { -40.0 } else { 65.0 }))
+}
+
+/// A strategy that closed a trade for each of `profits`, three bars apart, on 10,000 of capital,
+/// its equity the closed profits plus a little open-trade drift.
+fn strategy_of(profits: impl Iterator<Item = f64>) -> StrategyReport {
+    let trades: Vec<Trade> = profits
+        .enumerate()
+        .map(|(index, profit)| trade(index + 1, index % 2 == 1, profit))
+        .collect();
+    let capital = 10_000.0;
+    let bars = trades.len() * 3 + 6;
+    let equity = (0..bars)
+        .map(|bar| {
+            let closed: f64 = trades
+                .iter()
+                .filter(|trade| trade.exit_bar <= bar)
+                .map(|trade| trade.profit)
+                .sum();
+            capital + closed + (bar as f64 * 0.9).sin() * 12.0
+        })
+        .collect();
     StrategyReport {
-        settings: Default::default(),
-        trades: (1..=trades)
-            .map(|id| trade(id, id % 2 == 0, if id % 3 == 0 { -40.0 } else { 65.0 }))
-            .collect(),
+        settings: crate::pine::strategy::StrategySettings {
+            initial_capital: capital,
+            ..Default::default()
+        },
+        trades,
         open_trades: Vec::new(),
-        equity: (0..80)
-            .map(|i| 1_000_000.0 + (i as f64 * 0.4).sin() * 20_000.0 + i as f64 * 900.0)
-            .collect(),
+        equity,
         open_profit: 0.0,
         chart: crate::model::ChartKind::Standard,
+    }
+}
+
+/// The painted figures reach the accessibility tree: a screen reader finds each one by name.
+#[test]
+fn the_report_figures_are_named_for_a_screen_reader() {
+    use crate::pine::strategy::monte_carlo::MonteCarlo;
+    use crate::ui::accessibility::AccessNodes;
+    use crate::ui::pine::report::PineReportFormat;
+    use eframe::egui::{Context, Pos2, RawInput, Rect};
+
+    let report = strategy(24);
+    let simulated = MonteCarlo::run(&report).unwrap();
+    let wanted = [
+        format!(
+            "Net profit {}, {}",
+            PineReportFormat::signed_money(report.net_profit()),
+            PineReportFormat::percent(report.return_fraction(), true)
+        ),
+        format!(
+            "Win rate: {}, {} of 24",
+            PineReportFormat::percent(report.win_rate().unwrap(), false),
+            report.win_count()
+        ),
+        "Closed trades: 24".to_owned(),
+        format!(
+            "Chance of a loss: {}",
+            PineReportFormat::percent(simulated.loss_probability, false)
+        ),
+    ];
+
+    let ctx = Context::default();
+    let mut nodes = AccessNodes::start(&ctx);
+    let visual = VisualOutput {
+        strategy: Some(report),
+        ..Default::default()
+    };
+    for frame in 0..3 {
+        let raw = RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(900.0, 1400.0))),
+            time: Some(f64::from(frame) * 0.1),
+            ..Default::default()
+        };
+        nodes.absorb(ctx.run_ui(raw, |ui| drawer::report(ui, Some(&visual))));
+    }
+    for label in &wanted {
+        assert!(nodes.find(label).is_some(), "no node named {label:?}");
     }
 }
 
@@ -268,7 +378,7 @@ fn problems_are_counted_in_words() {
 
 #[test]
 fn report_fits_the_drawer() {
-    let cases: [(&str, Option<VisualOutput>); 5] = [
+    let cases: [(&str, Option<VisualOutput>); 6] = [
         ("none", None),
         (
             "alerts",
@@ -292,6 +402,13 @@ fn report_fits_the_drawer() {
             }),
         ),
         (
+            "few-trades",
+            Some(VisualOutput {
+                strategy: Some(strategy(4)),
+                ..Default::default()
+            }),
+        ),
+        (
             "both",
             Some(VisualOutput {
                 strategy: Some(strategy(130)),
@@ -305,6 +422,62 @@ fn report_fits_the_drawer() {
             fits("report", state, size, |ui| {
                 drawer::report(ui, visual.as_ref());
             });
+        }
+    }
+}
+
+/// The Report tab in both themes, narrow and wide, with a strategy that wins, one that loses, one
+/// with too few trades to simulate and one with none, and the pointer on a chart.
+#[test]
+#[ignore = "writes pictures"]
+fn gallery_of_the_report() {
+    use crate::ui::theme::{self, AppTheme, RestoreDefaultTheme};
+    use eframe::egui::{Event, pos2};
+    let _restore = RestoreDefaultTheme;
+    let losing = strategy_of((1..=36).map(|id| if id % 3 == 0 { 70.0 } else { -45.0 }));
+    // More trades than the simulation takes; the equity stays short so the picture is quick.
+    let mut too_many = strategy(4);
+    too_many.trades = (1..=20_001).map(|id| trade(id, true, 1.0)).collect();
+    let cases = [
+        ("winning", strategy(24)),
+        ("losing", losing),
+        ("few", strategy(4)),
+        ("too-many", too_many),
+        ("empty", strategy(0)),
+    ];
+    let sizes = [("narrow", 380.0, 1_000.0), ("wide", 1_000.0, 900.0)];
+    for (theme_name, app_theme) in [("dark", AppTheme::Dark), ("light", AppTheme::Light)] {
+        for (state, report) in &cases {
+            let visual = VisualOutput {
+                strategy: Some(report.clone()),
+                ..Default::default()
+            };
+            for (size_name, width, height) in sizes {
+                let hovers: &[(&str, Option<(f32, f32)>)] = match (*state, size_name) {
+                    ("winning", "narrow") => &[("", None), ("-equity", Some((200.0, 395.0)))],
+                    ("winning", "wide") => &[("", None), ("-fan", Some((300.0, 640.0)))],
+                    _ => &[("", None)],
+                };
+                for (suffix, hover) in hovers {
+                    let mut screen = Screen::new(vec2(width, height));
+                    theme::apply(&screen.ctx, app_theme);
+                    let mut last = None;
+                    for _ in 0..4 {
+                        let events = hover
+                            .map(|(x, y)| vec![Event::PointerMoved(pos2(x, y))])
+                            .unwrap_or_default();
+                        last = Some(screen.run(events, |ui| {
+                            ui.painter()
+                                .rect_filled(ui.max_rect(), 0.0, theme::background());
+                            drawer::report(ui, Some(&visual));
+                        }));
+                    }
+                    screen.save(
+                        &format!("report-{state}-{size_name}-{theme_name}{suffix}"),
+                        last.expect("a frame"),
+                    );
+                }
+            }
         }
     }
 }
@@ -419,19 +592,47 @@ fn profile_fits_the_drawer() {
 /// A finished profile of a small script, to draw.
 fn finished_profile() -> crate::pine_studio::profiler::Profile {
     use crate::pine_studio::preview::RunIdentity;
-    use crate::pine_studio::profiler::marks::ProfileMarks;
     use crate::pine_studio::profiler::{Profile, ProfileKey};
     let body =
         "sq(x) =>\n    x * x\ntotal = 0.0\nfor i = 1 to 20\n    total += sq(i)\nplot(total)\n";
     let source = format!("//@version=6\nindicator(\"T\")\n{body}");
     let report = crate::pine::profile::support::report(body, 40, 1_000);
-    let marks = ProfileMarks::build(&report, &source, 1_234_000);
-    Profile {
-        key: ProfileKey::new("demo", &source, RunIdentity::for_test()),
-        label: "BTCUSDT \u{b7} 1H".to_owned(),
-        report: std::sync::Arc::new(report),
-        marks: std::sync::Arc::new(marks),
-    }
+    Profile::new(
+        ProfileKey::new("demo", &source, RunIdentity::for_test()),
+        "BTCUSDT \u{b7} 1H".to_owned(),
+        report,
+        source.into(),
+        1_234_000,
+    )
+}
+
+/// A profile is made in one language and read in another when the language changes: its words are
+/// written again, not kept.
+#[test]
+fn a_profile_writes_its_words_again_when_the_language_changes() {
+    use crate::i18n::{Locale, with_locale};
+    let profile = finished_profile();
+    let label = |profile: &crate::pine_studio::profiler::Profile| {
+        profile
+            .marks()
+            .summary
+            .first()
+            .map(|row| row.label)
+            .expect("a summary row")
+    };
+    assert!(
+        !label(&profile).starts_with('['),
+        "English: {}",
+        label(&profile)
+    );
+    with_locale(Locale::PSEUDO, || {
+        assert!(
+            label(&profile).starts_with('['),
+            "pseudo: {}",
+            label(&profile)
+        );
+    });
+    assert!(!label(&profile).starts_with('['), "and back");
 }
 
 #[test]

@@ -300,6 +300,98 @@ fn reopening_a_dialog_asks_for_the_focus_again() {
     assert!(rig.focused("dismiss"), "it starts on Cancel again");
 }
 
+#[test]
+fn a_return_that_opens_a_reopened_dialog_does_not_accept_it() {
+    let dialog = spec();
+    let mut rig = Rig::new();
+    rig.settle(&dialog);
+    assert_eq!(rig.key(Key::Escape, &dialog), Some(Outcome::Dismissed));
+    for _ in 0..3 {
+        rig.frame(Vec::new(), None);
+    }
+    // The key press that asks for the dialog arrives in the frame that first draws it again; egui
+    // runs no sizing pass for a dialog it has already laid out once.
+    let press = Event::Key {
+        key: Key::Enter,
+        physical_key: Some(Key::Enter),
+        pressed: true,
+        repeat: false,
+        modifiers: Modifiers::NONE,
+    };
+    assert_eq!(rig.frame(vec![press], Some(&dialog)), None);
+    for _ in 0..3 {
+        assert_eq!(rig.frame(Vec::new(), Some(&dialog)), None);
+    }
+    assert!(
+        rig.focused("accept"),
+        "the focus lands after the opening frame"
+    );
+    assert_eq!(rig.key(Key::Enter, &dialog), Some(Outcome::Accepted));
+}
+
+/// A dialog in the pseudo-locale: the longer title, message and buttons still fit and wrap inside
+/// it, and its own words (Cancel, Close) went through `tr!`.
+#[test]
+fn a_dialog_draws_in_the_pseudo_locale() {
+    use crate::i18n::{Locale, tr, with_locale};
+    use crate::ui::render_tests::{Screen, gallery_dir};
+    let _restore = theme::RestoreDefaultTheme;
+    let themes: &[(&str, theme::AppTheme)] = if gallery_dir().is_some() {
+        &[
+            ("dark", theme::AppTheme::Dark),
+            ("light", theme::AppTheme::Light),
+        ]
+    } else {
+        &[("dark", theme::AppTheme::Dark)]
+    };
+    with_locale(Locale::PSEUDO, || {
+        let dialog = Dialog {
+            destructive: true,
+            ..Dialog::new(
+                Icon::Trash,
+                kit::RED,
+                tr!("Remove all indicators?"),
+                tr!("The chart leaves this tab. You can add it again from the symbol search."),
+                tr!("Remove All"),
+            )
+        };
+        for (name, app_theme) in themes {
+            let mut screen = Screen::new(vec2(560.0, 300.0));
+            theme::apply(&screen.ctx, *app_theme);
+            let mut last = None;
+            for _ in 0..5 {
+                last = Some(screen.run(Vec::new(), |ui| {
+                    show(ui.ctx(), Id::new(ID), &dialog, |_| {});
+                }));
+            }
+            let frame = last.expect("ran");
+            let texts = Screen::words(&frame);
+            for word in [
+                tr!("Cancel"),
+                tr!("Remove All"),
+                tr!("Remove all indicators?"),
+            ] {
+                assert!(
+                    texts.iter().any(|text| text == word),
+                    "{name}: no {word:?} in {texts:?}"
+                );
+            }
+            assert_eq!(
+                Screen::untranslated(&texts, &[]),
+                Vec::<&str>::new(),
+                "{name}: text that did not go through tr!"
+            );
+            assert_eq!(
+                Screen::truncated_text(&frame),
+                Vec::<String>::new(),
+                "{name}: a label was cut"
+            );
+            screen.save(&format!("dialog-pseudo-{name}"), frame);
+            theme::apply(&screen.ctx, theme::AppTheme::Dark);
+        }
+    });
+}
+
 /// Pictures of the dialogs: destructive short and long, an action that asks a question, a notice,
 /// a disabled action and the three-button save prompt, in both themes.
 #[test]

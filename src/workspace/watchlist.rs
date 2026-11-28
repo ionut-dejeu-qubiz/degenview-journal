@@ -2,6 +2,7 @@
 
 use super::ChartWorkspace;
 use super::alerts::AlertRequest;
+use crate::i18n::tr;
 use crate::lock::lock;
 use crate::model::InstrumentId;
 use crate::model::alert::AlertAsset;
@@ -28,7 +29,7 @@ fn report_watchlist(slot: &mut Option<WatchlistNotice>, result: Result<(), Watch
 /// answer is `None` when the user cancels.
 fn read_import_file(ctx: &egui::Context) -> Pending<Result<Option<String>, String>> {
     work_queue::SNAPSHOTS.start(Some(ctx), || {
-        file_dialog::choose_csv("Choose watchlist symbols").and_then(|path| {
+        file_dialog::choose_csv(tr!("Choose watchlist symbols")).and_then(|path| {
             path.map(|path| {
                 file_dialog::read_text_up_to(&path, crate::model::watchlist::text::MAX_IMPORT_BYTES)
             })
@@ -42,7 +43,7 @@ fn read_import_file(ctx: &egui::Context) -> Pending<Result<Option<String>, Strin
 fn export_to_file(ctx: &egui::Context, name: &str, text: String) -> Pending<Result<(), String>> {
     let file_name = crate::model::watchlist::text::export_file_name(name);
     work_queue::SNAPSHOTS.start(Some(ctx), move || {
-        file_dialog::choose_save_path("Export watchlist", &file_name)
+        file_dialog::choose_save_path(tr!("Export watchlist"), &file_name)
             .and_then(|path| {
                 path.map(|path| file_dialog::write_text(&path, &text))
                     .transpose()
@@ -137,7 +138,7 @@ impl ChartWorkspace {
     fn show_watchlist(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) {
         if let Some(export) = &mut self.watchlist_pane.file_result {
             if let Some(Err(error)) = export.poll() {
-                self.watchlist_pane.notice = Some(WatchlistNotice::new("File Error", error));
+                self.watchlist_pane.notice = Some(WatchlistNotice::new(tr!("File Error"), error));
             }
             if !export.is_pending() {
                 self.watchlist_pane.file_result = None;
@@ -156,7 +157,7 @@ impl ChartWorkspace {
                 .map(|chart| InstrumentId::new(chart.source, &chart.symbol));
             let store_notice = store
                 .last_error()
-                .map(|message| WatchlistNotice::new("Couldn\u{2019}t Save", message));
+                .map(|message| WatchlistNotice::new(tr!("Couldn\u{2019}t Save"), message));
             let input = WatchlistSidebarInput {
                 lists,
                 flags,
@@ -221,7 +222,8 @@ impl ChartWorkspace {
                     WatchlistAction::CreateAlert(item) => {
                         self.alerts.request(AlertRequest::market(AlertAsset::new(
                             item.instrument.clone(),
-                            crate::ui::watchlist::rows::icon_base_symbol(&item),
+                            item.instrument
+                                .short_name(&crate::ui::watchlist::rows::icon_base_symbol(&item)),
                             item.name.clone(),
                         )));
                     }
@@ -344,7 +346,7 @@ impl ChartWorkspace {
                                 .iter()
                                 .find(|candidate| candidate.id == list)
                                 .map(|candidate| candidate.name.clone())
-                                .unwrap_or_else(|| "Watchlist".to_owned());
+                                .unwrap_or_else(|| tr!("Watchlist").to_owned());
                             self.watchlist_pane.file_result =
                                 Some(export_to_file(ctx, &name, text));
                         }
@@ -413,5 +415,115 @@ impl ChartWorkspace {
         {
             chart.apply_watchlist_metadata(item);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::host::paper::PaperHost;
+    use crate::host::tradingview::{Providers, Start, Targets, TradingViewImport};
+    use crate::model::watchlist::WatchlistInstrument;
+    use crate::model::{DataSource, InstrumentId};
+    use crate::service::tradingview::cache::testing::Scratch;
+    use crate::store::{SharedStore, Store};
+    use crate::workspace::ChartWorkspace;
+    use crate::workspace::test_support::empty_workspace;
+    use eframe::egui;
+    use std::sync::{Arc, Mutex};
+
+    fn frame(
+        ctx: &egui::Context,
+        workspace: &mut ChartWorkspace,
+        paper: &Arc<Mutex<PaperHost>>,
+        events: Vec<egui::Event>,
+    ) {
+        let input = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                egui::vec2(1200.0, 800.0),
+            )),
+            events,
+            focused: true,
+            ..Default::default()
+        };
+        let mut output = ctx.run_ui(input, |ui| {
+            workspace.ui(ui, paper);
+        });
+        output.textures_delta.clear();
+    }
+
+    fn delete() -> Vec<egui::Event> {
+        vec![egui::Event::Key {
+            key: egui::Key::Delete,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: egui::Modifiers::NONE,
+        }]
+    }
+
+    /// The watchlist is drawn before the import's sheet, and must still not act under it.
+    #[test]
+    fn delete_does_not_reach_the_watchlist_under_the_import() {
+        let ctx = egui::Context::default();
+        let mut workspace = empty_workspace(1);
+        let paper_store: SharedStore = Arc::new(Mutex::new(Store::open_in_memory().unwrap()));
+        let paper = Arc::new(Mutex::new(PaperHost::load(paper_store)));
+        let item = WatchlistInstrument::new(
+            InstrumentId::new(DataSource::Binance, "BTCUSDT"),
+            "BTCUSDT",
+            "BTCUSDT",
+        );
+        let (entry, list) = (
+            item.id,
+            crate::lock::lock(&workspace.watchlist).lists()[0].id,
+        );
+        let add = |workspace: &ChartWorkspace| {
+            crate::lock::lock(&workspace.watchlist)
+                .add_to_list(list, item.clone())
+                .unwrap();
+        };
+        let entries = |workspace: &ChartWorkspace| {
+            crate::lock::lock(&workspace.watchlist).lists()[0]
+                .instruments()
+                .count()
+        };
+        workspace.watchlist_pane.set_visible(true);
+        add(&workspace);
+        let select = |ctx: &egui::Context, workspace: &mut ChartWorkspace| {
+            frame(ctx, workspace, &paper, Vec::new());
+            workspace.watchlist_pane.sidebar.selected_entry = Some(entry);
+            frame(ctx, workspace, &paper, Vec::new());
+        };
+
+        // With nothing over it, the key removes the row: the harness does reach the list.
+        select(&ctx, &mut workspace);
+        frame(&ctx, &mut workspace, &paper, delete());
+        assert_eq!(entries(&workspace), 0);
+
+        add(&workspace);
+        select(&ctx, &mut workspace);
+        let folder = Scratch::new();
+        let targets = Targets {
+            store: workspace.store.clone(),
+            watchlist: Arc::clone(&workspace.watchlist),
+            scripts: Arc::new(|| None),
+        };
+        let providers = Providers {
+            search: Arc::new(|_, _| Ok(Vec::new())),
+            candles: Arc::new(|_| None),
+        };
+        workspace.tradingview = Some(TradingViewImport::with_providers(
+            targets,
+            providers,
+            Some(folder.path().to_owned()),
+            Start::Choose,
+            &ctx,
+        ));
+        for _ in 0..2 {
+            frame(&ctx, &mut workspace, &paper, Vec::new());
+        }
+        frame(&ctx, &mut workspace, &paper, delete());
+        assert_eq!(entries(&workspace), 1);
     }
 }
