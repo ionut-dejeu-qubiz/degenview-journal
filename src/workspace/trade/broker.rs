@@ -18,6 +18,8 @@ use crate::model::broker::ticket::{self as rules};
 use crate::model::chart::context::{LiveFacts, LiveOrderRequest};
 use crate::model::chart::kind::ChartType;
 use crate::trading::backend::TradingBackend;
+#[cfg(broker_brackets_api)]
+use crate::trading::model::BracketLeg;
 use crate::trading::model::{MarketAccess, OrderClass};
 use crate::ui::broker::chart_trading::{BrokerOverlayAction, OrderLine};
 use crate::ui::broker::panel::{self, PanelContext};
@@ -67,10 +69,19 @@ impl ChartWorkspace {
         let Some((backend, prefs)) = self.active_broker() else {
             for chart in &mut self.charts {
                 let live = &mut chart.chart.live;
-                if live.show_lines || live.order_entry.is_some() {
+                if live.show_lines
+                    || live.order_entry.is_some()
+                    || live.bracket_notice.is_some()
+                    || !live.lines.is_empty()
+                    || !live.brackets.is_empty()
+                    || live.ticket_bracket_draft.is_some()
+                {
                     live.show_lines = false;
                     live.order_entry = None;
+                    live.bracket_notice = None;
                     live.lines.clear();
+                    live.set_brackets(Vec::new());
+                    live.set_ticket_bracket_draft(None);
                     live.bid = None;
                     live.ask = None;
                 }
@@ -93,20 +104,101 @@ impl ChartWorkspace {
             let lines = market
                 .as_ref()
                 .and_then(|market| backend.chart_lines(market));
+            let bracket_supported = market.as_ref().is_some_and(|market| {
+                matches!(
+                    backend.market(market),
+                    MarketAccess::Ready(rules) if rules.caps.brackets
+                )
+            });
+            let ticket_bracket_draft = market.as_ref().and_then(|market| {
+                if replay || !self.trade.sheet_visible || !bracket_supported {
+                    return None;
+                }
+                let sheet_market = self
+                    .trade
+                    .sheet
+                    .chart_bracket_draft_market(self.trade.venue)?;
+                if &sheet_market != market {
+                    return None;
+                }
+                let key = self.trade.sheet.draft.key();
+                if !self
+                    .trade
+                    .sheet
+                    .can_edit_chart_bracket_draft(market, self.trade.venue, &key)
+                {
+                    return None;
+                }
+                let rules = match backend.market(market) {
+                    MarketAccess::Ready(rules) => rules,
+                    MarketAccess::Unavailable(_) => return None,
+                };
+                if rules.caps.bracket_requires_both_legs
+                    && !matches!(
+                        self.trade.sheet.draft.class,
+                        OrderClass::Market | OrderClass::Limit
+                    )
+                {
+                    return None;
+                }
+                let binding = backend.binding();
+                if binding.account.is_empty() {
+                    return None;
+                }
+                let draft = &self.trade.sheet.draft;
+                let parse = |text: &str| {
+                    degenview_brokers::model::ticket::parse_decimal(text)
+                        .ok()
+                        .flatten()
+                };
+                Some(crate::trading::model::ChartTicketBracketDraft {
+                    market: market.clone(),
+                    venue: self.trade.venue,
+                    binding,
+                    draft_key: key,
+                    side: draft.side,
+                    size_text: draft.size_text.clone(),
+                    size_base: (!draft.spend_in_quote)
+                        .then(|| parse(&draft.size_text))
+                        .flatten(),
+                    entry: (draft.class == OrderClass::Limit)
+                        .then(|| parse(&draft.price_text))
+                        .flatten(),
+                    take_profit: parse(&draft.take_profit_text),
+                    stop_loss: parse(&draft.stop_loss_text),
+                    quote_asset: rules.quote_asset.clone(),
+                })
+            });
             let live = &mut chart.chart.live;
             live.broker_name.clone_from(&broker_name);
             // Pills appear on the broker's own markets, greyed with the reason when orders are not
             // possible right now; a chart of anything else is left alone.
-            live.order_entry = match reason {
-                None => Some(Ok(())),
-                Some(
-                    Unavailable::NotAMarket | Unavailable::OtherSource | Unavailable::UnknownMarket,
-                ) => None,
-                Some(reason) => Some(Err(reason)),
+            live.order_entry = if self.trade.panel_visible {
+                match reason {
+                    None => Some(Ok(())),
+                    Some(
+                        Unavailable::NotAMarket
+                        | Unavailable::OtherSource
+                        | Unavailable::UnknownMarket,
+                    ) => None,
+                    Some(reason) => Some(Err(reason)),
+                }
+            } else {
+                None
             };
+            live.bracket_notice = (self.trade.panel_visible
+                && live.order_entry.as_ref().is_some_and(Result::is_ok)
+                && !bracket_supported)
+                .then(|| {
+                    tr!("Attached take-profit and stop-loss editing is not supported for this market.")
+                        .to_owned()
+                });
             let (Some(market), Some(lines)) = (market.as_ref(), lines) else {
                 live.show_lines = false;
+                live.bracket_notice = None;
                 live.lines.clear();
+                live.set_brackets(Vec::new());
+                live.set_ticket_bracket_draft(None);
                 live.bid = None;
                 live.ask = None;
                 continue;
@@ -131,6 +223,11 @@ impl ChartWorkspace {
                 .orders
                 .into_iter()
                 .filter_map(|order| {
+                    let edit_hint = if replay {
+                        Some(Unavailable::InReplay.text().to_owned())
+                    } else {
+                        order.edit_hint
+                    };
                     Some(OrderLine {
                         price: order.price.to_string().parse().ok()?,
                         id: order.id,
@@ -143,11 +240,25 @@ impl ChartWorkspace {
                             Side::Sell => theme::DOWN,
                         },
                         note: order.note,
-                        can_edit: order.can_edit,
+                        can_edit: order.can_edit && !replay,
+                        edit_hint,
                         can_cancel: order.can_cancel,
                     })
                 })
                 .collect();
+            let brackets = lines
+                .brackets
+                .into_iter()
+                .map(|mut bracket| {
+                    if replay {
+                        bracket.can_edit = false;
+                        bracket.edit_hint = Some(Unavailable::InReplay.text().to_owned());
+                    }
+                    bracket
+                })
+                .collect();
+            live.set_brackets(brackets);
+            live.set_ticket_bracket_draft(ticket_bracket_draft);
         }
     }
 
@@ -197,6 +308,8 @@ impl ChartWorkspace {
             TicketKind::Limit => OrderClass::Limit,
             TicketKind::StopLimit => OrderClass::StopLimit,
         };
+        let chart_id = self.charts[chart_index].id;
+        self.focus_chart(chart_id);
         self.start_order(request.side, Some(class), request.price);
         if request.kind == TicketKind::Market && request.side == Side::Buy {
             self.trade.sheet.draft.spend_in_quote = prefs.spend_in_quote_by_default;
@@ -221,10 +334,85 @@ impl ChartWorkspace {
                         order,
                     );
                 }
+                #[cfg(broker_brackets_api)]
+                BrokerOverlayAction::CancelBracket {
+                    id: order,
+                    venue,
+                    binding,
+                } => {
+                    if self.trade.venue != venue || backend.binding() != binding {
+                        continue;
+                    }
+                    self.trade.broker_panel.cancel_one(
+                        backend.broker_commands(),
+                        prefs.confirm_single_cancel,
+                        order,
+                    );
+                }
                 BrokerOverlayAction::ProposeEdit { id: order, price } => {
                     self.begin_broker_edit(&*backend, &order, Some(price));
                 }
+                #[cfg(broker_brackets_api)]
+                BrokerOverlayAction::ProposeBracketEdit {
+                    id: order,
+                    leg,
+                    price,
+                    venue,
+                    binding,
+                } => {
+                    if self.trade.venue != venue || backend.binding() != binding {
+                        continue;
+                    }
+                    self.begin_broker_bracket_edit(&*backend, &order, Some(leg), Some(price));
+                }
                 BrokerOverlayAction::Open(order) => self.begin_broker_edit(&*backend, &order, None),
+                #[cfg(broker_brackets_api)]
+                BrokerOverlayAction::OpenBracket {
+                    id: order,
+                    venue,
+                    binding,
+                } => {
+                    if self.trade.venue != venue || backend.binding() != binding {
+                        continue;
+                    }
+                    self.begin_broker_bracket_edit(&*backend, &order, None, None);
+                }
+                #[cfg(not(broker_brackets_api))]
+                BrokerOverlayAction::CancelBracket { .. }
+                | BrokerOverlayAction::ProposeBracketEdit { .. }
+                | BrokerOverlayAction::OpenBracket { .. } => {}
+                BrokerOverlayAction::UpdateDraftPrice {
+                    market,
+                    venue,
+                    binding,
+                    draft_key,
+                    field,
+                    price,
+                } => {
+                    if !self.replay_blocks_trading()
+                        && self.trade.venue == venue
+                        && backend.binding() == binding
+                        && self.trade.sheet_visible
+                        && matches!(
+                            backend.market(&market),
+                            MarketAccess::Ready(rules)
+                                if rules.caps.brackets
+                                    && (!rules.caps.bracket_requires_both_legs
+                                        || matches!(
+                                            self.trade.sheet.draft.class,
+                                            OrderClass::Market | OrderClass::Limit
+                                        ))
+                        )
+                        && self
+                            .trade
+                            .sheet
+                            .can_edit_chart_bracket_draft(&market, venue, &draft_key)
+                    {
+                        self.trade
+                            .sheet
+                            .set_chart_bracket_price(field, price, &draft_key);
+                    }
+                }
             }
         }
     }
@@ -245,6 +433,27 @@ impl ChartWorkspace {
             .begin_edit(backend.broker_commands(), order, price)
         {
             self.say(tr!("That order is no longer working."), true);
+        }
+    }
+
+    #[cfg(broker_brackets_api)]
+    fn begin_broker_bracket_edit(
+        &mut self,
+        backend: &dyn TradingBackend,
+        order: &str,
+        leg: Option<BracketLeg>,
+        price: Option<Decimal>,
+    ) {
+        if self.replay_blocks_trading() {
+            self.say(Unavailable::InReplay.text(), true);
+            return;
+        }
+        if !self
+            .trade
+            .broker_panel
+            .begin_bracket_edit(backend.broker_commands(), order, leg, price)
+        {
+            self.say(tr!("That bracket is no longer working."), true);
         }
     }
 
@@ -271,6 +480,8 @@ mod tests {
     use std::sync::{Mutex, OnceLock};
     use std::time::{Duration, Instant};
 
+    #[cfg(broker_brackets_api)]
+    use degenview_brokers::AttachedBracket;
     use degenview_brokers::coinbase::fake::{CoinbaseExchange, credentials, generate_key_pem};
     use degenview_brokers::{
         BrokerId, Env, MemorySecretStore, OrderDraft, OrderKind, ProductId, Status, TimeInForce,
@@ -348,6 +559,8 @@ mod tests {
                 tif: TimeInForce::GoodTilCancelled,
                 post_only: false,
             },
+            #[cfg(broker_brackets_api)]
+            attached_bracket: None,
         }
     }
 
@@ -358,6 +571,7 @@ mod tests {
         workspace.add_chart_for(&InstrumentId::new(DataSource::Coinbase, "BTC-USD"), &ctx);
         workspace.add_chart_for(&InstrumentId::new(DataSource::Binance, "BTCUSDT"), &ctx);
         workspace.trade.venue = TradingVenue::Broker(ID);
+        workspace.trade.panel_visible = true;
         workspace.set_trading_hub(hub);
         workspace
     }
@@ -398,6 +612,19 @@ mod tests {
             Some(Ok(())),
             "orders can be placed from the broker's own chart"
         );
+        #[cfg(broker_brackets_api)]
+        assert!(
+            coinbase.bracket_notice.is_none(),
+            "the selected market's explicit capability supports attached brackets"
+        );
+        #[cfg(not(broker_brackets_api))]
+        assert!(
+            coinbase
+                .bracket_notice
+                .as_deref()
+                .is_some_and(|notice| notice.contains("not supported")),
+            "the pinned broker crate does not expose bracket support"
+        );
         assert!(coinbase.show_lines);
         let line = coinbase
             .lines
@@ -412,6 +639,235 @@ mod tests {
         let other = &workspace.charts[1].chart.live;
         assert_eq!(other.order_entry, None);
         assert!(other.lines.is_empty());
+        assert!(other.brackets.is_empty());
+
+        workspace.trade.panel_visible = false;
+        workspace.configure_broker_cards();
+        assert_eq!(
+            workspace.charts[0].chart.live.order_entry, None,
+            "chart entry controls are hidden when the Trading panel is closed"
+        );
+        assert!(workspace.charts[0].chart.live.bracket_notice.is_none());
+    }
+
+    #[test]
+    #[cfg(broker_brackets_api)]
+    fn a_filled_parent_and_linked_bracket_show_on_chart_and_drag_opens_the_review_sheet() {
+        let ((host, exchange, hub), _turn) = shared();
+        let runtime = host.runtime(ID).unwrap();
+        let draft = OrderDraft {
+            attached_bracket: Some(AttachedBracket {
+                take_profit: Some("95000.00".parse().unwrap()),
+                stop_loss: Some("85000.00".parse().unwrap()),
+            }),
+            ..limit(Side::Buy, "90000.00")
+        };
+        let placed = runtime
+            .submit(draft, crate::host::broker::account_of(&runtime))
+            .wait()
+            .unwrap();
+        wait("the bracketed entry order", || {
+            host.snapshot(ID).is_some_and(|snapshot| {
+                snapshot.orders.iter().any(|view| {
+                    view.order.id == placed.order_id && view.order.attached_order_id.is_some()
+                })
+            })
+        });
+        let parent = host
+            .snapshot(ID)
+            .unwrap()
+            .orders
+            .iter()
+            .find(|view| view.order.id == placed.order_id)
+            .unwrap()
+            .order
+            .clone();
+        let child_id = parent.attached_order_id.unwrap();
+        let mut workspace = workspace(hub);
+        workspace.configure_broker_cards();
+        let entry_line = workspace.charts[0]
+            .chart
+            .live
+            .lines
+            .iter()
+            .find(|line| line.id == placed.order_id.as_str())
+            .expect("the pending entry remains a chart line");
+        assert!(!entry_line.can_edit);
+        assert!(
+            entry_line
+                .edit_hint
+                .as_deref()
+                .is_some_and(|hint| hint.contains("attached bracket"))
+        );
+
+        exchange
+            .rest
+            .set_order(placed.order_id.as_str(), "FILLED", "0.001");
+        wait("the filled parent and workable attached exit", || {
+            host.snapshot(ID).is_some_and(|snapshot| {
+                snapshot
+                    .orders
+                    .iter()
+                    .any(|view| view.order.id == child_id && view.order.workable_size.is_some())
+            })
+        });
+
+        workspace.configure_broker_cards();
+        let live = &workspace.charts[0].chart.live;
+        assert_eq!(live.brackets.len(), 1);
+        assert_eq!(live.brackets[0].order_id, child_id.as_str());
+        assert_eq!(live.brackets[0].parent_order_id, placed.order_id.as_str());
+        assert_eq!(live.brackets[0].protected_size, "0.001".parse().unwrap());
+        let bracket_venue = live.brackets[0].venue;
+        let bracket_binding = live.brackets[0].binding.clone();
+        assert!(
+            live.lines.iter().all(|line| line.id != child_id.as_str()),
+            "an attached OCO child is rendered as one grouped bracket, not a plain order line"
+        );
+
+        let edits_before = exchange.rest.with_state(|state| {
+            state
+                .requests_seen
+                .iter()
+                .filter(|request| request.contains("/orders/edit"))
+                .count()
+        });
+        workspace.apply_broker_overlay_actions(vec![BrokerOverlayAction::ProposeBracketEdit {
+            id: child_id.as_str().to_owned(),
+            leg: BracketLeg::TakeProfit,
+            price: "96000.00".parse().unwrap(),
+            venue: bracket_venue,
+            binding: bracket_binding.clone(),
+        }]);
+        assert!(workspace.trade.broker_panel.edit_open());
+        assert_eq!(
+            exchange.rest.with_state(|state| {
+                state
+                    .requests_seen
+                    .iter()
+                    .filter(|request| request.contains("/orders/edit"))
+                    .count()
+            }),
+            edits_before,
+            "a chart drag only opens the normal preview/review flow"
+        );
+
+        workspace.replay.start(1, "BTC-USD", vec![1, 2, 3]);
+        workspace.configure_broker_cards();
+        let replay_bracket = &workspace.charts[0].chart.live.brackets[0];
+        assert!(!replay_bracket.can_edit);
+        assert!(replay_bracket.can_cancel);
+        assert!(
+            replay_bracket
+                .edit_hint
+                .as_deref()
+                .is_some_and(|hint| hint.contains("replay"))
+        );
+        assert!(!workspace.trade.broker_panel.edit_open());
+        workspace.apply_broker_overlay_actions(vec![BrokerOverlayAction::ProposeBracketEdit {
+            id: child_id.as_str().to_owned(),
+            leg: BracketLeg::TakeProfit,
+            price: "96000.00".parse().unwrap(),
+            venue: bracket_venue,
+            binding: bracket_binding,
+        }]);
+        assert!(
+            !workspace.trade.broker_panel.edit_open(),
+            "replay rejects opening an edit sheet for a live bracket"
+        );
+    }
+
+    #[test]
+    #[cfg(broker_brackets_api)]
+    fn an_open_live_bracket_ticket_projects_a_draft_and_chart_drag_updates_only_the_sheet() {
+        let ((_, exchange, hub), _turn) = shared();
+        hub.enable(TradingVenue::Broker(ID));
+        let mut workspace = workspace(hub);
+        workspace.open_live_ticket(
+            0,
+            LiveOrderRequest {
+                side: Side::Buy,
+                kind: TicketKind::Limit,
+                price: Some("90000.00".parse().unwrap()),
+            },
+        );
+        workspace.trade.sheet.draft.size_text = "0.001".to_owned();
+        workspace.trade.sheet.draft.bracket = true;
+        workspace.trade.sheet.draft.take_profit_text = "95000.00".to_owned();
+        workspace.trade.sheet.draft.stop_loss_text = "85000.00".to_owned();
+
+        let ctx = egui::Context::default();
+        for _ in 0..2 {
+            let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
+                workspace.show_trade_sheet(ui);
+            });
+            output.textures_delta.clear();
+        }
+        assert!(workspace.trade.sheet.draft.bracket);
+        assert!(
+            workspace
+                .trade
+                .sheet
+                .chart_bracket_draft_market(TradingVenue::Broker(ID))
+                .is_some()
+        );
+        let market = workspace
+            .trade
+            .sheet
+            .chart_bracket_draft_market(TradingVenue::Broker(ID))
+            .unwrap();
+        let key = workspace.trade.sheet.draft.key();
+        assert!(workspace.trade.sheet.can_edit_chart_bracket_draft(
+            &market,
+            TradingVenue::Broker(ID),
+            &key
+        ));
+        let backend = hub.backend(TradingVenue::Broker(ID)).unwrap();
+        let market_access = backend.market(&market);
+        assert!(
+            matches!(
+                &market_access,
+                MarketAccess::Ready(rules) if rules.caps.brackets
+            ),
+            "{market_access:?}"
+        );
+        workspace.configure_broker_cards();
+        let draft = workspace.charts[0]
+            .chart
+            .live
+            .ticket_bracket_draft
+            .clone()
+            .expect("the active live bracket ticket is previewed on its chart");
+        assert_eq!(draft.entry, Some("90000.00".parse().unwrap()));
+        assert_eq!(draft.take_profit, Some("95000.00".parse().unwrap()));
+
+        let writes_before = exchange.rest.with_state(|state| {
+            state
+                .requests_seen
+                .iter()
+                .filter(|request| request.as_str() == "POST /api/v3/brokerage/orders")
+                .count()
+        });
+        workspace.apply_broker_overlay_actions(vec![BrokerOverlayAction::UpdateDraftPrice {
+            market: draft.market,
+            venue: draft.venue,
+            binding: draft.binding,
+            draft_key: draft.draft_key,
+            field: crate::trading::draft::DraftField::TakeProfit,
+            price: "96000.00".parse().unwrap(),
+        }]);
+        assert_eq!(workspace.trade.sheet.draft.take_profit_text, "96000");
+        assert_eq!(
+            exchange.rest.with_state(|state| {
+                state
+                    .requests_seen
+                    .iter()
+                    .filter(|request| request.as_str() == "POST /api/v3/brokerage/orders")
+                    .count()
+            }),
+            writes_before,
+            "editing the chart projection never submits the ticket"
+        );
     }
 
     #[test]

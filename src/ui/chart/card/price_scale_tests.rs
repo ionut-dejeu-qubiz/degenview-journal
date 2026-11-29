@@ -559,6 +559,58 @@ fn the_keys_belong_to_the_open_menu_and_reach_nothing_behind_it() {
     assert!(!enter_left, "Enter was the menu's");
 }
 
+#[test]
+fn escape_cancels_a_bracket_proposal_before_putting_down_the_drawing_tool() {
+    let mut live = Live::new(crate::model::Tool::TrendLine);
+    let instrument =
+        crate::model::paper::PaperInstrument::chart("BTCUSDT", "BTC/USDT", DataSource::Binance);
+    let bracket = crate::model::paper::PaperBracket {
+        account_id: 1,
+        instrument_key: instrument.key.clone(),
+        instrument,
+        currency: crate::model::paper::PaperCurrency::Usd,
+        oco_group_id: 20,
+        parent_order_id: 10,
+        side: crate::model::paper::PaperPositionSide::Long,
+        signed_position_quantity: 1.0,
+        position_updated_at: 4,
+        average_entry_price: 100.0,
+        position_commission: 0.0,
+        protected_quantity: 1.0,
+        commission: crate::model::paper::PaperCommissionConfiguration::None,
+        slippage_ticks: 0.0,
+        take_profit: Some(crate::model::paper::PaperBracketLeg {
+            order_id: 11,
+            price: 120.0,
+            remaining_quantity: 1.0,
+            updated_at: 5,
+        }),
+        stop_loss: Some(crate::model::paper::PaperBracketLeg {
+            order_id: 12,
+            price: 80.0,
+            remaining_quantity: 1.0,
+            updated_at: 5,
+        }),
+    };
+    live.card.paper.show_markers = true;
+    live.card.paper.brackets = vec![bracket.clone()];
+    live.card.paper.bracket_proposal = bracket.edit(Some(130.0), None);
+    live.spent();
+
+    live.press(egui::Key::Escape);
+
+    assert!(live.card.paper.bracket_proposal.is_none());
+    let (_, escape_left, _, drawing_escape) = live.spent();
+    assert!(
+        !escape_left,
+        "Escape is consumed by the chart bracket editor"
+    );
+    assert!(
+        drawing_escape,
+        "the drawing tool does not receive Escape and stays armed"
+    );
+}
+
 fn plot_x(live: &Live, share: f32) -> f32 {
     let plot = live.plot();
     plot.left() + plot.width() * share

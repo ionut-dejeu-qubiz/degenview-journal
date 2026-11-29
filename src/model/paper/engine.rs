@@ -6,9 +6,9 @@ use std::collections::HashSet;
 
 use crate::clock::now_ms;
 use crate::model::paper::{
-    PaperAccount, PaperAccountMetrics, PaperAccountSettings, PaperClosedTrade,
-    PaperCommissionConfiguration, PaperCurrency, PaperFill, PaperFillPriceSource, PaperInstrument,
-    PaperJournalEntry, PaperNote, PaperOrder, PaperOrderChanges, PaperOrderEvent,
+    PaperAccount, PaperAccountMetrics, PaperAccountSettings, PaperBracketEdit, PaperBracketLeg,
+    PaperClosedTrade, PaperCommissionConfiguration, PaperCurrency, PaperFill, PaperFillPriceSource,
+    PaperInstrument, PaperJournalEntry, PaperNote, PaperOrder, PaperOrderChanges, PaperOrderEvent,
     PaperOrderEventKind, PaperOrderRequest, PaperOrderRole, PaperOrderSide, PaperOrderStatus,
     PaperOrderType, PaperPosition, PaperPositionSide, PaperQuote, PaperTimeInForce,
     PaperTradingError, PaperTradingSnapshot,
@@ -376,6 +376,165 @@ impl PaperTradingEngine {
             }
             other => other,
         }
+    }
+
+    /// Changes the active take-profit and/or stop-loss in one engine operation. The caller's
+    /// snapshot is a precondition: fills, cancels, position changes or another edit invalidate it.
+    pub fn modify_bracket(&mut self, edit: PaperBracketEdit) -> Result<(), PaperTradingError> {
+        if edit.take_profit_price.is_none() && edit.stop_loss_price.is_none() {
+            return Err(PaperTradingError::InvalidTransition);
+        }
+        let Some(position) = self.snapshot.positions.iter().find(|position| {
+            position.account_id == edit.account_id && position.instrument.key == edit.instrument_key
+        }) else {
+            return Err(PaperTradingError::InvalidTransition);
+        };
+        if position.signed_quantity != edit.signed_position_quantity
+            || position.updated_at != edit.position_updated_at
+            || position.average_entry_price != edit.average_entry_price
+            || !position.signed_quantity.is_finite()
+            || position.signed_quantity == 0.0
+        {
+            return Err(PaperTradingError::InvalidTransition);
+        }
+        let position = position.clone();
+        if !self.snapshot.orders.iter().any(|order| {
+            order.id == edit.parent_order_id
+                && order.account_id == edit.account_id
+                && order.instrument.key == edit.instrument_key
+                && order.role == PaperOrderRole::Entry
+                && order.filled_quantity > 0.0
+                && order.side
+                    == if position.signed_quantity > 0.0 {
+                        PaperOrderSide::Buy
+                    } else {
+                        PaperOrderSide::Sell
+                    }
+        }) {
+            return Err(PaperTradingError::InvalidTransition);
+        }
+
+        let current_leg = |role: PaperOrderRole,
+                           expected: &Option<PaperBracketLeg>|
+         -> Result<Option<PaperOrder>, PaperTradingError> {
+            let mut matching = self.snapshot.orders.iter().filter(|order| {
+                order.account_id == edit.account_id
+                    && order.instrument.key == edit.instrument_key
+                    && order.oco_group_id == Some(edit.oco_group_id)
+                    && order.parent_order_id == Some(edit.parent_order_id)
+                    && order.role == role
+                    && order.status.is_working()
+            });
+            let actual = matching.next();
+            if matching.next().is_some() {
+                return Err(PaperTradingError::InvalidTransition);
+            }
+            match (expected, actual) {
+                (None, None) => Ok(None),
+                (Some(expected), Some(actual))
+                    if actual.id == expected.order_id
+                        && actual.updated_at == expected.updated_at
+                        && actual.remaining_quantity() == expected.remaining_quantity
+                        && actual.side
+                            == if position.signed_quantity > 0.0 {
+                                PaperOrderSide::Sell
+                            } else {
+                                PaperOrderSide::Buy
+                            }
+                        && match role {
+                            PaperOrderRole::TakeProfit => {
+                                actual.kind == PaperOrderType::Limit
+                                    && actual.limit_price == Some(expected.price)
+                            }
+                            PaperOrderRole::StopLoss => {
+                                actual.kind == PaperOrderType::Stop
+                                    && actual.stop_price == Some(expected.price)
+                            }
+                            PaperOrderRole::Entry => false,
+                        } =>
+                {
+                    Ok(Some(actual.clone()))
+                }
+                _ => Err(PaperTradingError::InvalidTransition),
+            }
+        };
+        let mut take_profit = current_leg(PaperOrderRole::TakeProfit, &edit.take_profit)?;
+        let mut stop_loss = current_leg(PaperOrderRole::StopLoss, &edit.stop_loss)?;
+        if take_profit.is_none() && stop_loss.is_none() {
+            return Err(PaperTradingError::InvalidTransition);
+        }
+
+        let long = position.signed_quantity > 0.0;
+        if take_profit
+            .iter()
+            .chain(stop_loss.iter())
+            .any(|order| order.remaining_quantity() > position.quantity())
+        {
+            return Err(PaperTradingError::InvalidTransition);
+        }
+        let take_profit_changed = edit.take_profit_price.is_some_and(|price| {
+            take_profit
+                .as_ref()
+                .is_some_and(|order| order.limit_price != Some(price))
+        });
+        let stop_loss_changed = edit.stop_loss_price.is_some_and(|price| {
+            stop_loss
+                .as_ref()
+                .is_some_and(|order| order.stop_price != Some(price))
+        });
+        if let Some(price) = edit.take_profit_price {
+            let order = take_profit
+                .as_mut()
+                .ok_or(PaperTradingError::InvalidTransition)?;
+            validate_price(price, &order.instrument)?;
+            if (long && price <= position.average_entry_price)
+                || (!long && price >= position.average_entry_price)
+            {
+                return Err(PaperTradingError::InvalidBracketSide);
+            }
+            order.limit_price = Some(price);
+        }
+        if let Some(price) = edit.stop_loss_price {
+            let order = stop_loss
+                .as_mut()
+                .ok_or(PaperTradingError::InvalidTransition)?;
+            validate_price(price, &order.instrument)?;
+            if (long && price >= position.average_entry_price)
+                || (!long && price <= position.average_entry_price)
+            {
+                return Err(PaperTradingError::InvalidBracketSide);
+            }
+            order.stop_price = Some(price);
+        }
+
+        let modified_at = now_ms();
+        let mut changed = Vec::new();
+        if take_profit_changed && let Some(mut order) = take_profit {
+            order.updated_at = modified_at;
+            changed.push(order);
+        }
+        if stop_loss_changed && let Some(mut order) = stop_loss {
+            order.updated_at = modified_at;
+            changed.push(order);
+        }
+        if changed.is_empty() {
+            return Ok(());
+        }
+
+        let changed_ids: Vec<u64> = changed.iter().map(|order| order.id).collect();
+        for order in changed {
+            self.replace(order.clone());
+            self.event(
+                order,
+                PaperOrderEventKind::Modified,
+                "PAPER bracket modified".to_owned(),
+                PaperNote::OrderModified,
+            );
+        }
+        for order_id in changed_ids {
+            self.evaluate(order_id, None)?;
+        }
+        Ok(())
     }
 
     /// `process_except` with no account skipped.
@@ -1331,7 +1490,7 @@ fn validate_step(value: f64, increment: f64, is_price: bool) -> Result<(), Paper
     Ok(())
 }
 
-fn commission(
+pub(super) fn commission(
     config: &PaperCommissionConfiguration,
     quantity: f64,
     price: f64,
@@ -1633,6 +1792,206 @@ mod tests {
             .iter()
             .filter(|order| order.role != PaperOrderRole::Entry && order.status.is_working())
             .collect()
+    }
+
+    fn filled_bracket(quantity: f64) -> (PaperTradingEngine, u64) {
+        let (mut engine, account) = engine_with_account();
+        engine.process(quote("Binance:BTCUSDT", 100.0)).unwrap();
+        engine.submit(bracketed_buy(account, quantity)).unwrap();
+        (engine, account)
+    }
+
+    #[test]
+    fn paper_snapshot_groups_working_bracket_legs_with_their_position() {
+        let (engine, account) = filled_bracket(2.0);
+        let brackets = engine.snapshot().working_brackets(account);
+        assert_eq!(brackets.len(), 1);
+        let bracket = &brackets[0];
+        assert_eq!(bracket.side, PaperPositionSide::Long);
+        assert_eq!(bracket.protected_quantity, 2.0);
+        let take_profit = bracket.take_profit.as_ref().unwrap();
+        let stop_loss = bracket.stop_loss.as_ref().unwrap();
+        assert_eq!(take_profit.price, 120.0);
+        assert_eq!(stop_loss.price, 50.0);
+        let take_profit_order = find(&engine, take_profit.order_id);
+        let stop_loss_order = find(&engine, stop_loss.order_id);
+        assert_eq!(
+            take_profit_order.parent_order_id,
+            stop_loss_order.parent_order_id
+        );
+        assert_eq!(take_profit_order.oco_group_id, stop_loss_order.oco_group_id);
+    }
+
+    #[test]
+    fn paper_snapshot_keeps_independent_bracket_groups_separate() {
+        let (mut engine, account) = filled_bracket(1.0);
+        engine.submit(bracketed_buy(account, 1.0)).unwrap();
+
+        let brackets = engine.snapshot().working_brackets(account);
+        assert_eq!(brackets.len(), 2);
+        assert_ne!(brackets[0].parent_order_id, brackets[1].parent_order_id);
+        assert_ne!(brackets[0].oco_group_id, brackets[1].oco_group_id);
+    }
+
+    #[test]
+    fn paper_snapshot_keeps_single_leg_brackets_editable() {
+        for (take_profit, stop_loss) in [(Some(120.0), None), (None, Some(50.0))] {
+            let (mut engine, account) = engine_with_account();
+            engine.process(quote("Binance:BTCUSDT", 100.0)).unwrap();
+            let mut request = bracketed_buy(account, 1.0);
+            request.take_profit = take_profit;
+            request.stop_loss = stop_loss;
+            engine.submit(request).unwrap();
+            let bracket = engine.snapshot().working_brackets(account).remove(0);
+            assert_eq!(bracket.take_profit.is_some(), take_profit.is_some());
+            assert_eq!(bracket.stop_loss.is_some(), stop_loss.is_some());
+        }
+    }
+
+    #[test]
+    fn paper_snapshot_omits_brackets_with_a_wrong_sided_child() {
+        let (mut engine, account) = filled_bracket(1.0);
+        let bracket = engine.snapshot().working_brackets(account).remove(0);
+        let stop_loss_id = bracket.stop_loss.unwrap().order_id;
+        let stop_loss = engine
+            .snapshot
+            .orders
+            .iter_mut()
+            .find(|order| order.id == stop_loss_id)
+            .unwrap();
+        stop_loss.side = PaperOrderSide::Buy;
+
+        assert!(engine.snapshot().working_brackets(account).is_empty());
+    }
+
+    #[test]
+    fn bracket_edit_updates_both_legs_as_one_engine_operation() {
+        let (mut engine, account) = filled_bracket(1.0);
+        let bracket = engine.snapshot().working_brackets(account).remove(0);
+        let events_before = engine.snapshot().order_events.len();
+        engine
+            .modify_bracket(bracket.edit(Some(130.0), Some(45.0)).unwrap())
+            .unwrap();
+
+        let updated = engine.snapshot().working_brackets(account).remove(0);
+        let take_profit = updated.take_profit.as_ref().unwrap();
+        let stop_loss = updated.stop_loss.as_ref().unwrap();
+        assert_eq!(take_profit.price, 130.0);
+        assert_eq!(stop_loss.price, 45.0);
+        assert_eq!(take_profit.updated_at, stop_loss.updated_at);
+        assert_eq!(engine.snapshot().order_events.len(), events_before + 2);
+        assert!(
+            engine
+                .snapshot()
+                .order_events
+                .iter()
+                .rev()
+                .take(2)
+                .all(|event| event.kind == PaperOrderEventKind::Modified)
+        );
+    }
+
+    #[test]
+    fn short_bracket_edits_keep_target_and_stop_on_their_correct_sides() {
+        let (mut engine, account) = engine_with_account();
+        engine.process(quote("Binance:BTCUSDT", 100.0)).unwrap();
+        engine
+            .submit(PaperOrderRequest {
+                side: PaperOrderSide::Sell,
+                take_profit: Some(80.0),
+                stop_loss: Some(120.0),
+                ..request(account, PaperOrderType::Market, 1.0)
+            })
+            .unwrap();
+        let bracket = engine.snapshot().working_brackets(account).remove(0);
+        assert_eq!(bracket.side, PaperPositionSide::Short);
+        assert!(bracket.estimated_pnl(80.0).unwrap() > 0.0);
+        assert!(bracket.estimated_pnl(120.0).unwrap() < 0.0);
+
+        engine
+            .modify_bracket(bracket.edit(Some(75.0), Some(125.0)).unwrap())
+            .unwrap();
+        let updated = engine.snapshot().working_brackets(account).remove(0);
+        assert_eq!(
+            updated.take_profit.as_ref().map(|leg| leg.price),
+            Some(75.0)
+        );
+        assert_eq!(updated.stop_loss.as_ref().map(|leg| leg.price), Some(125.0));
+    }
+
+    #[test]
+    fn invalid_or_stale_bracket_edit_leaves_both_legs_unchanged() {
+        let (mut engine, account) = filled_bracket(1.0);
+        let bracket = engine.snapshot().working_brackets(account).remove(0);
+        let invalid = bracket.edit(Some(130.0), Some(105.0)).unwrap();
+        assert!(matches!(
+            engine.modify_bracket(invalid),
+            Err(PaperTradingError::InvalidBracketSide)
+        ));
+        assert_eq!(
+            engine.snapshot().working_brackets(account)[0]
+                .take_profit
+                .as_ref()
+                .unwrap()
+                .price,
+            120.0
+        );
+
+        let stale = bracket.edit(Some(130.0), Some(45.0)).unwrap();
+        engine
+            .modify(
+                bracket.take_profit.as_ref().unwrap().order_id,
+                PaperOrderChanges {
+                    limit_price: Some(125.0),
+                    ..PaperOrderChanges::default()
+                },
+            )
+            .unwrap();
+        assert!(matches!(
+            engine.modify_bracket(stale),
+            Err(PaperTradingError::InvalidTransition)
+        ));
+        let current = engine.snapshot().working_brackets(account).remove(0);
+        assert_eq!(
+            current.take_profit.as_ref().map(|leg| leg.price),
+            Some(125.0)
+        );
+        assert_eq!(current.stop_loss.as_ref().map(|leg| leg.price), Some(50.0));
+    }
+
+    #[test]
+    fn a_bracket_fill_invalidates_a_proposal_before_it_can_be_applied() {
+        let (mut engine, account) = filled_bracket(1.0);
+        let bracket = engine.snapshot().working_brackets(account).remove(0);
+        let proposal = bracket.edit(Some(130.0), Some(45.0)).unwrap();
+
+        engine.process(quote("Binance:BTCUSDT", 121.0)).unwrap();
+
+        assert!(
+            engine.snapshot().working_brackets(account).is_empty(),
+            "a filled OCO group must not remain editable: {:#?}",
+            engine.snapshot().orders
+        );
+        assert_eq!(
+            engine.modify_bracket(proposal),
+            Err(PaperTradingError::InvalidTransition)
+        );
+    }
+
+    #[test]
+    fn bracket_outcome_estimate_includes_paper_slippage_and_commission() {
+        let settings = PaperAccountSettings {
+            commission: PaperCommissionConfiguration::FixedPerOrder { value: 2.0 },
+            slippage_ticks: 2.0,
+            ..PaperAccountSettings::default()
+        };
+        let (mut engine, account) = small_engine(100_000.0, settings);
+        engine.process(quote("Binance:BTCUSDT", 100.0)).unwrap();
+        let mut request = bracketed_buy(account, 1.0);
+        request.instrument.tick_size = 0.5;
+        engine.submit(request).unwrap();
+        let bracket = engine.snapshot().working_brackets(account).remove(0);
+        assert_eq!(bracket.estimated_pnl(120.0), Some(13.5));
     }
 
     fn small_engine(balance: f64, settings: PaperAccountSettings) -> (PaperTradingEngine, u64) {

@@ -28,6 +28,9 @@ dev-unsealed-mcp = []
 # no money. It also compiles the crate's mock into the app. Loopback addresses only, enforced by the
 # crate. Never enable it for a build that is distributed.
 dev-mock-broker = ["degenview-brokers/testing"]
+# `broker-brackets` is the development gate for the unpinned broker bracket API. It also requires
+# DEGENVIEW_BROKER_BRACKETS_API=1; do not enable or ship until the broker crate is released and pinned.
+broker-brackets = []
 
 [dependencies]
 # The patched eframe 0.36.2 in our own crate (a Wayland fix, issue #622): AGENTS.md "Supply chain".

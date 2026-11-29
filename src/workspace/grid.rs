@@ -939,7 +939,29 @@ impl ChartWorkspace {
                 },
             );
         }
-        let paper_failures = Self::apply_paper_overlay_actions(paper_host, paper_actions);
+        let mut paper_host_actions = Vec::new();
+        for action in paper_actions {
+            match action {
+                crate::ui::paper::chart_trading::PaperOverlayAction::UpdateTicketDraftPrice {
+                    chart_id,
+                    draft_key,
+                    field,
+                    price,
+                } => {
+                    if let Err(message) =
+                        self.update_paper_ticket_draft_price(chart_id, &draft_key, field, price)
+                    {
+                        self.say(message, true);
+                    }
+                }
+                action => paper_host_actions.push(action),
+            }
+        }
+        let paper_failures = Self::apply_paper_overlay_actions(
+            paper_host,
+            paper_host_actions,
+            self.replay.is_engaged(),
+        );
         self.trade.report_paper_messages(&paper_failures);
         if let Some((_, side, _)) = quick_trade {
             self.start_order(

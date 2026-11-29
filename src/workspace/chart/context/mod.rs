@@ -648,6 +648,7 @@ impl ChartWorkspace {
                 let failures = Self::apply_paper_overlay_actions(
                     host,
                     vec![PaperOverlayAction::CancelOrder(id)],
+                    self.replay.is_engaged(),
                 );
                 self.trade.report_paper_messages(&failures);
             }
@@ -666,6 +667,7 @@ impl ChartWorkspace {
                             account_id,
                             instrument_key: key,
                         }],
+                        self.replay.is_engaged(),
                     );
                     self.trade.report_paper_messages(&failures);
                 }

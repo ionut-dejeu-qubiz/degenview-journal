@@ -35,6 +35,41 @@ fn market_request(account_id: u64) -> PaperOrderRequest {
 }
 
 #[test]
+fn grouped_bracket_edit_is_persisted_as_one_paper_snapshot() {
+    let store = store();
+    let mut host = PaperHost::load(store.clone());
+    let account_id = account(&mut host);
+    let now = now_ms();
+    host.process_quote(PaperQuote {
+        instrument_key: "Binance:BTCUSDT".to_owned(),
+        bid: Some(99.5),
+        ask: Some(100.5),
+        last: Some(100.0),
+        timestamp: now,
+        is_market_open: true,
+    })
+    .unwrap();
+    let mut request = market_request(account_id);
+    request.take_profit = Some(120.0);
+    request.stop_loss = Some(50.0);
+    host.submit(request).unwrap();
+    let bracket = host.snapshot().working_brackets(account_id).remove(0);
+    let revision = host.revision();
+
+    host.modify_bracket(bracket.edit(Some(125.0), Some(45.0)).unwrap())
+        .unwrap();
+
+    assert!(host.revision() > revision);
+    let stored = store.lock().unwrap().paper_trading().unwrap();
+    let bracket = stored.working_brackets(account_id).remove(0);
+    assert_eq!(
+        bracket.take_profit.as_ref().map(|leg| leg.price),
+        Some(125.0)
+    );
+    assert_eq!(bracket.stop_loss.as_ref().map(|leg| leg.price), Some(45.0));
+}
+
+#[test]
 fn a_tick_that_fills_nothing_changes_no_list_and_saves_nothing() {
     let store = store();
     let mut host = PaperHost::load(store.clone());

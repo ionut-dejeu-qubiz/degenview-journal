@@ -71,6 +71,8 @@ fn draft() -> OrderDraft {
             tif: TimeInForce::GoodTilCancelled,
             post_only: false,
         },
+        #[cfg(broker_brackets_api)]
+        attached_bracket: None,
     }
 }
 

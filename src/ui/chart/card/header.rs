@@ -24,13 +24,12 @@ impl ChartCard {
         let header_width = ui.available_width();
         let price_change = self.visible_move(candles);
         // The change sits beside the price now, so the right end holds the star and little else.
-        let paper_price = if self.paper.trading_enabled {
-            candles
-                .last()
-                .map(|last| self.appearance.price_format().format(last.close))
-        } else {
-            None
-        };
+        let paper_price = self.paper.trading_enabled.then(|| {
+            candles.last().map_or_else(
+                || tr!("No quote").to_owned(),
+                |last| self.appearance.price_format().format(last.close),
+            )
+        });
         let live_pills = self.live.pills_visible();
         let reserved = 108.0
             + paper_price.as_deref().map_or(0.0, |price_text| {
@@ -42,6 +41,11 @@ impl ChartCard {
                     self.live.bid.as_deref(),
                     self.live.ask.as_deref(),
                 ) + 8.0
+            } else {
+                0.0
+            }
+            + if self.live.bracket_notice.is_some() {
+                22.0
             } else {
                 0.0
             }
@@ -311,7 +315,16 @@ impl ChartCard {
                         && let Some(side) = pills_beside_star(
                             ui,
                             chart_trading::quick_trade_width(ui, price_text),
-                            |ui| chart_trading::quick_trade_buttons(ui, price_text),
+                            |ui| {
+                                chart_trading::quick_trade_buttons_with_state(
+                                    ui,
+                                    price_text,
+                                    !replaying,
+                                    replaying.then_some(tr!(
+                                        "Paper orders are not available during replay."
+                                    )),
+                                )
+                            },
                         )
                     {
                         action.quick_trade = Some(side);
@@ -337,6 +350,18 @@ impl ChartCard {
                         )
                     {
                         action.live_trade = Some(side);
+                    }
+                    if let Some(reason) = &self.live.bracket_notice {
+                        let (rect, response) =
+                            ui.allocate_exact_size(Vec2::splat(18.0), egui::Sense::hover());
+                        icons::paint(
+                            ui.painter(),
+                            rect.shrink(2.0),
+                            Icon::InfoCircle,
+                            theme::text_secondary(),
+                        );
+                        let _ =
+                            crate::ui::accessibility::label(response, reason).on_hover_text(reason);
                     }
                 });
             },

@@ -175,6 +175,12 @@ impl ChartCard {
         let (bars, plot) = (data.bars, layout.plot);
         replay.picked_ms = None;
         replay.picked_range = None;
+        if self.paper.bracket_proposal.is_some()
+            && ui.input_mut(|input| input.consume_key(egui::Modifiers::NONE, egui::Key::Escape))
+        {
+            self.paper.bracket_proposal = None;
+            drawing.escape_consumed = true;
+        }
         let view = self.view(
             self.framing(),
             bars,
@@ -289,7 +295,14 @@ impl ChartCard {
         }
         self.alert_deletes.extend(alert_deleted);
         self.live.actions.extend(live);
-        self.paper.actions.extend(paper.0);
+        for action in paper.0 {
+            match action {
+                PaperOverlayAction::UpdateBracketProposal(proposal) => {
+                    self.paper.bracket_proposal = proposal;
+                }
+                action => self.paper.actions.push(action),
+            }
+        }
         self.paper.menu = paper.1.or(self.paper.menu.take());
         if let Some(action) = navigation {
             self.apply_navigation(action, bars);

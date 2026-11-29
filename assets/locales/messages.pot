@@ -1387,6 +1387,10 @@ msgstr ""
 msgid "An alert that fires once waits here until you re-enable it."
 msgstr ""
 
+#: src/model/broker/ticket.rs
+msgid "An entry with an attached bracket cannot be edited here."
+msgstr ""
+
 #: src/trading/broker/backend.rs
 msgid "An estimate: {assets} could not be priced and is left out."
 msgstr ""
@@ -1543,6 +1547,7 @@ msgstr ""
 msgid "Applies to every market. 1× means no borrowing."
 msgstr ""
 
+#: src/ui/paper/chart_trading.rs
 #: src/ui/pine/settings_popover.rs
 #: src/ui/settings/mcp/security.rs
 #: src/ui/settings/mcp/server.rs
@@ -1802,6 +1807,11 @@ msgstr[1] ""
 
 #: src/model/drawings/style.rs
 msgid "Atom"
+msgstr ""
+
+#: src/workspace/trade/broker.rs
+msgid ""
+"Attached take-profit and stop-loss editing is not supported for this market."
 msgstr ""
 
 #: src/ui/settings/mcp/security.rs
@@ -2254,6 +2264,10 @@ msgstr ""
 msgid "Boxes against a column that start the next one."
 msgstr ""
 
+#: src/model/broker/ticket.rs
+msgid "Bracket"
+msgstr ""
+
 #: src/model/editor_theme/roles.rs
 msgid "Brackets, parentheses, commas and dots."
 msgstr ""
@@ -2328,6 +2342,10 @@ msgstr ""
 #: src/model/alert/mod.rs
 #: src/model/portfolio/mod.rs
 msgid "British Pound"
+msgstr ""
+
+#: src/ui/broker/chart_trading.rs
+msgid "Broker bracket entry price, fixed"
 msgstr ""
 
 #: src/ui/broker/panel.rs
@@ -2584,6 +2602,7 @@ msgstr ""
 #: src/ui/kit/dialog/tests.rs
 #: src/ui/mcp/activity.rs
 #: src/ui/paper/account_sheet.rs
+#: src/ui/paper/chart_trading.rs
 #: src/ui/pine/settings_popover.rs
 #: src/ui/portfolio/asset_picker.rs
 #: src/ui/portfolio/cmc_import.rs
@@ -2694,6 +2713,10 @@ msgstr[1] ""
 msgid "Cancel selected ({selected})"
 msgstr ""
 
+#: src/ui/broker/chart_trading.rs
+msgid "Cancel the full broker bracket (take profit and stop loss)"
+msgstr ""
+
 #: src/ui/trade/order_sheet/open_orders.rs
 msgid "Cancel this order"
 msgstr ""
@@ -2703,6 +2726,10 @@ msgid "Cancel this order?"
 msgid_plural "Cancel {count} orders?"
 msgstr[0] ""
 msgstr[1] ""
+
+#: src/ui/paper/chart_trading.rs
+msgid "Cancel this protection leg; the other remains active."
+msgstr ""
 
 #: src/ui/paper/header.rs
 msgid "Cancel {count} Order"
@@ -4710,6 +4737,18 @@ msgstr ""
 msgid "DEX & aggregators"
 msgstr ""
 
+#: src/ui/broker/chart_trading.rs
+msgid "DRAFT ENTRY"
+msgstr ""
+
+#: src/ui/broker/chart_trading.rs
+msgid "DRAFT SL"
+msgstr ""
+
+#: src/ui/broker/chart_trading.rs
+msgid "DRAFT TP"
+msgstr ""
+
 #: src/ui/chart/object_tree/mod.rs
 msgid "DRAWINGS"
 msgstr ""
@@ -5420,6 +5459,10 @@ msgstr ""
 msgid "Drag on the chart"
 msgstr ""
 
+#: src/ui/paper/chart_trading.rs
+msgid "Drag or use arrow keys to propose a bracket edit"
+msgstr ""
+
 #: src/ui/watchlist/rows.rs
 msgid "Drag symbols here"
 msgstr ""
@@ -5951,6 +5994,7 @@ msgstr ""
 #: src/model/paper/ticket.rs
 #: src/model/portfolio/editor.rs
 #: src/ui/paper/account_sheet.rs
+#: src/workspace/trade/paper.rs
 msgid "Enter a number."
 msgstr ""
 
@@ -5970,6 +6014,14 @@ msgstr ""
 #: src/model/broker/ticket.rs
 #: src/ui/trade/order_sheet/status.rs
 msgid "Enter a stop price."
+msgstr ""
+
+#: src/model/broker/ticket.rs
+msgid "Enter a stop-loss price."
+msgstr ""
+
+#: src/model/broker/ticket.rs
+msgid "Enter a take-profit price."
 msgstr ""
 
 #: src/model/broker/ticket.rs
@@ -6078,6 +6130,10 @@ msgstr ""
 
 #: src/model/editor_theme/roles.rs
 msgid "Escape sequences"
+msgstr ""
+
+#: src/ui/paper/chart_trading.rs
+msgid "Est. {amount}"
 msgstr ""
 
 #: src/ui/chart/picker_kit/suggestions.rs
@@ -7093,6 +7149,10 @@ msgstr ""
 
 #: src/ui/paper/tables.rs
 msgid "Gross"
+msgstr ""
+
+#: src/ui/broker/chart_trading.rs
+msgid "Gross est. {value} {asset}"
 msgstr ""
 
 #: src/ui/market_flow/book/toolbar.rs
@@ -8249,6 +8309,18 @@ msgid "LIVE"
 msgstr ""
 
 #: src/ui/broker/chart_trading.rs
+msgid "LIVE ENTRY"
+msgstr ""
+
+#: src/ui/broker/chart_trading.rs
+msgid "LIVE SL"
+msgstr ""
+
+#: src/ui/broker/chart_trading.rs
+msgid "LIVE TP"
+msgstr ""
+
+#: src/ui/broker/chart_trading.rs
 msgid "LIVE {tag}"
 msgstr ""
 
@@ -8538,6 +8610,7 @@ msgstr ""
 #: src/trading/confirm.rs
 #: src/trading/edit/mod.rs
 #: src/ui/trade/order_sheet/form.rs
+#: src/workspace/trade/paper.rs
 msgid "Limit price"
 msgstr ""
 
@@ -8818,12 +8891,24 @@ msgstr ""
 msgid "Live market value"
 msgstr ""
 
+#: src/ui/broker/chart_trading.rs
+msgid "Live stop-loss level at {price}, quantity {size}"
+msgstr ""
+
+#: src/ui/broker/chart_trading.rs
+msgid "Live take-profit level at {price}, quantity {size}"
+msgstr ""
+
 #: src/ui/broker/panel.rs
 msgid "Live trading"
 msgstr ""
 
 #: src/ui/broker/chart_trading.rs
 msgid "Live {side} at {broker}"
+msgstr ""
+
+#: src/ui/broker/chart_trading.rs
+msgid "Live {tag} order at {price}"
 msgstr ""
 
 #: src/model/chart/context/mod.rs
@@ -9224,6 +9309,7 @@ msgstr ""
 #: src/ui/broker/panel.rs
 #: src/ui/market_flow/mod.rs
 #: src/ui/trade/tables.rs
+#: src/workspace/trade/paper.rs
 msgid "Market"
 msgstr ""
 
@@ -9652,6 +9738,7 @@ msgid "Moving the picture is not available for several charts"
 msgstr ""
 
 #: src/model/paper/ticket.rs
+#: src/workspace/trade/paper.rs
 msgid "Must be a multiple of {step}."
 msgstr ""
 
@@ -10347,6 +10434,7 @@ msgid "No proxy server set"
 msgstr ""
 
 #: src/model/watchlist/quote.rs
+#: src/ui/chart/card/header.rs
 msgid "No quote"
 msgstr ""
 
@@ -11477,6 +11565,8 @@ msgstr ""
 msgid "Paper order not found."
 msgstr ""
 
+#: src/ui/chart/card/header.rs
+#: src/ui/paper/chart_trading.rs
 #: src/workspace/chart/context/mod.rs
 msgid "Paper orders are not available during replay."
 msgstr ""
@@ -11488,6 +11578,7 @@ msgid "Paper trading"
 msgstr ""
 
 #: src/trading/paper/backend.rs
+#: src/workspace/trade/paper.rs
 msgid "Paper trading has no price for this chart."
 msgstr ""
 
@@ -12130,6 +12221,7 @@ msgstr ""
 #: src/ui/chart/settings/style_preview.rs
 #: src/ui/drawing/layer/menu.rs
 #: src/ui/drawing/properties/content.rs
+#: src/ui/paper/chart_trading.rs
 msgid "Preview"
 msgstr ""
 
@@ -13215,6 +13307,7 @@ msgid "Request id: {id}"
 msgstr ""
 
 #: src/ui/portfolio/transaction_editor.rs
+#: src/ui/trade/order_sheet/form.rs
 msgid "Required"
 msgstr ""
 
@@ -15241,6 +15334,10 @@ msgstr ""
 msgid "Status"
 msgstr ""
 
+#: src/ui/broker/chart_trading.rs
+msgid "Status: {note}"
+msgstr ""
+
 #: src/ui/replay/bar.rs
 msgid "Step Back (Shift–Left Arrow)"
 msgstr ""
@@ -15350,13 +15447,17 @@ msgstr ""
 msgid "Stop here"
 msgstr ""
 
+#: src/trading/confirm.rs
+#: src/trading/edit/mod.rs
 #: src/ui/trade/order_sheet/form.rs
+#: src/workspace/trade/paper.rs
 msgid "Stop loss"
 msgstr ""
 
 #: src/trading/confirm.rs
 #: src/trading/edit/mod.rs
 #: src/ui/trade/order_sheet/form.rs
+#: src/workspace/trade/paper.rs
 msgid "Stop price"
 msgstr ""
 
@@ -15695,12 +15796,20 @@ msgstr ""
 msgid "Take a snapshot"
 msgstr ""
 
+#: src/trading/confirm.rs
+#: src/trading/edit/mod.rs
 #: src/ui/trade/order_sheet/form.rs
+#: src/workspace/trade/paper.rs
 msgid "Take profit"
 msgstr ""
 
 #: src/ui/trade/order_sheet/form.rs
 msgid "Take profit / stop loss"
+msgstr ""
+
+#: src/model/paper/mod.rs
+msgid ""
+"Take-profit and stop-loss prices must remain on the correct side of the entry."
 msgstr ""
 
 #: src/ui/settings/provider_card.rs
@@ -15831,6 +15940,10 @@ msgstr ""
 msgid ""
 "That bar is older than the candles this chart holds, so it went to the oldest "
 "bar."
+msgstr ""
+
+#: src/workspace/trade/broker.rs
+msgid "That bracket is no longer working."
 msgstr ""
 
 #: src/host/broker/mod.rs
@@ -16552,6 +16665,7 @@ msgid "The order can no longer be changed."
 msgstr ""
 
 #: src/trading/edit/mod.rs
+#: src/workspace/trade/paper.rs
 msgid ""
 "The order changed while you were reviewing it. Nothing was sent. Review it "
 "again."
@@ -16883,6 +16997,10 @@ msgstr ""
 msgid "The start is after the end, so nothing matches."
 msgstr ""
 
+#: src/trading/edit/mod.rs
+msgid "The stop-loss price is not a number."
+msgstr ""
+
 #: src/pine_studio/drawer/simulation.rs
 msgid ""
 "The strategy has closed {have}; the simulation takes up to {max} so the tab "
@@ -17029,6 +17147,7 @@ msgid "There is no current price to compare the stop with yet."
 msgstr ""
 
 #: src/trading/paper/backend.rs
+#: src/workspace/trade/paper.rs
 msgid "There is no paper account yet."
 msgstr ""
 
@@ -18061,6 +18180,10 @@ msgstr ""
 msgid "Unrealized P&L"
 msgstr ""
 
+#: src/ui/broker/chart_trading.rs
+msgid "Unsent order ticket {field} at {price}"
+msgstr ""
+
 #: src/ui/alert/center.rs
 msgid "Unsupported"
 msgstr ""
@@ -18993,6 +19116,10 @@ msgstr ""
 
 #: src/model/chart/snapshot/studio.rs
 msgid "Wide landscape"
+msgstr ""
+
+#: src/ui/paper/chart_trading.rs
+msgid "Widen the chart to edit bracket levels."
 msgstr ""
 
 #: src/ui/drawing/properties/content.rs
@@ -21408,6 +21535,10 @@ msgstr ""
 msgid "{side} {size} {product} · {kind}"
 msgstr ""
 
+#: src/ui/paper/chart_trading.rs
+msgid "{side} {tag}: {details}"
+msgstr ""
+
 #: src/model/alert/draft/mod.rs
 msgid ""
 "{signed} from now. The price is already above this level; it fires after "
@@ -21422,6 +21553,14 @@ msgstr ""
 
 #: src/model/alert/draft/mod.rs
 msgid "{signed} from the current price"
+msgstr ""
+
+#: src/ui/broker/chart_trading.rs
+msgid "{size} @ {price}"
+msgstr ""
+
+#: src/ui/broker/chart_trading.rs
+msgid "{size} @ {price}{note}"
 msgstr ""
 
 #: src/ui/portfolio/transactions.rs

@@ -473,7 +473,10 @@ fn options(ui: &mut egui::Ui, state: &mut SheetState, rules: &MarketRules, check
     if caps.reduce_only {
         switches.push((tr!("Reduce only"), &mut state.draft.reduce_only));
     }
-    if caps.brackets {
+    if caps.brackets
+        && (!caps.bracket_requires_both_legs
+            || matches!(state.draft.class, OrderClass::Market | OrderClass::Limit))
+    {
         switches.push((tr!("Take profit / stop loss"), &mut state.draft.bracket));
     }
     for (label, value) in switches {
@@ -489,7 +492,11 @@ fn options(ui: &mut egui::Ui, state: &mut SheetState, rules: &MarketRules, check
         });
         ui.add_space(10.0);
     }
-    if caps.brackets && state.draft.bracket {
+    if caps.brackets
+        && (!caps.bracket_requires_both_legs
+            || matches!(state.draft.class, OrderClass::Market | OrderClass::Limit))
+        && state.draft.bracket
+    {
         let unit = rules.quote_asset.as_str();
         ui.add_space(2.0);
         ui.scope(|ui| {
@@ -501,7 +508,11 @@ fn options(ui: &mut egui::Ui, state: &mut SheetState, rules: &MarketRules, check
                     &mut state.draft.take_profit_text,
                     &NumberInput {
                         scope: "take-profit",
-                        placeholder: tr!("Optional"),
+                        placeholder: if caps.bracket_requires_both_legs {
+                            tr!("Required")
+                        } else {
+                            tr!("Optional")
+                        },
                         unit,
                         step: None,
                         start: None,
@@ -515,7 +526,11 @@ fn options(ui: &mut egui::Ui, state: &mut SheetState, rules: &MarketRules, check
                     &mut state.draft.stop_loss_text,
                     &NumberInput {
                         scope: "stop-loss",
-                        placeholder: tr!("Optional"),
+                        placeholder: if caps.bracket_requires_both_legs {
+                            tr!("Required")
+                        } else {
+                            tr!("Optional")
+                        },
                         unit,
                         step: None,
                         start: None,

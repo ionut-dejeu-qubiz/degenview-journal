@@ -217,14 +217,17 @@ mod tests {
     use std::sync::{Arc, Mutex};
     use std::time::Duration;
 
-    use degenview_brokers::{Env, MemorySecretStore};
+    use degenview_brokers::{Env, MemorySecretStore, Side};
     use eframe::egui;
 
     use crate::host::broker::{BrokerHost, store_journal};
     use crate::host::paper::PaperHost;
     use crate::host::trading::TradingHub;
     use crate::model::broker::venue::TradingVenue;
+    use crate::model::{DataSource, InstrumentId};
     use crate::store::{SharedStore, Store};
+    use crate::trading::draft::DraftField;
+    use crate::trading::model::OrderClass;
     use crate::workspace::test_support::empty_workspace;
 
     /// The app used to hold the paper host's lock for the whole frame, and the paper venue reads
@@ -269,5 +272,93 @@ mod tests {
         finished
             .recv_timeout(Duration::from_secs(20))
             .expect("the frame never finished: the trading panel waits on a lock the frame holds");
+    }
+
+    #[test]
+    fn chart_ticket_preview_updates_only_the_current_paper_draft() {
+        let store: SharedStore = Arc::new(Mutex::new(Store::open_in_memory().unwrap()));
+        let brokers = BrokerHost::new(
+            Arc::new(MemorySecretStore::new()),
+            Arc::new(store_journal(store.clone())),
+            Some(store.clone()),
+            Env::default(),
+            |config| config.fast(),
+        );
+        let paper = Arc::new(Mutex::new(PaperHost::load(store.clone())));
+        paper
+            .lock()
+            .unwrap()
+            .ensure_default_account()
+            .expect("default account");
+        let hub = TradingHub::new(brokers, paper.clone(), Some(store));
+        hub.enable(TradingVenue::Paper);
+
+        let mut workspace = empty_workspace(2);
+        workspace.set_trading_hub(&hub);
+        workspace.trade.venue = TradingVenue::Paper;
+        workspace.trade.panel_visible = true;
+        workspace.trade.sheet_visible = true;
+        let ctx = egui::Context::default();
+        workspace.add_chart_for(&InstrumentId::new(DataSource::Binance, "BTCUSDT"), &ctx);
+        workspace
+            .trade
+            .sheet
+            .start(Side::Buy, Some(OrderClass::Limit), None);
+        workspace.trade.sheet.draft.bracket = true;
+        workspace.trade.sheet.draft.price_text = "100".to_owned();
+        workspace.trade.sheet.draft.take_profit_text = "120".to_owned();
+        workspace.trade.sheet.draft.stop_loss_text = "90".to_owned();
+
+        for _ in 0..2 {
+            let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
+                workspace.show_trade_sheet(ui);
+            });
+            output.textures_delta.clear();
+        }
+        workspace.configure_paper_cards(&paper.lock().unwrap());
+        let ticket_preview = workspace.charts[0]
+            .chart
+            .paper
+            .ticket_bracket_draft
+            .as_ref()
+            .expect("the open paper bracket ticket is previewed on its chart");
+        assert!(workspace.charts[0].chart.paper.ticket_draft_edit_allowed);
+        assert_eq!(
+            ticket_preview
+                .levels
+                .iter()
+                .find(|level| level.field == Some(DraftField::TakeProfit))
+                .map(|level| level.price),
+            Some(120.0)
+        );
+        let chart_id = workspace.charts[0].id;
+        let old_key = workspace.trade.sheet.draft.key();
+
+        workspace
+            .update_paper_ticket_draft_price(chart_id, &old_key, DraftField::TakeProfit, 130.0)
+            .unwrap();
+        assert_eq!(workspace.trade.sheet.draft.take_profit_text, "130");
+        workspace.configure_paper_cards(&paper.lock().unwrap());
+        assert_eq!(
+            workspace.charts[0]
+                .chart
+                .paper
+                .ticket_bracket_draft
+                .as_ref()
+                .and_then(|draft| {
+                    draft
+                        .levels
+                        .iter()
+                        .find(|level| level.field == Some(DraftField::TakeProfit))
+                })
+                .map(|level| level.price),
+            Some(130.0)
+        );
+        assert!(
+            workspace
+                .update_paper_ticket_draft_price(chart_id, &old_key, DraftField::TakeProfit, 140.0)
+                .is_err(),
+            "a stale chart action cannot overwrite the updated draft"
+        );
     }
 }

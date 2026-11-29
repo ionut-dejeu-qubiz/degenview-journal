@@ -11,6 +11,98 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
 
+#: src/model/broker/ticket.rs
+msgid "An entry with an attached bracket cannot be edited here."
+msgstr "此处无法编辑带有附加括号单的入场订单。"
+
+#: src/workspace/trade/broker.rs
+msgid "Attached take-profit and stop-loss editing is not supported for this market."
+msgstr "此市场不支持编辑附加的止盈和止损单。"
+
+#: src/model/broker/ticket.rs
+msgid "Bracket"
+msgstr "括号单"
+
+#: src/ui/broker/chart_trading.rs
+msgid "Broker bracket entry price, fixed"
+msgstr "经纪商括号单的固定入场价"
+
+#: src/ui/broker/chart_trading.rs
+msgid "Cancel the full broker bracket (take profit and stop loss)"
+msgstr "取消整个经纪商括号单（止盈和止损）"
+
+#: src/ui/broker/chart_trading.rs
+msgid "DRAFT ENTRY"
+msgstr "草稿入场"
+
+#: src/ui/broker/chart_trading.rs
+msgid "DRAFT SL"
+msgstr "草稿止损"
+
+#: src/ui/broker/chart_trading.rs
+msgid "DRAFT TP"
+msgstr "草稿止盈"
+
+#: src/model/broker/ticket.rs
+msgid "Enter a stop-loss price."
+msgstr "输入止损价格。"
+
+#: src/model/broker/ticket.rs
+msgid "Enter a take-profit price."
+msgstr "输入止盈价格。"
+
+#: src/ui/broker/chart_trading.rs
+msgid "Gross est. {value} {asset}"
+msgstr "预估毛收益：{value} {asset}"
+
+#: src/ui/broker/chart_trading.rs
+msgid "LIVE ENTRY"
+msgstr "实时入场"
+
+#: src/ui/broker/chart_trading.rs
+msgid "LIVE SL"
+msgstr "实时止损"
+
+#: src/ui/broker/chart_trading.rs
+msgid "LIVE TP"
+msgstr "实时止盈"
+
+#: src/ui/broker/chart_trading.rs
+msgid "Live {tag} order at {price}"
+msgstr "实时{tag}订单，价格 {price}"
+
+#: src/ui/broker/chart_trading.rs
+msgid "Live stop-loss level at {price}, quantity {size}"
+msgstr "实时止损位 {price}，数量 {size}"
+
+#: src/ui/broker/chart_trading.rs
+msgid "Live take-profit level at {price}, quantity {size}"
+msgstr "实时止盈位 {price}，数量 {size}"
+
+#: src/ui/broker/chart_trading.rs
+msgid "Status: {note}"
+msgstr "状态：{note}"
+
+#: src/workspace/trade/broker.rs
+msgid "That bracket is no longer working."
+msgstr "该括号单已不再有效。"
+
+#: src/trading/edit/mod.rs
+msgid "The stop-loss price is not a number."
+msgstr "止损价格不是数字。"
+
+#: src/ui/broker/chart_trading.rs
+msgid "Unsent order ticket {field} at {price}"
+msgstr "未发送的订单票据：{field}，价格 {price}"
+
+#: src/ui/broker/chart_trading.rs
+msgid "{size} @ {price}"
+msgstr "{size} @ {price}"
+
+#: src/ui/broker/chart_trading.rs
+msgid "{size} @ {price}{note}"
+msgstr "{size} @ {price}{note}"
+
 #: src/model/editor_theme/codec/mod.rs
 msgid "\"fontFamily\" is not a usable font name."
 msgstr "“fontFamily”不是可用的字体名称。"
@@ -20862,4 +20954,28 @@ msgstr "系统通知"
 #: src/app/alert/center.rs
 msgid "Windows notifications are sent while DegenView is running."
 msgstr "DegenView运行时会发送Windows通知。"
+
+#: src/model/paper/mod.rs
+msgid "Take-profit and stop-loss prices must remain on the correct side of the entry."
+msgstr "止盈和止损价格必须保持在入场价的正确一侧。"
+
+#: src/ui/paper/chart_trading.rs
+msgid "Drag or use arrow keys to propose a bracket edit"
+msgstr "拖动或使用方向键来提出止盈/止损调整。"
+
+#: src/ui/paper/chart_trading.rs
+msgid "Est. {amount}"
+msgstr "估算：{amount}"
+
+#: src/ui/paper/chart_trading.rs
+msgid "{side} {tag}: {details}"
+msgstr "{side} {tag}：{details}"
+
+#: src/ui/paper/chart_trading.rs
+msgid "Widen the chart to edit bracket levels."
+msgstr "请扩大图表，以编辑止盈和止损价位。"
+
+#: src/ui/paper/chart_trading.rs
+msgid "Cancel this protection leg; the other remains active."
+msgstr "取消此保护单；另一保护单将继续有效。"
 

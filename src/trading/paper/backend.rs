@@ -333,6 +333,7 @@ impl TradingBackend for PaperBackend {
                 post_only: false,
                 reduce_only: false,
                 brackets: true,
+                bracket_requires_both_legs: false,
                 quote_sized_market: false,
                 shorting: true,
                 edit_in_place: true,

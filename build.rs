@@ -1,4 +1,5 @@
 fn main() {
+    bracket_api_gate();
     build_id();
     build_time();
     // Embed the app icon in the Windows executable (Explorer, taskbar, shortcuts).
@@ -11,6 +12,27 @@ fn main() {
             .expect("embed Windows icon");
     }
     swift_bridge();
+}
+
+/// Keeps the in-progress broker API integration out of ordinary and `--all-features` builds until
+/// the exact pinned broker crate includes the public types it needs.
+fn bracket_api_gate() {
+    println!("cargo:rustc-check-cfg=cfg(broker_brackets_api)");
+    println!("cargo:rerun-if-env-changed=DEGENVIEW_BROKER_BRACKETS_API");
+    println!("cargo:rerun-if-env-changed=CARGO_FEATURE_BROKER_BRACKETS");
+    let feature = std::env::var_os("CARGO_FEATURE_BROKER_BRACKETS").is_some();
+    let explicit_local_api = std::env::var("DEGENVIEW_BROKER_BRACKETS_API")
+        .ok()
+        .as_deref()
+        == Some("1");
+    if feature && explicit_local_api {
+        assert_ne!(
+            std::env::var("PROFILE").as_deref(),
+            Ok("release"),
+            "The live bracket integration is not releasable while the broker dependency is unpinned."
+        );
+        println!("cargo:rustc-cfg=broker_brackets_api");
+    }
 }
 
 /// Exposes `DEGENVIEW_BUILD_ID` to the crate: the short commit hash the build was made from, with

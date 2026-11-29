@@ -74,6 +74,8 @@ fn limit(side: Side, size: &str, price: &str) -> OrderDraft {
             tif: TimeInForce::GoodTilCancelled,
             post_only: false,
         },
+        #[cfg(broker_brackets_api)]
+        attached_bracket: None,
     }
 }
 

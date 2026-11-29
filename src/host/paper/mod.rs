@@ -9,9 +9,9 @@ use crate::i18n::{tr, tr_n};
 use crate::model::paper::engine::PaperTradingEngine;
 use crate::model::paper::prefs::{KEY as PREFS_KEY, PaperPrefs};
 use crate::model::paper::{
-    PaperAccountMetrics, PaperAccountSettings, PaperCurrency, PaperOrderChanges, PaperOrderRequest,
-    PaperOrderSide, PaperOrderType, PaperPosition, PaperQuote, PaperTimeInForce, PaperTradingError,
-    PaperTradingSnapshot,
+    PaperAccountMetrics, PaperAccountSettings, PaperBracketEdit, PaperCurrency, PaperOrderChanges,
+    PaperOrderRequest, PaperOrderSide, PaperOrderType, PaperPosition, PaperQuote, PaperTimeInForce,
+    PaperTradingError, PaperTradingSnapshot,
 };
 use crate::service::sound::{Sound, Sounder};
 use crate::store::sync::Elsewhere;
@@ -350,6 +350,11 @@ impl PaperHost {
     ) -> Result<(), PaperHostError> {
         let account = self.account_of_order(order_id);
         self.apply_for(account, move |engine| engine.modify(order_id, changes))
+    }
+
+    pub fn modify_bracket(&mut self, edit: PaperBracketEdit) -> Result<(), PaperHostError> {
+        let account_id = edit.account_id;
+        self.apply_for(Some(account_id), move |engine| engine.modify_bracket(edit))
     }
 
     pub fn move_order(&mut self, order_id: u64, price: f64) -> Result<(), PaperHostError> {

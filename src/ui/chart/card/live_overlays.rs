@@ -152,10 +152,12 @@ impl Overlays for LiveOverlays<'_> {
         self.alert_moves.extend(alerts.moves);
         self.alert_toggled.extend(alerts.toggled);
         self.alert_deleted.extend(alerts.deleted);
-        self.paper = self
-            .card
-            .paper
-            .show_markers(self.ui, self.card.below_header(plot), scale);
+        self.paper = self.card.paper.show_markers(
+            self.ui,
+            self.card.below_header(plot),
+            scale,
+            self.chart_id,
+        );
         self.live = self
             .card
             .live

@@ -69,6 +69,13 @@ pub fn lines(
         };
         rows.push((label.to_owned(), price(&draft.price_text)));
     }
+    if draft.bracket {
+        rows.push((
+            tr!("Take profit").to_owned(),
+            price(&draft.take_profit_text),
+        ));
+        rows.push((tr!("Stop loss").to_owned(), price(&draft.stop_loss_text)));
+    }
     if draft.post_only {
         rows.push((
             tr!("Post only").to_owned(),
@@ -122,6 +129,7 @@ mod tests {
                 post_only: true,
                 reduce_only: false,
                 brackets: false,
+                bracket_requires_both_legs: false,
                 quote_sized_market: true,
                 shorting: false,
                 edit_in_place: false,

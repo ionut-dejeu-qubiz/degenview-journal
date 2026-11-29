@@ -125,7 +125,10 @@ impl TradeDraft {
         if !caps.reduce_only {
             self.reduce_only = false;
         }
-        if !caps.brackets {
+        if !caps.brackets
+            || (caps.bracket_requires_both_legs
+                && !matches!(self.class, OrderClass::Market | OrderClass::Limit))
+        {
             self.bracket = false;
         }
         if !caps.quote_sized_market || self.side == Side::Sell || self.class != OrderClass::Market {
@@ -237,6 +240,7 @@ mod tests {
             post_only: false,
             reduce_only: false,
             brackets: false,
+            bracket_requires_both_legs: false,
             quote_sized_market: false,
             shorting: false,
             edit_in_place: false,

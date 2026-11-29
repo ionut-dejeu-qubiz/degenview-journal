@@ -10,7 +10,7 @@ use eframe::egui;
 use crate::i18n::tr;
 use crate::model::broker::venue::TradingVenue;
 use crate::trading::backend::TradingBackend;
-use crate::trading::draft::{CancelResult, SubmitResult, TradeDraft};
+use crate::trading::draft::{CancelResult, DraftField, SubmitResult, TradeDraft};
 use crate::trading::model::{Binding, OrderClass};
 use crate::trading::preview::PreviewSlot;
 use crate::trading::task::Task;
@@ -85,6 +85,12 @@ impl SheetState {
         self.stage = Stage::Editing;
     }
 
+    pub fn chart_bracket_draft_market(&self, venue: TradingVenue) -> Option<MarketRef> {
+        (self.venue == Some(venue) && self.draft.bracket)
+            .then(|| self.market.clone())
+            .flatten()
+    }
+
     /// Whether the button was pressable when it was last drawn.
     #[cfg(test)]
     pub(crate) fn button_enabled_for_test(&self) -> bool {
@@ -133,6 +139,47 @@ impl SheetState {
             self.stage = Stage::Editing;
         }
         open
+    }
+
+    pub fn can_edit_chart_bracket_draft(
+        &self,
+        market: &MarketRef,
+        venue: TradingVenue,
+        draft_key: &str,
+    ) -> bool {
+        self.market.as_ref() == Some(market)
+            && self.venue == Some(venue)
+            && self.draft.bracket
+            && self.draft.key() == draft_key
+            && matches!(self.stage, Stage::Editing)
+    }
+
+    pub fn set_chart_bracket_price(
+        &mut self,
+        field: DraftField,
+        price: Decimal,
+        draft_key: &str,
+    ) -> bool {
+        if !self.draft.bracket
+            || self.draft.key() != draft_key
+            || !matches!(self.stage, Stage::Editing)
+        {
+            return false;
+        }
+        let text = price.normalize().to_string();
+        let target = match field {
+            DraftField::Price if self.draft.uses_limit_price() => &mut self.draft.price_text,
+            DraftField::StopPrice if self.draft.uses_stop_price() => &mut self.draft.stop_text,
+            DraftField::TakeProfit if self.draft.bracket => &mut self.draft.take_profit_text,
+            DraftField::StopLoss if self.draft.bracket => &mut self.draft.stop_loss_text,
+            _ => return false,
+        };
+        if *target == text {
+            return false;
+        }
+        *target = text;
+        self.notice = None;
+        true
     }
 
     /// Closes the review dialog because what it describes is no longer there (not connected).
@@ -221,5 +268,37 @@ impl SheetState {
         for text in said {
             self.say(text, true);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::trading::draft::DraftField;
+
+    #[test]
+    fn chart_bracket_price_updates_only_the_draft_it_was_built_from() {
+        let market = MarketRef {
+            source: "binance".to_owned(),
+            symbol: "BTCUSDT".to_owned(),
+        };
+        let mut state = SheetState::default();
+        state.start(Side::Buy, Some(OrderClass::Limit), None);
+        state.follow(&market, TradingVenue::Paper);
+        state.draft.bracket = true;
+        state.draft.price_text = "100".to_owned();
+        let draft_key = state.draft.key();
+
+        assert!(state.can_edit_chart_bracket_draft(&market, TradingVenue::Paper, &draft_key));
+        assert!(state.set_chart_bracket_price(
+            DraftField::TakeProfit,
+            Decimal::new(120, 0),
+            &draft_key
+        ));
+        assert_eq!(state.draft.take_profit_text, "120");
+        assert!(
+            !state.can_edit_chart_bracket_draft(&market, TradingVenue::Paper, &draft_key),
+            "a chart event from the previous draft fingerprint is stale"
+        );
     }
 }

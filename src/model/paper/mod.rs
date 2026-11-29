@@ -10,7 +10,7 @@ pub mod note;
 pub mod prefs;
 pub mod ticket;
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use serde::{Deserialize, Serialize};
 
@@ -605,12 +605,285 @@ pub struct PaperTradingSnapshot {
     pub quotes: HashMap<String, PaperQuote>,
 }
 
+/// One active protective order attached to a paper position.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PaperBracketLeg {
+    pub order_id: u64,
+    pub price: f64,
+    pub remaining_quantity: f64,
+    pub updated_at: i64,
+}
+
+/// A protective OCO group for one open paper position. This is derived from the order and
+/// position snapshots; it is not persisted independently.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PaperBracket {
+    pub account_id: u64,
+    pub instrument_key: String,
+    pub instrument: PaperInstrument,
+    pub currency: PaperCurrency,
+    pub oco_group_id: u64,
+    pub parent_order_id: u64,
+    pub side: PaperPositionSide,
+    pub signed_position_quantity: f64,
+    pub position_updated_at: i64,
+    pub average_entry_price: f64,
+    pub position_commission: f64,
+    pub protected_quantity: f64,
+    pub commission: PaperCommissionConfiguration,
+    pub slippage_ticks: f64,
+    pub take_profit: Option<PaperBracketLeg>,
+    pub stop_loss: Option<PaperBracketLeg>,
+}
+
+impl PaperBracket {
+    /// Estimated net result if this protected quantity exits at `price`. The limit/stop may fill
+    /// differently in a real market; this estimate includes the paper account's modeled exit
+    /// slippage and commission.
+    pub fn estimated_pnl(&self, price: f64) -> Option<f64> {
+        if !(price.is_finite()
+            && price > 0.0
+            && self.instrument.point_value.is_finite()
+            && self.instrument.point_value > 0.0
+            && self.instrument.tick_size.is_finite()
+            && self.instrument.tick_size > 0.0
+            && self.slippage_ticks.is_finite()
+            && self.position_commission.is_finite())
+        {
+            return None;
+        }
+        let slippage = self.slippage_ticks * self.instrument.tick_size;
+        let exit_price = match self.side {
+            PaperPositionSide::Long => price - slippage,
+            PaperPositionSide::Short => price + slippage,
+        };
+        if !(exit_price.is_finite() && exit_price > 0.0) {
+            return None;
+        }
+        let direction = match self.side {
+            PaperPositionSide::Long => 1.0,
+            PaperPositionSide::Short => -1.0,
+        };
+        let gross = (exit_price - self.average_entry_price)
+            * direction
+            * self.protected_quantity
+            * self.instrument.point_value;
+        let open_fee = self.position_commission
+            * (self.protected_quantity / self.signed_position_quantity.abs());
+        let close_fee = engine::commission(
+            &self.commission,
+            self.protected_quantity,
+            exit_price,
+            &self.instrument,
+        );
+        let estimate = gross - open_fee - close_fee;
+        estimate.is_finite().then_some(estimate)
+    }
+
+    /// What to change, guarded by the position and both working child orders as currently read.
+    /// A missing proposed price leaves that leg unchanged; removing protection is a separate
+    /// operation and is deliberately not represented as a price edit.
+    pub fn edit(
+        &self,
+        take_profit_price: Option<f64>,
+        stop_loss_price: Option<f64>,
+    ) -> Option<PaperBracketEdit> {
+        (take_profit_price.is_some() || stop_loss_price.is_some()).then(|| PaperBracketEdit {
+            account_id: self.account_id,
+            instrument_key: self.instrument_key.clone(),
+            oco_group_id: self.oco_group_id,
+            parent_order_id: self.parent_order_id,
+            signed_position_quantity: self.signed_position_quantity,
+            position_updated_at: self.position_updated_at,
+            average_entry_price: self.average_entry_price,
+            take_profit: self.take_profit.clone(),
+            stop_loss: self.stop_loss.clone(),
+            take_profit_price,
+            stop_loss_price,
+        })
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct PaperBracketEdit {
+    pub account_id: u64,
+    pub instrument_key: String,
+    pub oco_group_id: u64,
+    pub parent_order_id: u64,
+    pub signed_position_quantity: f64,
+    pub position_updated_at: i64,
+    pub average_entry_price: f64,
+    pub take_profit: Option<PaperBracketLeg>,
+    pub stop_loss: Option<PaperBracketLeg>,
+    pub take_profit_price: Option<f64>,
+    pub stop_loss_price: Option<f64>,
+}
+
+impl PaperBracketEdit {
+    pub fn belongs_to(&self, bracket: &PaperBracket) -> bool {
+        self.account_id == bracket.account_id
+            && self.instrument_key == bracket.instrument_key
+            && self.oco_group_id == bracket.oco_group_id
+            && self.parent_order_id == bracket.parent_order_id
+    }
+
+    pub fn matches(&self, bracket: &PaperBracket) -> bool {
+        self.belongs_to(bracket)
+            && self.signed_position_quantity == bracket.signed_position_quantity
+            && self.position_updated_at == bracket.position_updated_at
+            && self.average_entry_price == bracket.average_entry_price
+            && self.take_profit == bracket.take_profit
+            && self.stop_loss == bracket.stop_loss
+    }
+}
+
+impl PaperTradingSnapshot {
+    /// The unambiguous active OCO groups that protect positions on this paper account.
+    pub fn working_brackets(&self, account_id: u64) -> Vec<PaperBracket> {
+        let mut brackets = Vec::new();
+        for position in self
+            .positions
+            .iter()
+            .filter(|position| position.account_id == account_id && position.quantity() > 0.0)
+        {
+            let Some(account) = self
+                .accounts
+                .iter()
+                .find(|account| account.id == account_id)
+            else {
+                continue;
+            };
+            let mut groups: BTreeMap<(u64, u64), (Option<&PaperOrder>, Option<&PaperOrder>, bool)> =
+                BTreeMap::new();
+            let protective_side = if position.signed_quantity > 0.0 {
+                PaperOrderSide::Sell
+            } else {
+                PaperOrderSide::Buy
+            };
+            for order in self.orders.iter().filter(|order| {
+                order.account_id == account_id
+                    && order.instrument.key == position.instrument.key
+                    && order.status.is_working()
+                    && matches!(
+                        order.role,
+                        PaperOrderRole::TakeProfit | PaperOrderRole::StopLoss
+                    )
+            }) {
+                let (Some(parent_order_id), Some(oco_group_id)) =
+                    (order.parent_order_id, order.oco_group_id)
+                else {
+                    continue;
+                };
+                let group = groups
+                    .entry((parent_order_id, oco_group_id))
+                    .or_insert((None, None, false));
+                if order.side != protective_side {
+                    group.2 = true;
+                    continue;
+                }
+                let leg = match order.role {
+                    PaperOrderRole::TakeProfit
+                        if order.kind == PaperOrderType::Limit && order.limit_price.is_some() =>
+                    {
+                        &mut group.0
+                    }
+                    PaperOrderRole::StopLoss
+                        if order.kind == PaperOrderType::Stop && order.stop_price.is_some() =>
+                    {
+                        &mut group.1
+                    }
+                    _ => {
+                        group.2 = true;
+                        continue;
+                    }
+                };
+                if leg.replace(order).is_some() {
+                    group.2 = true;
+                }
+            }
+
+            for ((parent_order_id, oco_group_id), (take_profit, stop_loss, invalid)) in groups {
+                if invalid || (take_profit.is_none() && stop_loss.is_none()) {
+                    continue;
+                }
+                let Some(parent) = self.orders.iter().find(|order| {
+                    order.id == parent_order_id
+                        && order.account_id == account_id
+                        && order.instrument.key == position.instrument.key
+                        && order.role == PaperOrderRole::Entry
+                        && order.filled_quantity > 0.0
+                        && order.side
+                            == if position.signed_quantity > 0.0 {
+                                PaperOrderSide::Buy
+                            } else {
+                                PaperOrderSide::Sell
+                            }
+                }) else {
+                    continue;
+                };
+                let to_leg = |order: &PaperOrder, price: Option<f64>| {
+                    let price = price.filter(|price| price.is_finite() && *price > 0.0)?;
+                    let remaining_quantity = order.remaining_quantity();
+                    (remaining_quantity.is_finite() && remaining_quantity > 0.0).then_some(
+                        PaperBracketLeg {
+                            order_id: order.id,
+                            price,
+                            remaining_quantity,
+                            updated_at: order.updated_at,
+                        },
+                    )
+                };
+                let take_profit = take_profit.and_then(|order| to_leg(order, order.limit_price));
+                let stop_loss = stop_loss.and_then(|order| to_leg(order, order.stop_price));
+                if take_profit.is_none() && stop_loss.is_none() {
+                    continue;
+                }
+                let protected_quantity = [take_profit.as_ref(), stop_loss.as_ref()]
+                    .into_iter()
+                    .flatten()
+                    .map(|leg| leg.remaining_quantity)
+                    .fold(position.quantity(), f64::min);
+                if !protected_quantity.is_finite() || protected_quantity <= 0.0 {
+                    continue;
+                }
+                brackets.push(PaperBracket {
+                    account_id,
+                    instrument_key: position.instrument.key.clone(),
+                    instrument: position.instrument.clone(),
+                    currency: account.base_currency,
+                    oco_group_id,
+                    parent_order_id: parent.id,
+                    side: position.side(),
+                    signed_position_quantity: position.signed_quantity,
+                    position_updated_at: position.updated_at,
+                    average_entry_price: position.average_entry_price,
+                    position_commission: position.commissions,
+                    protected_quantity,
+                    commission: account.settings.commission,
+                    slippage_ticks: account.settings.slippage_ticks,
+                    take_profit,
+                    stop_loss,
+                });
+            }
+        }
+        brackets.sort_by(|a, b| {
+            (&a.instrument_key, a.parent_order_id, a.oco_group_id).cmp(&(
+                &b.instrument_key,
+                b.parent_order_id,
+                b.oco_group_id,
+            ))
+        });
+        brackets
+    }
+}
+
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 #[serde(tag = "error", content = "detail", rename_all = "snake_case")]
 pub enum PaperTradingError {
     AccountNotFound,
     OrderNotFound,
     InvalidTransition,
+    InvalidBracketSide,
     InvalidQuantity(String),
     InvalidPrice(String),
     StaleMarketData,
@@ -633,6 +906,10 @@ impl PaperTradingError {
             Self::AccountNotFound => "Paper account not found.".to_owned(),
             Self::OrderNotFound => "Paper order not found.".to_owned(),
             Self::InvalidTransition => "The order can no longer be changed.".to_owned(),
+            Self::InvalidBracketSide => {
+                "Take-profit and stop-loss prices must remain on the correct side of the entry."
+                    .to_owned()
+            }
             Self::InvalidQuantity(message) | Self::InvalidPrice(message) => message.clone(),
             Self::StaleMarketData => {
                 "Order cannot be simulated reliably because market data is stale.".to_owned()
@@ -658,6 +935,10 @@ impl PaperTradingError {
             Self::AccountNotFound => tr!("Paper account not found.").to_owned(),
             Self::OrderNotFound => tr!("Paper order not found.").to_owned(),
             Self::InvalidTransition => tr!("The order can no longer be changed.").to_owned(),
+            Self::InvalidBracketSide => tr!(
+                "Take-profit and stop-loss prices must remain on the correct side of the entry."
+            )
+            .to_owned(),
             Self::InvalidQuantity(message) | Self::InvalidPrice(message) => message.clone(),
             Self::StaleMarketData => {
                 tr!("Order cannot be simulated reliably because market data is stale.").to_owned()

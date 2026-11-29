@@ -11,6 +11,98 @@ msgstr ""
 "Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && "
 "n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
 
+#: src/model/broker/ticket.rs
+msgid "An entry with an attached bracket cannot be edited here."
+msgstr "Входной ордер с прикреплённым брекетом здесь изменить нельзя."
+
+#: src/workspace/trade/broker.rs
+msgid "Attached take-profit and stop-loss editing is not supported for this market."
+msgstr "Редактирование прикреплённых тейк-профита и стоп-лосса для этого рынка не поддерживается."
+
+#: src/model/broker/ticket.rs
+msgid "Bracket"
+msgstr "Брекет"
+
+#: src/ui/broker/chart_trading.rs
+msgid "Broker bracket entry price, fixed"
+msgstr "Фиксированная цена входа брокерского брекета"
+
+#: src/ui/broker/chart_trading.rs
+msgid "Cancel the full broker bracket (take profit and stop loss)"
+msgstr "Отменить весь брокерский брекет (тейк-профит и стоп-лосс)"
+
+#: src/ui/broker/chart_trading.rs
+msgid "DRAFT ENTRY"
+msgstr "ЧЕРНОВИК ВХОДА"
+
+#: src/ui/broker/chart_trading.rs
+msgid "DRAFT SL"
+msgstr "ЧЕРНОВИК SL"
+
+#: src/ui/broker/chart_trading.rs
+msgid "DRAFT TP"
+msgstr "ЧЕРНОВИК TP"
+
+#: src/model/broker/ticket.rs
+msgid "Enter a stop-loss price."
+msgstr "Введите цену стоп-лосса."
+
+#: src/model/broker/ticket.rs
+msgid "Enter a take-profit price."
+msgstr "Введите цену тейк-профита."
+
+#: src/ui/broker/chart_trading.rs
+msgid "Gross est. {value} {asset}"
+msgstr "Оценка брутто: {value} {asset}"
+
+#: src/ui/broker/chart_trading.rs
+msgid "LIVE ENTRY"
+msgstr "LIVE ВХОД"
+
+#: src/ui/broker/chart_trading.rs
+msgid "LIVE SL"
+msgstr "LIVE SL"
+
+#: src/ui/broker/chart_trading.rs
+msgid "LIVE TP"
+msgstr "LIVE TP"
+
+#: src/ui/broker/chart_trading.rs
+msgid "Live {tag} order at {price}"
+msgstr "Живой ордер {tag} по цене {price}"
+
+#: src/ui/broker/chart_trading.rs
+msgid "Live stop-loss level at {price}, quantity {size}"
+msgstr "Уровень стоп-лосса по цене {price}, количество {size}"
+
+#: src/ui/broker/chart_trading.rs
+msgid "Live take-profit level at {price}, quantity {size}"
+msgstr "Уровень тейк-профита по цене {price}, количество {size}"
+
+#: src/ui/broker/chart_trading.rs
+msgid "Status: {note}"
+msgstr "Статус: {note}"
+
+#: src/workspace/trade/broker.rs
+msgid "That bracket is no longer working."
+msgstr "Этот брекет больше не активен."
+
+#: src/trading/edit/mod.rs
+msgid "The stop-loss price is not a number."
+msgstr "Цена стоп-лосса должна быть числом."
+
+#: src/ui/broker/chart_trading.rs
+msgid "Unsent order ticket {field} at {price}"
+msgstr "Неотправленный ордер: {field} по цене {price}"
+
+#: src/ui/broker/chart_trading.rs
+msgid "{size} @ {price}"
+msgstr "{size} @ {price}"
+
+#: src/ui/broker/chart_trading.rs
+msgid "{size} @ {price}{note}"
+msgstr "{size} @ {price}{note}"
+
 #: src/model/alert/pine.rs
 msgid "Add its script to the chart to re-arm it"
 msgstr "Добавьте его скрипт на график, чтобы снова включить оповещение"
@@ -22803,4 +22895,28 @@ msgstr "Системные уведомления"
 #: src/app/alert/center.rs
 msgid "Windows notifications are sent while DegenView is running."
 msgstr "Уведомления Windows отправляются, пока открыт DegenView."
+
+#: src/model/paper/mod.rs
+msgid "Take-profit and stop-loss prices must remain on the correct side of the entry."
+msgstr "Цены тейк-профита и стоп-лосса должны оставаться по правильную сторону цены входа."
+
+#: src/ui/paper/chart_trading.rs
+msgid "Drag or use arrow keys to propose a bracket edit"
+msgstr "Перетащите или используйте клавиши со стрелками, чтобы предложить изменение тейк-профита или стоп-лосса."
+
+#: src/ui/paper/chart_trading.rs
+msgid "Est. {amount}"
+msgstr "Оценка: {amount}"
+
+#: src/ui/paper/chart_trading.rs
+msgid "{side} {tag}: {details}"
+msgstr "{side}, {tag}: {details}"
+
+#: src/ui/paper/chart_trading.rs
+msgid "Widen the chart to edit bracket levels."
+msgstr "Расширьте график, чтобы редактировать уровни тейк-профита и стоп-лосса."
+
+#: src/ui/paper/chart_trading.rs
+msgid "Cancel this protection leg; the other remains active."
+msgstr "Отменить этот защитный ордер; второй останется активным."
 

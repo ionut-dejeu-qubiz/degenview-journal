@@ -11,6 +11,98 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
+#: src/model/broker/ticket.rs
+msgid "An entry with an attached bracket cannot be edited here."
+msgstr "Eine Einstiegsorder mit angehängtem Bracket kann hier nicht bearbeitet werden."
+
+#: src/workspace/trade/broker.rs
+msgid "Attached take-profit and stop-loss editing is not supported for this market."
+msgstr "Das Bearbeiten angehängter Take-Profit- und Stop-Loss-Orders wird für diesen Markt nicht unterstützt."
+
+#: src/model/broker/ticket.rs
+msgid "Bracket"
+msgstr "Bracket"
+
+#: src/ui/broker/chart_trading.rs
+msgid "Broker bracket entry price, fixed"
+msgstr "Einstiegspreis des Broker-Brackets (fest)"
+
+#: src/ui/broker/chart_trading.rs
+msgid "Cancel the full broker bracket (take profit and stop loss)"
+msgstr "Das gesamte Broker-Bracket abbrechen (Take Profit und Stop Loss)"
+
+#: src/ui/broker/chart_trading.rs
+msgid "DRAFT ENTRY"
+msgstr "ENTWURF EINSTIEG"
+
+#: src/ui/broker/chart_trading.rs
+msgid "DRAFT SL"
+msgstr "ENTWURF SL"
+
+#: src/ui/broker/chart_trading.rs
+msgid "DRAFT TP"
+msgstr "ENTWURF TP"
+
+#: src/model/broker/ticket.rs
+msgid "Enter a stop-loss price."
+msgstr "Geben Sie einen Stop-Loss-Preis ein."
+
+#: src/model/broker/ticket.rs
+msgid "Enter a take-profit price."
+msgstr "Geben Sie einen Take-Profit-Preis ein."
+
+#: src/ui/broker/chart_trading.rs
+msgid "Gross est. {value} {asset}"
+msgstr "Brutto geschätzt: {value} {asset}"
+
+#: src/ui/broker/chart_trading.rs
+msgid "LIVE ENTRY"
+msgstr "LIVE EINSTIEG"
+
+#: src/ui/broker/chart_trading.rs
+msgid "LIVE SL"
+msgstr "LIVE SL"
+
+#: src/ui/broker/chart_trading.rs
+msgid "LIVE TP"
+msgstr "LIVE TP"
+
+#: src/ui/broker/chart_trading.rs
+msgid "Live {tag} order at {price}"
+msgstr "Live-{tag}-Order bei {price}"
+
+#: src/ui/broker/chart_trading.rs
+msgid "Live stop-loss level at {price}, quantity {size}"
+msgstr "Live-Stop-Loss bei {price}, Menge {size}"
+
+#: src/ui/broker/chart_trading.rs
+msgid "Live take-profit level at {price}, quantity {size}"
+msgstr "Live-Take-Profit bei {price}, Menge {size}"
+
+#: src/ui/broker/chart_trading.rs
+msgid "Status: {note}"
+msgstr "Status: {note}"
+
+#: src/workspace/trade/broker.rs
+msgid "That bracket is no longer working."
+msgstr "Dieses Bracket ist nicht mehr aktiv."
+
+#: src/trading/edit/mod.rs
+msgid "The stop-loss price is not a number."
+msgstr "Der Stop-Loss-Preis ist keine Zahl."
+
+#: src/ui/broker/chart_trading.rs
+msgid "Unsent order ticket {field} at {price}"
+msgstr "Nicht gesendeter Auftrag {field} bei {price}"
+
+#: src/ui/broker/chart_trading.rs
+msgid "{size} @ {price}"
+msgstr "{size} @ {price}"
+
+#: src/ui/broker/chart_trading.rs
+msgid "{size} @ {price}{note}"
+msgstr "{size} @ {price}{note}"
+
 #: src/model/editor_theme/codec/mod.rs
 msgid "\"fontFamily\" is not a usable font name."
 msgstr "„fontFamily“ ist kein verwendbarer Schriftname."
@@ -21118,4 +21210,28 @@ msgstr "Systembenachrichtigungen"
 #: src/app/alert/center.rs
 msgid "Windows notifications are sent while DegenView is running."
 msgstr "Windows-Benachrichtigungen werden gesendet, während DegenView läuft."
+
+#: src/model/paper/mod.rs
+msgid "Take-profit and stop-loss prices must remain on the correct side of the entry."
+msgstr "Take-Profit- und Stop-Loss-Preise müssen auf der richtigen Seite des Einstiegspreises bleiben."
+
+#: src/ui/paper/chart_trading.rs
+msgid "Drag or use arrow keys to propose a bracket edit"
+msgstr "Ziehe oder verwende die Pfeiltasten, um eine Anpassung von Take Profit und Stop Loss vorzuschlagen."
+
+#: src/ui/paper/chart_trading.rs
+msgid "Est. {amount}"
+msgstr "Geschätzt: {amount}"
+
+#: src/ui/paper/chart_trading.rs
+msgid "{side} {tag}: {details}"
+msgstr "Seite {side}, {tag}: {details}"
+
+#: src/ui/paper/chart_trading.rs
+msgid "Widen the chart to edit bracket levels."
+msgstr "Verbreitern Sie den Chart, um Take-Profit- und Stop-Loss-Levels zu bearbeiten."
+
+#: src/ui/paper/chart_trading.rs
+msgid "Cancel this protection leg; the other remains active."
+msgstr "Diesen Schutzauftrag stornieren; der andere bleibt aktiv."
 

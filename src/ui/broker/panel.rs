@@ -22,6 +22,8 @@ use crate::trading::broker::commands::{Answer, BrokerCommands, CancelReport, His
 use crate::trading::edit::{
     EditEvent, EditForm, EditFrame, EditSession, EditVenue, EditView, ReviewLine, Step,
 };
+#[cfg(broker_brackets_api)]
+use crate::trading::model::BracketLeg;
 use crate::trading::model::{AccountStats, BackendState, FillRow, OrderRow, Page};
 use crate::ui::broker::chart_trading::side_tag;
 use crate::ui::icons::Icon;
@@ -324,6 +326,28 @@ impl BrokerPanelState {
         };
         self.edit = Some(OpenEdit {
             session: EditSession::new(order, price, Instant::now()),
+        });
+        true
+    }
+
+    /// Starts an edit of one attached bracket's two prices, optionally seeded by a chart drag.
+    #[cfg(broker_brackets_api)]
+    pub fn begin_bracket_edit(
+        &mut self,
+        commands: Option<&dyn BrokerCommands>,
+        id: &str,
+        leg: Option<BracketLeg>,
+        price: Option<Decimal>,
+    ) -> bool {
+        let Some(order) = commands.and_then(|commands| commands.world(&OrderId::new(id)).order)
+        else {
+            return false;
+        };
+        if order.order_type != degenview_brokers::OrderType::Bracket {
+            return false;
+        }
+        self.edit = Some(OpenEdit {
+            session: EditSession::new_bracket(order, leg, price, Instant::now()),
         });
         true
     }
@@ -984,7 +1008,7 @@ fn draw_form(ctx: &egui::Context, session: &mut EditSession, form: &EditForm) ->
                 theme::text_secondary(),
             ));
             ui.add_space(16.0);
-            let (price, size) = session.fields_mut();
+            let (price, size, stop_price) = session.fields_mut();
             kit::field(
                 ui,
                 "broker-edit-price",
@@ -995,6 +1019,18 @@ fn draw_form(ctx: &egui::Context, session: &mut EditSession, form: &EditForm) ->
                 false,
             );
             ui.add_space(12.0);
+            if let Some(title) = form.stop_price_title {
+                kit::field(
+                    ui,
+                    "broker-edit-stop-loss",
+                    title,
+                    None,
+                    "0",
+                    stop_price,
+                    false,
+                );
+                ui.add_space(12.0);
+            }
             kit::field(ui, "broker-edit-size", tr!("Size"), None, "0", size, false);
             ui.add_space(8.0);
             let red = |ui: &mut egui::Ui, text: &str, weight| {

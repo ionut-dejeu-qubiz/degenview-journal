@@ -22,6 +22,12 @@ fn order() -> LiveOrder {
     LiveOrder {
         id: OrderId::new("o-1"),
         client_id: None,
+        #[cfg(broker_brackets_api)]
+        originating_order_id: None,
+        #[cfg(broker_brackets_api)]
+        attached_order_id: None,
+        #[cfg(broker_brackets_api)]
+        attached_bracket: None,
         product: ProductId::new("BTC-USD"),
         side: Side::Sell,
         order_type: OrderType::Limit,
@@ -33,6 +39,8 @@ fn order() -> LiveOrder {
         stop_direction: None,
         post_only: false,
         filled_size: d("0"),
+        #[cfg(broker_brackets_api)]
+        workable_size: None,
         filled_value: d("0"),
         average_price: None,
         fees: d("0"),
@@ -77,6 +85,7 @@ type Answer<T> = Option<Result<T, BrokerError>>;
 struct Venue {
     preview: RefCell<Answer<EditPreview>>,
     amend: RefCell<Answer<EditOutcome>>,
+    last_preview_change: RefCell<Option<OrderChange>>,
 }
 
 fn answer<T: Clone>(slot: &RefCell<Answer<T>>) -> Pending<T> {
@@ -88,11 +97,13 @@ fn answer<T: Clone>(slot: &RefCell<Answer<T>>) -> Pending<T> {
 }
 
 impl EditSource for Venue {
-    fn preview_edit(&self, _: OrderId, _: OrderChange) -> Pending<EditPreview> {
+    fn preview_edit(&self, _: OrderId, change: OrderChange) -> Pending<EditPreview> {
+        self.last_preview_change.replace(Some(change));
         answer(&self.preview)
     }
 
-    fn amend(&self, _: OrderId, _: OrderChange, _: OrderFingerprint) -> Pending<EditOutcome> {
+    fn amend(&self, _: OrderId, change: OrderChange, _: OrderFingerprint) -> Pending<EditOutcome> {
+        self.last_preview_change.replace(Some(change));
         answer(&self.amend)
     }
 }
@@ -381,4 +392,64 @@ fn a_stop_limit_is_headed_and_titled_as_one() {
     let form = rig.editing();
     assert_eq!(form.price_title, "Stop price");
     assert_eq!(form.heading, "Sell 1 BTC-USD · Stop-limit");
+}
+
+#[test]
+#[cfg(broker_brackets_api)]
+fn a_bracket_edit_keeps_both_prices_in_the_form_preview_and_review() {
+    let mut bracket = order();
+    bracket.order_type = OrderType::Bracket;
+    bracket.limit_price = Some(d("110"));
+    bracket.stop_price = Some(d("90"));
+    let account = AccountId::new("acct");
+    let venue = Venue::default();
+    venue
+        .preview
+        .replace(Some(Ok(accepted(&bracket, &account))));
+    let now = Instant::now();
+    let mut session = EditSession::new_bracket(
+        bracket.clone(),
+        Some(BracketLeg::TakeProfit),
+        Some(d("112")),
+        now,
+    );
+    {
+        let (take_profit, _, stop_loss) = session.fields_mut();
+        assert_eq!(take_profit, "112");
+        assert_eq!(stop_loss, "90");
+        "88".clone_into(stop_loss);
+    }
+    let EditView::Editing(form) = session.view() else {
+        panic!("editing")
+    };
+    assert_eq!(form.price_title, "Take profit");
+    assert_eq!(form.stop_price_title, Some("Stop loss"));
+
+    let spec = spec();
+    let mut frame = EditFrame {
+        now,
+        live: Some(&bracket),
+        account: Some(&account),
+        generation: 1,
+        spec: Some(&spec),
+    };
+    session.update(&frame, Some(&venue));
+    frame.now += PREVIEW_DEBOUNCE;
+    session.update(&frame, Some(&venue));
+    session.update(&frame, Some(&venue));
+    assert_eq!(
+        *venue.last_preview_change.borrow(),
+        Some(OrderChange {
+            price: Some(d("112")),
+            stop_price: Some(d("88")),
+            ..OrderChange::default()
+        })
+    );
+    assert!(session.can_review());
+    session.handle(EditEvent::Review, frame.now, &venue);
+    let EditView::Reviewing(lines) = session.view() else {
+        panic!("review")
+    };
+    assert!(lines.iter().any(|line| line.label == "Take profit"));
+    assert!(lines.iter().any(|line| line.label == "Stop loss"));
 }

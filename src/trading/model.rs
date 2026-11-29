@@ -8,7 +8,7 @@
 //! rounded to the market's increments, so a number shown here is a number that can be sent.
 
 use crate::i18n::tr_c;
-use degenview_brokers::{Decimal, Side};
+use degenview_brokers::{Decimal, MarketRef, Side};
 
 use crate::model::broker::venue::TradingVenue;
 
@@ -123,6 +123,8 @@ pub struct TicketCaps {
     pub reduce_only: bool,
     /// Take-profit and stop-loss orders attached to an entry.
     pub brackets: bool,
+    /// The venue requires both attached exit legs when the bracket toggle is enabled.
+    pub bracket_requires_both_legs: bool,
     /// A market buy may be sized as an amount of the quote asset to spend.
     pub quote_sized_market: bool,
     /// A sell may open a position the account does not hold.
@@ -410,14 +412,60 @@ pub struct ChartOrder {
     /// What is pending on the order ("cancel requested", "edit requested").
     pub note: Option<&'static str>,
     pub can_edit: bool,
+    pub edit_hint: Option<String>,
     pub can_cancel: bool,
 }
 
-/// What a chart draws for one market of a venue: the price step and the working orders.
+/// Which attached bracket level a chart drag proposes to edit.
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+pub enum BracketLeg {
+    TakeProfit,
+    StopLoss,
+}
+
+/// An exchange-linked entry and attached OCO exits, derived only from authoritative orders.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ChartBracket {
+    /// The broker's attached bracket order id.
+    pub order_id: String,
+    pub parent_order_id: String,
+    pub venue: TradingVenue,
+    pub binding: Binding,
+    pub entry_side: Side,
+    pub entry_price: Decimal,
+    pub protected_size: Decimal,
+    pub take_profit: Decimal,
+    pub stop_loss: Decimal,
+    pub quote_asset: String,
+    pub note: Option<&'static str>,
+    pub can_edit: bool,
+    pub edit_hint: Option<String>,
+    pub can_cancel: bool,
+}
+
+/// Read-only projection of an open bracket ticket onto its eligible chart.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ChartTicketBracketDraft {
+    pub market: MarketRef,
+    pub venue: TradingVenue,
+    pub binding: Binding,
+    pub draft_key: String,
+    pub side: Side,
+    pub size_text: String,
+    pub size_base: Option<Decimal>,
+    /// An editable limit entry price; market entries have no fixed price level.
+    pub entry: Option<Decimal>,
+    pub take_profit: Option<Decimal>,
+    pub stop_loss: Option<Decimal>,
+    pub quote_asset: String,
+}
+
+/// What a chart draws for one market of a venue: the price step, working orders and linked brackets.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ChartLines {
     pub price_increment: Option<Decimal>,
     pub orders: Vec<ChartOrder>,
+    pub brackets: Vec<ChartBracket>,
 }
 
 #[cfg(test)]

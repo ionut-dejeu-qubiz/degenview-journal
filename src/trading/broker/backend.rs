@@ -32,10 +32,10 @@ use crate::trading::draft::{
 };
 use crate::trading::edit::EditVenue;
 use crate::trading::model::{
-    AccountStats, AccountStrip, Amount, BackendState, BalanceRow, Binding, ChartLines, ChartOrder,
-    FillRow, Hero, HeroNote, MarketAccess, MarketRules, Note, OrderClass, OrderRow, Page,
-    QuoteView, RowStatus, StatCell, StatTone, TicketCaps, TimeInForce, Tone, Trend, Unavailable,
-    UnavailableKind, VenueInfo, VenueKind,
+    AccountStats, AccountStrip, Amount, BackendState, BalanceRow, Binding, ChartBracket,
+    ChartLines, ChartOrder, FillRow, Hero, HeroNote, MarketAccess, MarketRules, Note, OrderClass,
+    OrderRow, Page, QuoteView, RowStatus, StatCell, StatTone, TicketCaps, TimeInForce, Tone, Trend,
+    Unavailable, UnavailableKind, VenueInfo, VenueKind,
 };
 use crate::trading::money;
 use crate::trading::task::Task;
@@ -359,6 +359,8 @@ fn caps_of(caps: &Capabilities) -> TicketCaps {
                 OrderType::Market => Some(OrderClass::Market),
                 OrderType::Limit => Some(OrderClass::Limit),
                 OrderType::StopLimit => Some(OrderClass::StopLimit),
+                #[cfg(broker_brackets_api)]
+                OrderType::Bracket => None,
                 OrderType::Other => None,
             })
             .collect(),
@@ -374,7 +376,26 @@ fn caps_of(caps: &Capabilities) -> TicketCaps {
             .collect(),
         post_only: caps.post_only,
         reduce_only: false,
-        brackets: caps.brackets,
+        brackets: {
+            #[cfg(broker_brackets_api)]
+            {
+                caps.brackets
+            }
+            #[cfg(not(broker_brackets_api))]
+            {
+                false
+            }
+        },
+        bracket_requires_both_legs: {
+            #[cfg(broker_brackets_api)]
+            {
+                caps.bracket_requires_both_legs
+            }
+            #[cfg(not(broker_brackets_api))]
+            {
+                false
+            }
+        },
         quote_sized_market: caps.quote_sized_market,
         shorting: false,
         edit_in_place: caps.native_edit || caps.atomic_replace,
@@ -439,6 +460,18 @@ fn order_row(view: &OrderView, snapshot: &BrokerSnapshot) -> OrderRow {
         unconfirmed: false,
         pending: false,
         fees: order.fees,
+    }
+}
+
+fn is_bracket_order(order: &LiveOrder) -> bool {
+    #[cfg(broker_brackets_api)]
+    {
+        order.order_type == OrderType::Bracket
+    }
+    #[cfg(not(broker_brackets_api))]
+    {
+        let _ = order;
+        false
     }
 }
 
@@ -571,6 +604,12 @@ fn ticket_of(draft: &TradeDraft) -> TicketDraft {
             _ => TicketTif::GoodTilCancelled,
         },
         post_only: draft.post_only,
+        #[cfg(broker_brackets_api)]
+        bracket: draft.bracket,
+        #[cfg(broker_brackets_api)]
+        take_profit_text: draft.take_profit_text.clone(),
+        #[cfg(broker_brackets_api)]
+        stop_loss_text: draft.stop_loss_text.clone(),
     }
 }
 
@@ -579,6 +618,10 @@ fn field_of(field: TicketField) -> DraftField {
         TicketField::Size => DraftField::Size,
         TicketField::Price | TicketField::LimitPrice => DraftField::Price,
         TicketField::StopPrice => DraftField::StopPrice,
+        #[cfg(broker_brackets_api)]
+        TicketField::TakeProfit => DraftField::TakeProfit,
+        #[cfg(broker_brackets_api)]
+        TicketField::StopLoss => DraftField::StopLoss,
         TicketField::TimeInForce => DraftField::TimeInForce,
         TicketField::Type => DraftField::Order,
     }
@@ -819,6 +862,9 @@ impl TradingBackend for BrokerBackend {
     }
 
     fn check(&self, market: &MarketRef, draft: &TradeDraft) -> DraftCheck {
+        #[cfg(broker_brackets_api)]
+        let mut missing = draft.missing();
+        #[cfg(not(broker_brackets_api))]
         let missing = draft.missing();
         let Some(found) = self.market_of(market) else {
             return DraftCheck {
@@ -830,6 +876,15 @@ impl TradingBackend for BrokerBackend {
                 estimate: Estimate::default(),
             };
         };
+        #[cfg(broker_brackets_api)]
+        if draft.bracket && found.caps.bracket_requires_both_legs {
+            if draft.take_profit_text.trim().is_empty() {
+                missing.push(DraftField::TakeProfit);
+            }
+            if draft.stop_loss_text.trim().is_empty() {
+                missing.push(DraftField::StopLoss);
+            }
+        }
         if draft.class == OrderClass::Stop {
             return DraftCheck {
                 issues: vec![DraftIssue::new(DraftField::Order, no_stop())],
@@ -1075,6 +1130,13 @@ impl TradingBackend for BrokerBackend {
         let snapshot = self.snapshot()?;
         let product = self.product(market)?;
         let spec = snapshot.product(&product);
+        #[cfg(broker_brackets_api)]
+        let binding = snapshot.account.as_ref().map(|account| Binding {
+            account: account.id.as_str().to_owned(),
+            generation: snapshot.generation,
+        });
+        #[cfg(broker_brackets_api)]
+        let venue = TradingVenue::Broker(snapshot.broker);
         let format = |price: Decimal| {
             spec.map_or_else(
                 || rules::display(price),
@@ -1084,7 +1146,11 @@ impl TradingBackend for BrokerBackend {
         let orders = snapshot
             .orders
             .iter()
-            .filter(|view| view.order.product == product && view.order.status.is_working())
+            .filter(|view| {
+                view.order.product == product
+                    && view.order.status.is_working()
+                    && !is_bracket_order(&view.order)
+            })
             .filter_map(|view| {
                 let order = &view.order;
                 let price = order.marker_price()?;
@@ -1096,6 +1162,8 @@ impl TradingBackend for BrokerBackend {
                     (Some(_), _) | (_, OrderStatus::EditQueued) => Some(tr!("edit requested")),
                     _ => None,
                 };
+                let edit_hint =
+                    rules::edit_blocker(order, caps, view.overlay.is_some()).map(str::to_owned);
                 Some(ChartOrder {
                     id: order.id.as_str().to_owned(),
                     side: order.side,
@@ -1110,14 +1178,104 @@ impl TradingBackend for BrokerBackend {
                         .remaining_base()
                         .map_or_else(|| "—".to_owned(), rules::display),
                     note,
-                    can_edit: rules::edit_blocker(order, caps, view.overlay.is_some()).is_none(),
+                    can_edit: edit_hint.is_none(),
+                    edit_hint,
                     can_cancel: view.overlay.is_none() && order.status != OrderStatus::CancelQueued,
                 })
             })
             .collect();
+        let brackets: Vec<ChartBracket> = {
+            #[cfg(broker_brackets_api)]
+            {
+                snapshot
+                    .orders
+                    .iter()
+                    .filter_map(|view| {
+                        let child = &view.order;
+                        if child.product != product
+                            || child.order_type != OrderType::Bracket
+                            || !child.status.is_working()
+                        {
+                            return None;
+                        }
+                        let parent_id = child.originating_order_id.as_ref()?;
+                        let parent = &snapshot
+                            .orders
+                            .iter()
+                            .find(|candidate| candidate.order.id == *parent_id)?
+                            .order;
+                        if parent.product != product
+                            || parent.attached_order_id.as_ref() != Some(&child.id)
+                            || parent.side == child.side
+                            || parent.filled_size <= Decimal::ZERO
+                        {
+                            return None;
+                        }
+                        let entry_price = parent
+                            .average_price
+                            .filter(|price| *price > Decimal::ZERO)?;
+                        let protected_size = child
+                            .workable_size
+                            .filter(|size| *size > Decimal::ZERO && *size <= parent.filled_size)?;
+                        let bracket = child
+                            .attached_bracket
+                            .filter(|bracket| bracket.is_complete())
+                            .or_else(|| {
+                                parent
+                                    .attached_bracket
+                                    .filter(|bracket| bracket.is_complete())
+                            })?;
+                        let (take_profit, stop_loss) = (bracket.take_profit?, bracket.stop_loss?);
+                        let prices_valid = match parent.side {
+                            Side::Buy => take_profit > entry_price && stop_loss < entry_price,
+                            Side::Sell => take_profit < entry_price && stop_loss > entry_price,
+                        };
+                        if !prices_valid {
+                            return None;
+                        }
+                        let capabilities = snapshot.capabilities_of(&child.product);
+                        let edit_hint =
+                            rules::edit_blocker(child, capabilities, view.overlay.is_some())
+                                .map(str::to_owned);
+                        let note = match (view.overlay.map(|overlay| overlay.kind), child.status) {
+                            (Some(OverlayKind::CancelRequested), _)
+                            | (_, OrderStatus::CancelQueued) => Some(tr!("cancel requested")),
+                            (Some(_), _) | (_, OrderStatus::EditQueued) => {
+                                Some(tr!("edit requested"))
+                            }
+                            _ => None,
+                        };
+                        let quote_asset = spec?.quote.clone();
+                        let binding = binding.clone()?;
+                        Some(ChartBracket {
+                            order_id: child.id.as_str().to_owned(),
+                            parent_order_id: parent.id.as_str().to_owned(),
+                            venue,
+                            binding,
+                            entry_side: parent.side,
+                            entry_price,
+                            protected_size,
+                            take_profit,
+                            stop_loss,
+                            quote_asset,
+                            note,
+                            can_edit: edit_hint.is_none(),
+                            edit_hint,
+                            can_cancel: view.overlay.is_none()
+                                && child.status != OrderStatus::CancelQueued,
+                        })
+                    })
+                    .collect()
+            }
+            #[cfg(not(broker_brackets_api))]
+            {
+                Vec::new()
+            }
+        };
         Some(ChartLines {
             price_increment: spec.map(|spec| spec.price_increment),
             orders,
+            brackets,
         })
     }
 
@@ -1164,6 +1322,8 @@ fn account_label(label: &str, id: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(broker_brackets_api)]
+    use degenview_brokers::Side;
 
     #[test]
     fn history_filters_ask_for_finished_statuses_only() {
@@ -1183,5 +1343,18 @@ mod tests {
             statuses_of(HistoryChoice::Rejected),
             vec![OrderStatus::Failed]
         );
+    }
+
+    #[test]
+    #[cfg(broker_brackets_api)]
+    fn ticket_projection_keeps_the_two_attached_prices() {
+        let mut draft = TradeDraft::new(Side::Buy);
+        draft.bracket = true;
+        draft.take_profit_text = "95000.00".to_owned();
+        draft.stop_loss_text = "85000.00".to_owned();
+        let ticket = ticket_of(&draft);
+        assert!(ticket.bracket);
+        assert_eq!(ticket.take_profit_text, "95000.00");
+        assert_eq!(ticket.stop_loss_text, "85000.00");
     }
 }

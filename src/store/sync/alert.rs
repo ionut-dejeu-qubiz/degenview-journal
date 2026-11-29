@@ -13,12 +13,7 @@ impl Store {
         evaluate_here: bool,
         origin: &str,
     ) -> rusqlite::Result<()> {
-        self.set_alert_local_at(
-            alert_id,
-            evaluate_here,
-            origin,
-            crate::clock::now_ms(),
-        )
+        self.set_alert_local_at(alert_id, evaluate_here, origin, crate::clock::now_ms())
     }
 
     pub(crate) fn set_alert_local_at(

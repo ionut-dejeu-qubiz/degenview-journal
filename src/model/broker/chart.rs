@@ -199,6 +199,8 @@ mod tests {
                     native_edit: true,
                     atomic_replace: false,
                     brackets: false,
+                    #[cfg(broker_brackets_api)]
+                    bracket_requires_both_legs: false,
                 },
             );
         }

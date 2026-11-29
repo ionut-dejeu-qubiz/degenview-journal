@@ -312,9 +312,9 @@ impl NotificationSwitch {
             }
             Self::Sound => tr!("Play an alert sound when a notification is delivered."),
             Self::InAppBanners => tr!("Show alerts inside DegenView while the app is open."),
-            Self::MacosNotifications if cfg!(target_os = "windows") => tr!(
-                "Send alerts through Windows notifications while DegenView is running."
-            ),
+            Self::MacosNotifications if cfg!(target_os = "windows") => {
+                tr!("Send alerts through Windows notifications while DegenView is running.")
+            }
             Self::MacosNotifications => {
                 tr!("Send alerts through Notification Center, including in the background.")
             }
@@ -881,12 +881,14 @@ fn notifications_page(ui: &mut egui::Ui, input: &SettingsInput, actions: &mut Ve
     if !platform::has_system_notifications() {
         return;
     }
-    
+
     if !platform::has_background_alert_agent() {
         section(
             ui,
             tr!("System notifications"),
-            Some(tr!("Windows notifications are sent while DegenView is running.")),
+            Some(tr!(
+                "Windows notifications are sent while DegenView is running."
+            )),
             |ui| {
                 let health = input.health;
                 card(ui, |ui| {

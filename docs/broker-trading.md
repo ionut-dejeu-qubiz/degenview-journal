@@ -82,7 +82,9 @@ refused with a sentence, never traded on a similar market. The order sheet (`ui/
 chart, and says so. It offers only what the market allows. Text is parsed exactly (`0.001` stays
 `0.001`); a value off the market's increment is reported with the nearest valid value and **never
 rounded**. The broker's own preview (fees, total, warnings, refusals) replaces the estimate when it
-arrives.
+arrives. When the broker reports attached-bracket support, the ticket can attach take-profit and
+stop-loss levels to a market or limit entry. Coinbase requires both levels and a base-sized market
+entry; both are included in the broker's preview and confirmation.
 
 **The broker's preview is required.** Review is enabled only on a *fresh, accepting* preview of the
 order exactly as it stands (the crate's `model::preview::preview_gate`): no answer yet, a failed preview, a
@@ -119,6 +121,14 @@ that was reviewed: if the order changed in between, nothing is sent and the orde
 disabled, with the reason, for anything else. Cancel-and-replace is not
 offered anywhere. The confirmation says the order can still fill at its old terms until the change
 is applied and that a new price may lose its place in the queue.
+
+With the opt-in `broker-brackets` integration (`DEGENVIEW_BROKER_BRACKETS_API=1` plus a compatible
+broker crate), an attached Coinbase bracket is shown as one linked OCO group. Dragging either exit
+opens the same edit sheet with both TP and SL prices; one broker
+preview and confirmation cover the paired change. The close control on either level requests
+cancellation of the whole attached bracket, not one leg. The average entry line and protected size
+come from the linked filled parent and Coinbase's `workable_size`; balances are never treated as
+positions.
 
 ## When the record of unconfirmed orders cannot be read
 
@@ -163,6 +173,14 @@ left alone, and the menu says why instead of trading a similar market. The rules
   seen the preview and approved the change. Escape drops the proposal; the line only moves when the
   broker's order changes. A line that cannot be edited (not open, a stop-limit the broker will not
   edit, a cancel in progress) cannot be dragged.
+* **Attached brackets** (only when the adapter capability is enabled): linked parent/child IDs and
+  the broker-reported protected size identify the group. TP and SL are separate draggable levels;
+  either opens a paired edit review. Either close control requests cancellation of the complete
+  broker-managed OCO. The fixed entry is the parent's actual average fill, never a balance-derived
+  position. Gross P&L labels use protected size and quote currency, are estimates, and exclude fees.
+* **Ticket draft preview** (in the opt-in integration): an unsent bracket ticket draws `DRAFT` levels,
+  distinct from broker-confirmed orders. Dragging a draft level updates only that ticket field;
+  the order sheet reruns its checks and preview, and only its normal confirmation can submit it.
 * **Right-click** adds "Live · Buy / Sell … at market / limit @ price / stop-limit @ price" entries in
   place of the paper ones. They open the ticket filled in from the click (the price is put on the
   market's price step, exactly), never place an order. Greyed with the reason when it could not be
@@ -230,9 +248,15 @@ request descriptions for the checklist.
   exchange is built from Coinbase's published specification; see the crate's `docs/coinbase.md` for
   what could not be verified.
 * The ticket offers good-til-cancelled and fill-or-kill, not good-til-date (it needs a date picker).
-  Brackets, TWAP and scaled orders are not implemented.
-* A chart's lines show the working orders of *its* market only; a position-style summary does not
-  exist (spot balances are not positions).
+  TWAP and scaled orders are not implemented.
+* The app still pins `degenview-brokers` 0.4.0, which has no bracket API. The new Coinbase adapter
+  and app integration are being developed together; app bracket code requires the opt-in
+  `broker-brackets` feature and explicit `DEGENVIEW_BROKER_BRACKETS_API=1` local-build gate. It was
+  tested with a temporary path patch. Do not enable it by default or ship it until the broker
+  maintainer releases a reviewed crate version and the app pin is updated. The broker crate must
+  not be published by this app change.
+* The bracket editor shows only groups with the adapter's linked parent/child IDs and protected
+  quantity. It is not a general spot-position view; spot balances are not positions.
 * Figures use `.` for decimals and `,` for thousands whatever the system locale; typed numbers accept
   `.` or `,` as the decimal separator but never a thousands separator.
 * The shared widgets of the paper ticket were not extracted: the live ticket builds from `kit`

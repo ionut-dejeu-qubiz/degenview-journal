@@ -19,6 +19,10 @@ pub fn issue_text(issue: &TicketIssue) -> String {
             TicketField::Price => tr!("Enter a price."),
             TicketField::StopPrice => tr!("Enter a stop price."),
             TicketField::LimitPrice => tr!("Enter a limit price."),
+            #[cfg(broker_brackets_api)]
+            TicketField::TakeProfit => tr!("Enter a take-profit price."),
+            #[cfg(broker_brackets_api)]
+            TicketField::StopLoss => tr!("Enter a stop-loss price."),
             TicketField::TimeInForce => tr!("Enter a time in force."),
             TicketField::Type => tr!("Enter an order type."),
         }
@@ -203,6 +207,10 @@ pub fn edit_blocker(
     edit_block(order, caps, cancelling).map(|block| match block {
         EditBlock::NotOpen => tr!("Only open orders can be edited."),
         EditBlock::Cancelling => tr!("A cancel is in progress for this order."),
+        #[cfg(broker_brackets_api)]
+        EditBlock::AttachedOrderConfiguration => {
+            tr!("An entry with an attached bracket cannot be edited here.")
+        }
         EditBlock::TypeNotEditable => tr!("This type of order cannot be edited."),
         EditBlock::SizedByAmount => tr!("Orders sized by an amount to spend cannot be edited."),
         EditBlock::NotSupported => {
@@ -228,6 +236,8 @@ pub fn type_label(order: &LiveOrder) -> String {
         OrderType::Limit if order.post_only => tr!("Limit, post-only"),
         OrderType::Limit => tr!("Limit"),
         OrderType::StopLimit => tr!("Stop-limit"),
+        #[cfg(broker_brackets_api)]
+        OrderType::Bracket => tr!("Bracket"),
         OrderType::Other => tr!("Other"),
     }
     .to_owned()
@@ -330,6 +340,12 @@ mod tests {
         let order = |status, reason: Option<&str>| LiveOrder {
             id: OrderId::new("o1"),
             client_id: None,
+            #[cfg(broker_brackets_api)]
+            originating_order_id: None,
+            #[cfg(broker_brackets_api)]
+            attached_order_id: None,
+            #[cfg(broker_brackets_api)]
+            attached_bracket: None,
             product: ProductId::new("BTC-USD"),
             side: Side::Buy,
             order_type: OrderType::Limit,
@@ -341,6 +357,8 @@ mod tests {
             stop_direction: None,
             post_only: false,
             filled_size: d("0.0004"),
+            #[cfg(broker_brackets_api)]
+            workable_size: None,
             filled_value: d("0"),
             average_price: None,
             fees: d("0"),
@@ -415,6 +433,12 @@ mod tests {
         LiveOrder {
             id: OrderId::new("o"),
             client_id: None,
+            #[cfg(broker_brackets_api)]
+            originating_order_id: None,
+            #[cfg(broker_brackets_api)]
+            attached_order_id: None,
+            #[cfg(broker_brackets_api)]
+            attached_bracket: None,
             product: ProductId::new("BTC-USD"),
             side: Side::Buy,
             order_type: kind,
@@ -426,6 +450,8 @@ mod tests {
             stop_direction: None,
             post_only: false,
             filled_size: d("0"),
+            #[cfg(broker_brackets_api)]
+            workable_size: None,
             filled_value: d("0"),
             average_price: None,
             fees: d("0"),
@@ -447,6 +473,8 @@ mod tests {
             native_edit,
             atomic_replace: false,
             brackets: false,
+            #[cfg(broker_brackets_api)]
+            bracket_requires_both_legs: false,
         }
     }
 

@@ -547,6 +547,8 @@ fn an_unreadable_record_of_unconfirmed_orders_stops_new_orders_at_the_sheet() {
                     tif: degenview_brokers::TimeInForce::GoodTilCancelled,
                     post_only: false,
                 },
+                #[cfg(broker_brackets_api)]
+                attached_bracket: None,
             },
             crate::host::broker::account_of(&runtime),
         )
