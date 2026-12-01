@@ -43,6 +43,11 @@ msgstr "草稿止损"
 msgid "DRAFT TP"
 msgstr "草稿止盈"
 
+#: src/ui/broker/chart_trading.rs
+#: src/ui/paper/chart_trading.rs
+msgid "Drag to set"
+msgstr "拖动以设置"
+
 #: src/model/broker/ticket.rs
 msgid "Enter a stop-loss price."
 msgstr "输入止损价格。"
@@ -90,10 +95,6 @@ msgstr "该括号单已不再有效。"
 #: src/trading/edit/mod.rs
 msgid "The stop-loss price is not a number."
 msgstr "止损价格不是数字。"
-
-#: src/ui/broker/chart_trading.rs
-msgid "Unsent order ticket {field} at {price}"
-msgstr "未发送的订单票据：{field}，价格 {price}"
 
 #: src/ui/broker/chart_trading.rs
 msgid "{size} @ {price}"
@@ -10687,6 +10688,10 @@ msgstr "模拟交易"
 #: src/trading/paper/backend.rs
 msgid "Paper trading has no price for this chart."
 msgstr "模拟交易没有这个图表的价格。"
+
+#: src/workspace/trade/paper.rs
+msgid "The market's price step is unavailable."
+msgstr "市场价格步长不可用。"
 
 #: src/workspace/chart/context/mod.rs
 msgid "Paper trading is not available for this chart."

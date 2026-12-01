@@ -222,9 +222,12 @@ Here is a comprehensive set of product, UX, and engineering requirements to buil
 
 ### 6.4 Keep ticket preview as a separate draft flow
 
-* The order sheet's `TradeDraft` remains the single source of truth. If chart preview is enabled for
-  a bracket-capable ticket, the chart receives a read-only draft projection and emits snapped field
-  edits back through the workspace to that same draft.
+* The order sheet's `TradeDraft` remains the single source of truth. A fresh ticket enables TP/SL
+  when its venue and order class support brackets, but both prices start blank. The chart projects
+  that open draft automatically and shows a draggable `DRAFT TP` and `DRAFT SL` handle at the
+  ticket's entry price, or at the side-specific current quote/reference when there is no priced
+  entry. Dropping a handle fills only that field with a snapped price; the chart never invents an
+  offset or submits the ticket.
 * The order sheet reruns its normal checks and preview after each chart edit. The chart never
   submits the draft. Closing the sheet or changing venue, account, market, or replay removes the
   draft projection.
@@ -232,8 +235,9 @@ Here is a comprehensive set of product, UX, and engineering requirements to buil
   brackets. Only offer fields the selected venue and order class support.
 
 **Status:** the Paper ticket preview and the feature-enabled broker bracket-ticket preview both
-project only the open sheet's draft. Broker draft actions carry market, venue, account/connection
-binding and a draft key, and update `TradeDraft`; they never send an order. Live draft preview is
+project only the open sheet's draft. New tickets show blank TP/SL drag handles where brackets are
+supported; a drop writes the chosen field to `TradeDraft` and never sends an order. Broker draft
+actions carry market, venue, account/connection binding and a draft key. Live draft preview is
 absent from the default app build while the broker dependency remains pinned to 0.4.0.
 
 ### 6.5 Add live broker support only behind verified capabilities

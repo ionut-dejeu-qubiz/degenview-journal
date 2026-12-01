@@ -286,6 +286,7 @@ pub struct PaperBracketDraftLevel {
     pub field: Option<DraftField>,
     pub label: String,
     pub price: f64,
+    pub placeholder: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -660,13 +661,14 @@ pub(in crate::ui) fn marker(
     marker_with_reason(ui, plot, y, pill, id, draggable, None)
 }
 
-/// A price level whose pill may be displaced to avoid colliding with related bracket levels.
-/// The rule remains on the actual price and a short connector leads to the pill.
+/// A price-level handle whose pill may move to avoid collisions. Unset ticket levels can omit the
+/// horizontal rule while retaining a connector to their reference price.
 pub(in crate::ui) struct MarkerLevel<'a> {
     pub level_y: f32,
     pub label_y: f32,
     pub pill: &'a Pill,
     pub id: egui::Id,
+    pub draw_rule: bool,
     pub draggable: bool,
     pub closeable: bool,
     pub accessible_label: String,
@@ -688,7 +690,9 @@ pub(in crate::ui) fn marker_level(
         marker.closeable,
     );
     let level_y = clamped_marker_y(plot, marker.level_y);
-    paint_rule_at(&painter, plot, level_y, layout.rect.left(), marker.pill);
+    if marker.draw_rule {
+        paint_rule_at(&painter, plot, level_y, layout.rect.left(), marker.pill);
+    }
     if (layout.y - level_y).abs() > 1.0 {
         painter.line_segment(
             [
@@ -1362,6 +1366,7 @@ fn ticket_draft_pill(
     draft: &PaperBracketDraft,
     level: &PaperBracketDraftLevel,
     price: f64,
+    dragging: bool,
 ) -> Pill {
     let quantity = draft
         .quantity
@@ -1373,6 +1378,23 @@ fn ticket_draft_pill(
         level.label,
         fmt::price(price, &draft.instrument)
     );
+    if level.placeholder {
+        return Pill {
+            tag: match level.field {
+                Some(DraftField::TakeProfit) => tr!("DRAFT TP").to_owned(),
+                Some(DraftField::StopLoss) => tr!("DRAFT SL").to_owned(),
+                _ => tr!("Preview").to_owned(),
+            },
+            tint: ticket_draft_tint(level.field),
+            text: if dragging {
+                details
+            } else {
+                tr!("Drag to set").to_owned()
+            },
+            pnl: None,
+            close_label: String::new(),
+        };
+    }
     Pill {
         tag: tr!("Preview").to_owned(),
         tint: ticket_draft_tint(level.field),
@@ -1428,8 +1450,8 @@ fn show_ticket_bracket_draft(
             .and_then(|y| ticket_draft_price_at(scale, y, &draft.instrument))
             .unwrap_or(level.price);
         let label_y = ticket_draft_label_y(plot, scale, draft, index, shown_price);
-        if dragging_y.is_some() {
-            let mut confirmed = ticket_draft_pill(draft, level, level.price);
+        if dragging_y.is_some() && !level.placeholder {
+            let mut confirmed = ticket_draft_pill(draft, level, level.price, false);
             confirmed.tint = confirmed.tint.gamma_multiply(0.35);
             paint_rule_at(
                 &painter,
@@ -1439,16 +1461,38 @@ fn show_ticket_bracket_draft(
                 &confirmed,
             );
         }
-        let pill = ticket_draft_pill(draft, level, shown_price);
-        paint_bracket_rule(
-            &painter,
-            plot,
-            scale,
-            shown_price,
-            label_y,
-            &pill,
-            ui.visuals().text_color(),
-        );
+        let dragging = dragging_y.is_some();
+        let pill = ticket_draft_pill(draft, level, shown_price, dragging);
+        if level.placeholder {
+            let layout = layout_pill(
+                &painter,
+                plot,
+                label_y,
+                &pill,
+                ui.visuals().text_color(),
+                false,
+            );
+            let level_y = scale.y(level.price);
+            if !dragging && (layout.y - level_y).abs() > 1.0 {
+                painter.line_segment(
+                    [
+                        Pos2::new(layout.rect.left(), level_y),
+                        Pos2::new(layout.rect.left(), layout.y),
+                    ],
+                    Stroke::new(1.0, pill.tint.gamma_multiply(0.7)),
+                );
+            }
+        } else {
+            paint_bracket_rule(
+                &painter,
+                plot,
+                scale,
+                shown_price,
+                label_y,
+                &pill,
+                ui.visuals().text_color(),
+            );
+        }
         let accessible_label = tr!(
             "{side} {tag}: {details}",
             side = draft.side.badge_text(),
@@ -2032,6 +2076,65 @@ mod tests {
         screen.save("paper-bracket-preview", preview);
     }
 
+    #[test]
+    #[ignore = "writes pictures for visual review"]
+    fn gallery_of_paper_ticket_bracket_handles() {
+        let _restore = theme::RestoreDefaultTheme;
+        let instrument = instrument();
+        let draft = PaperBracketDraft {
+            chart_id: 7,
+            draft_key: "paper-ticket-draft".to_owned(),
+            side: PaperOrderSide::Buy,
+            instrument,
+            quantity: Some(1.0),
+            levels: vec![
+                PaperBracketDraftLevel {
+                    field: Some(DraftField::TakeProfit),
+                    label: "Take profit".to_owned(),
+                    price: 100.0,
+                    placeholder: true,
+                },
+                PaperBracketDraftLevel {
+                    field: Some(DraftField::StopLoss),
+                    label: "Stop loss".to_owned(),
+                    price: 100.0,
+                    placeholder: true,
+                },
+            ],
+        };
+        let plot = Rect::from_min_size(Pos2::new(0.0, 40.0), Vec2::new(760.0, 260.0));
+        let scale = PriceScale::linear(0.0, 200.0, 40.0, 260.0);
+        for light in [false, true] {
+            let mut screen = crate::ui::render_tests::Screen::new(Vec2::new(760.0, 300.0));
+            screen.ctx.set_theme(if light {
+                egui::ThemePreference::Light
+            } else {
+                egui::ThemePreference::Dark
+            });
+            let card = PaperCardState {
+                ticket_bracket_draft: Some(draft.clone()),
+                ticket_draft_edit_allowed: true,
+                ..PaperCardState::default()
+            };
+            let mut output = None;
+            for _ in 0..3 {
+                output = Some(screen.run(vec![], |ui| {
+                    theme::sync(ui.ctx());
+                    ui.painter()
+                        .rect_filled(ui.max_rect(), 0.0, theme::background());
+                    let _ = card.show_markers(ui, plot, &scale, 7);
+                }));
+            }
+            screen.save(
+                &format!(
+                    "paper-ticket-bracket-handles-{}",
+                    if light { "light" } else { "dark" }
+                ),
+                output.unwrap(),
+            );
+        }
+    }
+
     fn draw_bracket(
         screen: &mut crate::ui::render_tests::Screen,
         bracket: &PaperBracket,
@@ -2094,16 +2197,19 @@ mod tests {
                     field: Some(DraftField::Price),
                     label: "Limit price".to_owned(),
                     price: 100.0,
+                    placeholder: false,
                 },
                 PaperBracketDraftLevel {
                     field: Some(DraftField::TakeProfit),
                     label: "Take profit".to_owned(),
                     price: 150.0,
+                    placeholder: false,
                 },
                 PaperBracketDraftLevel {
                     field: Some(DraftField::StopLoss),
                     label: "Stop loss".to_owned(),
                     price: 50.0,
+                    placeholder: false,
                 },
             ],
         }
@@ -2112,6 +2218,15 @@ mod tests {
     fn draw_ticket_bracket_draft(
         screen: &mut crate::ui::render_tests::Screen,
         draft: &PaperBracketDraft,
+        events: Vec<egui::Event>,
+    ) -> (Vec<PaperOverlayAction>, Rect) {
+        draw_ticket_bracket_draft_for_field(screen, draft, DraftField::TakeProfit, events)
+    }
+
+    fn draw_ticket_bracket_draft_for_field(
+        screen: &mut crate::ui::render_tests::Screen,
+        draft: &PaperBracketDraft,
+        field: DraftField,
         events: Vec<egui::Event>,
     ) -> (Vec<PaperOverlayAction>, Rect) {
         let mut actions = Vec::new();
@@ -2123,11 +2238,11 @@ mod tests {
             let index = draft
                 .levels
                 .iter()
-                .position(|level| level.field == Some(DraftField::TakeProfit))
+                .position(|level| level.field == Some(field))
                 .unwrap();
             let level = &draft.levels[index];
             let label_y = ticket_draft_label_y(plot, &scale, draft, index, level.price);
-            let pill = ticket_draft_pill(draft, level, level.price);
+            let pill = ticket_draft_pill(draft, level, level.price, false);
             target_rect = layout_pill(
                 ui.painter(),
                 plot,
@@ -2185,6 +2300,127 @@ mod tests {
                 .any(|action| matches!(action, PaperOverlayAction::ModifyBracket(_))),
             "draft preview never edits an accepted paper order"
         );
+    }
+
+    #[test]
+    fn dragging_a_blank_ticket_handle_adds_the_selected_exit_level() {
+        let mut screen = crate::ui::render_tests::Screen::new(Vec2::new(600.0, 300.0));
+        let mut draft = ticket_bracket_draft();
+        draft.levels = vec![
+            PaperBracketDraftLevel {
+                field: Some(DraftField::TakeProfit),
+                label: "Take profit".to_owned(),
+                price: 100.0,
+                placeholder: true,
+            },
+            PaperBracketDraftLevel {
+                field: Some(DraftField::StopLoss),
+                label: "Stop loss".to_owned(),
+                price: 100.0,
+                placeholder: true,
+            },
+        ];
+        let (_, target) = draw_ticket_bracket_draft(&mut screen, &draft, vec![]);
+        let origin = target.center();
+        let destination = Pos2::new(origin.x, scale().y(140.0));
+
+        draw_ticket_bracket_draft(&mut screen, &draft, vec![egui::Event::PointerMoved(origin)]);
+        draw_ticket_bracket_draft(
+            &mut screen,
+            &draft,
+            vec![egui::Event::PointerMoved(origin), press(origin, true)],
+        );
+        draw_ticket_bracket_draft(
+            &mut screen,
+            &draft,
+            vec![egui::Event::PointerMoved(destination)],
+        );
+        let (actions, _) = draw_ticket_bracket_draft(
+            &mut screen,
+            &draft,
+            vec![
+                egui::Event::PointerMoved(destination),
+                press(destination, false),
+            ],
+        );
+
+        assert!(actions.iter().any(|action| matches!(
+            action,
+            PaperOverlayAction::UpdateTicketDraftPrice {
+                chart_id: 7,
+                draft_key,
+                field: DraftField::TakeProfit,
+                price,
+            } if draft_key == "paper-ticket-draft" && (*price - 140.0).abs() < 1e-9
+        )));
+        assert!(
+            !actions
+                .iter()
+                .any(|action| matches!(action, PaperOverlayAction::ModifyBracket(_))),
+            "placing a blank draft handle never edits an accepted order"
+        );
+    }
+
+    #[test]
+    fn dragging_the_stop_handle_updates_the_stop_loss_field() {
+        let mut screen = crate::ui::render_tests::Screen::new(Vec2::new(600.0, 300.0));
+        let mut draft = ticket_bracket_draft();
+        draft.levels = vec![
+            PaperBracketDraftLevel {
+                field: Some(DraftField::TakeProfit),
+                label: "Take profit".to_owned(),
+                price: 100.0,
+                placeholder: true,
+            },
+            PaperBracketDraftLevel {
+                field: Some(DraftField::StopLoss),
+                label: "Stop loss".to_owned(),
+                price: 100.0,
+                placeholder: true,
+            },
+        ];
+        let (_, target) =
+            draw_ticket_bracket_draft_for_field(&mut screen, &draft, DraftField::StopLoss, vec![]);
+        let origin = target.center();
+        let destination = Pos2::new(origin.x, scale().y(80.0));
+
+        draw_ticket_bracket_draft_for_field(
+            &mut screen,
+            &draft,
+            DraftField::StopLoss,
+            vec![egui::Event::PointerMoved(origin)],
+        );
+        draw_ticket_bracket_draft_for_field(
+            &mut screen,
+            &draft,
+            DraftField::StopLoss,
+            vec![egui::Event::PointerMoved(origin), press(origin, true)],
+        );
+        draw_ticket_bracket_draft_for_field(
+            &mut screen,
+            &draft,
+            DraftField::StopLoss,
+            vec![egui::Event::PointerMoved(destination)],
+        );
+        let (actions, _) = draw_ticket_bracket_draft_for_field(
+            &mut screen,
+            &draft,
+            DraftField::StopLoss,
+            vec![
+                egui::Event::PointerMoved(destination),
+                press(destination, false),
+            ],
+        );
+
+        assert!(actions.iter().any(|action| matches!(
+            action,
+            PaperOverlayAction::UpdateTicketDraftPrice {
+                chart_id: 7,
+                draft_key,
+                field: DraftField::StopLoss,
+                price,
+            } if draft_key == "paper-ticket-draft" && (*price - 80.0).abs() < 1e-9
+        )));
     }
 
     #[test]

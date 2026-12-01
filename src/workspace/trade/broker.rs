@@ -104,6 +104,11 @@ impl ChartWorkspace {
             let lines = market
                 .as_ref()
                 .and_then(|market| backend.chart_lines(market));
+            let quote = if self.trade.panel_visible {
+                market.as_ref().and_then(|market| backend.quote(market))
+            } else {
+                None
+            };
             let bracket_supported = market.as_ref().is_some_and(|market| {
                 matches!(
                     backend.market(market),
@@ -161,6 +166,26 @@ impl ChartWorkspace {
                     size_base: (!draft.spend_in_quote)
                         .then(|| parse(&draft.size_text))
                         .flatten(),
+                    reference_price: quote
+                        .as_ref()
+                        .and_then(|quote| match draft.side {
+                            Side::Buy => quote
+                                .ask
+                                .filter(|price| *price > Decimal::ZERO)
+                                .or_else(|| quote.last.filter(|price| *price > Decimal::ZERO)),
+                            Side::Sell => quote
+                                .bid
+                                .filter(|price| *price > Decimal::ZERO)
+                                .or_else(|| quote.last.filter(|price| *price > Decimal::ZERO)),
+                        })
+                        .or_else(|| {
+                            chart
+                                .candles
+                                .last()
+                                .map(|candle| candle.close)
+                                .filter(|price| price.is_finite() && *price > 0.0)
+                                .and_then(|price| price.to_string().parse().ok())
+                        }),
                     entry: (draft.class == OrderClass::Limit)
                         .then(|| parse(&draft.price_text))
                         .flatten(),
@@ -193,7 +218,7 @@ impl ChartWorkspace {
                     tr!("Attached take-profit and stop-loss editing is not supported for this market.")
                         .to_owned()
                 });
-            let (Some(market), Some(lines)) = (market.as_ref(), lines) else {
+            let (Some(_), Some(lines)) = (market.as_ref(), lines) else {
                 live.show_lines = false;
                 live.bracket_notice = None;
                 live.lines.clear();
@@ -211,7 +236,6 @@ impl ChartWorkspace {
                 )
             };
             if live.order_entry.is_some() {
-                let quote = backend.quote(market);
                 live.bid = quote.as_ref().and_then(|q| q.bid).map(format);
                 live.ask = quote.as_ref().and_then(|q| q.ask).map(format);
             } else {
@@ -791,10 +815,8 @@ mod tests {
                 price: Some("90000.00".parse().unwrap()),
             },
         );
+        workspace.charts[0].candles = vec![crate::workspace::test_support::candle(1, 90_000.0)];
         workspace.trade.sheet.draft.size_text = "0.001".to_owned();
-        workspace.trade.sheet.draft.bracket = true;
-        workspace.trade.sheet.draft.take_profit_text = "95000.00".to_owned();
-        workspace.trade.sheet.draft.stop_loss_text = "85000.00".to_owned();
 
         let ctx = egui::Context::default();
         for _ in 0..2 {
@@ -839,7 +861,9 @@ mod tests {
             .clone()
             .expect("the active live bracket ticket is previewed on its chart");
         assert_eq!(draft.entry, Some("90000.00".parse().unwrap()));
-        assert_eq!(draft.take_profit, Some("95000.00".parse().unwrap()));
+        assert!(draft.reference_price.is_some());
+        assert_eq!(draft.take_profit, None);
+        assert_eq!(draft.stop_loss, None);
 
         let writes_before = exchange.rest.with_state(|state| {
             state

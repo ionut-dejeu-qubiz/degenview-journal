@@ -4742,10 +4742,12 @@ msgid "DRAFT ENTRY"
 msgstr ""
 
 #: src/ui/broker/chart_trading.rs
+#: src/ui/paper/chart_trading.rs
 msgid "DRAFT SL"
 msgstr ""
 
 #: src/ui/broker/chart_trading.rs
+#: src/ui/paper/chart_trading.rs
 msgid "DRAFT TP"
 msgstr ""
 
@@ -5486,6 +5488,11 @@ msgstr ""
 
 #: src/ui/workspace/portion_overlay.rs
 msgid "Drag to select an area · Esc to cancel"
+msgstr ""
+
+#: src/ui/broker/chart_trading.rs
+#: src/ui/paper/chart_trading.rs
+msgid "Drag to set"
 msgstr ""
 
 #: src/ui/alert/center.rs
@@ -16614,6 +16621,10 @@ msgstr ""
 msgid "The market and its timeframe, behind the candles."
 msgstr ""
 
+#: src/workspace/trade/paper.rs
+msgid "The market's price step is unavailable."
+msgstr ""
+
 #: src/model/broker/ticket.rs
 #: src/trading/broker/backend.rs
 msgid "The market's rules have not been read yet."
@@ -16702,6 +16713,7 @@ msgid ""
 msgstr ""
 
 #: src/trading/paper/backend.rs
+#: src/workspace/trade/paper.rs
 msgid "The paper account could not be read from this computer's database."
 msgstr ""
 
@@ -18178,10 +18190,6 @@ msgstr ""
 #: src/ui/portfolio/asset_detail.rs
 #: src/ui/portfolio/overview/summary.rs
 msgid "Unrealized P&L"
-msgstr ""
-
-#: src/ui/broker/chart_trading.rs
-msgid "Unsent order ticket {field} at {price}"
 msgstr ""
 
 #: src/ui/alert/center.rs
@@ -21535,6 +21543,7 @@ msgstr ""
 msgid "{side} {size} {product} · {kind}"
 msgstr ""
 
+#: src/ui/broker/chart_trading.rs
 #: src/ui/paper/chart_trading.rs
 msgid "{side} {tag}: {details}"
 msgstr ""

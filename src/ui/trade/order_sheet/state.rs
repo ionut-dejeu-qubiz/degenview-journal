@@ -16,6 +16,12 @@ use crate::trading::preview::PreviewSlot;
 use crate::trading::task::Task;
 use degenview_brokers::model::preview::PreviewGate;
 
+fn new_order_draft(side: Side) -> TradeDraft {
+    let mut draft = TradeDraft::new(side);
+    draft.bracket = true;
+    draft
+}
+
 pub(super) enum Stage {
     Editing,
     /// The review dialog is open, for the account and connection the figures in it were worked
@@ -48,7 +54,7 @@ pub struct SheetState {
 impl Default for SheetState {
     fn default() -> Self {
         Self {
-            draft: TradeDraft::new(Side::Buy),
+            draft: new_order_draft(Side::Buy),
             market: None,
             venue: None,
             prefilled: false,
@@ -73,12 +79,10 @@ impl SheetState {
         let class = class.unwrap_or(self.draft.class);
         self.draft = match price {
             Some(price) => TradeDraft::at_price(side, class, price),
-            None => {
-                let mut draft = TradeDraft::new(side);
-                draft.class = class;
-                draft
-            }
+            None => new_order_draft(side),
         };
+        self.draft.bracket = true;
+        self.draft.class = class;
         self.prefilled = price.is_some();
         // A clicked price is a raw float: it goes onto the market's tick once the market is known.
         self.snap_prices = price.is_some();
@@ -275,6 +279,40 @@ impl SheetState {
 mod tests {
     use super::*;
     use crate::trading::draft::DraftField;
+
+    #[test]
+    fn a_new_order_enables_blank_bracket_fields_without_reusing_the_previous_ticket() {
+        let mut state = SheetState::default();
+        assert!(state.draft.bracket);
+        assert!(state.draft.take_profit_text.is_empty());
+        assert!(state.draft.stop_loss_text.is_empty());
+
+        state.draft.size_text = "10".to_owned();
+        state.draft.take_profit_text = "120".to_owned();
+        state.start(Side::Sell, Some(OrderClass::Market), None);
+
+        assert_eq!(state.draft.side, Side::Sell);
+        assert_eq!(state.draft.class, OrderClass::Market);
+        assert!(state.draft.bracket);
+        assert!(state.draft.size_text.is_empty());
+        assert!(state.draft.take_profit_text.is_empty());
+        assert!(state.draft.stop_loss_text.is_empty());
+
+        let market = MarketRef {
+            source: "binance".to_owned(),
+            symbol: "BTCUSDT".to_owned(),
+        };
+        state.follow(&market, TradingVenue::Paper);
+        assert_eq!(
+            state.chart_bracket_draft_market(TradingVenue::Paper),
+            Some(market.clone())
+        );
+        assert!(state.can_edit_chart_bracket_draft(
+            &market,
+            TradingVenue::Paper,
+            &state.draft.key()
+        ));
+    }
 
     #[test]
     fn chart_bracket_price_updates_only_the_draft_it_was_built_from() {

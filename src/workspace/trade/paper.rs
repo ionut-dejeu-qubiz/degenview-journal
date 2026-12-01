@@ -13,7 +13,7 @@ use crate::ui::paper::chart_trading::{
 };
 use crate::workspace::ChartWorkspace;
 use crate::workspace::chart::{Chart, REFRESH_INTERVAL};
-use degenview_brokers::{MarketRef, Side};
+use degenview_brokers::{Decimal, MarketRef, Side};
 use std::time::{Duration, Instant};
 
 const PAPER_QUOTE_FLUSH_INTERVAL: Duration = Duration::from_millis(500);
@@ -117,7 +117,8 @@ impl ChartWorkspace {
             .map(|account| host.snapshot().working_brackets(account.id))
             .unwrap_or_default();
         for chart in &mut self.charts {
-            let key = Self::paper_instrument(chart).key;
+            let instrument = Self::paper_instrument(chart);
+            let key = instrument.key.clone();
             let chart_enabled =
                 controls_enabled && chart.is_market() && Self::supports_paper_trading(chart.source);
             let market = MarketRef {
@@ -129,11 +130,37 @@ impl ChartWorkspace {
                 .filter(|(ticket_market, _, _, _)| ticket_market == &market)
                 .filter(|_| chart_enabled)
                 .and_then(|(_, draft, draft_key, _)| {
+                    let reference_price = host
+                        .snapshot()
+                        .quotes
+                        .get(&key)
+                        .and_then(|quote| match draft.side {
+                            Side::Buy => quote
+                                .ask
+                                .filter(|price| price.is_finite() && *price > 0.0)
+                                .or_else(|| {
+                                    quote.last.filter(|price| price.is_finite() && *price > 0.0)
+                                }),
+                            Side::Sell => quote
+                                .bid
+                                .filter(|price| price.is_finite() && *price > 0.0)
+                                .or_else(|| {
+                                    quote.last.filter(|price| price.is_finite() && *price > 0.0)
+                                }),
+                        })
+                        .or_else(|| {
+                            chart
+                                .candles
+                                .last()
+                                .map(|candle| candle.close)
+                                .filter(|price| price.is_finite() && *price > 0.0)
+                        });
                     Self::paper_bracket_draft(
                         chart.id,
-                        Self::paper_instrument(chart),
+                        instrument,
                         draft_key,
                         draft,
+                        reference_price,
                     )
                 });
             let ticket_draft_edit_allowed = chart_enabled
@@ -211,6 +238,7 @@ impl ChartWorkspace {
         instrument: PaperInstrument,
         draft_key: &str,
         draft: &TradeDraft,
+        reference_price: Option<f64>,
     ) -> Option<PaperBracketDraft> {
         if !draft.bracket {
             return None;
@@ -222,6 +250,7 @@ impl ChartWorkspace {
                     field,
                     label: label.to_owned(),
                     price,
+                    placeholder: false,
                 });
             }
         };
@@ -256,22 +285,46 @@ impl ChartWorkspace {
                 );
             }
         }
-        add_level(
-            Some(DraftField::TakeProfit),
-            tr!("Take profit"),
-            &draft.take_profit_text,
-        );
-        add_level(
-            Some(DraftField::StopLoss),
-            tr!("Stop loss"),
-            &draft.stop_loss_text,
-        );
-        if !levels.iter().any(|level| {
-            matches!(
-                level.field,
-                Some(DraftField::TakeProfit | DraftField::StopLoss)
-            )
-        }) {
+        let valid_price =
+            |price: Option<f64>| price.filter(|price| price.is_finite() && *price > 0.0);
+        let entry_reference = valid_price(match draft.class {
+            OrderClass::Market => ticket_price(&draft.price_text),
+            OrderClass::Limit => ticket_price(&draft.price_text),
+            OrderClass::StopLimit => {
+                ticket_price(&draft.price_text).or_else(|| ticket_price(&draft.stop_text))
+            }
+            OrderClass::Stop => ticket_price(&draft.stop_text),
+        });
+        let anchor = entry_reference.or_else(|| valid_price(reference_price));
+        for (field, label, text) in [
+            (
+                DraftField::TakeProfit,
+                tr!("Take profit"),
+                draft.take_profit_text.as_str(),
+            ),
+            (
+                DraftField::StopLoss,
+                tr!("Stop loss"),
+                draft.stop_loss_text.as_str(),
+            ),
+        ] {
+            if let Some(price) = ticket_price(text) {
+                levels.push(PaperBracketDraftLevel {
+                    field: Some(field),
+                    label: label.to_owned(),
+                    price,
+                    placeholder: false,
+                });
+            } else if let Some(price) = anchor {
+                levels.push(PaperBracketDraftLevel {
+                    field: Some(field),
+                    label: label.to_owned(),
+                    price,
+                    placeholder: true,
+                });
+            }
+        }
+        if levels.is_empty() {
             return None;
         }
         let quantity = (!draft.spend_in_quote)
@@ -290,8 +343,10 @@ impl ChartWorkspace {
         })
     }
 
+    /// `render_grid` already holds the PaperHost guard; do not re-enter the PaperBackend here.
     pub(in crate::workspace) fn update_paper_ticket_draft_price(
         &mut self,
+        paper_host: &PaperHost,
         chart_id: u64,
         draft_key: &str,
         field: DraftField,
@@ -329,6 +384,15 @@ impl ChartWorkspace {
         {
             return Err(stale());
         }
+        if paper_host.load_failed() {
+            return Err(
+                tr!("The paper account could not be read from this computer's database.")
+                    .to_owned(),
+            );
+        }
+        if paper_host.snapshot().accounts.is_empty() {
+            return Err(tr!("There is no paper account yet.").to_owned());
+        }
         let field_supported = match field {
             DraftField::Price => self.trade.sheet.draft.uses_limit_price(),
             DraftField::StopPrice => self.trade.sheet.draft.uses_stop_price(),
@@ -338,24 +402,24 @@ impl ChartWorkspace {
         if !field_supported {
             return Err(stale());
         }
-        let Some(hub) = &self.trade.hub else {
-            return Err(tr!("There is no paper account yet.").to_owned());
-        };
-        let Some(backend) = hub.backend(TradingVenue::Paper) else {
-            return Err(tr!("There is no paper account yet.").to_owned());
-        };
-        let rules = match backend.market(&market) {
-            crate::trading::model::MarketAccess::Ready(rules) => rules,
-            crate::trading::model::MarketAccess::Unavailable(reason) => return Err(reason.text),
-        };
+        let instrument = Self::paper_instrument(chart);
+        let invalid_step = || tr!("The market's price step is unavailable.").to_owned();
+        let price_increment = instrument
+            .tick_size
+            .to_string()
+            .parse::<Decimal>()
+            .map_err(|_| invalid_step())?;
+        if price_increment <= Decimal::ZERO {
+            return Err(invalid_step());
+        }
         let price = price
             .to_string()
-            .parse::<degenview_brokers::Decimal>()
+            .parse::<Decimal>()
             .map_err(|_| tr!("Enter a number.").to_owned())?;
-        if crate::trading::draft::floor_to_increment(price, rules.price_increment) != price {
+        if crate::trading::draft::floor_to_increment(price, price_increment) != price {
             return Err(tr!(
                 "Must be a multiple of {step}.",
-                step = rules.price_increment.normalize()
+                step = price_increment.normalize()
             )
             .to_owned());
         }
@@ -571,6 +635,7 @@ mod tests {
             PaperInstrument::chart("BTCUSDT", "BTC/USDT", DataSource::Binance),
             &key,
             &draft,
+            None,
         )
         .unwrap();
 
@@ -597,6 +662,35 @@ mod tests {
                 .map(|level| level.price)
                 .collect::<Vec<_>>(),
             [101.0, 100.25, 120.0, 90.0]
+        );
+    }
+
+    #[test]
+    fn a_new_bracket_ticket_gets_drag_handles_at_the_current_reference_price() {
+        let mut draft = TradeDraft::new(Side::Buy);
+        draft.bracket = true;
+        draft.size_text = "2".to_owned();
+
+        let projection = ChartWorkspace::paper_bracket_draft(
+            7,
+            PaperInstrument::chart("BTCUSDT", "BTC/USDT", DataSource::Binance),
+            &draft.key(),
+            &draft,
+            Some(100.0),
+        )
+        .unwrap();
+
+        assert_eq!(projection.quantity, Some(2.0));
+        assert_eq!(
+            projection
+                .levels
+                .iter()
+                .map(|level| (level.field, level.price, level.placeholder))
+                .collect::<Vec<_>>(),
+            [
+                (Some(DraftField::TakeProfit), 100.0, true),
+                (Some(DraftField::StopLoss), 100.0, true),
+            ]
         );
     }
 

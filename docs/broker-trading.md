@@ -178,9 +178,12 @@ left alone, and the menu says why instead of trading a similar market. The rules
   either opens a paired edit review. Either close control requests cancellation of the complete
   broker-managed OCO. The fixed entry is the parent's actual average fill, never a balance-derived
   position. Gross P&L labels use protected size and quote currency, are estimates, and exclude fees.
-* **Ticket draft preview** (in the opt-in integration): an unsent bracket ticket draws `DRAFT` levels,
-  distinct from broker-confirmed orders. Dragging a draft level updates only that ticket field;
-  the order sheet reruns its checks and preview, and only its normal confirmation can submit it.
+* **Ticket draft preview** (in the opt-in integration): a new ticket enables its TP/SL bracket when
+  the broker supports it, but leaves both prices blank. The chart shows draggable `DRAFT TP` and
+  `DRAFT SL` handles at the entry price or the side-specific quote reference. Dropping one fills only
+  that ticket field; the order sheet reruns its checks and preview, and only its normal confirmation
+  can submit it. These handles are distinct from broker-confirmed orders and do not assign prices
+  or submit anything by themselves.
 * **Right-click** adds "Live · Buy / Sell … at market / limit @ price / stop-limit @ price" entries in
   place of the paper ones. They open the ticket filled in from the click (the price is put on the
   market's price step, exactly), never place an order. Greyed with the reason when it could not be

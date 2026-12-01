@@ -453,6 +453,8 @@ pub struct ChartTicketBracketDraft {
     pub side: Side,
     pub size_text: String,
     pub size_base: Option<Decimal>,
+    /// A quote-side reference used only to position unset exit handles; it is not an order price.
+    pub reference_price: Option<Decimal>,
     /// An editable limit entry price; market entries have no fixed price level.
     pub entry: Option<Decimal>,
     pub take_profit: Option<Decimal>,

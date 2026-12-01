@@ -185,6 +185,7 @@ impl BrokerCardState {
                         label_y,
                         pill: &pill,
                         id,
+                        draw_rule: true,
                         draggable: line.can_edit,
                         closeable: line.can_cancel,
                         accessible_label: tr!(
@@ -308,6 +309,7 @@ impl BrokerCardState {
                     self.bracket_revision,
                     bracket.order_id.as_str(),
                 )),
+                draw_rule: true,
                 draggable: false,
                 closeable: false,
                 accessible_label: tr!("Broker bracket entry price, fixed").to_owned(),
@@ -377,6 +379,7 @@ impl BrokerCardState {
                     label_y,
                     pill: &pill,
                     id,
+                    draw_rule: true,
                     draggable: bracket.can_edit,
                     closeable: bracket.can_cancel,
                     accessible_label: match leg {
@@ -461,27 +464,38 @@ impl BrokerCardState {
         occupied_labels: &mut BTreeSet<i32>,
     ) -> Vec<BrokerOverlayAction> {
         let to_plot = |price: Decimal| price.to_string().parse::<f64>().ok();
-        let entry = draft.entry.and_then(to_plot);
-        let take_profit = draft.take_profit.and_then(to_plot);
-        let stop_loss = draft.stop_loss.and_then(to_plot);
+        let positive_price = |price: Option<Decimal>| price.filter(|price| *price > Decimal::ZERO);
+        let entry = positive_price(draft.entry).and_then(to_plot);
+        let target_reference =
+            positive_price(draft.entry).or_else(|| positive_price(draft.reference_price));
+        let take_profit = draft.take_profit.or(target_reference).and_then(to_plot);
+        let stop_loss = draft.stop_loss.or(target_reference).and_then(to_plot);
         let levels = [
-            (DraftField::Price, draft.entry, entry, tr!("DRAFT ENTRY")),
+            (
+                DraftField::Price,
+                draft.entry,
+                entry,
+                tr!("DRAFT ENTRY"),
+                false,
+            ),
             (
                 DraftField::TakeProfit,
-                draft.take_profit,
+                draft.take_profit.or(target_reference),
                 take_profit,
                 tr!("DRAFT TP"),
+                draft.take_profit.is_none(),
             ),
             (
                 DraftField::StopLoss,
-                draft.stop_loss,
+                draft.stop_loss.or(target_reference),
                 stop_loss,
                 tr!("DRAFT SL"),
+                draft.stop_loss.is_none(),
             ),
         ];
         let broker_id = draft.venue.broker().map_or("", |id| id.as_str());
         let mut actions = Vec::new();
-        for (field, decimal_price, price, tag) in levels {
+        for (field, decimal_price, price, tag, placeholder) in levels {
             let (Some(decimal_price), Some(price)) = (decimal_price, price) else {
                 continue;
             };
@@ -543,7 +557,15 @@ impl BrokerCardState {
                 actual_y
             };
             let label_y = separated_label_y(plot, desired_label_y, occupied_labels);
-            let pill = ticket_bracket_pill(draft, field, tag, &shown, shown_price);
+            let pill = ticket_bracket_pill(
+                draft,
+                field,
+                tag,
+                &shown,
+                shown_price,
+                placeholder,
+                dragging.is_some(),
+            );
             let result = marker_level(
                 ui,
                 plot,
@@ -552,12 +574,14 @@ impl BrokerCardState {
                     label_y,
                     pill: &pill,
                     id,
+                    draw_rule: !placeholder,
                     draggable: true,
                     closeable: false,
                     accessible_label: tr!(
-                        "Unsent order ticket {field} at {price}",
-                        field = tag,
-                        price = shown
+                        "{side} {tag}: {details}",
+                        side = side_tag(draft.side),
+                        tag = tag,
+                        details = &pill.text
                     ),
                     unavailable_reason: None,
                 },
@@ -732,13 +756,17 @@ fn ticket_bracket_pill(
     tag: &str,
     price: &str,
     price_value: Decimal,
+    placeholder: bool,
+    dragging: bool,
 ) -> Pill {
     let size = if draft.size_text.trim().is_empty() {
         "—".to_owned()
     } else {
         draft.size_text.trim().to_owned()
     };
-    let text = if field == DraftField::Price {
+    let text = if placeholder && !dragging {
+        tr!("Drag to set").to_owned()
+    } else if field == DraftField::Price {
         tr!(
             "{side} {size} @ {price}",
             side = side_tag(draft.side),
@@ -748,12 +776,20 @@ fn ticket_bracket_pill(
     } else {
         tr!("{size} @ {price}", size = size, price = price)
     };
-    let pnl = (field != DraftField::Price)
+    let pnl = (!placeholder && field != DraftField::Price)
         .then(|| ticket_bracket_pnl(draft, field, price_value))
         .flatten();
     Pill {
         tag: tag.to_owned(),
-        tint: theme::text_secondary(),
+        tint: if placeholder {
+            match field {
+                DraftField::TakeProfit => theme::UP,
+                DraftField::StopLoss => theme::DOWN,
+                _ => theme::text_secondary(),
+            }
+        } else {
+            theme::text_secondary()
+        },
         text,
         pnl,
         close_label: String::new(),
@@ -1115,6 +1151,7 @@ mod tests {
             side: Side::Buy,
             size_text: "1".to_owned(),
             size_base: Some(d("1")),
+            reference_price: Some(d("100")),
             entry: Some(d("100")),
             take_profit: Some(d("110")),
             stop_loss: Some(d("90")),
@@ -1313,6 +1350,45 @@ mod tests {
     }
 
     #[test]
+    fn dragging_a_blank_ticket_exit_handle_adds_only_that_draft_level() {
+        let mut draft = ticket_bracket_draft();
+        draft.entry = None;
+        draft.take_profit = None;
+        draft.stop_loss = None;
+        draft.reference_price = Some(d("100"));
+        let draft_state = BrokerCardState {
+            show_lines: false,
+            ticket_bracket_draft: Some(draft.clone()),
+            price_increment: Some(d("0.5")),
+            ..BrokerCardState::default()
+        };
+        let origin = Pos2::new(760.0, 200.0);
+        let destination = Pos2::new(760.0, 120.0);
+
+        assert_eq!(
+            drive(
+                &draft_state,
+                vec![
+                    vec![egui::Event::PointerMoved(origin)],
+                    vec![button(origin, true)],
+                    vec![egui::Event::PointerMoved(destination)],
+                    vec![egui::Event::PointerMoved(destination)],
+                    vec![button(destination, false)],
+                    vec![],
+                ],
+            ),
+            vec![BrokerOverlayAction::UpdateDraftPrice {
+                market: draft.market,
+                venue: draft.venue,
+                binding: draft.binding,
+                draft_key: "draft-1".to_owned(),
+                field: DraftField::TakeProfit,
+                price: d("140"),
+            }]
+        );
+    }
+
+    #[test]
     #[ignore = "writes pictures"]
     fn gallery_of_chart_trading() {
         let _restore = theme::RestoreDefaultTheme;
@@ -1322,11 +1398,11 @@ mod tests {
             } else {
                 egui::ThemePreference::Dark
             };
-            for draft_view in [false, true] {
+            for draft_view in 0..3 {
                 let mut screen = Screen::new(Vec2::new(760.0, 300.0));
                 screen.ctx.set_theme(appearance);
                 let mut state = state();
-                if draft_view {
+                if draft_view != 0 {
                     state.show_lines = false;
                     state.lines.clear();
                     state.ticket_bracket_draft = Some(ChartTicketBracketDraft {
@@ -1343,9 +1419,10 @@ mod tests {
                         side: Side::Buy,
                         size_text: "1".to_owned(),
                         size_base: Some(d("1")),
-                        entry: Some(d("100")),
-                        take_profit: Some(d("120")),
-                        stop_loss: Some(d("80")),
+                        reference_price: Some(d("100")),
+                        entry: (draft_view == 1).then_some(d("100")),
+                        take_profit: (draft_view == 1).then_some(d("120")),
+                        stop_loss: (draft_view == 1).then_some(d("80")),
                         quote_asset: "USD".to_owned(),
                     });
                 } else {
@@ -1401,10 +1478,10 @@ mod tests {
                 screen.save(
                     &format!(
                         "live-chart-{}-{}",
-                        if draft_view {
-                            "ticket-draft"
-                        } else {
-                            "bracket"
+                        match draft_view {
+                            0 => "bracket",
+                            1 => "ticket-draft",
+                            _ => "ticket-draft-empty",
                         },
                         if light { "light" } else { "dark" }
                     ),

@@ -948,9 +948,9 @@ impl ChartWorkspace {
                     field,
                     price,
                 } => {
-                    if let Err(message) =
-                        self.update_paper_ticket_draft_price(chart_id, &draft_key, field, price)
-                    {
+                    if let Err(message) = self.update_paper_ticket_draft_price(
+                        paper_host, chart_id, &draft_key, field, price,
+                    ) {
                         self.say(message, true);
                     }
                 }

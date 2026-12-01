@@ -276,6 +276,17 @@ mod tests {
 
     #[test]
     fn chart_ticket_preview_updates_only_the_current_paper_draft() {
+        let (done, finished) = mpsc::channel();
+        std::thread::spawn(move || {
+            chart_ticket_preview_updates_only_the_current_paper_draft_inner();
+            let _ = done.send(());
+        });
+        finished
+            .recv_timeout(Duration::from_secs(20))
+            .expect("dropping a chart handle waited on the already-locked Paper host");
+    }
+
+    fn chart_ticket_preview_updates_only_the_current_paper_draft_inner() {
         let store: SharedStore = Arc::new(Mutex::new(Store::open_in_memory().unwrap()));
         let brokers = BrokerHost::new(
             Arc::new(MemorySecretStore::new()),
@@ -334,9 +345,18 @@ mod tests {
         let chart_id = workspace.charts[0].id;
         let old_key = workspace.trade.sheet.draft.key();
 
-        workspace
-            .update_paper_ticket_draft_price(chart_id, &old_key, DraftField::TakeProfit, 130.0)
-            .unwrap();
+        {
+            let paper_host = paper.lock().unwrap();
+            workspace
+                .update_paper_ticket_draft_price(
+                    &paper_host,
+                    chart_id,
+                    &old_key,
+                    DraftField::TakeProfit,
+                    130.0,
+                )
+                .unwrap();
+        }
         assert_eq!(workspace.trade.sheet.draft.take_profit_text, "130");
         workspace.configure_paper_cards(&paper.lock().unwrap());
         assert_eq!(
@@ -356,9 +376,29 @@ mod tests {
         );
         assert!(
             workspace
-                .update_paper_ticket_draft_price(chart_id, &old_key, DraftField::TakeProfit, 140.0)
+                .update_paper_ticket_draft_price(
+                    &paper.lock().unwrap(),
+                    chart_id,
+                    &old_key,
+                    DraftField::TakeProfit,
+                    140.0,
+                )
                 .is_err(),
             "a stale chart action cannot overwrite the updated draft"
         );
+        let updated_key = workspace.trade.sheet.draft.key();
+        {
+            let paper_host = paper.lock().unwrap();
+            workspace
+                .update_paper_ticket_draft_price(
+                    &paper_host,
+                    chart_id,
+                    &updated_key,
+                    DraftField::StopLoss,
+                    80.0,
+                )
+                .unwrap();
+        }
+        assert_eq!(workspace.trade.sheet.draft.stop_loss_text, "80");
     }
 }

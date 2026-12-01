@@ -43,6 +43,11 @@ msgstr "BORRADOR SL"
 msgid "DRAFT TP"
 msgstr "BORRADOR TP"
 
+#: src/ui/broker/chart_trading.rs
+#: src/ui/paper/chart_trading.rs
+msgid "Drag to set"
+msgstr "Arrastrar para establecer"
+
 #: src/model/broker/ticket.rs
 msgid "Enter a stop-loss price."
 msgstr "Introduce un precio de stop loss."
@@ -90,10 +95,6 @@ msgstr "Ese bracket ya no está activo."
 #: src/trading/edit/mod.rs
 msgid "The stop-loss price is not a number."
 msgstr "El precio de stop loss no es un número."
-
-#: src/ui/broker/chart_trading.rs
-msgid "Unsent order ticket {field} at {price}"
-msgstr "Orden sin enviar: {field} en {price}"
 
 #: src/ui/broker/chart_trading.rs
 msgid "{size} @ {price}"
@@ -10723,6 +10724,10 @@ msgstr "Trading simulado"
 #: src/trading/paper/backend.rs
 msgid "Paper trading has no price for this chart."
 msgstr "El trading simulado no tiene precio para este gráfico."
+
+#: src/workspace/trade/paper.rs
+msgid "The market's price step is unavailable."
+msgstr "El incremento de precio del mercado no está disponible."
 
 #: src/workspace/chart/context/mod.rs
 msgid "Paper trading is not available for this chart."

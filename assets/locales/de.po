@@ -43,6 +43,11 @@ msgstr "ENTWURF SL"
 msgid "DRAFT TP"
 msgstr "ENTWURF TP"
 
+#: src/ui/broker/chart_trading.rs
+#: src/ui/paper/chart_trading.rs
+msgid "Drag to set"
+msgstr "Zum Festlegen ziehen"
+
 #: src/model/broker/ticket.rs
 msgid "Enter a stop-loss price."
 msgstr "Geben Sie einen Stop-Loss-Preis ein."
@@ -90,10 +95,6 @@ msgstr "Dieses Bracket ist nicht mehr aktiv."
 #: src/trading/edit/mod.rs
 msgid "The stop-loss price is not a number."
 msgstr "Der Stop-Loss-Preis ist keine Zahl."
-
-#: src/ui/broker/chart_trading.rs
-msgid "Unsent order ticket {field} at {price}"
-msgstr "Nicht gesendeter Auftrag {field} bei {price}"
 
 #: src/ui/broker/chart_trading.rs
 msgid "{size} @ {price}"
@@ -10723,6 +10724,10 @@ msgstr "Paper-Trading"
 #: src/trading/paper/backend.rs
 msgid "Paper trading has no price for this chart."
 msgstr "Paper-Trading hat keinen Preis für diesen Chart."
+
+#: src/workspace/trade/paper.rs
+msgid "The market's price step is unavailable."
+msgstr "Die Preisschrittweite des Marktes ist nicht verfügbar."
 
 #: src/workspace/chart/context/mod.rs
 msgid "Paper trading is not available for this chart."
