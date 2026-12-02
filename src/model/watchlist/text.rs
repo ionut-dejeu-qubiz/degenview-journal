@@ -15,13 +15,13 @@
 //! provider for are reported as skipped, never guessed at.
 
 use crate::i18n::{tr, tr_n};
-use crate::model::market::binance::split_market;
-use crate::model::market::venue::{self, VenueQuery};
 use crate::model::watchlist::{
     MAX_NAME_CHARS, Watchlist, WatchlistEntry, WatchlistError, WatchlistInstrument,
     WatchlistSection,
 };
-use crate::model::{DataSource, InstrumentId};
+use degenview_market_core::market::grammar::binance::split_market;
+use degenview_market_core::market::venue::{self, VenueQuery};
+use degenview_market_core::{DataSource, InstrumentId};
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum Row {
@@ -276,7 +276,7 @@ fn instrument_from(token: &str) -> Result<WatchlistInstrument, String> {
             }
             Ok(item(source, &symbol, &symbol, &symbol))
         }
-        DataSource::Coinbase | DataSource::Okx => {
+        DataSource::Coinbase | DataSource::Okx | DataSource::Bitvavo => {
             let symbol = rest.to_uppercase();
             let valid = symbol.split_once('-').is_some_and(|(base, quote)| {
                 [base, quote]
@@ -286,6 +286,9 @@ fn instrument_from(token: &str) -> Result<WatchlistInstrument, String> {
             if !valid {
                 return Err(match source {
                     DataSource::Okx => "OKX spot markets are written BASE-QUOTE, like BTC-USDT",
+                    DataSource::Bitvavo => {
+                        tr!("Bitvavo markets are written BASE-QUOTE, like BTC-EUR")
+                    }
                     _ => "Coinbase products are written BASE-QUOTE, like BTC-USD",
                 }
                 .to_owned());

@@ -2,7 +2,7 @@
 //! chart answers its own gesture, and that moving the view never edits a drawing or the data.
 
 use super::*;
-use crate::model::chart::viewport::{DEFAULT_VISIBLE, MIN_VISIBLE};
+use crate::model::chart::viewport::{DEFAULT_VISIBLE, MIN_BARS_AHEAD, MIN_VISIBLE};
 use crate::model::{Anchor, Drawing, IndicatorConfig, Tool};
 use crate::ui::replay::overlay::{PickKind, ReplayChartFrame};
 use eframe::egui::Modifiers;
@@ -300,7 +300,7 @@ fn whitespace_past_the_newest_bar_is_bounded() {
     }
     assert!(close(
         rig.offset(),
-        -((DEFAULT_VISIBLE - MIN_VISIBLE) as f64)
+        -((DEFAULT_VISIBLE - MIN_BARS_AHEAD) as f64)
     ));
 }
 
@@ -644,11 +644,22 @@ fn a_pinch_spreading_the_fingers_shows_fewer_bars() {
 }
 
 #[test]
+fn a_wheel_notch_changes_the_bar_spacing_by_at_most_a_tenth() {
+    for (delta, visible) in [(100.0, 109), (600.0, 109), (-100.0, 133)] {
+        let mut rig = Rig::new();
+        let at = rig.in_plot();
+        rig.frames(&[egui::Event::PointerMoved(at)]);
+        rig.wheel(Vec2::new(0.0, delta), Modifiers::NONE);
+        assert_eq!(rig.card.viewport.horizontal.visible, visible, "{delta}");
+    }
+}
+
+#[test]
 fn a_slow_scroll_adds_up_instead_of_rounding_away() {
     let mut rig = Rig::new();
     let at = rig.in_plot();
     rig.frames(&[egui::Event::PointerMoved(at)]);
-    // Two points a frame is under one bar of 120: only the sum of many frames shows.
+    // Two points a frame is under a quarter of a bar of 120: only the sum of many frames shows.
     for _ in 0..40 {
         rig.frame(vec![egui::Event::MouseWheel {
             unit: egui::MouseWheelUnit::Point,
@@ -657,7 +668,7 @@ fn a_slow_scroll_adds_up_instead_of_rounding_away() {
             modifiers: Modifiers::NONE,
         }]);
     }
-    assert!(rig.card.viewport.horizontal.visible < DEFAULT_VISIBLE - 10);
+    assert!(rig.card.viewport.horizontal.visible < DEFAULT_VISIBLE - 7);
 }
 
 #[test]

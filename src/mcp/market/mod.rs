@@ -9,11 +9,12 @@ use crate::i18n::tr;
 use crate::mcp::chart::data::iso;
 use crate::mcp::confirm::{Confirm, Gate, Operation};
 use crate::mcp::market::tools::{CREATE_WATCHLIST, DELETE_WATCHLIST, UPDATE_WATCHLIST};
-use crate::model::watchlist::quote::{ChangeBasis, Freshness, VolumeKind, WatchlistQuote};
+use crate::model::watchlist::quote::{ChangeBasis, Freshness, WatchlistQuote};
 use crate::model::watchlist::{Watchlist, WatchlistEntry, WatchlistInstrument};
-use crate::model::{DataSource, InstrumentId};
-use crate::service::SearchResult;
 use crate::store::watchlist::ListChanges;
+use degenview_market::venue::search::SearchResult;
+use degenview_market_core::market::quote::VolumeKind;
+use degenview_market_core::{DataSource, InstrumentId};
 use schemars::JsonSchema;
 use serde::Serialize;
 
@@ -87,6 +88,7 @@ pub fn source_id(source: DataSource) -> &'static str {
         DataSource::Bybit => "bybit",
         DataSource::Gate => "gateio",
         DataSource::Mexc => "mexc",
+        DataSource::Bitvavo => "bitvavo",
         DataSource::CoinGecko => "coingecko",
         DataSource::DexScreener => "dexscreener",
         DataSource::Alpaca => "alpaca",
@@ -485,6 +487,7 @@ mod tests {
             timestamp_ms: Some(1_760_918_400_000),
             freshness: Freshness::MarketClosed,
             note: None,
+            extended: None,
         };
         let info = quote_info(&id, Some(&quote));
         assert_eq!(info.status, "market_closed");

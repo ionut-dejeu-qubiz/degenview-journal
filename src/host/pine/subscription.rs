@@ -9,14 +9,11 @@
 //! script again, or a replay that gets through, brings the alert back by itself.
 
 use crate::host::pine::KlineSecurityDataProvider;
-use crate::model::DataSource;
 use crate::model::alert::pine::{
     ChartKey, PineAlertState, PineAlertSubscription, RearmBlock, ScriptFailure,
 };
 use crate::model::chart::synthetic::Construction;
-use crate::model::market::bucket::Grid;
 use crate::model::pine::instance::PineInstance;
-use crate::model::{Kline, Timeframe};
 use crate::pine::Diagnostic;
 use crate::pine::compiler::program::SymbolInfo;
 use crate::pine::runtime::execution::ExecutionController;
@@ -25,6 +22,9 @@ use crate::pine::syntax::token::Limits;
 use crate::pine::time::bucket::seconds_of;
 use crate::store::Store;
 use crate::store::scripts::registry::LibraryRegistry;
+use degenview_market_core::DataSource;
+use degenview_market_core::market::bucket::Grid;
+use degenview_market_core::{Kline, Timeframe};
 use std::collections::HashMap;
 
 /// What a running controller was built from. Any difference means the controller is stale and
@@ -538,7 +538,7 @@ impl PineSubscriptionHost {
 fn source_of(symbol_key: &str) -> Option<DataSource> {
     symbol_key
         .split_once(':')
-        .and_then(|(prefix, _)| crate::model::market::venue::source_for_prefix(prefix))
+        .and_then(|(prefix, _)| degenview_market_core::market::venue::source_for_prefix(prefix))
 }
 
 /// Builds the `SymbolInfo` a subscription's `"<source>:<ticker>"` key implies. Ticker id is the
@@ -552,7 +552,7 @@ pub fn symbol_info(symbol_key: &str) -> SymbolInfo {
     SymbolInfo {
         ticker: ticker.to_owned(),
         ticker_id: symbol_key.to_owned(),
-        currency: "USD".to_owned(),
+        currency: source.map_or_else(|| "USD".to_owned(), |source| source.price_currency(ticker)),
         kind: "crypto".to_owned(),
         base_currency: None,
         grid: source.map_or(Grid::Utc, |source| source.grid()),
@@ -1444,5 +1444,18 @@ mod tests {
         let mut run = |now: i64| host.run_active_on(&feed, now).len();
         assert_eq!(run(LIVE_NOW), 0);
         assert_eq!(run(18_000_000), 1);
+    }
+
+    #[test]
+    fn a_scripts_currency_is_the_markets_own() {
+        for (key, currency) in [
+            ("BITVAVO:BTC-EUR", "EUR"),
+            ("COINBASE:ETH-GBP", "GBP"),
+            ("BINANCE:BTCUSDT", "USDT"),
+            ("COINGECKO:bitcoin", "USD"),
+            ("NOWHERE:THING", "USD"),
+        ] {
+            assert_eq!(symbol_info(key).currency, currency, "{key}");
+        }
     }
 }

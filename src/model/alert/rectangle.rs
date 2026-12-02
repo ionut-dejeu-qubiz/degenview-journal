@@ -1,8 +1,8 @@
 //! Persisted rectangle-alert definitions and commands.
 
 use super::{AlertAsset, AlertCurrency, AlertDeliveryRecord, AlertFrequency};
-use crate::model::Timeframe;
 use crate::model::watchlist::new_id;
+use degenview_market_core::Timeframe;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
@@ -475,7 +475,10 @@ mod tests {
     #[test]
     fn a_new_live_alert_requires_a_nonempty_timebox_and_valid_price_range() {
         let asset = AlertAsset::new(
-            crate::model::InstrumentId::new(crate::model::DataSource::Binance, "BTCUSDT"),
+            degenview_market_core::InstrumentId::new(
+                degenview_market_core::DataSource::Binance,
+                "BTCUSDT",
+            ),
             "BTC",
             "Bitcoin",
         );

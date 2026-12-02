@@ -1,7 +1,7 @@
 use super::*;
-use crate::format::days_from_civil;
-use crate::model::TimeUnit;
 use crate::model::chart::kind::ChartGroup;
+use degenview_market_core::TimeUnit;
+use degenview_market_core::calendar::days_from_civil;
 
 fn utc(year: i64, month: i64, day: i64, hour: i64, minute: i64, second: i64) -> i64 {
     days_from_civil(year, month, day) * DAY_MS
@@ -308,6 +308,7 @@ fn only_sources_with_utc_candles_count_down() {
             DataSource::Bybit,
             DataSource::Gate,
             DataSource::Mexc,
+            DataSource::Bitvavo,
             DataSource::DexScreener,
             DataSource::Oanda,
         ]

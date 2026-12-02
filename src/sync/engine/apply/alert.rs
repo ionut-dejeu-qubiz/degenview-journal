@@ -224,7 +224,7 @@ const ALERT_DEFINITION: [&str; 9] = [
     "id",
     "asset",
     "condition",
-    "currency",
+    "unit",
     "frequency",
     "note",
     "created_at_ms",

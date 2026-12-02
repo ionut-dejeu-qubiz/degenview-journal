@@ -220,15 +220,15 @@ mod tests {
     use degenview_brokers::{Env, MemorySecretStore, Side};
     use eframe::egui;
 
-    use crate::host::broker::{BrokerHost, store_journal};
+    use crate::host::broker::{BrokerHost, store_journal, test_support};
     use crate::host::paper::PaperHost;
     use crate::host::trading::TradingHub;
     use crate::model::broker::venue::TradingVenue;
-    use crate::model::{DataSource, InstrumentId};
     use crate::store::{SharedStore, Store};
     use crate::trading::draft::DraftField;
     use crate::trading::model::OrderClass;
     use crate::workspace::test_support::empty_workspace;
+    use degenview_market_core::{DataSource, InstrumentId};
 
     /// The app used to hold the paper host's lock for the whole frame, and the paper venue reads
     /// the same host through the trading hub: opening the trading panel locked a mutex its own
@@ -242,7 +242,7 @@ mod tests {
             Arc::new(store_journal(store.clone())),
             Some(store.clone()),
             Env::default(),
-            |config| config.fast(),
+            test_support::runtime,
         );
         let paper = Arc::new(Mutex::new(PaperHost::load(store.clone())));
         let hub = TradingHub::new(brokers, paper.clone(), Some(store.clone()));

@@ -14,15 +14,15 @@ fn contained_center_keeps_an_item_inside_the_bounds() {
 #[test]
 fn the_refresh_warning_names_rate_limits() {
     use super::{DataSource, ProviderError, refresh_warning_text};
-    use crate::service::net::http;
+    use degenview_market::ports::http;
     let source = DataSource::CoinMarketCap;
-    let limited = ProviderError::CoinMarketCap(http::Error::Status(429));
+    let limited = ProviderError::http(source, http::Error::Status(429));
     assert_eq!(
         refresh_warning_text(&limited, source, true),
         "CoinMarketCap rate limit reached · showing the last result"
     );
-    let timeout = ProviderError::other("timeout");
-    assert!(refresh_warning_text(&timeout, source, true).ends_with("(timeout)"));
+    let timeout = ProviderError::http(source, http::Error::Network("timeout".to_owned()));
+    assert!(refresh_warning_text(&timeout, source, true).ends_with("(Network error: timeout)"));
     assert!(!refresh_warning_text(&timeout, source, false).contains("timeout"));
 }
 
@@ -143,6 +143,7 @@ fn slots_an_overlay_script_reserves_past_the_last_bar_narrow_every_slot_and_exte
     card.script_extent = OverlayExtent {
         future_bars: 10,
         values: vec![9.0],
+        ..OverlayExtent::default()
     };
     let with_script = card
         .view(
@@ -158,6 +159,125 @@ fn slots_an_overlay_script_reserves_past_the_last_bar_narrow_every_slot_and_exte
         with_script.scale.maximum > 9.0,
         "a drawn price fits the scale"
     );
+}
+
+#[test]
+fn room_for_markers_is_added_over_the_highest_price_by_its_share_of_the_plot() {
+    let mut card = ChartCard::default();
+    let candles: Vec<Kline> = (0..50).map(|i| point(i, 1.0 + i as f64 * 0.01)).collect();
+    let plot = Rect::from_min_size(Pos2::ZERO, Vec2::new(500.0, 400.0));
+    let view = |card: &ChartCard| {
+        card.view(
+            card.framing(),
+            &candles,
+            (plot, 0.0),
+            PriceScaleMode::Regular,
+            ChartType::Candles,
+        )
+        .expect("view")
+    };
+    let bare = view(&card);
+    let highest = 1.49;
+    let before = bare.scale.y(highest);
+    // A huge square over its bar: 75 points to its centre, half its 51, and 3 past it.
+    let huge = crate::ui::pine::geometry::ShownMarker {
+        location: crate::pine::outputs::MarkerLocation::AboveBar,
+        shape: crate::pine::outputs::MarkerShape::Square,
+        size: crate::pine::outputs::Size::Huge,
+        character: false,
+        lines: 0,
+    };
+    card.script_extent.markers = vec![huge];
+    let roomy = view(&card);
+    let after = roomy.scale.y(highest);
+    // The margins are shares of the plot, so the price lands that much lower exactly.
+    assert!(
+        (after - before - 103.5).abs() < 0.5,
+        "{before} then {after}"
+    );
+    // The bottom margin stays where it was.
+    let low = |view: &super::view::View| view.scale.y(1.0);
+    assert!((low(&roomy) - low(&bare)).abs() < 0.5);
+    // A `label.new` bubble asks too, and beside a marker the larger of the two counts.
+    let bubble = crate::ui::pine::geometry::ShownLabel {
+        style: crate::pine::outputs::LabelStyle::LabelDown,
+        size: crate::pine::outputs::Size::Huge,
+        yloc: crate::pine::outputs::YLocation::Price,
+    };
+    card.script_extent.labels = vec![bubble];
+    assert_eq!(
+        view(&card).scale.y(highest),
+        after,
+        "the marker asks for more"
+    );
+    card.script_extent.markers = Vec::new();
+    let labelled = view(&card).scale.y(highest);
+    assert!(
+        (labelled - before - 25.0).abs() < 0.5,
+        "{before} then {labelled}"
+    );
+    card.script_extent.labels = Vec::new();
+    // However much the markers ask for, the candles keep what TradingView leaves them.
+    card.script_extent.markers = vec![crate::ui::pine::geometry::ShownMarker {
+        lines: 1_000,
+        ..huge
+    }];
+    let crowded = view(&card);
+    let share = (crowded.scale.y(1.0) - crowded.scale.y(highest)) / plot.height();
+    let margins = card.appearance.canvas.margins;
+    let left = 1.0 - f64::from(margins.top + margins.bottom) / 100.0;
+    let kept = (1.0 - crate::model::chart::canvas::MARKER_ROOM_SHARE) * left;
+    assert!((f64::from(share) - kept).abs() < 0.01, "{share} {kept}");
+}
+
+#[test]
+fn a_script_panes_scale_makes_room_for_its_markers() {
+    use crate::pine::compiler::program::VisualOutput;
+    use crate::pine::outputs::{
+        DISPLAY_PANE, MarkerKind, MarkerLocation, MarkerOutput, MarkerShape, Size,
+    };
+    use crate::ui::pine::geometry::VisibleBars;
+    let marker = |location| MarkerOutput {
+        id: 0,
+        kind: MarkerKind::Shape,
+        title: None,
+        values: vec![true, true],
+        character: None,
+        color: 0xFF00_00FF,
+        location,
+        style: MarkerShape::Square,
+        prices: vec![Some(10.0), Some(20.0)],
+        colors: Vec::new(),
+        size: Size::Huge,
+        texts: Vec::new(),
+        text_colors: Vec::new(),
+        offset: 0,
+        show_last: None,
+        display: DISPLAY_PANE,
+        force_overlay: false,
+    };
+    let visible = VisibleBars {
+        count: 2,
+        tail: 0,
+        future: 0,
+    };
+    let plot = Rect::from_min_size(Pos2::ZERO, Vec2::new(500.0, 200.0));
+    // How far under the pane's top the value 20 is drawn.
+    let under_top = |location| {
+        let pine = VisualOutput {
+            bar_count: 2,
+            markers: vec![marker(MarkerLocation::Absolute), marker(location)],
+            ..VisualOutput::default()
+        };
+        super::scripts::pane_scale(&pine, visible, &[], plot, 6.0).y(20.0)
+    };
+    // Half of a huge square and 3 points, past the usual padding on each side.
+    let roomy = under_top(MarkerLocation::Absolute);
+    assert!(roomy > 28.5 + 10.0, "{roomy}");
+    // A marker on the margin line grows inwards and asks for nothing more.
+    assert_eq!(under_top(MarkerLocation::Top), roomy);
+    // One hanging off a bar asks for its room, as on the chart.
+    assert!(under_top(MarkerLocation::AboveBar) > roomy);
 }
 
 #[test]
@@ -284,8 +404,22 @@ fn the_header_change_reads_in_price_and_percent() {
         visible_price_move(&candles, 2, 0.0, 0),
         Some((-20.0, -20.0 / 110.0 * 100.0))
     );
-    assert_eq!(change_text(Some(67.125), 0.1), "+$67.125 (+0.10%)");
-    assert_eq!(change_text(Some(-20.0), -18.18), "-$20.00 (-18.18%)");
+    assert_eq!(
+        change_text(Some((67.125, "USDT")), 0.1),
+        "+$67.125 (+0.10%)"
+    );
+    assert_eq!(
+        change_text(Some((-20.0, "USD")), -18.18),
+        "-$20.00 (-18.18%)"
+    );
+    assert_eq!(
+        change_text(Some((-20.0, "EUR")), -18.18),
+        "-€20.00 (-18.18%)"
+    );
+    assert_eq!(
+        change_text(Some((0.125, "JPY")), 0.1),
+        "+0.125 JPY (+0.10%)"
+    );
     assert_eq!(change_text(None, 0.0), "+0.00%");
 }
 
@@ -405,27 +539,27 @@ fn a_source_that_cannot_show_a_type_falls_back_to_candles() {
 }
 
 #[test]
-fn shared_colours_follow_the_drawn_types_colours_or_the_saved_palette() {
+fn shared_colours_follow_the_painted_types_colours_or_the_saved_palette() {
     let mut card = ChartCard::default();
-    let saved = (card.bullish_color(), card.bearish_color());
-    assert_eq!(saved.0, Color32::from_rgb(48, 209, 88));
-    card.set_chart_type(ChartType::Kagi);
+    let saved = card.bar_colors(ChartType::Candles);
+    assert_eq!(saved.up, Color32::from_rgb(48, 209, 88));
     card.chart_style_mut().kagi.up = Some([10, 20, 30, 255]);
-    // Not drawn as Kagi yet: the colours follow what was last drawn.
-    assert_eq!(card.bullish_color(), saved.0);
-    card.drawn_type = ChartType::Kagi;
-    assert_eq!(card.bullish_color(), Color32::from_rgb(10, 20, 30));
+    assert_eq!(card.bar_colors(ChartType::Candles).up, saved.up);
+    let kagi = card.bar_colors(ChartType::Kagi);
+    assert_eq!(kagi.up, Color32::from_rgb(10, 20, 30));
     assert_eq!(
-        card.bearish_color(),
-        saved.1,
+        kagi.down, saved.down,
         "an unset side keeps the saved palette"
     );
     card.appearance_mut().bearish = [1, 2, 3];
-    assert_eq!(card.bearish_color(), Color32::from_rgb(1, 2, 3));
+    assert_eq!(
+        card.bar_colors(ChartType::Kagi).down,
+        Color32::from_rgb(1, 2, 3)
+    );
 }
 
 #[test]
-fn a_bars_colour_follows_the_reference_the_drawn_type_colours_from() {
+fn a_bars_colour_follows_the_reference_the_painted_type_colours_from() {
     let bar = |open, close| Kline {
         open_time: 0,
         close_time: 1,
@@ -436,14 +570,15 @@ fn a_bars_colour_follows_the_reference_the_drawn_type_colours_from() {
         volume: 1.0,
     };
     let mut card = ChartCard::default();
-    let (up, down) = (card.bullish_color(), card.bearish_color());
+    let colors = |card: &ChartCard| card.bar_colors(ChartType::Candles);
+    let (up, down) = (colors(&card).up, colors(&card).down);
     // Closes above its open, below the previous close.
     let (rising_bar, previous) = (bar(95.0, 98.0), Some(100.0));
-    assert_eq!(card.bar_color(&rising_bar, previous), up);
+    assert_eq!(colors(&card).of(&rising_bar, previous), up);
     card.chart_style_mut().candles.color_by_previous_close = true;
-    assert_eq!(card.bar_color(&rising_bar, previous), down);
+    assert_eq!(colors(&card).of(&rising_bar, previous), down);
     assert_eq!(
-        card.bar_color(&rising_bar, None),
+        colors(&card).of(&rising_bar, None),
         up,
         "no previous bar: against its own open"
     );
@@ -543,4 +678,19 @@ fn the_trade_pills_stay_left_of_the_price_axis() {
             "the pills stay clear of the handle and the title: {left}"
         );
     }
+}
+
+#[test]
+fn a_card_with_no_workspace_does_what_its_pane_buttons_ask() {
+    use crate::ui::chart::buttons::PaneAction;
+    let mut card = ChartCard::default();
+    card.add_pine_instance(
+        None,
+        "Preview",
+        "//@version=6\nindicator(\"x\")\nplot(close)",
+    );
+    let id = card.pine_instances()[0].id;
+    card.apply_pane_action(id, PaneAction::Remove);
+    card.run_script_commands();
+    assert!(card.pine_instances().is_empty());
 }

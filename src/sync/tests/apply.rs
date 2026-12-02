@@ -1,12 +1,13 @@
 //! Two Macs, one cloud, the real core and the real apply layer: what the user would see.
 
 use super::core::{Mac, Raw, mac, raw};
+use crate::model::ChartAppearance;
 use crate::model::chart::template::ChartAppearanceTemplate;
 use crate::model::watchlist::{Watchlist, WatchlistEntry, WatchlistInstrument};
-use crate::model::{ChartAppearance, DataSource, InstrumentId};
 use crate::sync::engine::core::Phase;
 use crate::sync::record::policy::EntityKind;
 use crate::sync::transport::mock::MockCloud;
+use degenview_market_core::{DataSource, InstrumentId};
 use serde_json::{Value, json};
 
 pub(in crate::sync) fn watchlist(
@@ -1998,7 +1999,7 @@ fn quote(price: f64, at: i64, fingerprint: &str) -> MarketQuote {
     MarketQuote {
         asset: btc(),
         price,
-        currency: crate::model::alert::AlertCurrency::default(),
+        unit: crate::model::alert::PriceUnit::Quote,
         source_timestamp_ms: at,
         received_at_ms: at,
         maximum_age_secs: 60.0,

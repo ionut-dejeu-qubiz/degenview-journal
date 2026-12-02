@@ -1,6 +1,5 @@
 //! Rectangle alert definitions, checkpoints, and local trigger history.
 
-use crate::model::InstrumentId;
 use crate::model::alert::AlertCurrency;
 use crate::model::alert::rectangle::{
     RectangleAlert, RectangleCheckpoint, RectangleCommand, RectangleCommandPayload,
@@ -8,6 +7,7 @@ use crate::model::alert::rectangle::{
 };
 use crate::model::watchlist::quote::{Freshness, WatchlistQuote, maximum_age_secs};
 use crate::store::{Document, Store};
+use degenview_market_core::InstrumentId;
 use rusqlite::params;
 use serde::Serialize;
 use std::collections::{HashMap, HashSet};
@@ -467,8 +467,8 @@ fn json<T: Serialize>(value: &T) -> rusqlite::Result<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::DataSource;
     use crate::model::alert::{AlertAsset, AlertPersistenceSnapshot};
+    use degenview_market_core::{DataSource, Timeframe};
 
     fn asset() -> AlertAsset {
         AlertAsset::new(
@@ -773,7 +773,7 @@ mod tests {
         let store = Store::open_in_memory().unwrap();
         let mut candle = rectangle(7);
         candle.mode = RectangleMode::CandleClose {
-            timeframe: crate::model::Timeframe::HOUR_1,
+            timeframe: Timeframe::HOUR_1,
         };
         store
             .enqueue_rectangle_command(&RectangleCommand::new(

@@ -15,16 +15,16 @@ use super::now_ms;
 use super::tabs::TabContent;
 use crate::host::alert::AlertHost;
 use crate::host::alert::runtime::{AlertRuntimeEvents, AlertRuntimeRunner, GuiRuntimeDecision};
-use crate::lock::lock;
 use crate::model::alert::pine::{ChartKey, PineAlertSubscription};
 use crate::model::alert::{AlertCurrency, AlertRuntimeOwner, AlertServiceState, AlertState};
 use crate::pine::runtime::state::AlertEvent;
 use crate::service::alert::background_service::BackgroundAlertService;
 use crate::service::alert::macos_notifications::Notifier;
-use crate::service::market::fx_rates::FxRateService;
+use crate::service::fx::FxRateService;
 use crate::service::watchlist_quotes::{WatchlistQuoteBook, WatchlistQuoteCoordinator};
 use crate::store::{SharedStore, Store};
 use crate::ui::alert::banner::{self, AlertBannerState};
+use degenview_market_core::lock::lock;
 use eframe::egui;
 use fx::AlertFxFeed;
 use registration::{AlertRegistration, AlertRuntimeControl};
@@ -121,13 +121,14 @@ impl AlertCoordinator {
         banner::show(ctx, &mut self.banner, now);
     }
 
-    /// An active alert is priced in a currency other than the dollar.
+    /// An active alert is converted from its market's quote.
     fn alerts_need_fx_rates(&self) -> bool {
         self.runner.rectangle_needs_fx_rates()
             || self.host.lock().is_ok_and(|host| {
-                host.snapshot().alerts.iter().any(|alert| {
-                    alert.state == AlertState::Active && alert.currency != AlertCurrency::Usd
-                })
+                host.snapshot()
+                    .alerts
+                    .iter()
+                    .any(|alert| alert.state == AlertState::Active && alert.unit.needs_rates())
             })
     }
 

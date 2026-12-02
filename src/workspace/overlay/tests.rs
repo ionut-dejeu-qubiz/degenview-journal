@@ -1,6 +1,7 @@
 use super::*;
 use crate::model::overlay::OverlayList;
 use crate::workspace::test_support::candle;
+use degenview_market_core::market::feed::SETTLED_POLL;
 use std::sync::Mutex;
 
 const HOUR: i64 = 3_600_000;
@@ -169,7 +170,7 @@ fn a_refresh_adds_to_an_overlays_candles_and_a_gap_starts_them_again() {
         frame(&mut hub, 1, &list, now);
         fake.run_jobs();
         hub.poll(Timeframe::HOUR_1, &egui::Context::default(), now);
-        now += refresh_after(DataSource::CoinGecko, 1);
+        now += refresh_after(DataSource::CoinGecko, 1, false);
         hub.feed(&bitcoin)
             .unwrap()
             .candles
@@ -237,7 +238,7 @@ fn hidden_overlays_are_not_fetched_until_shown() {
     assert_eq!(fake.pending(), 1);
     assert_eq!(
         hub.streamed_symbols(DataSource::Binance.into()),
-        ["ETHUSDT"]
+        [VenueSymbol::new(DataSource::Binance, "ETHUSDT")]
     );
 }
 
@@ -245,14 +246,20 @@ fn hidden_overlays_are_not_fetched_until_shown() {
 fn one_failing_market_does_not_touch_the_others_and_is_retried_later() {
     let (mut hub, fake) = hub();
     let now = Instant::now();
-    fake.answer("BADUSDT", Err(ProviderError::other("no such market")));
+    fake.answer(
+        "BADUSDT",
+        Err(ProviderError::refused(
+            degenview_market_core::DataSource::Binance,
+            "no such market",
+        )),
+    );
     let list = overlays(&["BADUSDT", "ETHUSDT"]);
     frame(&mut hub, 1, &list, now);
     fake.run_jobs();
     hub.poll(Timeframe::HOUR_1, &egui::Context::default(), now);
     assert_eq!(
         hub.feed(&market("BADUSDT")).unwrap().status,
-        OverlayStatus::Error("no such market".into())
+        OverlayStatus::Error("Binance error: no such market".into())
     );
     assert_eq!(
         hub.feed(&market("ETHUSDT")).unwrap().status,
@@ -321,27 +328,64 @@ fn a_market_the_source_cannot_chart_at_this_timeframe_is_blocked_and_not_asked_a
 }
 
 #[test]
+fn a_compared_stock_is_asked_less_often_while_the_market_is_shut() {
+    assert_eq!(refresh_after(DataSource::Alpaca, 1, false), MIN_REFRESH);
+    assert_eq!(refresh_after(DataSource::Alpaca, 1, true), SETTLED_POLL);
+}
+
+#[test]
 fn refreshing_slows_down_as_more_markets_are_active() {
     assert_eq!(
-        refresh_after(DataSource::Binance, 1),
+        refresh_after(DataSource::Binance, 1, false),
         Duration::from_secs(5)
     );
     assert_eq!(
-        refresh_after(DataSource::Binance, 100),
+        refresh_after(DataSource::Binance, 100, false),
         Duration::from_secs(25)
     );
     assert_eq!(
-        refresh_after(DataSource::Binance, 1_000),
+        refresh_after(DataSource::Binance, 1_000, false),
         Duration::from_secs(250)
     );
     assert_eq!(
-        refresh_after(DataSource::CoinGecko, 1),
+        refresh_after(DataSource::CoinGecko, 1, false),
         Duration::from_secs(15)
     );
     assert_eq!(
-        refresh_after(DataSource::Kraken, 1),
+        refresh_after(DataSource::Kraken, 1, false),
         Duration::from_secs(15)
     );
+}
+
+#[test]
+fn the_sources_an_overlay_asks_less_often_are_the_ones_whose_host_keeps_a_schedule() {
+    // The three that were listed by hand before it was read from the venues.
+    let slow = [
+        DataSource::Kraken,
+        DataSource::CoinGecko,
+        DataSource::DexScreener,
+    ];
+    for source in DataSource::ALL {
+        let is_slow = slow.contains(&source);
+        assert_eq!(
+            refresh_after(source, 1, false),
+            if is_slow {
+                SLOW_MIN_REFRESH
+            } else {
+                MIN_REFRESH
+            },
+            "{source:?}"
+        );
+        assert_eq!(
+            retry_after(source),
+            if is_slow {
+                SLOW_RETRY_AFTER
+            } else {
+                RETRY_AFTER
+            },
+            "{source:?}"
+        );
+    }
 }
 
 #[test]
@@ -417,7 +461,10 @@ fn an_overlay_spelled_any_way_the_source_takes_streams_and_takes_the_bar_by_its_
     hub.poll(Timeframe::HOUR_1, &egui::Context::default(), now);
 
     // The feed streams and names the market as OKX does.
-    assert_eq!(hub.streamed_symbols(DataSource::Okx.into()), ["BTC-USDT"]);
+    assert_eq!(
+        hub.streamed_symbols(DataSource::Okx.into()),
+        [VenueSymbol::new(DataSource::Okx, "BTC-USDT")]
+    );
     hub.apply_live(
         DataSource::Okx,
         Timeframe::HOUR_1,

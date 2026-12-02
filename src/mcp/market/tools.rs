@@ -21,8 +21,9 @@ use crate::model::mcp::Permission;
 use crate::model::watchlist::WatchlistInstrument;
 use crate::model::watchlist::quote::{Freshness, WatchlistQuote};
 use crate::model::watchlist::text::market_item;
-use crate::model::{DataSource, InstrumentId};
+use crate::service::provider_message;
 use crate::store::watchlist::{ListChanges, Place};
+use degenview_market_core::{DataSource, InstrumentId};
 use rmcp::handler::server::wrapper::{Json, Parameters};
 use rmcp::model::CallToolResult;
 use rmcp::{tool, tool_router};
@@ -54,7 +55,7 @@ const QUOTE_POLL: Duration = Duration::from_millis(100);
 const DEFAULT_ENTRY_PAGE: usize = 100;
 
 /// Providers searched when the caller names none: every one a market can be charted from.
-const ALL_SOURCES: [McpSource; 11] = [
+const ALL_SOURCES: [McpSource; 12] = [
     McpSource::Binance,
     McpSource::Coinbase,
     McpSource::Okx,
@@ -62,6 +63,7 @@ const ALL_SOURCES: [McpSource; 11] = [
     McpSource::Bybit,
     McpSource::Gateio,
     McpSource::Mexc,
+    McpSource::Bitvavo,
     McpSource::Coingecko,
     McpSource::Dexscreener,
     McpSource::Alpaca,
@@ -75,7 +77,7 @@ pub struct MarketRef {
     pub source: McpSource,
     /// The provider's own symbol, as `degenview_search_symbols` returns it: `BTCUSDT` (binance;
     /// `BTCUSDT.P` is its USDⓈ-M perpetual, which has no 1s candles),
-    /// `BTC-USD` (coinbase), `BTC-USDT` (okx), `BTC/USD` (kraken), `BTCUSDT` (bybit), `BTC_USDT` (gateio), `BTCUSDT` (mexc), `bitcoin` (coingecko), `chain/address` (dexscreener), `AAPL`
+    /// `BTC-USD` (coinbase), `BTC-USDT` (okx), `BTC/USD` (kraken), `BTCUSDT` (bybit), `BTC_USDT` (gateio), `BTCUSDT` (mexc), `BTC-EUR` (bitvavo), `bitcoin` (coingecko), `chain/address` (dexscreener), `AAPL`
     /// (alpaca).
     #[schemars(length(min = 1, max = 128))]
     pub symbol: String,
@@ -444,7 +446,10 @@ fn search_all(
     query: &str,
     alpaca_ready: bool,
     oanda_ready: bool,
-) -> Vec<(McpSource, Result<Vec<crate::service::SearchResult>, String>)> {
+) -> Vec<(
+    McpSource,
+    Result<Vec<degenview_market::venue::search::SearchResult>, String>,
+)> {
     std::thread::scope(|scope| {
         let handles: Vec<_> = sources
             .iter()
@@ -467,7 +472,10 @@ fn search_all(
                         );
                     }
                     // MCP reports each source's failure as text, next to its own.
-                    (source, search(data, query).map_err(|error| error.to_string()))
+                    (
+                        source,
+                        search(data, query).map_err(|error| provider_message::message(&error)),
+                    )
                 })
             })
             .collect();
@@ -487,7 +495,7 @@ fn search_all(
 impl DegenViewMcp {
     #[tool(
         name = "degenview_search_symbols",
-        description = "Search the market data providers for symbols by ticker or name. Returns, per hit, the `source` and `symbol` to pass to degenview_add_chart, degenview_get_quotes, degenview_create_price_alert and the watchlist tools, plus how the app labels it. Searches Binance, Coinbase, OKX, Kraken, Bybit, Gate.io, MEXC, CoinGecko, DEXScreener and (with API keys) Alpaca stocks and Oanda forex side by side. Binance hits ending in `.P` (`BTCUSDT.P`) are USDⓈ-M perpetual futures, priced apart from the spot pair; a provider that fails is reported in `source_errors` while the others still answer. Hits only prove the provider lists the market; ask degenview_get_quotes for a price.",
+        description = "Search the market data providers for symbols by ticker or name. Returns, per hit, the `source` and `symbol` to pass to degenview_add_chart, degenview_get_quotes, degenview_create_price_alert and the watchlist tools, plus how the app labels it. Searches Binance, Coinbase, OKX, Kraken, Bybit, Gate.io, MEXC, Bitvavo, CoinGecko, DEXScreener and (with API keys) Alpaca stocks and Oanda forex side by side. Binance hits ending in `.P` (`BTCUSDT.P`) are USDⓈ-M perpetual futures, priced apart from the spot pair; a provider that fails is reported in `source_errors` while the others still answer. Hits only prove the provider lists the market; ask degenview_get_quotes for a price.",
         annotations(
             read_only_hint = true,
             destructive_hint = false,
@@ -664,7 +672,10 @@ impl DegenViewMcp {
             Ok(Ok(Ok(candles))) => candles,
             Ok(Ok(Err(error))) => {
                 return Err(failure(&McpError::AppUnavailable(
-                    error.to_string().chars().take(300).collect::<String>(),
+                    provider_message::message(&error)
+                        .chars()
+                        .take(300)
+                        .collect::<String>(),
                 )));
             }
             Ok(Err(_)) => {
@@ -968,7 +979,7 @@ impl DegenViewMcp {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::watchlist::quote::SourceQuote;
+    use degenview_market_core::market::quote::SourceQuote;
 
     fn market(source: McpSource, symbol: &str) -> MarketRef {
         MarketRef {

@@ -6,6 +6,7 @@ mod fonts_tests;
 #[cfg(test)]
 pub(crate) use coverage::covers;
 
+use degenview_market_core::market::quote::ExtendedSession;
 use eframe::egui::{self, Color32};
 use serde::{Deserialize, Serialize};
 
@@ -46,6 +47,9 @@ pub const THEME_KEY: &str = "appTheme";
 struct Palette {
     background: Color32,
     chrome: Color32,
+    /// Behind the window's tabs, set apart from `chrome` so the showing tab reads as one with
+    /// the bar under it.
+    tab_strip: Color32,
     surface: Color32,
     surface_selected: Color32,
     border: Color32,
@@ -62,6 +66,7 @@ struct Palette {
 const DARK: Palette = Palette {
     background: Color32::from_rgb(18, 22, 25),
     chrome: Color32::from_rgb(24, 29, 32),
+    tab_strip: Color32::from_rgb(21, 25, 28),
     surface: Color32::from_rgb(20, 26, 28),
     surface_selected: Color32::from_rgb(34, 41, 44),
     border: Color32::from_rgb(44, 53, 57),
@@ -79,6 +84,7 @@ const DARK: Palette = Palette {
 const LIGHT: Palette = Palette {
     background: Color32::from_rgb(246, 246, 247),
     chrome: Color32::from_rgb(236, 236, 238),
+    tab_strip: Color32::from_rgb(219, 220, 224),
     surface: Color32::from_rgb(255, 255, 255),
     surface_selected: Color32::from_rgb(226, 228, 232),
     border: Color32::from_rgb(208, 209, 213),
@@ -189,6 +195,9 @@ pub fn background() -> Color32 {
 }
 pub fn chrome() -> Color32 {
     palette().chrome
+}
+pub fn tab_strip() -> Color32 {
+    palette().tab_strip
 }
 pub fn surface() -> Color32 {
     palette().surface
@@ -342,6 +351,27 @@ fn pick_alpha(dark: f32, light: f32) -> f32 {
     if is_light() { light } else { dark }
 }
 
+/// Corporate events on a chart, in TradingView's colours: results (grey, as TradingView draws a
+/// release with no surprise to colour it), a dividend and a split. Data colours, not accents.
+pub fn event_earnings() -> Color32 {
+    pick(
+        Color32::from_rgb(165, 170, 180),
+        Color32::from_rgb(98, 104, 114),
+    )
+}
+pub fn event_dividend() -> Color32 {
+    pick(
+        Color32::from_rgb(74, 144, 255),
+        Color32::from_rgb(33, 98, 214),
+    )
+}
+pub fn event_split() -> Color32 {
+    pick(
+        Color32::from_rgb(179, 157, 219),
+        Color32::from_rgb(116, 82, 178),
+    )
+}
+
 pub const UP: Color32 = Color32::from_rgb(23, 201, 114);
 pub const DOWN: Color32 = Color32::from_rgb(245, 72, 76);
 pub const ACCENT: Color32 = Color32::from_rgb(191, 82, 203);
@@ -439,6 +469,17 @@ fn visuals(theme: egui::Theme, palette: &Palette) -> egui::Visuals {
 
 pub const YELLOW: Color32 = Color32::from_rgb(255, 214, 10);
 pub const ORANGE: Color32 = Color32::from_rgb(255, 159, 10);
+/// The pre market (TradingView's orange) and the post market (violet: this app uses no blue).
+pub const PRE_MARKET: Color32 = ORANGE;
+pub const POST_MARKET: Color32 = Color32::from_rgb(171, 112, 255);
+
+/// The colour of a price traded outside the regular session.
+pub fn extended_session(session: ExtendedSession) -> Color32 {
+    match session {
+        ExtendedSession::Pre => PRE_MARKET,
+        ExtendedSession::Post => POST_MARKET,
+    }
+}
 pub const WIN: Color32 = Color32::from_rgb(0x26, 0xA6, 0x9A);
 pub const LOSS: Color32 = Color32::from_rgb(0xEF, 0x53, 0x50);
 

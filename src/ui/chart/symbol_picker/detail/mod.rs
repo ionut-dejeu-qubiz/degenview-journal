@@ -14,12 +14,8 @@ use super::search::{market_kind, trading_kind};
 use super::{Item, PickKind, predictions};
 use crate::format;
 use crate::i18n::{tr, tr_n};
-use crate::model::market::asset_name::AssetNames;
 use crate::model::session_stats::MarketHours;
 use crate::model::watchlist::quote::{Freshness, WatchlistQuote};
-use crate::model::{DataSource, InstrumentId};
-use crate::service::EventStats;
-use crate::service::SearchResult;
 use crate::ui::chart::picker_kit::artwork::{prediction_icon, result_icon};
 use crate::ui::icons;
 use crate::ui::kit::time_text::date_text;
@@ -27,6 +23,9 @@ use crate::ui::kit::{self, BOLD, MEDIUM, REGULAR, SEMIBOLD, galley_rows};
 use crate::ui::{kit::source_logo, theme};
 use action::Actions;
 pub use chart::PreviewChart;
+use degenview_market::venue::search::{EventStats, SearchResult};
+use degenview_market_core::market::asset_name::AssetNames;
+use degenview_market_core::{DataSource, InstrumentId};
 use eframe::egui::{Color32, Pos2, Rect, Stroke, Ui, UiBuilder, Vec2, pos2, vec2};
 use layout::PAD;
 
@@ -182,7 +181,7 @@ fn prediction(
     if let Some(chance) = result.price {
         let galley = kit::digits(
             ui,
-            &format::headline(chance, true),
+            &format::chance(chance),
             30.0,
             SEMIBOLD,
             theme::text_primary(),
@@ -403,7 +402,9 @@ fn price_line(
     source: DataSource,
     quote: Option<&WatchlistQuote>,
 ) -> f32 {
-    let Some(last) = quote.and_then(|quote| quote.last) else {
+    // What the watchlist shows: the regular session's figures while it is shut.
+    let shown = quote.map(WatchlistQuote::shown).unwrap_or_default();
+    let Some(last) = shown.last else {
         let text = match quote {
             Some(quote) if quote.note.is_some() => quote.note.as_deref().unwrap_or_default(),
             Some(quote) if quote.freshness == Freshness::Unsupported => {
@@ -427,12 +428,10 @@ fn price_line(
     let price_width = price.size().x;
     let height = price.size().y;
     ui.painter().galley(at, price, theme::text_primary());
-    if let Some(quote) = quote
-        && let Some(percent) = quote.change_percent
-    {
+    if let Some(percent) = shown.change_percent {
         let color = change_color(percent);
         let room = (width - price_width - 12.0).max(40.0);
-        let moved = quote.change.map(|change| signed(change, last, source));
+        let moved = shown.change.map(|change| signed(change, last, source));
         let text = change_text(moved, &signed_percent(percent), |text| {
             kit::digits(ui, text, 15.0, MEDIUM, color, f32::INFINITY)
                 .size()

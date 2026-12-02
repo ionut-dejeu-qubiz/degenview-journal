@@ -3,14 +3,17 @@
 
 use super::{PreviewState, REFRESH_INTERVAL};
 use crate::i18n::tr;
+use crate::model::IndicatorConfig;
 use crate::model::chart::price_scale::PriceScaleMode;
 use crate::model::pine::script::ScriptType;
-use crate::model::{DataSource, IndicatorConfig};
 use crate::pine_studio::commands::Cmd;
 use crate::pine_studio::workspace::PreviewInput;
 use crate::service::keychain::api_keys::alpaca_configured;
+use crate::service::provider_message;
 use crate::ui::icons::{self, Icon};
 use crate::ui::{DrawingFrame, ReplayChartFrame, theme};
+use degenview_market_core::DataSource;
+use degenview_market_core::market::feed::SETTLED_POLL;
 use eframe::egui::{
     self, Align, Color32, CursorIcon, FontId, Id, Layout, Rect, RichText, Sense, Stroke, Ui, Vec2,
     pos2, vec2,
@@ -60,9 +63,20 @@ pub fn chart(
     if preview.want_fetch() {
         preview.fetch(&ctx);
     } else if preview.inbox.is_none()
-        && preview
-            .last_fetch
-            .is_some_and(|at| at.elapsed() >= REFRESH_INTERVAL)
+        && preview.last_fetch.is_some_and(|at| {
+            // A failed fetch is retried as soon as in an open market.
+            let settled = preview.error.is_none()
+                && preview
+                    .market
+                    .source
+                    .bars_are_settled(crate::clock::now_ms());
+            at.elapsed()
+                >= if settled {
+                    SETTLED_POLL
+                } else {
+                    REFRESH_INTERVAL
+                }
+        })
     {
         // Quiet refresh: the candles stay up while the new ones load.
         preview.fetched_for = None;
@@ -86,8 +100,8 @@ pub fn chart(
     let symbol = preview.market.ticker.clone();
     let source = preview.market.source;
     let loading = preview.loading && candles.is_empty();
-    let error = preview.error.clone();
     preview.card.set_timeframe(preview.timeframe);
+    let error = preview.error.clone();
     preview.card.body(
         &mut chart_ui,
         &symbol,
@@ -106,6 +120,7 @@ pub fn chart(
         &mut frame,
         &mut replay,
     );
+    preview.card.run_script_commands();
     preview.candles = candles;
     if preview.picking_bar {
         if let Some(picked) = replay.picked_ms {
@@ -141,7 +156,7 @@ pub fn chart(
     }
     // Refresh failures with candles on screen: a retry banner at the bottom.
     if let Some(error) = error.filter(|_| !preview.candles.is_empty())
-        && error_banner(ui, area, &error.to_string())
+        && error_banner(ui, area, &provider_message::message(&error))
     {
         preview.fetched_for = None;
     }

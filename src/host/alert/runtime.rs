@@ -3,17 +3,17 @@
 
 use crate::clock::now_ms;
 use crate::host::alert::AlertHost;
-use crate::lock::lock;
 use crate::model::alert::rectangle::RectangleLiveEvent;
 use crate::model::alert::{
     AlertCurrency, AlertRuntimeCommandPayload, AlertRuntimeHealth, AlertRuntimeOwner,
     AlertServiceState, AlertTriggerEvent,
 };
 use crate::service::alert::macos_notifications::{Notifier, default_notifier};
-use crate::service::market::fx_rates::FxRateService;
+use crate::service::fx::FxRateService;
 use crate::service::watchlist_quotes::{WatchlistQuoteBook, WatchlistQuoteCoordinator};
 use crate::service::work_queue::{self, Pending};
 use crate::store::{self, SharedStore};
+use degenview_market_core::{InstrumentId, lock::lock};
 use std::collections::HashMap;
 use std::fs::{File, OpenOptions};
 use std::io;
@@ -99,7 +99,7 @@ pub struct AlertRuntimeRunner {
     rectangle_epoch: u64,
     rectangle_initialized: bool,
     rectangle_job: Option<(u64, Pending<Result<RectangleWorkerResult, String>>)>,
-    rectangle_instruments: Vec<crate::model::InstrumentId>,
+    rectangle_instruments: Vec<InstrumentId>,
     rectangle_has_live_alerts: bool,
     rectangle_needs_fx_rates: bool,
     rectangle_quote_revision: Option<u64>,
@@ -202,11 +202,7 @@ impl AlertRuntimeRunner {
         let revision = quote_book.revision();
         let events = if revision != self.last_quote_revision {
             self.last_quote_revision = revision;
-            host.evaluate_from_book_with_rates(
-                quote_book,
-                |currency| rates.get(&currency).copied(),
-                now_ms,
-            )
+            host.evaluate_from_book_with_rates(quote_book, rates, now_ms)
         } else {
             Vec::new()
         };
@@ -506,23 +502,34 @@ mod tests {
     };
     use crate::model::watchlist::new_id;
     use crate::model::watchlist::quote::{Freshness, WatchlistQuote};
-    use crate::model::{DataSource, InstrumentId, Listing};
     use crate::service::alert::macos_notifications::Notifier;
-    use crate::service::watchlist_quotes::{
-        Config, Outcome, QuoteFailure, QuoteProvider, QuoteRequest,
-    };
+    use crate::service::watchlist_quotes::{Config, QuoteProvider, Supply};
     use crate::store::Store;
+    use degenview_market::venue::quotes::{Outcome, QuoteRequest};
+    use degenview_market_core::{DataSource, InstrumentId, Listing};
     use std::sync::atomic::{AtomicUsize, Ordering};
     use std::sync::{Arc, Mutex};
 
     struct NoNetwork;
 
     impl QuoteProvider for NoNetwork {
-        fn quotes(&self, _: Listing, _: &[QuoteRequest]) -> Result<Outcome, QuoteFailure> {
+        fn supply(&self, _: DataSource) -> Supply {
+            Supply::Polled
+        }
+
+        fn quotes(
+            &self,
+            _: Listing,
+            _: &[QuoteRequest],
+        ) -> Result<Outcome, degenview_market::error::ProviderError> {
             Ok(Outcome::default())
         }
 
-        fn resolve_chain(&self, _: &str) -> Option<String> {
+        fn batch_size(&self, _: Listing) -> usize {
+            usize::MAX
+        }
+
+        fn resolve_chain(&self, _: DataSource, _: &str) -> Option<String> {
             None
         }
     }

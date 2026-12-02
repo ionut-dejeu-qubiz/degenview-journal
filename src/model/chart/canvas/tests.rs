@@ -100,6 +100,23 @@ fn the_countdown_is_written_only_when_it_is_not_the_default() {
 }
 
 #[test]
+fn event_markers_are_written_only_when_changed_and_default_to_shown() {
+    let key = |canvas: ChartCanvas| {
+        serde_json::to_value(canvas)
+            .expect("serialize")
+            .get("events")
+            .cloned()
+    };
+    assert_eq!(key(ChartCanvas::default()), None);
+    let mut changed = ChartCanvas::default();
+    changed.events.splits = false;
+    let written = key(changed).expect("written");
+    assert_eq!(written["splits"], serde_json::Value::Bool(false));
+    let restored: ChartCanvas = serde_json::from_str("{}").expect("decode");
+    assert!(restored.events.dividends && restored.events.splits && restored.events.earnings);
+}
+
+#[test]
 fn a_canvas_with_only_some_fields_fills_the_rest_with_defaults() {
     let decoded: ChartCanvas =
         serde_json::from_str(r#"{"margins":{"top":20},"crosshair":{"width":2}}"#).expect("decode");
@@ -194,7 +211,7 @@ fn margins_place_the_data_by_their_share_of_the_height() {
         bottom: 20,
         right: 0,
     };
-    let (minimum, maximum) = price_range(100.0, 200.0, margins, false);
+    let (minimum, maximum) = price_range(100.0, 200.0, margins, (0.0, 0.0), false);
     let total = maximum - minimum;
     // The data spans 70% of the plot, 20% sits below it and 10% above.
     assert!(close((100.0 - minimum) / total, 0.20));
@@ -209,7 +226,10 @@ fn zero_margins_fit_the_data_edge_to_edge() {
         bottom: 0,
         right: 0,
     };
-    assert_eq!(price_range(5.0, 9.0, margins, false), (5.0, 9.0));
+    assert_eq!(
+        price_range(5.0, 9.0, margins, (0.0, 0.0), false),
+        (5.0, 9.0)
+    );
 }
 
 #[test]
@@ -219,7 +239,7 @@ fn logarithmic_margins_are_the_same_share_of_the_height() {
         bottom: 10,
         right: 0,
     };
-    let (minimum, maximum) = price_range(10.0, 1000.0, margins, true);
+    let (minimum, maximum) = price_range(10.0, 1000.0, margins, (0.0, 0.0), true);
     let (low, high) = (minimum.ln(), maximum.ln());
     assert!(close((10f64.ln() - low) / (high - low), 0.10));
     assert!(close((high - 1000f64.ln()) / (high - low), 0.10));
@@ -229,11 +249,37 @@ fn logarithmic_margins_are_the_same_share_of_the_height() {
 #[test]
 fn a_flat_series_still_gets_a_scale_around_it() {
     for logarithmic in [false, true] {
-        let (minimum, maximum) = price_range(42.0, 42.0, ChartMargins::default(), logarithmic);
+        let (minimum, maximum) =
+            price_range(42.0, 42.0, ChartMargins::default(), (0.0, 0.0), logarithmic);
         assert!(minimum < 42.0 && 42.0 < maximum, "{logarithmic}");
     }
-    let (minimum, maximum) = price_range(0.0, 0.0, ChartMargins::default(), false);
+    let (minimum, maximum) = price_range(0.0, 0.0, ChartMargins::default(), (0.0, 0.0), false);
     assert!(minimum < 0.0 && 0.0 < maximum);
+}
+
+/// Room that does not fit leaves the data its share of what the margins leave, however large
+/// the margins are.
+#[test]
+fn marker_room_gives_way_to_the_same_share_under_any_margins() {
+    for (top, bottom) in [(10, 8), (20, 20), (40, 40), (45, 35)] {
+        let margins = ChartMargins {
+            top,
+            bottom,
+            ..ChartMargins::default()
+        };
+        let (minimum, maximum) = price_range(0.0, 100.0, margins, (3.0, 1.0), false);
+        let between = 1.0 - f64::from(top + bottom) / 100.0;
+        let spare = MARKER_ROOM_SHARE * between;
+        let data = 100.0 / (maximum - minimum);
+        assert!(
+            (data - (between - spare)).abs() < 1e-9,
+            "{top}/{bottom}: {data}"
+        );
+        // Cut on both sides in proportion, three to one here.
+        let under = -minimum / (maximum - minimum);
+        let expected = f64::from(bottom) / 100.0 + spare / 4.0;
+        assert!((under - expected).abs() < 1e-9, "{top}/{bottom}: {under}");
+    }
 }
 
 #[test]
@@ -249,7 +295,8 @@ fn the_price_range_stays_finite_for_extreme_and_bad_input() {
     ];
     for (low, high) in cases {
         for logarithmic in [false, true] {
-            let (minimum, maximum) = price_range(low, high, ChartMargins::default(), logarithmic);
+            let (minimum, maximum) =
+                price_range(low, high, ChartMargins::default(), (0.0, 0.0), logarithmic);
             assert!(
                 minimum.is_finite() && maximum.is_finite() && minimum < maximum,
                 "{low} {high} {logarithmic}: {minimum} {maximum}"
@@ -539,7 +586,7 @@ fn a_collapsed_pane_is_its_strip_and_returns_nothing_to_the_others() {
 }
 
 #[test]
-fn a_maximized_pane_takes_everything_but_the_strips_and_the_time_axis() {
+fn a_maximized_pane_takes_everything_but_the_strips_and_what_the_main_area_keeps() {
     let panes = [spec(1, false), spec(2, false), spec(3, true)];
     let split = split_panes(600.0, &panes, Some(2), AXIS);
     assert!(split.main_collapsed);

@@ -338,7 +338,7 @@ fn footer(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::{DataSource, InstrumentId};
+    use degenview_market_core::{DataSource, InstrumentId};
 
     #[test]
     fn editing_preserves_zone_and_webhook_choices() {

@@ -7,11 +7,11 @@ use std::time::{Duration, Instant};
 
 use degenview_brokers::coinbase::fake::{CoinbaseExchange, credentials, generate_key_pem};
 use degenview_brokers::testing::conformance::Exchange as _;
-use degenview_brokers::{BrokerId, Env, MarketRef, MemorySecretStore, Side, Status};
+use degenview_brokers::{BrokerId, MarketRef, MemorySecretStore, Side, Status};
 use eframe::egui::{self, Vec2};
 
 use super::order_sheet::{self, SheetAction, SheetInput, SheetState};
-use crate::host::broker::{BrokerHost, store_journal};
+use crate::host::broker::{BrokerHost, store_journal, test_support};
 use crate::host::paper::PaperHost;
 use crate::host::trading::TradingHub;
 use crate::model::broker::venue::TradingVenue;
@@ -47,17 +47,13 @@ fn wait(what: &str, mut ready: impl FnMut() -> bool) {
 fn rig() -> Rig {
     let exchange = CoinbaseExchange::start();
     let store: SharedStore = Arc::new(Mutex::new(Store::open_in_memory().expect("store")));
-    let env = Env::default()
-        .with_loopback_base_url(exchange.rest.url())
-        .with_loopback_ws_url(exchange.stream.url.clone())
-        .with_stream_timing(degenview_brokers::StreamTiming::fast())
-        .with_request_gap(Duration::from_millis(2));
+    let env = test_support::env(&exchange);
     let brokers = BrokerHost::new(
         Arc::new(MemorySecretStore::new()),
         Arc::new(store_journal(store.clone())),
         Some(store.clone()),
         env,
-        |config| config.fast(),
+        test_support::runtime,
     );
     let paper = Arc::new(Mutex::new(PaperHost::load(store.clone())));
     let hub = TradingHub::new(brokers.clone(), paper.clone(), Some(store));
@@ -77,6 +73,21 @@ impl Rig {
         wait("the paper account", || {
             self.paper.lock().unwrap().snapshot().accounts.len() == 1
         });
+    }
+
+    /// Paper with a euro account chosen: a dollar account does not trade a euro market.
+    fn enable_euro_paper(&self) {
+        self.enable_paper();
+        self.paper
+            .lock()
+            .unwrap()
+            .create_account(
+                "Euro",
+                crate::model::paper::PaperCurrency::Eur,
+                100_000.0,
+                Default::default(),
+            )
+            .expect("a euro account");
     }
 
     fn connect_broker(&self) {
@@ -118,7 +129,7 @@ impl Rig {
                 symbol: self.symbol.borrow().clone(),
             }),
             face: self.with_face.get().then_some(order_sheet::MarketFace {
-                source: crate::model::DataSource::Coinbase,
+                source: degenview_market_core::DataSource::Coinbase,
                 last: Some(90_000.0),
                 change: Some((1_350.0, 1.52)),
             }),
@@ -664,7 +675,7 @@ fn a_euro_market_is_counted_in_euros() {
     use crate::trading::model::MarketAccess;
     let _restore = theme::RestoreDefaultTheme;
     let rig = rig();
-    rig.enable_paper();
+    rig.enable_euro_paper();
     *rig.symbol.borrow_mut() = "ADA-EUR".to_owned();
     let venue = Some(TradingVenue::Paper);
     let backend = rig.hub.backend(TradingVenue::Paper).expect("paper backend");
@@ -692,7 +703,7 @@ fn a_euro_market_is_counted_in_euros() {
 fn a_price_clicked_on_the_chart_lands_on_the_tick() {
     let _restore = theme::RestoreDefaultTheme;
     let rig = rig();
-    rig.enable_paper();
+    rig.enable_euro_paper();
     *rig.symbol.borrow_mut() = "ADA-EUR".to_owned();
     let venue = Some(TradingVenue::Paper);
     let mut screen = Screen::new(Vec2::new(340.0, 900.0));

@@ -6,11 +6,11 @@ use super::artwork::{prediction_icon, result_icon};
 use super::recents::RecentMarket;
 use super::results::{result_row, same_market};
 use crate::i18n::tr;
-use crate::model::DataSource;
-use crate::service::SearchResult;
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit::{self, BOLD, MEDIUM, SEMIBOLD, galley_words, size, text};
 use crate::ui::{kit::source_logo, theme};
+use degenview_market::venue::search::SearchResult;
+use degenview_market_core::DataSource;
 use eframe::egui::{
     self, Color32, FontId, Rect, RichText, Sense, Stroke, StrokeKind, Ui, Vec2, pos2, vec2,
 };
@@ -352,9 +352,12 @@ pub(crate) fn selected_banner(ui: &mut Ui, result: &SearchResult, max_width: f32
                 });
                 if let Some(price) = result.price {
                     let price = if result.source.is_prediction_market() {
-                        crate::format::headline(price, true)
+                        crate::format::chance(price)
                     } else {
-                        format!("${}", crate::format::price(price))
+                        crate::format::in_currency(
+                            &crate::format::price(price),
+                            Some(&result.source.price_currency(&result.full_symbol)),
+                        )
                     };
                     ui.label(
                         RichText::new(price)

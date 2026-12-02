@@ -3,22 +3,25 @@
 //! One search asks every provider of the chosen scope at once, each on its provider's workers (so
 //! rate-limited providers keep their lanes), and keeps each answer under `(query, provider)`.
 //! Moving between scopes or venues therefore re-reads what was already fetched and asks only for
-//! what is missing. The answers of the market tabs are merged by `service::market::search_rank`,
+//! what is missing. The answers of the market tabs are merged by `service::discovery::rank`,
 //! so "btc" lists every dollar market for BTC on every exchange before BTC priced in lira. A
 //! prediction market has no pair to rank: its answers stay in provider order, each provider's own
 //! order inside it.
 
 use super::PickMode;
 use crate::i18n::tr;
-use crate::model::DataSource;
-use crate::model::exchange::Market;
-use crate::model::market::well_known;
-use crate::service::market::coin_index::CoinIndex;
-use crate::service::market::names::{self, Listed};
-use crate::service::market::search_rank::{self, is_dollar_quote};
-use crate::service::market::trend::Fetch;
+use crate::service::discovery::coin_index::CoinIndex;
+use crate::service::discovery::names::{self, Listed};
+use crate::service::discovery::rank;
+use crate::service::discovery::trend::Fetch;
 use crate::service::work_queue::{self, Pending};
-use crate::service::{self, ProviderError, SearchResult};
+use crate::service::{self};
+use degenview_market::error::ProviderError;
+use degenview_market::venue::search::SearchResult;
+use degenview_market_core::DataSource;
+use degenview_market_core::exchange::Market;
+use degenview_market_core::market::currency::is_dollar_quote;
+use degenview_market_core::market::well_known;
 use eframe::egui;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -31,7 +34,7 @@ const RELATED_LIMIT: usize = 6;
 
 /// The markets the picker lists, in the order the providers are asked (and so the order exchanges
 /// that list the same market appear in).
-pub const PROVIDERS: [DataSource; 11] = [
+pub const PROVIDERS: [DataSource; 12] = [
     DataSource::Binance,
     DataSource::Coinbase,
     DataSource::Okx,
@@ -39,6 +42,7 @@ pub const PROVIDERS: [DataSource; 11] = [
     DataSource::Bybit,
     DataSource::Gate,
     DataSource::Mexc,
+    DataSource::Bitvavo,
     DataSource::DexScreener,
     DataSource::CoinGecko,
     DataSource::Alpaca,
@@ -190,7 +194,8 @@ pub fn venue_group(source: DataSource) -> &'static str {
         | DataSource::Kraken
         | DataSource::Bybit
         | DataSource::Gate
-        | DataSource::Mexc => tr!("Crypto exchanges"),
+        | DataSource::Mexc
+        | DataSource::Bitvavo => tr!("Crypto exchanges"),
         DataSource::DexScreener | DataSource::CoinGecko => tr!("DEX & aggregators"),
         DataSource::Alpaca | DataSource::Oanda => tr!("Stocks & forex"),
         DataSource::Polymarket | DataSource::Kalshi => tr!("Predictions"),
@@ -210,7 +215,8 @@ pub fn trading_kind(result: &SearchResult) -> &'static str {
         | DataSource::Kraken
         | DataSource::Bybit
         | DataSource::Gate
-        | DataSource::Mexc => tr!("Spot"),
+        | DataSource::Mexc
+        | DataSource::Bitvavo => tr!("Spot"),
         DataSource::DexScreener => tr!("DEX"),
         DataSource::CoinGecko => tr!("Aggregate"),
         DataSource::Alpaca => tr!("Stock"),
@@ -219,11 +225,6 @@ pub fn trading_kind(result: &SearchResult) -> &'static str {
 }
 
 type Answer = Result<Vec<SearchResult>, ProviderError>;
-
-/// What a search that ended without an answer (its worker panicked) shows for its provider.
-fn stopped() -> &'static str {
-    tr!("The search stopped unexpectedly.")
-}
 
 /// Where the answers come from: the providers, or canned ones under test.
 #[derive(Clone, Copy)]
@@ -247,7 +248,7 @@ impl Backend {
         related: related_markets,
         trending: service::trending,
         coin_names: names::load_coins,
-        listed_names: names::load_listed,
+        listed_names: service::listed_asset_names,
         candles: service::fetch_klines,
     };
 }
@@ -309,7 +310,7 @@ impl SymbolSearch {
     ) -> Listing {
         let answers = &mut self.answers;
         self.pending.retain(|slot, search| {
-            let Some(answer) = search.poll_or(|| Err(ProviderError::other(stopped()))) else {
+            let Some(answer) = search.poll_or(|| Err(ProviderError::interrupted(slot.1))) else {
                 return true;
             };
             answers.insert(slot.clone(), answer);
@@ -351,7 +352,7 @@ impl SymbolSearch {
         let results = if scope == Scope::Predictions {
             groups.concat()
         } else {
-            search_rank::merge_ranked(groups, query)
+            rank::merge_ranked(groups, query)
         };
         Listing {
             results,
@@ -371,7 +372,8 @@ impl SymbolSearch {
             let source = *source;
             let search = self.backend.search;
             let query = slot.0.clone();
-            let job = work_queue::start_search(source, Some(ctx), move || search(source, &query));
+            let job =
+                work_queue::start_search(source, Some(ctx.into()), move || search(source, &query));
             self.pending.insert(slot, job);
         }
     }
@@ -423,7 +425,7 @@ impl Related {
         if !self.asking.contains_key(&asset) {
             let lookup = self.lookup;
             let of = asset.clone();
-            let job = work_queue::start(Some(ctx), move || lookup(&of));
+            let job = work_queue::start(Some(ctx.into()), move || lookup(&of));
             self.asking.insert(asset, job);
         }
         None
@@ -444,6 +446,7 @@ fn related_markets(asset: &str) -> Vec<SearchResult> {
         DataSource::Bybit,
         DataSource::Gate,
         DataSource::Mexc,
+        DataSource::Bitvavo,
     ]
     .into_iter()
     .map(|source| {
@@ -457,7 +460,7 @@ fn related_markets(asset: &str) -> Vec<SearchResult> {
             .collect()
     })
     .collect();
-    search_rank::merge_ranked(groups, asset)
+    rank::merge_ranked(groups, asset)
         .into_iter()
         .take(RELATED_LIMIT + 1)
         .collect()
@@ -466,6 +469,7 @@ fn related_markets(asset: &str) -> Vec<SearchResult> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use degenview_market::error::ErrorKind;
 
     #[test]
     fn the_scopes_cover_their_own_markets() {
@@ -568,6 +572,7 @@ mod tests {
             DataSource::Bybit,
             DataSource::Gate,
             DataSource::Mexc,
+            DataSource::Bitvavo,
             DataSource::DexScreener,
             DataSource::CoinGecko,
             DataSource::Oanda,
@@ -609,7 +614,10 @@ mod tests {
         let mut search = SymbolSearch::default();
         search.answers.insert(
             ("aapl".into(), DataSource::Alpaca),
-            Err(ProviderError::other("Add your Alpaca API key in Settings")),
+            Err(ProviderError::new(
+                DataSource::Alpaca,
+                ErrorKind::MissingKey,
+            )),
         );
         let listing = search.listing(&ctx, "aapl", Scope::Stocks, None);
         assert_eq!(listing.errors.len(), 1);

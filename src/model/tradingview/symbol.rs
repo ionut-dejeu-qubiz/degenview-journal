@@ -2,11 +2,10 @@
 //! market. A pair is split only at a known quote currency; a venue no provider serves, and a
 //! derivative, are reported as such and left for the user to map.
 
-use crate::model::DataSource;
-use crate::model::exchange::Market;
-use crate::model::market::binance::split_market;
-use crate::model::market::source::{split_binance_pair, split_mexc_pair};
-use crate::model::market::venue;
+use degenview_market_core::DataSource;
+use degenview_market_core::exchange::Market;
+use degenview_market_core::market::grammar::{self, binance::split_market};
+use degenview_market_core::market::venue;
 use std::fmt;
 
 /// What a chart, drawing or watchlist row names, upper-cased: usually `COINBASE:BTCUSD`. Anything
@@ -82,12 +81,8 @@ impl TvSymbol {
         }
         let ticker = self.ticker();
         let split = match self.source() {
-            Some(DataSource::Binance | DataSource::Bybit) => split_binance_pair(ticker),
-            Some(DataSource::Mexc) => split_mexc_pair(ticker),
-            _ => QUOTES.iter().find_map(|quote| {
-                let base = ticker.strip_suffix(quote)?;
-                (!base.is_empty()).then_some((base, *quote))
-            }),
+            Some(source) => grammar::of(source).split_pair(ticker),
+            None => grammar::split_at_known_quote(ticker),
         };
         let (base, quote) = split?;
         let base = base.trim_end_matches(['-', '/', '_']);
@@ -101,43 +96,20 @@ impl fmt::Display for TvSymbol {
     }
 }
 
-/// What pairs are priced in away from Binance, Bybit and MEXC, longest first.
-const QUOTES: [&str; 14] = [
-    "PYUSD", "USDT", "USDC", "USDE", "USD", "EUR", "GBP", "JPY", "BRL", "AUD", "CAD", "CHF", "BTC",
-    "ETH",
-];
-
 /// The exchanges a pair missing from its own venue is looked for on, in order: the ones that
 /// trade real currencies first for a pair priced in one.
-pub fn substitutes(quote: &str) -> [DataSource; 7] {
-    use DataSource::{Binance, Bybit, Coinbase, Gate, Kraken, Mexc, Okx};
+pub fn substitutes(quote: &str) -> [DataSource; 8] {
+    use DataSource::{Binance, Bitvavo, Bybit, Coinbase, Gate, Kraken, Mexc, Okx};
     if matches!(quote, "USD" | "EUR" | "GBP" | "CHF" | "CAD" | "AUD" | "JPY") {
-        [Coinbase, Kraken, Binance, Okx, Bybit, Gate, Mexc]
+        [Coinbase, Kraken, Bitvavo, Binance, Okx, Bybit, Gate, Mexc]
     } else {
-        [Binance, Coinbase, Okx, Kraken, Bybit, Gate, Mexc]
+        [Binance, Coinbase, Okx, Kraken, Bybit, Gate, Mexc, Bitvavo]
     }
 }
 
 /// How `source` writes the pair `base`/`quote`; `None` for a provider that has no pair names.
 pub fn pair_on(source: DataSource, base: &str, quote: &str) -> Option<String> {
-    match source {
-        DataSource::Binance | DataSource::Bybit | DataSource::Mexc => {
-            Some(format!("{base}{quote}"))
-        }
-        DataSource::Coinbase | DataSource::Okx => Some(format!("{base}-{quote}")),
-        DataSource::Gate => Some(format!("{base}_{quote}")),
-        DataSource::Kraken => Some(format!("{}/{quote}", kraken_base(base))),
-        _ => None,
-    }
-}
-
-/// Kraken's old codes, which TradingView keeps for it.
-fn kraken_base(base: &str) -> &str {
-    match base {
-        "XBT" => "BTC",
-        "XDG" => "DOGE",
-        other => other,
-    }
+    grammar::of(source).pair_symbol(base, quote)
 }
 
 /// The name `symbol`'s own provider would give the market, when it can be told from the ticker.
@@ -175,6 +147,9 @@ mod tests {
             ("OKX:OMIUSDT", DataSource::Okx, "OMI-USDT"),
             ("KRAKEN:XBTUSD", DataSource::Kraken, "BTC/USD"),
             ("GATEIO:PEPEUSDT", DataSource::Gate, "PEPE_USDT"),
+            ("BITVAVO:BTCEUR", DataSource::Bitvavo, "BTC-EUR"),
+            ("BITVAVO:PEPEEUR", DataSource::Bitvavo, "PEPE-EUR"),
+            ("BITVAVO:ETHUSDC", DataSource::Bitvavo, "ETH-USDC"),
             ("BINANCE:BTCFDUSD", DataSource::Binance, "BTCFDUSD"),
             ("COINBASE:ENAUSD", DataSource::Coinbase, "ENA-USD"),
             ("NASDAQ:AAPL", DataSource::Alpaca, "AAPL"),
@@ -185,6 +160,14 @@ mod tests {
                 "{tv}"
             );
         }
+    }
+
+    #[test]
+    fn a_euro_pair_missing_elsewhere_is_looked_for_on_bitvavo_before_the_dollar_exchanges() {
+        let euro = substitutes("EUR");
+        let at = |source| euro.iter().position(|candidate| *candidate == source);
+        assert!(at(DataSource::Bitvavo) < at(DataSource::Binance));
+        assert_eq!(substitutes("USDT").last(), Some(&DataSource::Bitvavo));
     }
 
     #[test]

@@ -1,8 +1,9 @@
 //! The live chart's layers under the crosshair: the grid, the series, volume, the built-in
 //! indicators, trend-flip markers, the last price and the time axis.
 
-use super::overlays::on_color;
+use super::overlays::{SessionTag, on_color};
 use super::*;
+use crate::i18n::tr_c;
 use crate::ui::chart::series::snap_column;
 
 impl ChartCard {
@@ -56,14 +57,11 @@ impl ChartCard {
         candles: &[Kline],
         x_for: &dyn Fn(usize) -> f32,
         scale: &PriceScale,
+        colors: BarColors,
     ) {
         if candles.len() < 2 {
             if let Some(candle) = candles.first() {
-                painter.circle_filled(
-                    Pos2::new(x_for(0), scale.y(candle.close)),
-                    2.0,
-                    self.bullish_color(),
-                );
+                painter.circle_filled(Pos2::new(x_for(0), scale.y(candle.close)), 2.0, colors.up);
             }
             return;
         }
@@ -73,11 +71,7 @@ impl ChartCard {
             .map(|(index, candle)| Pos2::new(x_for(index), scale.y(candle.close)))
             .collect();
         for pair in points.windows(2) {
-            let color = if pair[1].y <= pair[0].y {
-                self.bullish_color()
-            } else {
-                self.bearish_color()
-            };
+            let color = colors.side(pair[1].y <= pair[0].y);
             painter.line_segment([pair[0], pair[1]], Stroke::new(1.5, color));
         }
     }
@@ -118,9 +112,11 @@ impl ChartCard {
         ends.sort_by(|a, b| a.0.total_cmp(&b.0));
         let mut top = f32::MIN;
         for (y, line) in ends {
-            let y = y
-                .max(top + SERIES_LABEL_GAP)
-                .clamp(plot.top() + 6.0, plot.bottom() - 6.0);
+            let y = crate::ui::kit::fit::keep_within(
+                y.max(top + SERIES_LABEL_GAP),
+                plot.top() + 6.0,
+                plot.bottom() - 6.0,
+            );
             top = y;
             let label = painter.layout_no_wrap(
                 truncated(&line.label, SERIES_LABEL_CHARS),
@@ -152,6 +148,7 @@ impl ChartCard {
         x_for: &dyn Fn(usize) -> f32,
         slot_width: f32,
         candles: &[Kline],
+        colors: BarColors,
     ) {
         let peak = candles
             .iter()
@@ -175,11 +172,7 @@ impl ChartCard {
             }
             let height = (pane_height * (candle.volume / peak) as f32).max(1.0);
             let (left, right) = snap_column(x_for(index), slot_width, ppp);
-            let color = if candle.is_up() {
-                self.bullish_color()
-            } else {
-                self.bearish_color()
-            };
+            let color = colors.side(candle.is_up());
             let bar = Rect::from_min_max(
                 Pos2::new(left, pane_bottom - height),
                 Pos2::new(right, pane_bottom),
@@ -284,6 +277,7 @@ impl ChartCard {
     /// Labelled up/down triangles at confirmed Supertrend regime changes. Each marker (triangle
     /// plus "Bullish"/"Bearish" pill) is clamped inside the plot so a flip at a price extreme
     /// stays readable.
+    #[allow(clippy::too_many_arguments)]
     pub(super) fn draw_trend_flips(
         &self,
         painter: &egui::Painter,
@@ -292,6 +286,7 @@ impl ChartCard {
         scale: &PriceScale,
         candles: &[Kline],
         flips: &[Option<bool>],
+        colors: BarColors,
     ) {
         let half = TREND_FLIP_MARKER_SIZE / 2.0;
         for (index, flip) in flips.iter().enumerate() {
@@ -300,11 +295,7 @@ impl ChartCard {
                 continue;
             };
             let x = x_for(index);
-            let color = if bullish {
-                self.bullish_color()
-            } else {
-                self.bearish_color()
-            };
+            let color = colors.side(bullish);
             let galley = painter.layout_no_wrap(
                 if bullish {
                     tr!("Bullish")
@@ -368,6 +359,7 @@ impl ChartCard {
         constructed_last: Option<&Kline>,
         countdown: Option<Countdown>,
         style: &CanvasStyle,
+        colors: BarColors,
     ) -> Option<TagBand> {
         let half = style.tag_half_height();
         // A price-based chart's own last close is not what the market last traded at: it gets its
@@ -406,7 +398,7 @@ impl ChartCard {
             .len()
             .checked_sub(2)
             .map(|before| candles[before].close);
-        let color = self.bar_color(last, previous_close);
+        let color = colors.of(last, previous_close);
         // Dotted, so the line that follows the price reads apart from the grid and the drawings.
         canvas::horizontal(
             painter,
@@ -461,12 +453,53 @@ impl ChartCard {
         Some(TagBand { top, bottom })
     }
 
+    /// The dotted line of a pre or post market price, in the session's colour. Returns the tag
+    /// it wants on the axis, which is placed with the others ([`Self::paint_overlay_tags`]).
+    pub(super) fn draw_extended_line(
+        &self,
+        painter: &egui::Painter,
+        plot: Rect,
+        scale: &PriceScale,
+        extended: Option<ExtendedQuote>,
+    ) -> Option<SessionTag> {
+        let extended = extended?;
+        let y = scale.y(extended.price);
+        if !plot.y_range().contains(y) {
+            return None;
+        }
+        let color = theme::extended_session(extended.session);
+        canvas::horizontal(
+            painter,
+            (plot.left(), plot.right()),
+            y,
+            canvas::LineStyle {
+                stroke: Stroke::new(1.0, color.gamma_multiply(0.65)),
+                dash: crate::model::chart::kind::LineDash::Dotted,
+            },
+        );
+        Some(SessionTag {
+            y,
+            color,
+            price: scale.tag_label(self.appearance.price_format(), extended.price),
+            name: match extended.session {
+                ExtendedSession::Pre => tr_c!("pre-market price tag", "Pre"),
+                ExtendedSession::Post => tr_c!("post-market price tag", "Post"),
+            },
+        })
+    }
+
     /// A bar's time as the chart writes it: to the second on a candle shorter than a minute.
     pub(super) fn time_text(&self, epoch_ms: i64) -> String {
-        if self.shows_seconds() {
-            format::timestamp_seconds(epoch_ms)
-        } else {
+        let is_calendar = self.timeframe.is_some_and(|tf| !tf.is_intraday());
+        if is_calendar {
             format::timestamp(epoch_ms)
+        } else {
+            let offset_secs = crate::model::timezone::effective_offset_secs(epoch_ms);
+            if self.shows_seconds() {
+                format::timestamp_seconds_with_offset(epoch_ms, offset_secs)
+            } else {
+                format::timestamp_with_offset(epoch_ms, offset_secs)
+            }
         }
     }
 

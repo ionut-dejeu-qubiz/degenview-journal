@@ -2,11 +2,13 @@
 //! what `body_inner` sets up before the layout and settles after the paint. The pure pieces are
 //! plain functions so they can be tested without a UI.
 
+use super::events;
 use super::frame::FrameLayout;
 use super::*;
 use crate::i18n::tr;
 use crate::model::chart::sync::TimeAxis;
 use crate::pine::time::bucket::seconds_of;
+use crate::service::provider_message;
 use crate::ui::paper::chart_trading::{MarkerMenu, PaperOverlayAction};
 
 /// What one call to [`ChartCard::body`] draws and reports on.
@@ -32,6 +34,7 @@ pub(super) struct OverlayResults {
     pub live: Vec<crate::ui::broker::chart_trading::BrokerOverlayAction>,
     pub navigation: Option<buttons::NavAction>,
     pub scale_mode: Option<PriceScaleMode>,
+    pub events: events::PointerOutcome,
 }
 
 /// What a script's `syminfo.*` and `chart.is_*` read for this market and chart type.
@@ -39,7 +42,7 @@ pub(super) fn symbol_info(symbol: &str, source: DataSource, chart_type: ChartTyp
     SymbolInfo {
         ticker: symbol.to_owned(),
         ticker_id: format!("{}:{}", source.watchlist_slug(), symbol),
-        currency: "USD".to_owned(),
+        currency: source.price_currency(symbol),
         kind: if source == DataSource::Alpaca {
             "stock"
         } else {
@@ -88,7 +91,7 @@ impl ChartCard {
             painter.text(
                 rect.center(),
                 Align2::CENTER_CENTER,
-                error.to_string(),
+                provider_message::message(error),
                 FontId::proportional(13.0),
                 theme::DOWN,
             );
@@ -98,9 +101,9 @@ impl ChartCard {
             return true;
         }
         if args.source == DataSource::CoinMarketCap
-            && crate::model::market::cmc::is_latest(args.symbol)
+            && degenview_market_core::market::cmc::is_latest(args.symbol)
         {
-            if let Some(reading) = crate::service::market::cmc::latest_reading(args.symbol) {
+            if let Some(reading) = crate::service::cmc_latest_reading(args.symbol) {
                 let description =
                     crate::ui::chart::cmc_gauge::paint(ui, painter, rect, args.symbol, &reading);
                 response.widget_info(|| {
@@ -114,30 +117,38 @@ impl ChartCard {
 
     /// How far the overlay scripts in `outputs` reach for `viewport` over `bars` bars: overlay
     /// scripts may draw past the last bar (a stack to the right of the chart) and above or below
-    /// the candles; the line chart draws none of that.
+    /// the candles; the line chart draws none of that. The prices are those of the bars on
+    /// screen, wherever the chart is scrolled to.
     pub(super) fn extent_of(
         &self,
         viewport: &ChartViewport,
         outputs: &[frame::Placed],
         line: bool,
         bars: usize,
+        reserved: Option<usize>,
     ) -> OverlayExtent {
         if line {
             return OverlayExtent::default();
         }
-        let shown_count = chart::canvas::visible_window(
-            bars,
-            viewport.horizontal.visible,
-            viewport.horizontal.right_offset,
-            usize::from(self.appearance.canvas.margins.right),
-        )
-        .count();
-        overlay_extent(
+        let overlays = || {
             outputs
                 .iter()
                 .filter(|(output, _, _)| output.overlay)
-                .map(|(output, _, _)| &**output),
-            shown_count,
+                .map(|(output, _, _)| &**output)
+        };
+        let horizontal = &viewport.horizontal;
+        let margin = usize::from(self.appearance.canvas.margins.sanitized().right);
+        let future_bars = overlay_future_bars(overlays());
+        let window = chart::canvas::visible_window(
+            bars,
+            horizontal.visible,
+            horizontal.right_offset,
+            reserved.unwrap_or(margin.max(future_bars)),
+        );
+        overlay_extent(
+            overlays(),
+            VisibleBars::from_window(window, bars),
+            future_bars,
         )
     }
 
@@ -147,7 +158,7 @@ impl ChartCard {
         line: bool,
         bars: usize,
     ) {
-        self.script_extent = self.extent_of(&self.viewport, outputs, line, bars);
+        self.script_extent = self.extent_of(&self.viewport, outputs, line, bars, None);
     }
 
     /// The panes the layout drew are the card's panes; a maximized one that is gone is dropped.
@@ -200,18 +211,52 @@ impl ChartCard {
         drawing.long_press_values = self.values_hold_claims_drag();
         // The Zoom In tool and Select portion own the pointer while they are on: nothing is drawn
         // or picked.
-        let held = self.pointer_is_held(layout.main_visible, replay.selecting);
+        // A press on an event marker is the marker's: it neither pans nor picks what lies
+        // under it. An armed tool comes first, as it does over everything else on the plot.
+        let on_marker = self.marker_has_pointer(ui.ctx())
+            && self.markers_take_pointer(drawing.tool, layout.main_visible, replay.selecting);
+        let held = on_marker || self.pointer_is_held(layout.main_visible, replay.selecting);
         let zooming = self.zoom_is_live(layout.main_visible, replay.selecting);
+        // A script's point being picked takes the clicks: nothing is drawn or selected.
+        let picking = self.picking_point(drawing.tool, replay.selecting || held || zooming);
+        // A press on a marked script's point is taken before anything else on the plot.
+        if let Some(view) = &view {
+            let format = self.appearance.price_format();
+            let calendar = self.bar_calendar(data.chart_type, data.source);
+            let projection = view.projection(plot, bars, format, calendar, ui.ctx());
+            let allowed = !picking
+                && !replay.selecting
+                && !held
+                && !zooming
+                && drawing.tool == crate::model::Tool::Cursor
+                && self.cursor.caps().edits_drawings;
+            drawing.escape_consumed |= self.handle_markers(
+                ui,
+                response,
+                layout,
+                view,
+                &projection,
+                drawing.magnet,
+                allowed,
+            );
+        }
+        let moving = self.marker_claims_drag();
         if layout.main_visible
             && let Some(view) = &view
         {
-            if replay.selecting || held {
+            if replay.selecting || held || picking || moving {
                 self.layer.clear_hover();
             } else {
                 self.layer.update(
                     ui,
                     response,
-                    &view.projection(plot, bars, self.appearance.price_format(), ui.ctx()),
+                    &view.projection(
+                        plot,
+                        bars,
+                        self.appearance.price_format(),
+                        self.bar_calendar(data.chart_type, data.source),
+                        ui.ctx(),
+                    ),
                     drawing,
                 );
             }
@@ -220,7 +265,8 @@ impl ChartCard {
             self.handle_zoom(ui, response, view.as_ref(), &regions, bars.len(), zooming);
         // A range being picked (replay start, Pine Logs) has the drag to itself: no stroke over the
         // bars it selects, and one begun before the pick started is let go.
-        let marks_allowed = layout.main_visible && !held && !replay.selecting;
+        let marks_allowed =
+            layout.main_visible && !held && !replay.selecting && !picking && !moving;
         if !marks_allowed {
             let now = ui.input(|input| input.time);
             self.demo.end(now);
@@ -229,15 +275,23 @@ impl ChartCard {
             self.handle_demonstration(
                 ui,
                 response,
-                &view.projection(plot, bars, self.appearance.price_format(), ui.ctx()),
+                &view.projection(
+                    plot,
+                    bars,
+                    self.appearance.price_format(),
+                    self.bar_calendar(data.chart_type, data.source),
+                    ui.ctx(),
+                ),
                 plot,
             );
         }
         // Not while a drawing tool is armed: its press places anchors and drags out shapes, which
         // the drawing layer (run above, before this) has already begun by the time a hold shows.
-        if layout.main_visible && !held && drawing.tool == crate::model::Tool::Cursor {
-            let blocked =
-                replay.selecting || self.layer.claims_drag() || self.demonstration_claims_drag();
+        if layout.main_visible && !held && !picking && drawing.tool == crate::model::Tool::Cursor {
+            let blocked = replay.selecting
+                || moving
+                || self.layer.claims_drag()
+                || self.demonstration_claims_drag();
             self.handle_hold(ui, response, plot, blocked);
         } else {
             self.hold = Default::default();
@@ -249,21 +303,25 @@ impl ChartCard {
                 .map(|view| PriceRange::new(view.scale.minimum, view.scale.maximum)),
             total: bars.len(),
             slot_width: self.slot_width(self.framing(), plot),
-            reserved: self.reserved_slots_with(self.framing().extent),
+            reserved: self.framing().reserved,
             scale_height: view
                 .as_ref()
                 .map_or_else(|| plot.height(), |view| view.scale.height),
             logarithmic: view.as_ref().is_some_and(|view| view.scale.logarithmic),
             // Dragging over bars for the logs pane is not a pan.
-            drawing_claims: self.layer.claims_drag()
+            drawing_claims: moving
+                || on_marker
+                || self.layer.claims_drag()
                 || self.demonstration_claims_drag()
                 || self.values_hold_claims_drag()
                 || self.zoom_claims_drag()
                 || self.snapshot_select
                 || (replay.selecting && self.pick_kind == overlay::PickKind::LogsRange),
+            picking,
             response,
         };
         drawing.escape_consumed |= self.handle_input(ui, &navigation);
+        self.set_marker_cursor(ui.ctx());
         self.handle_axis_double_click(response, &regions);
         regions
     }
@@ -280,7 +338,11 @@ impl ChartCard {
             live,
             navigation,
             scale_mode,
+            events,
         } = results;
+        self.event_pin = events.pinned;
+        self.event_hits = events.hits;
+        self.financials_requested = events.financials.or(self.financials_requested);
         for (id, action) in pane_actions {
             self.apply_pane_action(id, action);
         }
@@ -313,25 +375,48 @@ impl ChartCard {
     }
 }
 
-/// Where the pointer is on the plot, for the workspace's crosshair and the other charts'. `time`
-/// is the chart's time scale, given only when its slots are time (see
-/// [`ChartCard::takes_part_in_sync`]): the other charts find the pointer's column by it.
+/// Where the pointer is on the chart, for the workspace's crosshair and the other charts'. The
+/// price plot and the script panes under it share the time axis, so either gives a column; each
+/// gives a level on its own scale. `time` is the chart's time scale, given only when its slots are
+/// time (see [`ChartCard::takes_part_in_sync`]): the other charts find the pointer's column by it.
 pub(super) fn report_hover(
     pointer: &mut ChartPointer,
     response: &Response,
-    plot: Rect,
+    layout: &FrameLayout,
     view: &View,
     projection: &Projection,
     time: Option<TimeAxis>,
 ) {
-    if let Some(position) = response.hover_pos().filter(|point| plot.contains(*point)) {
-        pointer.hover_x_fraction = Some(((position.x - plot.left()) / plot.width()) as f64);
-        pointer.hover_time = time.and_then(|axis| {
-            let slots = view.geometry(plot, axis.len()).slots();
-            axis.time_at(slots.at(position.x))
-        });
-        pointer.hover_price = Some(view.scale.price(position.y));
+    let Some(position) = response.hover_pos() else {
+        return;
+    };
+    let plot = layout.plot;
+    let on_plot = plot.contains(position);
+    let on_pane = layout
+        .pane_rects
+        .iter()
+        .zip(&layout.pane_outputs)
+        .find(|(pane, _)| plot.x_range().contains(position.x) && pane.contains(position));
+    if !on_plot && on_pane.is_none() {
+        return;
+    }
+    pointer.hover_x_fraction = Some(((position.x - plot.left()) / plot.width()) as f64);
+    pointer.hover_time = time.and_then(|axis| {
+        let slots = view.geometry(plot, axis.len()).slots();
+        axis.time_at(slots.at(position.x))
+    });
+    if on_plot {
+        pointer.hover_level = Some(HoverLevel::Price(view.scale.price(position.y)));
         pointer.hover_anchor = Some(projection.anchor(position));
+    } else if let Some((pane, (id, pine))) = on_pane {
+        let shown = &layout.bars[view.start..view.end];
+        pointer.hover_level =
+            readable_pane_scale(pine, view.visible, shown, plot, *pane, view.slot_width).map(
+                |scale| HoverLevel::Pane {
+                    id: *id,
+                    value: scale.price(position.y),
+                },
+            );
     }
 }
 
@@ -430,12 +515,7 @@ impl ChartCard {
         // A price-based chart type draws bars it constructed from the candles, and the scripts
         // and indicators on it read those same bars; every other type draws the candles as they
         // are. Either way `bars` is what the chart is, and `candles` stays the market.
-        let chart_type = if line {
-            ChartType::Candles
-        } else {
-            self.appearance.style.effective_type(source)
-        };
-        self.drawn_type = chart_type;
+        let chart_type = self.plotted_type(source);
         let constructed = self.constructed_series(candles, chart_type);
         // Editing a price-based type's construction (box size, reversal) rebuilds its bars, which
         // is a different series for a stored view as much as another type is.
@@ -449,10 +529,8 @@ impl ChartCard {
             .map_or(candles, |built| built.klines.as_slice());
         self.keep_view_on_its_bars(bars);
         self.begin_sync_frame();
-        let symbol_info = body::symbol_info(symbol, source, chart_type);
-        let source_bar_seconds =
-            body::source_bar_seconds(candles, self.timeframe, constructed.is_some());
-        let placed = self.pine_outputs(ui.ctx(), &symbol_info, bars, source_bar_seconds);
+        let series = self.pine_series(symbol, source, self.timeframe, candles);
+        let placed = self.pine_outputs(ui.ctx(), series, bars);
         let outputs = frame::split_forced_overlays(placed, line);
         self.feed_table(
             bars,
@@ -475,6 +553,7 @@ impl ChartCard {
             outputs: &outputs,
             indicators,
             countdown: self.countdown,
+            extended: self.shown_extended_quote(),
         };
         let layout = self.frame_layout(
             &data,
@@ -513,7 +592,9 @@ impl ChartCard {
                 maximum: view.scale.maximum,
             });
         }
-        let projection = view.projection(plot, bars, self.appearance.price_format(), ui.ctx());
+        let format = self.appearance.price_format();
+        let calendar = self.bar_calendar(chart_type, source);
+        let projection = view.projection(plot, bars, format, calendar, ui.ctx());
         pointer.context = self.context_request(
             &response,
             &regions,
@@ -523,6 +604,8 @@ impl ChartCard {
             drawing,
         );
         let mut layer = std::mem::take(&mut self.layer);
+        let markers_enabled =
+            self.markers_take_pointer(drawing.tool, layout.main_visible, replay.selecting);
         let mut overlays = LiveOverlays {
             ui,
             response: &response,
@@ -541,6 +624,8 @@ impl ChartCard {
             scale_mode: None,
             overlay_action: None,
             on_overlay_card: false,
+            events: Default::default(),
+            markers_enabled,
         };
         self.paint_frame(
             &painter,
@@ -569,6 +654,7 @@ impl ChartCard {
             scale_mode,
             overlay_action,
             on_overlay_card,
+            events,
             ..
         } = overlays;
         pointer.overlay_action = overlay_action;
@@ -589,13 +675,30 @@ impl ChartCard {
                 live,
                 navigation,
                 scale_mode,
+                events,
             },
             bars.len(),
         );
+        let taken = replay.selecting
+            || self.pointer_is_held(layout.main_visible, replay.selecting)
+            || self.zoom_is_live(layout.main_visible, replay.selecting);
+        if self.picking_point(drawing.tool, taken) {
+            self.handle_point_pick(
+                ui,
+                &response,
+                &painter,
+                &layout,
+                &view,
+                &projection,
+                drawing.magnet,
+                chart_id,
+            );
+        }
+        self.paint_markers(&painter, &layout, &view, &projection);
         let time = self.takes_part_in_sync(source).then(|| TimeAxis::new(bars));
-        body::report_hover(&mut pointer, &response, plot, &view, &projection, time);
+        body::report_hover(&mut pointer, &response, &layout, &view, &projection, time);
 
-        pointer.clicked = response.clicked();
+        pointer.clicked = response.clicked() && !self.marker_claims_drag();
         pointer
     }
 
@@ -682,11 +785,24 @@ mod tests {
     }
 
     #[test]
+    fn a_scripts_currency_is_the_charts_markets_own() {
+        for (symbol, source, currency) in [
+            ("BTC-EUR", DataSource::Bitvavo, "EUR"),
+            ("BTCUSDT", DataSource::Binance, "USDT"),
+            ("AAPL", DataSource::Alpaca, "USD"),
+        ] {
+            let info = symbol_info(symbol, source, ChartType::Candles);
+            assert_eq!(info.currency, currency, "{symbol}");
+        }
+    }
+
+    #[test]
     fn the_ticker_id_is_the_sources_slug_and_the_symbol() {
         let info = symbol_info("BTCUSDT", DataSource::Binance, ChartType::Candles);
         assert_eq!(info.ticker, "BTCUSDT");
         assert_eq!(info.ticker_id, "BINANCE:BTCUSDT");
-        assert_eq!(info.currency, "USD");
+        // As TradingView says it: the pair's own quote.
+        assert_eq!(info.currency, "USDT");
         assert_eq!(info.base_currency, None);
     }
 
@@ -727,7 +843,7 @@ mod tests {
     fn constructed_bars_read_the_charts_timeframe_not_a_candle_cut_short_by_midnight() {
         // A 59 s chart's last candle of the day is 24 s long.
         let candles = [candle(0, 58_999), candle(86_376_000, 86_376_000 + 23_999)];
-        let timeframe = Timeframe::new(59, crate::model::TimeUnit::Second).unwrap();
+        let timeframe = Timeframe::new(59, degenview_market_core::TimeUnit::Second).unwrap();
         assert_eq!(
             source_bar_seconds(&candles, Some(timeframe), true),
             Some(59.0)
@@ -743,7 +859,7 @@ mod tests {
 
     #[test]
     fn a_stock_chart_hands_scripts_the_session_grid_and_every_other_market_the_utc_one() {
-        use crate::model::market::bucket::Grid;
+        use degenview_market_core::market::bucket::Grid;
         let grid = |source| symbol_info("X", source, ChartType::Candles).grid;
         assert_eq!(grid(DataSource::Alpaca), Grid::UsEquities);
         for source in [

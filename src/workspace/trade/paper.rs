@@ -5,7 +5,6 @@ use crate::i18n::tr;
 use crate::model::broker::venue::TradingVenue;
 use crate::model::paper::{PaperCurrency, PaperInstrument, PaperOrderSide, PaperQuote};
 use crate::model::watchlist::quote::{Freshness, WatchlistQuote, evaluate_freshness};
-use crate::model::{DataSource, InstrumentId};
 use crate::trading::draft::{DraftField, TradeDraft};
 use crate::trading::model::OrderClass;
 use crate::ui::paper::chart_trading::{
@@ -14,6 +13,7 @@ use crate::ui::paper::chart_trading::{
 use crate::workspace::ChartWorkspace;
 use crate::workspace::chart::{Chart, REFRESH_INTERVAL};
 use degenview_brokers::{Decimal, MarketRef, Side};
+use degenview_market_core::{DataSource, InstrumentId};
 use std::time::{Duration, Instant};
 
 const PAPER_QUOTE_FLUSH_INTERVAL: Duration = Duration::from_millis(500);
@@ -554,9 +554,9 @@ fn paper_quote(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::Timeframe;
     use crate::workspace::chart::displayed_candles;
     use crate::workspace::test_support::{candle, empty_workspace};
+    use degenview_market_core::Timeframe;
     use eframe::egui;
     use std::collections::HashMap;
 

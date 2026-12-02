@@ -1631,7 +1631,8 @@ pub(in crate::ui) fn paint_markers(
 }
 
 fn clamped_marker_y(plot: Rect, y: f32) -> f32 {
-    y.clamp(
+    crate::ui::kit::fit::keep_within(
+        y,
         plot.top() + PILL_HEIGHT / 2.0,
         plot.bottom() - PILL_HEIGHT / 2.0,
     )
@@ -1762,8 +1763,8 @@ impl PaperCardState {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::DataSource;
     use crate::model::paper::PaperInstrument;
+    use degenview_market_core::DataSource;
 
     fn instrument() -> PaperInstrument {
         let mut instrument = PaperInstrument::chart("BTCUSDT", "BTC/USDT", DataSource::Binance);

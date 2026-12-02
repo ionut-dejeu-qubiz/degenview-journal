@@ -4,7 +4,6 @@
 //! sidebar uses for clicks, drags and menus.
 
 use crate::i18n::{tr, tr_c, tr_n};
-use crate::model::market::trend::Trend;
 use crate::model::watchlist;
 use crate::model::watchlist::layout::Flags;
 use crate::model::watchlist::quote::{Direction, WatchlistQuote};
@@ -12,19 +11,24 @@ use crate::model::watchlist::{
     WatchlistColumn, WatchlistDisplaySettings, WatchlistInstrument, WatchlistSection,
     WatchlistSortKey,
 };
-use crate::model::{DataSource, InstrumentId};
 use crate::ui::accessibility;
 use crate::ui::kit::{self, size, sparkline};
 use crate::ui::theme;
 use crate::ui::watchlist::style::{
     self as style, CHART_GAP, CHART_WIDTH, COLUMN_GAP, LEADING_INSET, LOGO_GAP, ROW_HEIGHT_COMPACT,
-    ROW_HEIGHT_WITH_SUBTITLE, TRAILING_INSET,
+    ROW_HEIGHT_WITH_SUBTITLE, SCROLL_BAR, TRAILING_INSET,
 };
+use degenview_market_core::market::quote::ExtendedSession;
+use degenview_market_core::market::trend::Trend;
+use degenview_market_core::{DataSource, InstrumentId};
 use eframe::egui::{
     self, Align2, Color32, FontId, Id, Pos2, Rect, Response, Sense, Stroke, Vec2, text::LayoutJob,
 };
 
 pub type QuoteLookup<'a> = &'a dyn Fn(&InstrumentId) -> Option<WatchlistQuote>;
+
+/// What a name gives up for the extended-hours dot after it.
+const MARKER_ROOM: f32 = 10.0;
 
 /// Strength of the hairline between two symbol rows: there to part them, not to be seen.
 const DIVIDER_ALPHA: u8 = 9;
@@ -54,7 +58,7 @@ pub fn icon_base_symbol(item: &WatchlistInstrument) -> String {
         source @ (DataSource::Binance | DataSource::Bybit | DataSource::Mexc) => {
             source.base_asset(symbol)
         }
-        DataSource::Coinbase | DataSource::Okx => {
+        DataSource::Coinbase | DataSource::Okx | DataSource::Bitvavo => {
             symbol.split('-').next().unwrap_or(symbol).to_uppercase()
         }
         DataSource::Kraken => symbol.split('/').next().unwrap_or(symbol).to_uppercase(),
@@ -113,7 +117,9 @@ pub fn column_header(
     display: &WatchlistDisplaySettings,
 ) -> Option<WatchlistSortKey> {
     let width = ui.available_width();
-    let (rect, _) = ui.allocate_exact_size(Vec2::new(width, 22.0), Sense::hover());
+    let (mut rect, _) = ui.allocate_exact_size(Vec2::new(width, 22.0), Sense::hover());
+    // The rows under it give up this much to their scroll bar; the titles stay over them.
+    rect.max.x -= SCROLL_BAR;
     let weak = ui.visuals().weak_text_color();
     let strong = ui.visuals().strong_text_color();
     let font = FontId::proportional(10.5);
@@ -340,7 +346,13 @@ pub fn instrument_row(ui: &mut egui::Ui, item: &WatchlistInstrument, row: &RowSt
             WatchlistColumn::ChangePercent => {
                 (watchlist::quote::percent_text(quote, source), change_color)
             }
-            WatchlistColumn::Volume => (watchlist::quote::volume_text(quote), weak),
+            WatchlistColumn::Volume => {
+                let currency = item
+                    .instrument
+                    .source
+                    .price_currency(&item.instrument.symbol);
+                (watchlist::quote::volume_text(quote, &currency), weak)
+            }
             WatchlistColumn::Exchange => (item.instrument.source.display_name().to_owned(), weak),
             WatchlistColumn::Status => (
                 quote
@@ -375,14 +387,30 @@ pub fn instrument_row(ui: &mut egui::Ui, item: &WatchlistInstrument, row: &RowSt
     // Name and subtitle fill what is left.
     let name_left = logo.right() + LOGO_GAP;
     let name_width = (name_right - name_left).max(24.0);
+    let marker = quote.and_then(|quote| quote.extended);
     let name = kit::galley(
         ui,
         &item.name,
         size::BODY + 1.0,
         kit::SEMIBOLD,
         text_color,
-        name_width,
+        name_width - marker.map_or(0.0, |_| MARKER_ROOM),
     );
+    // A pre or post market price stands beside this one: a dot in the session's colour by the
+    // name, as TradingView marks a symbol. The details card gives the price.
+    let name_end = name_left + name.size().x;
+    let name_middle = if row.display.shows_description {
+        rect.center().y - 7.0
+    } else {
+        rect.center().y
+    };
+    if let Some(extended) = marker {
+        painter.circle_filled(
+            Pos2::new(name_end + 5.0, name_middle),
+            2.5,
+            theme::extended_session(extended.session).gamma_multiply(alpha),
+        );
+    }
     if row.display.shows_description {
         let sub = kit::galley(
             ui,
@@ -414,6 +442,24 @@ pub fn instrument_row(ui: &mut egui::Ui, item: &WatchlistInstrument, row: &RowSt
                 item.instrument.symbol
             );
             // Providers disagree on what a change is measured against, so say which.
+            if let Some(extended) = quote.and_then(|quote| quote.extended) {
+                let (_, percent) = extended.change();
+                let price = crate::model::PriceFormat::AUTO.format(extended.price);
+                let percent = format!("{percent:+.2}%");
+                text.push('\n');
+                text.push_str(&match extended.session {
+                    ExtendedSession::Pre => tr!(
+                        "Pre-market {price} ({percent})",
+                        price = price,
+                        percent = percent
+                    ),
+                    ExtendedSession::Post => tr!(
+                        "Post-market {price} ({percent})",
+                        price = price,
+                        percent = percent
+                    ),
+                });
+            }
             if let Some(basis) = quote.and_then(|quote| quote.change_basis) {
                 text.push('\n');
                 text.push_str(basis.label());
@@ -467,7 +513,7 @@ fn chart_rect(display: &WatchlistDisplaySettings, row: Rect, values_left: f32) -
 }
 
 /// The coin artwork, or a monogram while it resolves (or when there is none).
-fn paint_logo(
+pub(super) fn paint_logo(
     ui: &egui::Ui,
     painter: &egui::Painter,
     logo: Rect,
@@ -655,7 +701,7 @@ pub fn empty_section_row(ui: &mut egui::Ui) -> Response {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::{DataSource, InstrumentId};
+    use degenview_market_core::{DataSource, InstrumentId};
 
     fn item(source: DataSource, symbol: &str, name: &str, label: &str) -> WatchlistInstrument {
         WatchlistInstrument::new(InstrumentId::new(source, symbol), name, label)

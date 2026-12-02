@@ -37,7 +37,7 @@ pub fn price_banner_text(event: &AlertTriggerEvent) -> String {
     tr!(
         "{symbol} reached {price}",
         symbol = event.asset.symbol,
-        price = event.currency.format_price(event.target)
+        price = event.format_price(event.target)
     )
 }
 
@@ -190,9 +190,9 @@ mod tests {
     use super::*;
     use crate::model::alert::rectangle::{RectangleAlert, RectangleLiveEvent, RectangleMode};
     use crate::model::alert::{
-        AlertAsset, AlertCurrency, AlertDeliveryRecord, AlertEventOrigin, AlertFrequency,
+        AlertAsset, AlertCurrency, AlertDeliveryRecord, AlertEventOrigin, AlertFrequency, PriceUnit,
     };
-    use crate::model::{DataSource, InstrumentId};
+    use degenview_market_core::{DataSource, InstrumentId};
 
     fn event(id: u64) -> AlertTriggerEvent {
         AlertTriggerEvent {
@@ -205,7 +205,7 @@ mod tests {
             ),
             observed_value: 70_050.0,
             target: 70_000.0,
-            currency: AlertCurrency::Usd,
+            unit: PriceUnit::Quote,
             timestamp_ms: 0,
             quote_fingerprint: "f".into(),
             origin: AlertEventOrigin::Live,
