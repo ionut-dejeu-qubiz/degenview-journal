@@ -296,6 +296,7 @@ mod tests {
 
     fn site(is_condition: bool, title: Option<&str>, message: Option<&str>) -> AlertCallSite {
         AlertCallSite {
+            site: 1,
             frequency: Some(AlertFrequency::OncePerBar),
             is_condition,
             range: SourceRange::new(SourcePosition::new(7, 1, 0), SourcePosition::new(7, 9, 8)),

@@ -20,6 +20,10 @@ impl TabBar<'_> {
             events.push(TabBarEvent::New);
             ui.close();
         }
+        if kit::menu_item(ui, Icon::TableTool, tr!("Pine Scanner"), true, false) {
+            events.push(TabBarEvent::NewPineScanner);
+            ui.close();
+        }
         kit::menu_separator(ui);
         if kit::menu_item(ui, Icon::Xmark, tr!("Close Tab"), true, false) {
             events.push(TabBarEvent::Close(tab.id));

@@ -8,7 +8,8 @@ never maps and its passes never wait on frame callbacks the compositor may withh
 README). Each visible deferred viewport renders one `TabWindows` entry: the app-owned tab strip and
 its active `ChartWorkspace`, `PortfolioTab`, or `PineStudio`. `TabWindowHost` owns grouping and
 dragging; the app's `TabState` owns the `TabSlot`s, and `DegenViewApp` routes Settings/Alerts window
-actions to shared hosts.
+actions to shared hosts. The singleton Pine Scanner tab owns its `ScannerHost` and serialized
+configuration; computed cells and feed state are rebuilt while the tab is active.
 
 `UpdateHost` is app-owned and projected into each window and Settings. It checks after launch and
 every six hours, then exposes availability, byte progress, failure, and restart state.
@@ -25,6 +26,9 @@ every six hours, then exposes availability, byte progress, failure, and restart 
   other provider requests through `start_for`; dialogs and Keychain reads use `SNAPSHOTS`.
 - `LiveFeed` (candle sockets), `WatchlistQuoteCoordinator` and its ticker sockets own reconnecting
   threads and channels. Hidden/occluded workspaces suspend feeds.
+- The Pine Scanner fetches candle history and polls/coalesces live updates through its host. It
+  shares one execution worker per market/input profile, drops socket demand while hidden, and never
+  routes recorded Pine alerts to the notification or webhook delivery path.
 - App-wide state uses `Arc<Mutex<...>>`, held by the app's parts, which hand each window callback
   one cheap `Clone` handle (see [Modules](modules.md)); per-tab content is `Arc<Mutex<TabContent>>`.
   Hold the store lock only for short operations. Portfolio/paper compute candidates first, then transact.

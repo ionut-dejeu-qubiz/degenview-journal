@@ -9,6 +9,7 @@ pub mod library_call;
 pub mod operators;
 pub(crate) mod reclaim;
 pub(crate) mod rewind;
+pub mod scanner;
 pub mod security_call;
 pub(crate) mod security_slice;
 pub mod session;

@@ -139,6 +139,7 @@ pub enum TabBarEvent {
     Select(TabId),
     Close(TabId),
     New,
+    NewPineScanner,
     /// The settings button was clicked (Windows and Linux; macOS has Settings in its menu).
     OpenSettings,
     /// The update mark was clicked: the app decides what that means for the update's phase.

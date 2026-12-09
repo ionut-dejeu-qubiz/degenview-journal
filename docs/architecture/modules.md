@@ -66,7 +66,7 @@ part. The children are grouped by domain, like `model/` and `ui/`:
 
 | Directory | Contents |
 | --- | --- |
-| `model/` | Alerts, charts/canvas/types, drawings, indicators, instruments, layouts, paper/portfolio engines, replay, tabs, watchlists, and webhooks |
+| `model/` | Alerts, charts/canvas/types, drawings, indicators, instruments, layouts, paper/portfolio engines, Pine Scanner configuration, replay, tabs, watchlists, and webhooks |
 | `pine/` | Lexer → parser → compiler → session, builtins, strategies, alerts, drawings, libraries, `request.*`, and corpus tests |
 | `pine_studio/` | The script library (script picker, demos), editor operations/diff/completion/symbols/multi-cursor, preview, inputs, reports, preferences, and demos |
 | `host/` | The stateful seams: one host per feature, bridging engines, stores, workers, and views (one directory per domain, see below) |
@@ -162,7 +162,8 @@ mistakes, on an import that points up a layer, and on drawing code outside the v
 `host/` has only `mod.rs` at its root (it also holds how a `service::notify::Notify` is made from an egui `Context`, `Notify::from(ctx)`: what the feed hosts hand their sockets and the views hand a job to repaint). One directory per domain, the host in `mod.rs` and its helpers
 beside it: `alert/` (with `runtime`), `broker/`, `depth/` (the order-book feeds), `editor_theme/`, `lease_map/` (the lease and entry bookkeeping that `taker_flow` and `depth` share: one feed, record and lease per key), `memo/` (one value kept while its key holds, for their per-frame snapshots), `mcp/` (with `confirmation`), `paper/`,
 `pine/` (with `chart/`, the runs of a chart's scripts and their workers; `batch`, scripts run once
-each; `subscription`), `portfolio/` (with `card` and `import_flow`), `settings/` (the Settings
+each; `scanner`, one tab's multi-instrument executions and candle feeds; `subscription`),
+`portfolio/` (with `card` and `import_flow`), `settings/` (the Settings
 window's controller: it builds the page's input and applies its actions), `snapshot/`, `sync/` (with
 `scripts`, the script sink over the file store), `tab/` (`window`, `title`, `link`), `trading/` (the
 hub), `update/`. Hosts draw nothing: the views that sit on them live in `ui/` (`ui::portfolio::tab`,
@@ -278,7 +279,7 @@ picture test sits beside it (`broker/panel_gallery.rs`). A helper used by severa
 | `alert/`, `webhook/`, `mcp/` | Alert center, editors, banner and chart lines; webhook editor, picker and settings; MCP activity and confirmation |
 | `paper/`, `broker/`, `trade/` | Paper trading screens (the panel under a chart in `panel/`), live trading screens, and what both share (the order sheet and its fields) |
 | `portfolio/`, `watchlist/`, `replay/` | The Portfolio tab (`tab/`: its bar, pages and import sheets), its Overview (`overview/`) and Statistics (`statistics/`) pages and the blocks both draw with (`blocks`), and its cards; the watchlist sidebar (`sidebar/`: `header`, `content`, `detail`, `menus`, `modals`); the replay bar, date sheet and overlay |
-| `pine/` | Pine output on a chart, report, style view, settings popover, Pine Logs (`logs_view/`) and the script catalog |
+| `pine/` | Pine output on a chart, report, style view, settings popover, Pine Logs (`logs_view/`), the script catalog and the Pine Scanner table (`scanner/`) |
 | `settings/` | The Settings window (`window`, run by `host::settings`) and one file per page, a directory for a large one (`mcp/`: `server`, `security`, `credentials`, `clients`, `permissions_sheet`, `controls`); the Pine Studio page owns the font picker and theme editor |
 | `workspace/`, `window/` | Workspace chrome (toolbar, tool rail, layouts, the new-tab page in `empty_state/`, chart linking, snapshot menu) and window chrome (tab strip in `tab_bar/`: `geometry`, `menu`, `rename`, `paint`; tab-link menu, update indicator and the sheet it opens) |
 | `snapshot_studio/` | The Screenshot Studio: `capture` (a chart or layout frozen at the moment of capture, with its base view) and `compose/` (the one paint function the preview and the export share: `background`, `surround` for the shadow and rounded corners, `styled` for the title block and mark, `layout`, `chart`), `window/` (the Studio's modal: `toolbar`, `swatches`, `preview`, `footer`; immediate mode, answers with actions) and `previews/` (the picture pipeline: generations, one raster job in flight, one reused texture) |

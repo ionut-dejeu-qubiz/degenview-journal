@@ -1,5 +1,6 @@
 use super::DegenViewApp;
 use super::tabs::{TabContent, TabState};
+use crate::model::pine::scanner::ScannerConfig;
 use crate::store::SharedStore;
 use crate::workspace::PersistedWorkspace;
 use serde::{Deserialize, Serialize};
@@ -19,6 +20,20 @@ pub(super) struct PersistedSpecialTab {
     pub(super) kind: PersistedSpecialTabKind,
 }
 
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub(super) enum PersistedScannerTabKind {
+    PineScanner,
+}
+
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct PersistedScannerTab {
+    pub(super) id: u64,
+    pub(super) kind: PersistedScannerTabKind,
+    pub(super) config: ScannerConfig,
+}
+
 /// Untagged keeps every existing chart-tab row byte-compatible. Special tabs have a required
 /// `kind`, so they cannot be mistaken for the older `PersistedWorkspace` shape.
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
@@ -26,6 +41,7 @@ pub(super) struct PersistedSpecialTab {
 pub(super) enum PersistedTab {
     Chart(PersistedWorkspace),
     Special(PersistedSpecialTab),
+    Scanner(PersistedScannerTab),
     /// Last, so a row this version reads never lands here.
     Unknown(UnknownTab),
 }
@@ -44,6 +60,7 @@ impl PersistedTab {
         match self {
             Self::Chart(workspace) => workspace.id,
             Self::Special(tab) => tab.id,
+            Self::Scanner(tab) => tab.id,
             Self::Unknown(tab) => tab.id,
         }
     }
@@ -184,6 +201,11 @@ fn persisted_session(tabs: &TabState) -> Result<PersistedSession, String> {
                     id: pine.id(),
                     kind: PersistedSpecialTabKind::Pine,
                 }),
+                TabContent::Scanner(scanner) => PersistedTab::Scanner(PersistedScannerTab {
+                    id: scanner.id(),
+                    kind: PersistedScannerTabKind::PineScanner,
+                    config: scanner.host.config().clone(),
+                }),
             })
         })
         .collect::<Result<Vec<_>, String>>()?;
@@ -252,6 +274,23 @@ mod tests {
                 kind: PersistedSpecialTabKind::Pine,
             })
         );
+    }
+
+    #[test]
+    fn scanner_tabs_round_trip_their_configuration() {
+        let tab = PersistedTab::Scanner(PersistedScannerTab {
+            id: 11,
+            kind: PersistedScannerTabKind::PineScanner,
+            config: ScannerConfig {
+                timeframe: degenview_market_core::Timeframe::HOUR_1,
+                next_id: 8,
+                ..ScannerConfig::default()
+            },
+        });
+        let encoded = serde_json::to_value(&tab).expect("scanner tab encodes");
+        let decoded: PersistedTab = serde_json::from_value(encoded).expect("scanner tab decodes");
+        assert_eq!(decoded, tab);
+        assert_eq!(decoded.id(), 11);
     }
 
     #[test]

@@ -1,6 +1,6 @@
 //! AST traversal helpers, ported from `PineSyntaxTraversal.swift`.
 
-use super::ast::{Expression, Statement};
+use super::ast::{Expression, Route, Statement};
 use crate::pine::SourceRange;
 
 /// Direct subexpressions. A `Statement`'s body is statements, reached through `nested_blocks`.
@@ -351,6 +351,10 @@ pub struct CallSite<'a> {
     pub range: SourceRange,
     /// A method called on something that is not a plain variable path.
     pub method: bool,
+    /// The compiler-resolved builtin route, when the program has been bound.
+    pub route: Option<Route>,
+    /// The script function/method target, when resolved by the type checker.
+    pub target: Option<usize>,
 }
 
 /// Visits every call at any depth, including methods called on other expressions, which
@@ -376,6 +380,8 @@ fn for_each_call_site_in_expression<'a>(
             arguments,
             site,
             range,
+            route,
+            target,
             ..
         } => visit(CallSite {
             name,
@@ -383,12 +389,15 @@ fn for_each_call_site_in_expression<'a>(
             site: *site,
             range: *range,
             method: false,
+            route: *route,
+            target: *target,
         }),
         Expression::MethodCall {
             name,
             arguments,
             site,
             range,
+            target,
             ..
         } => visit(CallSite {
             name,
@@ -396,6 +405,8 @@ fn for_each_call_site_in_expression<'a>(
             site: *site,
             range: *range,
             method: true,
+            route: None,
+            target: *target,
         }),
         Expression::Statement(statement, _) => {
             for_each_call_site(std::slice::from_ref(statement.as_ref()), visit);

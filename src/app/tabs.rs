@@ -1,5 +1,6 @@
 use super::AppAction;
 use super::DegenViewApp;
+use super::scanner::ScannerTab;
 use super::window::WindowEnv;
 use crate::host::tab::link::TabLinkHost;
 use crate::host::tab::title::TabTitleHost;
@@ -24,6 +25,7 @@ pub(super) enum TabContent {
     Chart(Box<ChartWorkspace>),
     Portfolio(Box<PortfolioTab>),
     Pine(Box<PineStudio>),
+    Scanner(Box<ScannerTab>),
 }
 
 impl TabContent {
@@ -32,6 +34,7 @@ impl TabContent {
             Self::Chart(workspace) => workspace.id(),
             Self::Portfolio(portfolio) => portfolio.id(),
             Self::Pine(pine) => pine.id(),
+            Self::Scanner(scanner) => scanner.id(),
         }
     }
 
@@ -40,6 +43,7 @@ impl TabContent {
             Self::Chart(workspace) => workspace.title(),
             Self::Portfolio(portfolio) => portfolio.title().to_owned(),
             Self::Pine(pine) => pine.title(),
+            Self::Scanner(scanner) => scanner.host.title(),
         }
     }
 
@@ -48,6 +52,7 @@ impl TabContent {
             Self::Chart(_) => Icon::ChartLine,
             Self::Portfolio(_) => Icon::Briefcase,
             Self::Pine(_) => Icon::AngleBrackets,
+            Self::Scanner(scanner) => scanner.host.icon(),
         }
     }
 }
@@ -213,6 +218,26 @@ pub(super) fn show_tab(
                     PineStudioAction::OpenWebhookSettings => AppAction::OpenWebhookSettings,
                     PineStudioAction::OpenAiSettings => AppAction::OpenAiSettings,
                     PineStudioAction::OpenEditorThemeSettings => AppAction::OpenEditorThemeSettings,
+                }));
+            }
+        }
+        TabContent::Scanner(scanner) => {
+            let actions = crate::ui::pine::scanner::show(
+                ui,
+                &mut scanner.host,
+                &mut scanner.picker,
+                &mut scanner.notice,
+            );
+            if !actions.is_empty()
+                && let Ok(mut pending) = env.app_actions.lock()
+            {
+                pending.extend(actions.into_iter().map(|action| match action {
+                    crate::ui::pine::scanner::ScannerAction::OpenAlpacaSettings => {
+                        AppAction::OpenAlpacaSettings
+                    }
+                    crate::ui::pine::scanner::ScannerAction::OpenOandaSettings => {
+                        AppAction::OpenOandaSettings
+                    }
                 }));
             }
         }
@@ -692,5 +717,23 @@ impl DegenViewApp {
             self.portfolio_quotes.clone(),
         ))));
         self.tabs.register(slot, None);
+    }
+
+    pub(super) fn open_pine_scanner(&mut self, ctx: &egui::Context, window: Option<WindowId>) {
+        if let Some(id) = self
+            .tabs
+            .find(|content| matches!(content, TabContent::Scanner(_)))
+        {
+            self.tabs.show(ctx, id);
+            return;
+        }
+
+        let id = self.tabs.allocate_id();
+        let slot = TabSlot::new(TabContent::Scanner(Box::new(ScannerTab::new(
+            id,
+            crate::model::pine::scanner::ScannerConfig::default(),
+            self.store.clone(),
+        ))));
+        self.tabs.register(slot, window);
     }
 }

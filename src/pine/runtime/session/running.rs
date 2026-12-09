@@ -225,6 +225,9 @@ impl Session {
             self.hook_begin_bar();
         }
         let result = self.execute_bar(event, is_last, is_last_history);
+        if result.is_err() {
+            self.retract_scanner_provisional_alerts();
+        }
         if hooked {
             let outcome = match &result {
                 Ok(_) => crate::pine::profile::BarOutcome::Completed,
@@ -256,6 +259,9 @@ impl Session {
             && open_time < previous
         {
             return Err(RunError::Rejection);
+        }
+        if event.phase.is_realtime() {
+            self.begin_scanner_realtime_tick();
         }
         let is_new = Some(open_time) != self.last_open_time;
         if is_new {

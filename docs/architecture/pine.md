@@ -30,6 +30,13 @@ Studio's `LibraryRegistry`. `request.footprint()` builds a bar's volume footprin
 provider's finer candles ([Pine volume footprints](../pine-footprint.md)). `run_script_alerts`
 replays the last bar as a realtime close.
 
+`host::pine::scanner::ScannerHost` owns the scanner tab's market rows, input profiles and output
+columns. It shares each market's candle snapshot across its profiles, groups live candle demand by
+listing, and uses a persistent latest-wins `ExecutionController` for each market/profile pair. The
+scanner runtime catalog exposes compiler-resolved plot, marker, arrow and alert call sites. Its
+snapshot carries unshifted plot/marker series and a bounded latest-alert summary; chart rendering
+offsets are not applied, and alert events are never routed to notification or webhook delivery.
+
 `pine/debug/` adds an opt-in debugger without a second interpreter: a `Session` may carry a
 `DebugRuntime` that its statement loop, user-function calls, bar start and `request.security`
 evaluation consult. A `DebugSession` runs a private `ExecutionController` on its own thread over a

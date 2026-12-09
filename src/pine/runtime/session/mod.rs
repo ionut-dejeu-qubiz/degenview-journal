@@ -85,11 +85,14 @@ pub struct Session {
     pub security_live_refresh: Duration,
     pub library_constants: FastMap<String, RuntimeValue>,
     pub constants_in_progress: HashSet<String>,
-    /// Whether `working` is marked: it holds a bar that is not confirmed on top of the confirmed
+    ///   is marked: it holds a bar that is not confirmed on top of the confirmed
     /// ones, which `discard_uncommitted` takes back (`runtime::rewind`). A history replay runs
     /// unmarked, as it settles a failure by running again.
     uncommitted: bool,
     pub working: RuntimeState,
+    /// Optional per-source summaries for the Pine Scanner. Kept outside `RuntimeState` so normal
+    /// chart ticks do not clone a per-site map as part of realtime rollback.
+    pub(super) scanner_alerts: Option<crate::pine::runtime::scanner::AlertSummary>,
     /// Frees the collections and objects a state can no longer reach.
     pub(crate) reclaim: super::reclaim::Reclaimer,
     pub intrabar: FastMap<String, RuntimeValue>,
@@ -277,6 +280,9 @@ impl Session {
     fn restart_state(&mut self) {
         self.working = self.fresh_state();
         self.uncommitted = false;
+        if let Some(alerts) = &mut self.scanner_alerts {
+            *alerts = Default::default();
+        }
         self.intrabar.clear();
         self.intrabar_objects.clear();
         self.halted = None;

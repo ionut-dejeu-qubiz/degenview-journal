@@ -10963,6 +10963,66 @@ msgstr "Documentación de Pine Script"
 msgid "Pine Studio"
 msgstr "Pine Studio"
 
+msgid "Pine Scanner"
+msgstr "Escáner de Pine"
+
+msgid "Output"
+msgstr "Salida"
+
+msgid "Refresh"
+msgstr "Actualizar"
+
+msgid "Scanner settings need attention."
+msgstr "Hay que revisar la configuración del escáner."
+
+msgid "This scanner supports stock and crypto markets with candle history."
+msgstr "Este escáner admite mercados de acciones y criptomonedas con historial de velas."
+
+msgid "Market already added"
+msgstr "El mercado ya se añadió"
+
+msgid "The script library could not be loaded."
+msgstr "No se pudo cargar la biblioteca de scripts."
+
+msgid "This script has no selectable plots, signals, or alerts."
+msgstr "Este script no tiene plots, señales ni alertas seleccionables."
+
+msgid "Input profile"
+msgstr "Perfil de entradas"
+
+msgid "Remove this input profile?"
+msgstr "¿Quitar este perfil de entradas?"
+
+msgid "Columns that use this profile will also be removed."
+msgstr "También se quitarán las columnas que usan este perfil."
+
+msgid "Polling"
+msgstr "Consulta periódica"
+
+msgid "Move Left"
+msgstr "Mover a la izquierda"
+
+msgid "Move Right"
+msgstr "Mover a la derecha"
+
+msgid "This source is no longer available."
+msgstr "Esta fuente ya no está disponible."
+
+msgid "No signal"
+msgstr "Sin señal"
+
+msgid "No alert fired in evaluated history"
+msgstr "No se activó ninguna alerta en el historial evaluado."
+
+msgid "The script changed. Add a new input profile to use its current outputs."
+msgstr "El script ha cambiado. Añade un perfil de entradas nuevo para usar sus resultados actuales."
+
+msgid "Inputs that require chart clicks are unavailable in the scanner."
+msgstr "El escáner no admite entradas que requieren hacer clic en un gráfico."
+
+msgid "This script is no longer in the library."
+msgstr "Este script ya no está en la biblioteca."
+
 #: src/model/chart/context/mod.rs src/ui/chart/indicator_strip.rs
 #: src/ui/pine/logs_view/mod.rs
 msgid "Pine logs"

@@ -180,6 +180,7 @@ impl Session {
             constants_in_progress: HashSet::new(),
             uncommitted: false,
             working: RuntimeState::default(),
+            scanner_alerts: None,
             reclaim,
             intrabar: FastMap::default(),
             intrabar_objects: Vec::new(),

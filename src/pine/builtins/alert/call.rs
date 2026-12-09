@@ -2,12 +2,14 @@
 
 use super::frequency::AlertFrequency;
 use crate::pine::syntax::ast::{Argument, Expression, Literal, Statement};
-use crate::pine::syntax::traversal::for_each_call_with_args;
+use crate::pine::syntax::traversal::{for_each_call_site, for_each_call_with_args};
 use crate::pine::{Diagnostic, DiagnosticCategory, SourceRange};
 
 /// One `alert()` or `alertcondition()` call in a script's source.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct AlertCallSite {
+    /// Parser-assigned call-site id used by Pine runtime outputs.
+    pub site: usize,
     /// How often the call may fire. None when the script computes it, so only a run can say.
     pub frequency: Option<AlertFrequency>,
     /// `alertcondition()` rather than `alert()`.
@@ -35,27 +37,38 @@ pub fn validate(statements: &[Statement]) -> Vec<Diagnostic> {
 /// Every alert call in source order.
 pub fn call_sites(statements: &[Statement]) -> Vec<AlertCallSite> {
     let mut sites = Vec::new();
-    for_each_call_with_args(statements, &mut |name, arguments, range| match name {
-        "alert" => {
-            let frequency = argument("freq", 1, arguments)
-                .map(|argument| resolved_frequency(&argument.value))
-                .unwrap_or(Some(AlertFrequency::OncePerBar));
-            sites.push(AlertCallSite {
-                frequency,
-                is_condition: false,
-                range,
-                title: None,
-                message: string_literal(argument("message", 0, arguments)),
-            });
+    for_each_call_site(statements, &mut |call| {
+        if call.method {
+            return;
         }
-        "alertcondition" => sites.push(AlertCallSite {
-            frequency: Some(AlertFrequency::All),
-            is_condition: true,
-            range,
-            title: string_literal(argument("title", 1, arguments)),
-            message: string_literal(argument("message", 2, arguments)),
-        }),
-        _ => {}
+        let name = call.name;
+        let arguments = call.arguments;
+        let range = call.range;
+        let site = call.site;
+        match name {
+            "alert" => {
+                let frequency = argument("freq", 1, arguments)
+                    .map(|argument| resolved_frequency(&argument.value))
+                    .unwrap_or(Some(AlertFrequency::OncePerBar));
+                sites.push(AlertCallSite {
+                    site,
+                    frequency,
+                    is_condition: false,
+                    range,
+                    title: None,
+                    message: string_literal(argument("message", 0, arguments)),
+                });
+            }
+            "alertcondition" => sites.push(AlertCallSite {
+                site,
+                frequency: Some(AlertFrequency::All),
+                is_condition: true,
+                range,
+                title: string_literal(argument("title", 1, arguments)),
+                message: string_literal(argument("message", 2, arguments)),
+            }),
+            _ => {}
+        }
     });
     sites
 }

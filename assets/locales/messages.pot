@@ -685,6 +685,7 @@ msgstr ""
 #: src/pine_studio/debug/panel/lists.rs
 #: src/ui/chart/indicator_picker/mod.rs
 #: src/ui/drawing/content/sheet.rs
+#: src/ui/pine/scanner/mod.rs
 #: src/ui/settings/mcp/permissions_sheet.rs
 msgid "Add"
 msgstr ""
@@ -830,6 +831,7 @@ msgid "Add chart"
 msgstr ""
 
 #: src/ui/drawing/layer/menu.rs
+#: src/ui/pine/scanner/mod.rs
 msgid "Add column"
 msgstr ""
 
@@ -3835,6 +3837,10 @@ msgstr ""
 msgid "Columns"
 msgstr ""
 
+#: src/ui/pine/scanner/mod.rs
+msgid "Columns that use this profile will also be removed."
+msgstr ""
+
 #: src/model/drawings/style.rs
 msgid "Comet"
 msgstr ""
@@ -3981,6 +3987,7 @@ msgid "Confirm Inputs"
 msgstr ""
 
 #: src/pine_studio/debug/panel/mod.rs
+#: src/ui/pine/scanner/mod.rs
 msgid "Confirmed"
 msgstr ""
 
@@ -5901,6 +5908,7 @@ msgstr ""
 #: src/pine_studio/library/script_actions.rs
 #: src/ui/alert/center.rs
 #: src/ui/drawing/layer/menu.rs
+#: src/ui/pine/scanner/mod.rs
 #: src/ui/portfolio/asset_detail.rs
 #: src/ui/portfolio/transactions.rs
 #: src/ui/settings/pine_studio/mod.rs
@@ -8413,12 +8421,20 @@ msgstr ""
 msgid "Initial capital"
 msgstr ""
 
+#: src/ui/pine/scanner/mod.rs
+msgid "Input profile"
+msgstr ""
+
 #: src/pine_studio/drawer/mod.rs
 #: src/ui/drawing/properties/forecast_pages.rs
 #: src/ui/drawing/properties/levels.rs
 #: src/ui/drawing/properties/mod.rs
 #: src/ui/pine/settings_popover.rs
 msgid "Inputs"
+msgstr ""
+
+#: src/ui/pine/scanner/mod.rs
+msgid "Inputs that require chart clicks are unavailable in the scanner."
 msgstr ""
 
 #: src/ui/webhook/editor.rs
@@ -9343,6 +9359,7 @@ msgstr ""
 #: src/model/watchlist/quote.rs
 #: src/ui/alert/editor.rs
 #: src/ui/chart/card/crosshair.rs
+#: src/ui/pine/scanner/mod.rs
 #: src/ui/replay/bar.rs
 msgid "Live"
 msgstr ""
@@ -9447,6 +9464,7 @@ msgid "Load older fills"
 msgstr ""
 
 #: src/ui/kit/loading.rs
+#: src/ui/pine/scanner/mod.rs
 msgid "Loading"
 msgstr ""
 
@@ -9792,9 +9810,14 @@ msgstr ""
 #: src/trading/edit/mod.rs
 #: src/ui/broker/panel.rs
 #: src/ui/market_flow/mod.rs
+#: src/ui/pine/scanner/mod.rs
 #: src/ui/trade/tables.rs
 #: src/workspace/trade/paper.rs
 msgid "Market"
+msgstr ""
+
+#: src/ui/pine/scanner/mod.rs
+msgid "Market already added"
 msgstr ""
 
 #: src/ui/fundamentals/labels.rs
@@ -10169,12 +10192,20 @@ msgstr ""
 msgid "Move Down"
 msgstr ""
 
+#: src/ui/pine/scanner/mod.rs
+msgid "Move Left"
+msgstr ""
+
 #: src/pine_studio/menu_bar/edit.rs
 msgid "Move Line Down"
 msgstr ""
 
 #: src/pine_studio/menu_bar/edit.rs
 msgid "Move Line Up"
+msgstr ""
+
+#: src/ui/pine/scanner/mod.rs
+msgid "Move Right"
 msgstr ""
 
 #: src/native_bridge.rs
@@ -10694,6 +10725,10 @@ msgstr ""
 msgid "No account"
 msgstr ""
 
+#: src/ui/pine/scanner/mod.rs
+msgid "No alert fired in evaluated history"
+msgstr ""
+
 #: src/model/alert/pine.rs
 msgid "No alerts in this script"
 msgstr ""
@@ -10882,6 +10917,7 @@ msgid ""
 msgstr ""
 
 #: src/pine_studio/preview/market_picker.rs
+#: src/ui/pine/scanner/mod.rs
 msgid "No markets found"
 msgstr ""
 
@@ -11001,6 +11037,7 @@ msgid "No results"
 msgstr ""
 
 #: src/ui/chart/indicator_picker/sections.rs
+#: src/ui/pine/scanner/mod.rs
 msgid "No saved scripts yet. Open Pine Studio to write one."
 msgstr ""
 
@@ -11031,6 +11068,10 @@ msgstr ""
 #: src/pine_studio/library/empty_library.rs
 #: src/ui/chart/settings/scripts/mod.rs
 msgid "No scripts yet"
+msgstr ""
+
+#: src/ui/pine/scanner/mod.rs
+msgid "No signal"
 msgstr ""
 
 #: src/ui/window/update_sheet/mod.rs
@@ -12055,6 +12096,10 @@ msgstr ""
 msgid "Outlined star"
 msgstr ""
 
+#: src/ui/pine/scanner/mod.rs
+msgid "Output"
+msgstr ""
+
 #: src/ui/pine/style_view.rs
 msgid ""
 "Outputs without a color well take their color bar by bar from the script."
@@ -12512,6 +12557,12 @@ msgstr ""
 msgid "Pin to screen"
 msgstr ""
 
+#: src/host/pine/scanner/mod.rs
+#: src/native_bridge.rs
+#: src/ui/window/tab_bar/menu.rs
+msgid "Pine Scanner"
+msgstr ""
+
 #: src/pine_studio/library/empty_library.rs
 msgid "Pine Script documentation"
 msgstr ""
@@ -12678,6 +12729,10 @@ msgstr ""
 
 #: src/ui/drawing/properties/coordinates.rs
 msgid "Point {number}"
+msgstr ""
+
+#: src/ui/pine/scanner/mod.rs
+msgid "Polling"
 msgstr ""
 
 #: src/model/drawings/tool.rs
@@ -13187,6 +13242,7 @@ msgstr ""
 msgid "Provision for credit losses"
 msgstr ""
 
+#: src/ui/pine/scanner/mod.rs
 #: src/ui/settings/window.rs
 msgid "Provisional"
 msgstr ""
@@ -13540,6 +13596,10 @@ msgstr ""
 msgid "Reflect the pattern vertically."
 msgstr ""
 
+#: src/ui/pine/scanner/mod.rs
+msgid "Refresh"
+msgstr ""
+
 #: src/ui/settings/window.rs
 msgid "Registration failed"
 msgstr ""
@@ -13619,6 +13679,7 @@ msgstr ""
 #: src/ui/chart/indicator_strip.rs
 #: src/ui/chart/settings/compare.rs
 #: src/ui/chart/settings/overlay_popover.rs
+#: src/ui/pine/scanner/mod.rs
 #: src/workspace/chart/collection.rs
 msgid "Remove"
 msgstr ""
@@ -13776,6 +13837,10 @@ msgstr ""
 
 #: src/ui/pine/logs_view/mod.rs
 msgid "Remove the bar range"
+msgstr ""
+
+#: src/ui/pine/scanner/mod.rs
+msgid "Remove this input profile?"
 msgstr ""
 
 #: src/ui/mcp/activity.rs
@@ -14854,6 +14919,10 @@ msgstr ""
 msgid "Scales"
 msgstr ""
 
+#: src/ui/pine/scanner/mod.rs
+msgid "Scanner settings need attention."
+msgstr ""
+
 #: src/model/drawings/mod.rs
 msgid "Schiff"
 msgstr ""
@@ -14865,6 +14934,7 @@ msgstr ""
 #: src/model/chart/object_tree.rs
 #: src/ui/chart/card/table.rs
 #: src/ui/chart/object_tree/mod.rs
+#: src/ui/pine/scanner/mod.rs
 #: src/ui/pine/settings_popover.rs
 msgid "Script"
 msgstr ""
@@ -16030,6 +16100,7 @@ msgid "Staking Reward"
 msgstr ""
 
 #: src/model/watchlist/quote.rs
+#: src/ui/pine/scanner/mod.rs
 msgid "Stale"
 msgstr ""
 
@@ -17755,6 +17826,10 @@ msgid ""
 "change on the current text."
 msgstr ""
 
+#: src/ui/pine/scanner/mod.rs
+msgid "The script changed. Add a new input profile to use its current outputs."
+msgstr ""
+
 #: src/pine_studio/profiler/mod.rs
 msgid "The script could not be profiled."
 msgstr ""
@@ -17785,6 +17860,10 @@ msgstr ""
 
 #: src/model/alert/pine.rs
 msgid "The script has no alert() or alertcondition() calls."
+msgstr ""
+
+#: src/host/pine/scanner/mod.rs
+msgid "The script library could not be loaded."
 msgstr ""
 
 #: src/host/tradingview/apply.rs
@@ -18356,6 +18435,10 @@ msgstr ""
 msgid "This rule type is not supported by this version."
 msgstr ""
 
+#: src/ui/pine/scanner/mod.rs
+msgid "This scanner supports stock and crypto markets with candle history."
+msgstr ""
+
 #: src/pine_studio/profiler/ui.rs
 msgid "This script could not be profiled"
 msgstr ""
@@ -18368,10 +18451,18 @@ msgstr ""
 msgid "This script has no inputs yet."
 msgstr ""
 
+#: src/ui/pine/scanner/mod.rs
+msgid "This script has no selectable plots, signals, or alerts."
+msgstr ""
+
 #: src/pine_studio/commands.rs
 msgid ""
 "This script is applied more than once. Remove the duplicate instance or arm it"
 " from the chart instance you want to watch."
+msgstr ""
+
+#: src/ui/pine/scanner/mod.rs
+msgid "This script is no longer in the library."
 msgstr ""
 
 #: src/pine_studio/ai/host.rs
@@ -18402,6 +18493,10 @@ msgstr ""
 msgid ""
 "This snapshot host is not in this version of DegenView. Choose another in "
 "Settings ▸ Snapshots."
+msgstr ""
+
+#: src/ui/pine/scanner/mod.rs
+msgid "This source is no longer available."
 msgstr ""
 
 #: src/model/chart/kind.rs
@@ -18525,6 +18620,7 @@ msgid "Timed out"
 msgstr ""
 
 #: src/ui/kit/timeframe_picker/buttons.rs
+#: src/ui/pine/scanner/mod.rs
 msgid "Timeframe"
 msgstr ""
 

@@ -71,6 +71,7 @@ impl DegenViewApp {
                 NativeCommand::OpenSettings => self.open_settings(ctx),
                 NativeCommand::OpenPineStudio => self.open_pine(ctx),
                 NativeCommand::OpenPortfolio => self.open_portfolio(ctx),
+                NativeCommand::OpenPineScanner => self.open_pine_scanner(ctx, None),
                 NativeCommand::ImportTradingView => self.import_tradingview(Start::Welcome, ctx),
                 NativeCommand::OpenDocs => {
                     ctx.open_url(egui::OpenUrl::new_tab(tab_bar::DOCS_URL));
@@ -278,6 +279,9 @@ impl DegenViewApp {
             match request {
                 TabRequest::New(window) => {
                     self.add_tab(Some(window));
+                }
+                TabRequest::NewPineScanner(window) => {
+                    self.open_pine_scanner(ctx, Some(window));
                 }
                 TabRequest::Close(tab) => self.tabs.request_close(ctx, tab),
                 TabRequest::OpenSettings => self.open_settings(ctx),

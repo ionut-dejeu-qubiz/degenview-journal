@@ -10926,6 +10926,66 @@ msgstr "Pine Script 文档"
 msgid "Pine Studio"
 msgstr "Pine Studio"
 
+msgid "Pine Scanner"
+msgstr "Pine 扫描器"
+
+msgid "Output"
+msgstr "输出"
+
+msgid "Refresh"
+msgstr "刷新"
+
+msgid "Scanner settings need attention."
+msgstr "扫描器设置需要处理。"
+
+msgid "This scanner supports stock and crypto markets with candle history."
+msgstr "此扫描器支持具有 K 线历史数据的股票和加密货币市场。"
+
+msgid "Market already added"
+msgstr "市场已添加"
+
+msgid "The script library could not be loaded."
+msgstr "无法加载脚本库。"
+
+msgid "This script has no selectable plots, signals, or alerts."
+msgstr "此脚本没有可选的绘图、信号或警报。"
+
+msgid "Input profile"
+msgstr "输入配置"
+
+msgid "Remove this input profile?"
+msgstr "移除此输入配置？"
+
+msgid "Columns that use this profile will also be removed."
+msgstr "使用此配置的列也会被移除。"
+
+msgid "Polling"
+msgstr "轮询"
+
+msgid "Move Left"
+msgstr "向左移动"
+
+msgid "Move Right"
+msgstr "向右移动"
+
+msgid "This source is no longer available."
+msgstr "此来源已不可用。"
+
+msgid "No signal"
+msgstr "无信号"
+
+msgid "No alert fired in evaluated history"
+msgstr "在已评估的历史数据中没有触发警报。"
+
+msgid "The script changed. Add a new input profile to use its current outputs."
+msgstr "脚本已更改。请添加新的输入配置以使用当前输出。"
+
+msgid "Inputs that require chart clicks are unavailable in the scanner."
+msgstr "扫描器不支持需要点击图表的输入。"
+
+msgid "This script is no longer in the library."
+msgstr "此脚本已不在库中。"
+
 #: src/model/chart/context/mod.rs src/ui/chart/indicator_strip.rs
 #: src/ui/pine/logs_view/mod.rs
 msgid "Pine logs"

@@ -8,6 +8,7 @@ use std::sync::{Arc, atomic::AtomicBool};
 
 use degenview_market_core::Kline;
 
+use super::scanner::ScannerSnapshot;
 use super::session::{RunError, Session};
 use super::state::AlertEvent;
 use super::support::SecurityDataProvider;
@@ -107,6 +108,13 @@ impl ExecutionController {
         self
     }
 
+    /// Captures raw plot/marker outputs and a bounded latest-alert summary for scanner consumers.
+    /// Ordinary chart runs do not pay the per-alert observation cost.
+    pub fn with_scanner_outputs(mut self) -> Self {
+        self.session.enable_scanner_observer();
+        self
+    }
+
     /// Makes the run an alert's: `runtime.calculation.mode` reads as the alert mode.
     pub fn with_alert_mode(mut self) -> Self {
         self.session.alert_mode = true;
@@ -177,6 +185,12 @@ impl ExecutionController {
     /// How the script's last run failed; `None` while it runs, and before its first update.
     pub fn error(&self) -> Option<&Diagnostic> {
         self.last_error.as_ref()
+    }
+
+    /// The unshifted Pine outputs used by a scanner table. Alerts are present only when this
+    /// controller was created with `with_scanner_outputs`.
+    pub fn scanner_snapshot(&self) -> ScannerSnapshot {
+        self.session.scanner_snapshot()
     }
 
     pub fn update(

@@ -7,6 +7,29 @@ use std::sync::Arc;
 use std::time::Instant;
 
 impl DegenViewApp {
+    /// Drives scanner feeds only for scanner tabs currently active in a window. Hidden tabs drop
+    /// their candle demand but keep the last rendered result for restoration.
+    pub(super) fn tick_scanners(&mut self, ctx: &egui::Context) {
+        let visible: std::collections::HashSet<u64> = self
+            .tabs
+            .windows()
+            .snapshot()
+            .into_iter()
+            .map(|(window, _)| window.active)
+            .collect();
+        for slot in self.tabs.slots() {
+            if let Ok(mut content) = slot.content.lock()
+                && let TabContent::Scanner(scanner) = &mut *content
+            {
+                if visible.contains(&scanner.id()) {
+                    scanner.host.update(ctx);
+                } else {
+                    scanner.host.suspend();
+                }
+            }
+        }
+    }
+
     /// Keeps quotes coming for the market each chart tab shows, and repaints the tab windows
     /// when any quote moved. One owner asks for all of them, however many tabs and windows
     /// there are: the coordinator merges demand by market, so a market a sidebar, an alert or a

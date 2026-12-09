@@ -10963,6 +10963,66 @@ msgstr "Pine-Script-Dokumentation"
 msgid "Pine Studio"
 msgstr "Pine Studio"
 
+msgid "Pine Scanner"
+msgstr "Pine-Scanner"
+
+msgid "Output"
+msgstr "Ausgabe"
+
+msgid "Refresh"
+msgstr "Aktualisieren"
+
+msgid "Scanner settings need attention."
+msgstr "Die Scanner-Einstellungen müssen überprüft werden."
+
+msgid "This scanner supports stock and crypto markets with candle history."
+msgstr "Dieser Scanner unterstützt Aktien- und Kryptomärkte mit Kursverlauf."
+
+msgid "Market already added"
+msgstr "Markt bereits hinzugefügt"
+
+msgid "The script library could not be loaded."
+msgstr "Die Skriptbibliothek konnte nicht geladen werden."
+
+msgid "This script has no selectable plots, signals, or alerts."
+msgstr "Dieses Skript enthält keine auswählbaren Plots, Signale oder Alerts."
+
+msgid "Input profile"
+msgstr "Eingabeprofil"
+
+msgid "Remove this input profile?"
+msgstr "Dieses Eingabeprofil entfernen?"
+
+msgid "Columns that use this profile will also be removed."
+msgstr "Spalten, die dieses Profil verwenden, werden ebenfalls entfernt."
+
+msgid "Polling"
+msgstr "Abfrage"
+
+msgid "Move Left"
+msgstr "Nach links verschieben"
+
+msgid "Move Right"
+msgstr "Nach rechts verschieben"
+
+msgid "This source is no longer available."
+msgstr "Diese Quelle ist nicht mehr verfügbar."
+
+msgid "No signal"
+msgstr "Kein Signal"
+
+msgid "No alert fired in evaluated history"
+msgstr "Im ausgewerteten Verlauf wurde kein Alert ausgelöst."
+
+msgid "The script changed. Add a new input profile to use its current outputs."
+msgstr "Das Skript wurde geändert. Erstelle ein neues Eingabeprofil, um die aktuellen Ausgaben zu verwenden."
+
+msgid "Inputs that require chart clicks are unavailable in the scanner."
+msgstr "Eingaben, die Klicks im Chart erfordern, sind im Scanner nicht verfügbar."
+
+msgid "This script is no longer in the library."
+msgstr "Dieses Skript ist nicht mehr in der Bibliothek."
+
 #: src/model/chart/context/mod.rs src/ui/chart/indicator_strip.rs
 #: src/ui/pine/logs_view/mod.rs
 msgid "Pine logs"

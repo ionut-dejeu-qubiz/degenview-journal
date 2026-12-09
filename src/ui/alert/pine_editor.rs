@@ -664,6 +664,7 @@ mod tests {
 
     fn site() -> AlertCallSite {
         AlertCallSite {
+            site: 1,
             frequency: Some(AlertFrequency::OncePerBarClose),
             is_condition: false,
             range: SourceRange::new(SourcePosition::new(4, 1, 0), SourcePosition::new(4, 5, 4)),
@@ -756,6 +757,7 @@ mod tests {
 
     fn titled_site(title: &str, message: &str, line: usize, once: bool) -> AlertCallSite {
         AlertCallSite {
+            site: line,
             frequency: Some(if once {
                 AlertFrequency::OncePerBar
             } else {

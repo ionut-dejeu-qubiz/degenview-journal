@@ -22,13 +22,27 @@ use frequency::AlertFrequency;
 
 const ALERT_LIMIT: usize = 200;
 
+/// An event recorded by Pine, and whether it is eligible for realtime alert routing.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct AlertCallResult {
+    pub recorded: Option<AlertEvent>,
+    pub emitted: Option<AlertEvent>,
+}
+
+impl AlertCallResult {
+    fn from_recorded(recorded: Option<AlertEvent>) -> Self {
+        let emitted = recorded.as_ref().filter(|event| event.is_realtime).cloned();
+        Self { recorded, emitted }
+    }
+}
+
 /// Whether `name` is an alert function this module handles.
 pub fn handles(name: &str) -> bool {
     matches!(name, "alert" | "alertcondition")
 }
 
-/// Runs one alert call. Returns the event to emit (`Some`) when it fired on a realtime bar; the
-/// event is already appended to `state.alerts`. `ledger` is the session's once-per-bar site set.
+/// Runs one alert call. `recorded` is data from the evaluated bar; `emitted` is populated only for
+/// realtime events. The session owns alert routing and the per-bar once-only ledger.
 #[allow(clippy::too_many_arguments)]
 pub fn call(
     name: &str,
@@ -42,7 +56,7 @@ pub fn call(
     bar_seconds: f64,
     bar: &Kline,
     range: SourceRange,
-) -> Result<Option<AlertEvent>, Diagnostic> {
+) -> Result<AlertCallResult, Diagnostic> {
     if name == "alert" {
         let b = bind(args, &["message", "freq"]);
         let message = b
@@ -59,11 +73,13 @@ pub fn call(
                 )
             })?;
         }
-        Ok(record(state, site, message, frequency, flags, ledger, bar))
+        Ok(AlertCallResult::from_recorded(record(
+            state, site, message, frequency, flags, ledger, bar,
+        )))
     } else {
         let b = bind(args, &["condition", "title", "message"]);
         if b.get("condition").and_then(RuntimeValue::bool) != Some(true) {
-            return Ok(None);
+            return Ok(AlertCallResult::default());
         }
         let template = b
             .get("message")
@@ -71,7 +87,7 @@ pub fn call(
             .or_else(|| b.get("title").and_then(RuntimeValue::text_value))
             .unwrap_or("");
         let message = render(template, &message_context(symbol, bar, flags, bar_seconds));
-        Ok(record(
+        Ok(AlertCallResult::from_recorded(record(
             state,
             site,
             message,
@@ -79,7 +95,7 @@ pub fn call(
             flags,
             ledger,
             bar,
-        ))
+        )))
     }
 }
 
@@ -113,7 +129,7 @@ fn record(
         let excess = state.alerts.len() - ALERT_LIMIT;
         state.alerts.drain(..excess);
     }
-    event.is_realtime.then_some(event)
+    Some(event)
 }
 
 fn allocate(state: &mut RuntimeState) -> usize {
@@ -230,7 +246,7 @@ mod tests {
         name: &str,
         args: &[Arg],
         flags: &BarFlags,
-    ) -> Result<Option<AlertEvent>, Diagnostic> {
+    ) -> Result<AlertCallResult, Diagnostic> {
         call(
             name,
             args,
@@ -258,7 +274,7 @@ mod tests {
             &realtime(),
         )
         .unwrap();
-        assert!(event.is_some());
+        assert!(event.emitted.is_some());
         assert_eq!(state.alerts.len(), 1);
         assert_eq!(state.alerts[0].message, "hi");
         assert_eq!(state.alerts[0].frequency, AlertFrequency::OncePerBar);
@@ -271,7 +287,8 @@ mod tests {
         let flags = realtime();
         run(&mut state, &mut ledger, "alert", &[arg(s("a"))], &flags).unwrap();
         let second = run(&mut state, &mut ledger, "alert", &[arg(s("b"))], &flags).unwrap();
-        assert!(second.is_none());
+        assert!(second.recorded.is_none());
+        assert!(second.emitted.is_none());
         assert_eq!(state.alerts.len(), 1);
     }
 
@@ -292,7 +309,8 @@ mod tests {
             &flags,
         )
         .unwrap();
-        assert!(event.is_none());
+        assert!(event.recorded.is_none());
+        assert!(event.emitted.is_none());
         assert!(state.alerts.is_empty());
     }
 

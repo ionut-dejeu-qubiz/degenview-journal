@@ -178,7 +178,7 @@ impl Session {
         }
         let args = self.eval_args(arguments, context)?;
         let key = self.site_key(site, context);
-        if let Some(event) = alert::call(
+        let result = alert::call(
             name,
             &args,
             key,
@@ -190,7 +190,13 @@ impl Session {
             self.bar_seconds,
             &context.bar,
             range,
-        )? {
+        )?;
+        if self.scanner_alerts.is_some()
+            && let Some(event) = result.recorded
+        {
+            self.observe_scanner_alert(site, event);
+        }
+        if let Some(event) = result.emitted {
             self.emit(event);
         }
         Ok(RuntimeValue::Void)

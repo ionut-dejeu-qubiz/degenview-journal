@@ -4,12 +4,15 @@ mod commands;
 mod financials;
 mod mcp;
 mod pine;
+mod scanner;
 mod session;
 mod tabs;
 mod window;
 
 use crate::app::alert::AlertCoordinator;
 use crate::app::mcp::McpState;
+use crate::app::scanner::ScannerTab;
+use crate::app::session::PersistedScannerTabKind;
 use crate::app::session::PersistedSpecialTab;
 use crate::app::session::PersistedSpecialTabKind;
 use crate::app::session::PersistedTab;
@@ -368,6 +371,7 @@ impl DegenViewApp {
         } else {
             let mut has_portfolio = false;
             let mut has_pine = false;
+            let mut has_scanner = false;
             let tabs = saved_tabs
                 .into_iter()
                 .filter_map(|saved| match saved {
@@ -401,7 +405,17 @@ impl DegenViewApp {
                             editor_themes.clone(),
                         )))))
                     }
-                    PersistedTab::Special(_) | PersistedTab::Unknown(_) => None,
+                    PersistedTab::Scanner(scanner)
+                        if scanner.kind == PersistedScannerTabKind::PineScanner && !has_scanner =>
+                    {
+                        has_scanner = true;
+                        Some(TabSlot::new(TabContent::Scanner(Box::new(
+                            ScannerTab::new(scanner.id, scanner.config, store.clone()),
+                        ))))
+                    }
+                    PersistedTab::Special(_)
+                    | PersistedTab::Scanner(_)
+                    | PersistedTab::Unknown(_) => None,
                 })
                 .collect();
             (tabs, next_id)
@@ -485,6 +499,7 @@ impl eframe::App for DegenViewApp {
         self.tick_alerts();
         // Runs once per frame (not in `ui`, which also fires for the root viewport).
         self.tick_pine(ctx);
+        self.tick_scanners(ctx);
         self.tick_mcp(ctx);
         self.updates.tick(ctx);
         if self.import_offer.poll() {

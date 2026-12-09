@@ -66,6 +66,8 @@ impl Default for Placement {
 pub enum TabRequest {
     /// The `+`: a new empty tab in this window.
     New(WindowId),
+    /// Open the Pine Scanner tab from a tab's context menu.
+    NewPineScanner(WindowId),
     /// Close one tab (a Pine Studio with edits asks first).
     Close(TabId),
     /// The OS close button: `TabWindowHost::close_window` says whether it quits or closes the
@@ -358,6 +360,9 @@ impl TabWindowHost {
                         .extend(right.into_iter().map(TabRequest::Close));
                 }
                 TabBarEvent::New => state.requests.push(TabRequest::New(window)),
+                TabBarEvent::NewPineScanner => {
+                    state.requests.push(TabRequest::NewPineScanner(window));
+                }
                 TabBarEvent::OpenSettings => state.requests.push(TabRequest::OpenSettings),
                 TabBarEvent::MoveToNewWindow(tab) => {
                     Self::detach(&mut state, tab, None);

@@ -3,12 +3,16 @@
 ## Ownership
 
 - Each tab owns one `ChartWorkspace`, never app-global. The app's `TabState` owns `TabSlot`s holding
-  a workspace, portfolio tab, or Pine Studio; window callbacks reach them through `SharedTabs`.
+  a workspace, portfolio tab, Pine Studio, or Pine Scanner; window callbacks reach them through
+  `SharedTabs`.
 - Live feeds/refreshes follow the workspace window's visibility/occlusion; hidden tabs suspend,
   except a tab with an armed script alert, which the app keeps current from its own loop
   (`ChartWorkspace::update_market_data`). Fetching never belongs in `ui` alone.
   Stores and portfolio/paper/alert/webhook/Pine hosts are shared `Arc<Mutex>`; presentation state is
   per tab/window.
+- The Pine Scanner is a single app tab with tab-local configuration. Its `ScannerHost` groups
+  candle demand by listing, holds live feeds only while the tab is active in a window, and saves
+  instruments, input profiles and columns with the tab session. Calculated cells are transient.
 - Layout dirty state is a `LayoutSnapshot` fingerprint, not a flag: timeframe, chart configs,
   columns; not zoom, drawings, replay, market data. Autosave layouts also write on drawing-only
   edits (`ChartWorkspace::drawings_dirty`) so drawings reach iCloud Sync; the toolbar's unsaved

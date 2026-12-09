@@ -5,6 +5,7 @@ pub mod bundled;
 pub mod command;
 pub mod instance;
 pub mod logs_view;
+pub mod scanner;
 pub mod script;
 pub mod script_name;
 pub mod setup;
