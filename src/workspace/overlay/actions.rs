@@ -464,7 +464,7 @@ mod tests {
             "{:?}",
             ChartWorkspace::paper_instrument(chart(&workspace, a))
         );
-        let drawings = chart(&workspace, a).drawings.clone();
+        let drawings = chart(&workspace, a).drawings.to_vec();
         for symbol in ["ETHUSDT", "SOLUSDT", "BNBUSDT"] {
             workspace.add_overlay(a, market(symbol), None);
         }
@@ -478,7 +478,7 @@ mod tests {
             format!("{:?}", ChartWorkspace::paper_instrument(after)),
             paper
         );
-        assert_eq!(after.drawings, drawings);
+        assert_eq!(*after.drawings, drawings);
         assert_eq!(workspace.focused_instrument(), Some(market("BTCUSDT")));
     }
 
@@ -486,16 +486,16 @@ mod tests {
     struct Immediate;
 
     impl OverlayBackend for Immediate {
-        fn submit(&self, _: DataSource, job: Box<dyn FnOnce() + Send>) {
+        fn submit(&self, _: DataSource, _: &str, job: Box<dyn FnOnce() + Send>) {
             job();
         }
         fn klines(
             &self,
-            _: DataSource,
-            symbol: &str,
+            market: &degenview_market_core::VenueSymbol,
             _: Timeframe,
             _: u32,
         ) -> Result<LiveCandles, ProviderError> {
+            let symbol = market.as_str();
             if symbol == "BADUSDT" {
                 return Err(ProviderError::refused(
                     degenview_market_core::DataSource::Binance,
@@ -509,8 +509,7 @@ mod tests {
         }
         fn page(
             &self,
-            _: DataSource,
-            _: &str,
+            _: &degenview_market_core::VenueSymbol,
             _: Timeframe,
             _: i64,
         ) -> Result<Vec<Kline>, ProviderError> {

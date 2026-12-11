@@ -93,7 +93,8 @@ pub fn event_header(
         Vec2::splat(HEADER_ART),
     );
     prediction_icon(ui, art, &head.title, head.image_url.as_deref());
-    venue_block(ui, rect, columns, head.source(), market_kind(head.source()));
+    let venue = (head.source(), head.source().display_name());
+    venue_block(ui, rect, columns, venue, market_kind(head.source()));
     let text_left = rect.left() + TEXT_LEFT;
     let text_width = (rect.left() + columns.venue - 12.0 - text_left).max(40.0);
     two_lines(
@@ -256,7 +257,11 @@ pub fn topic_chips(ui: &mut Ui, width: f32) -> Option<&'static str> {
 fn chip(ui: &mut Ui, rect: Rect, index: usize, label: &Arc<Galley>) -> bool {
     let (title, query, icon) = prediction_topics()[index];
     let response = ui
-        .interact(rect, Id::new(("prediction_topic", query)), Sense::click())
+        .interact(
+            rect,
+            Id::unique(("prediction_topic", query)),
+            Sense::click(),
+        )
         .on_hover_cursor(egui::CursorIcon::PointingHand);
     let response = crate::ui::accessibility::label(response, title);
     let painter = ui.painter();

@@ -3,8 +3,9 @@
 //! worker. The queue lives here, not in the Settings host: the host is only driven while the
 //! window is open, and a change saved just before closing it must still take effect.
 
-use super::{ProxyConfig, apply};
+use super::ProxyConfig;
 use crate::service::keychain::proxy_password::ProxyPasswordStore;
+use crate::service::net::current::apply_proxy;
 use crate::service::webhook::delivery::SecretStoreError;
 use crate::service::work_queue;
 use degenview_market_core::lock::lock;
@@ -143,22 +144,22 @@ impl Applier {
             .needs_password()
             .then(|| self.passwords.read())
             .flatten();
-        apply(config, password);
+        apply_proxy(config, password);
         report
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use super::super::ProxyMode;
     use super::super::tests::{AppliedProxy, manual};
-    use super::super::{ProxyMode, snapshot, status};
     use super::*;
     use crate::service::keychain::api_keys::{KeyBackend, MemoryBackend};
     use crate::service::keychain::gated_backend::gated;
+    use crate::service::net::current::{proxy_status as status, snapshot};
+    use crate::service::work_queue::JOB_DEADLINE;
     use std::sync::mpsc;
     use std::time::{Duration, Instant};
-
-    const WAIT: Duration = Duration::from_secs(5);
 
     fn config(mode: ProxyMode) -> ProxyConfig {
         ProxyConfig {
@@ -215,7 +216,8 @@ mod tests {
             PasswordChange::Set("pw".to_owned()),
             wake,
         );
-        done.recv_timeout(WAIT).expect("the worker applied it");
+        done.recv_timeout(JOB_DEADLINE)
+            .expect("the worker applied it");
         assert_eq!(status().mode, ProxyMode::Manual);
         assert_eq!(
             snapshot().proxy.unwrap().spec.password.as_deref(),
@@ -272,12 +274,12 @@ mod tests {
         applier.submit(config(ProxyMode::Off), PasswordChange::Keep, wake);
         assert!(lock(&applier.queue).running);
         gate.release();
-        done.recv_timeout(WAIT).unwrap();
-        done.recv_timeout(WAIT).unwrap();
+        done.recv_timeout(JOB_DEADLINE).unwrap();
+        done.recv_timeout(JOB_DEADLINE).unwrap();
         assert_eq!(status().mode, ProxyMode::Off, "the later save won");
         // The wake fires before the worker's next pass finds the queue empty and clears `running`,
         // so the worker may still be leaving when the last wake arrives.
-        let deadline = Instant::now() + WAIT;
+        let deadline = Instant::now() + JOB_DEADLINE;
         while lock(&applier.queue).running {
             assert!(Instant::now() < deadline, "the worker left");
             std::thread::sleep(Duration::from_millis(5));

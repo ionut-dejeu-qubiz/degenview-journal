@@ -12,6 +12,7 @@ use crate::host::pine::KlineSecurityDataProvider;
 use crate::model::alert::pine::{
     ChartKey, PineAlertState, PineAlertSubscription, RearmBlock, ScriptFailure,
 };
+use crate::model::chart::session_choice;
 use crate::model::chart::synthetic::Construction;
 use crate::model::pine::instance::PineInstance;
 use crate::pine::Diagnostic;
@@ -20,10 +21,12 @@ use crate::pine::runtime::execution::ExecutionController;
 use crate::pine::runtime::state::AlertEvent;
 use crate::pine::syntax::token::Limits;
 use crate::pine::time::bucket::seconds_of;
+use crate::service::keychain::api_keys;
 use crate::store::Store;
 use crate::store::scripts::registry::LibraryRegistry;
 use degenview_market_core::DataSource;
 use degenview_market_core::market::bucket::Grid;
+use degenview_market_core::market::venue;
 use degenview_market_core::{Kline, Timeframe};
 use std::collections::HashMap;
 
@@ -60,6 +63,16 @@ impl ChartFeed {
     fn instance_of(&self, subscription: &PineAlertSubscription) -> Option<&PineInstance> {
         let id = subscription.instance_id?;
         self.instances.iter().find(|instance| instance.id == id)
+    }
+
+    /// Whether `subscription`, if active, runs on this chart: its chart on its market, with the
+    /// indicator it was armed on.
+    fn runs(&self, subscription: &PineAlertSubscription) -> bool {
+        subscription.is_on(self.on)
+            && subscription.watches(&self.symbol_key, &self.timeframe)
+            && self
+                .instance_of(subscription)
+                .is_some_and(|instance| has_source_of(subscription, instance))
     }
 
     /// Whether an alert whose tab is not open belongs here now: the chart of the same id, on the
@@ -148,11 +161,21 @@ fn rearm_target(
         return Err(RearmBlock::ChartNotOpen);
     }
     let on_market: Vec<&ChartFeed> = own
-        .into_iter()
+        .iter()
+        .copied()
         .filter(|chart| subscription.watches(&chart.symbol_key, &chart.timeframe))
         .collect();
     if on_market.is_empty() {
-        return Err(RearmBlock::OtherMarket);
+        let (market, session) = session_choice::split(&subscription.symbol_key);
+        let other_hours = own.iter().any(|chart| {
+            session_choice::split(&chart.symbol_key).0 == market
+                && chart.timeframe == subscription.timeframe
+        });
+        return Err(if other_hours {
+            RearmBlock::OtherSession(session)
+        } else {
+            RearmBlock::OtherMarket
+        });
     }
     let mut found: Vec<(ChartKey, &PineInstance)> = on_market
         .iter()
@@ -192,13 +215,13 @@ fn rearm_target(
 /// What the chart a script alert runs on feeds it. A price-based chart gives the script its
 /// constructed bars (`bars` are those, and `bar_seconds` is the market candles' length, which
 /// their times cannot tell); every other chart type gives the market's own candles. Either way
-/// `timeframe_seconds` is the length of the timeframe the chart is set to. Price alerts
+/// `timeframe` is the one the chart is set to. Price alerts
 /// are not affected: they read the market's quotes.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct ChartRun {
     pub construction: Option<Construction>,
     pub bar_seconds: Option<f64>,
-    pub timeframe_seconds: Option<f64>,
+    pub timeframe: Option<Timeframe>,
 }
 
 impl ChartRun {
@@ -210,12 +233,11 @@ impl ChartRun {
         timeframe: Timeframe,
         now_ms: i64,
     ) -> (Vec<Kline>, Self) {
-        let timeframe_seconds = Some(seconds_of(timeframe));
         let Some(construction) = construction else {
             return (
                 candles.to_vec(),
                 Self {
-                    timeframe_seconds,
+                    timeframe: Some(timeframe),
                     ..Self::default()
                 },
             );
@@ -226,8 +248,8 @@ impl ChartRun {
             bars,
             Self {
                 construction: Some(construction),
-                bar_seconds: timeframe_seconds,
-                timeframe_seconds,
+                bar_seconds: Some(seconds_of(timeframe)),
+                timeframe: Some(timeframe),
             },
         )
     }
@@ -393,6 +415,14 @@ impl PineSubscriptionHost {
         if changed {
             let _ = store.replace_pine_subscriptions(&self.subscriptions);
         }
+        // An alert whose chart is closed or shows another market stays armed and waits, without a
+        // run: that holds the script's state and the series it requested.
+        let subscriptions = &self.subscriptions;
+        self.running.retain(|id, _| {
+            subscriptions.iter().any(|subscription| {
+                subscription.id == *id && charts.iter().any(|chart| chart.runs(subscription))
+            })
+        });
         self.rearm = self
             .subscriptions
             .iter()
@@ -448,23 +478,15 @@ impl PineSubscriptionHost {
             timeframe,
             bars,
             run: chart,
-            instances,
+            ..
         } = feed;
         let symbol = chart.symbol(symbol_key);
         let mut fired = Vec::new();
         self.drop_stopped_runs();
         for subscription in &self.subscriptions {
             if !subscription.is_active()
-                || !subscription.is_on(*on)
-                || !subscription.watches(symbol_key, timeframe)
                 || subscription.source.is_empty()
-                || !subscription.instance_id.is_some_and(|instance_id| {
-                    instances.iter().any(|instance| {
-                        instance.id == instance_id
-                            && crate::store::scripts::hash_source(&instance.source)
-                                == subscription.source_hash
-                    })
-                })
+                || !feed.runs(subscription)
             {
                 continue;
             }
@@ -477,6 +499,9 @@ impl PineSubscriptionHost {
                 inputs: subscription.inputs.clone(),
                 chart: chart.clone(),
             };
+            // The run being replaced lives until the new one has run, so the new one finds the
+            // `request.*` series it held.
+            let mut _replaced = None;
             if self
                 .running
                 .get(&subscription.id)
@@ -489,7 +514,7 @@ impl PineSubscriptionHost {
                     None,
                     Limits::default(),
                     &LibraryRegistry,
-                    Some(Box::new(KlineSecurityDataProvider)),
+                    Some(Box::new(KlineSecurityDataProvider::default())),
                     None,
                 )
                 .map(ExecutionController::with_alert_mode)
@@ -501,15 +526,16 @@ impl PineSubscriptionHost {
                     }
                     _ => controller,
                 })
-                .map(|controller| match chart.timeframe_seconds {
-                    Some(seconds) => controller.with_timeframe_seconds(seconds),
+                .map(|controller| match chart.timeframe {
+                    Some(timeframe) => controller.with_timeframe(timeframe),
                     None => controller,
                 })
                 .map(|controller| match chart.bar_seconds {
                     Some(seconds) => controller.with_bar_seconds(seconds),
                     None => controller,
                 });
-                self.running
+                _replaced = self
+                    .running
                     .insert(subscription.id, Running { key, controller });
             }
             let Some(controller) = self
@@ -536,26 +562,35 @@ impl PineSubscriptionHost {
 
 /// The source a subscription's `"<source>:<ticker>"` key names.
 fn source_of(symbol_key: &str) -> Option<DataSource> {
-    symbol_key
-        .split_once(':')
-        .and_then(|(prefix, _)| degenview_market_core::market::venue::source_for_prefix(prefix))
+    venue::resolve(
+        session_choice::split(symbol_key).0,
+        api_keys::stock_source(),
+    )
+    .map(|(source, _)| source)
 }
 
 /// Builds the `SymbolInfo` a subscription's `"<source>:<ticker>"` key implies. Ticker id is the
 /// full key; the base currency is left `None` (the runtime treats it as a non-pair).
 pub fn symbol_info(symbol_key: &str) -> SymbolInfo {
-    let ticker = symbol_key
-        .split_once(':')
-        .map(|(_, symbol)| symbol)
-        .unwrap_or(symbol_key);
-    let source = source_of(symbol_key);
+    let (plain, session) = session_choice::split(symbol_key);
+    let resolved = venue::resolve(plain, api_keys::stock_source());
+    let ticker = resolved.as_ref().map_or_else(
+        || plain.split_once(':').map_or(plain, |(_, symbol)| symbol),
+        |(_, symbol)| symbol.as_str(),
+    );
+    let source = resolved.as_ref().map(|(source, _)| *source);
     SymbolInfo {
         ticker: ticker.to_owned(),
         ticker_id: symbol_key.to_owned(),
         currency: source.map_or_else(|| "USD".to_owned(), |source| source.price_currency(ticker)),
-        kind: "crypto".to_owned(),
+        kind: source
+            .map_or("crypto", |source| source.syminfo_kind(ticker))
+            .to_owned(),
         base_currency: None,
-        grid: source.map_or(Grid::Utc, |source| source.grid()),
+        grid: source.map_or(Grid::Utc, |source| source.session_grid(ticker, session)),
+        data_delay_ms: source
+            .and_then(|source| source.bars_delay(ticker, session))
+            .map_or(0, |delay| delay.as_millis() as i64),
         ..SymbolInfo::default()
     }
 }
@@ -564,6 +599,7 @@ pub fn symbol_info(symbol_key: &str) -> SymbolInfo {
 mod tests {
     use super::*;
     use crate::model::alert::pine::PineAlertState;
+    use degenview_market_core::market::session::SessionMode;
 
     fn bars() -> Vec<Kline> {
         (0..5)
@@ -687,6 +723,46 @@ mod tests {
         let fired = host.run_active(1, "binance:BTCUSDT", "1h", &data, &applied, 18_030_000);
         assert_eq!(fired.len(), 1);
         assert_eq!(fired[0].1.message, "done");
+    }
+
+    /// Extended hours come a quarter hour late on a Basic Alpaca account: a one minute bar is long
+    /// past its close when it first arrives, and is live all the same.
+    #[test]
+    fn an_alert_on_late_extended_hours_candles_still_fires() {
+        const MINUTE: i64 = 60_000;
+        let source = "//@version=6\nindicator(\"S\")\nalert(\"hi\", alert.freq_all)";
+        let store = Store::open_in_memory().expect("open");
+        let mut alpaca = subscription(1, source);
+        // The key carries the hours the chart showed when the alert was armed.
+        alpaca.symbol_key = "alpaca:AAPL@extended".into();
+        alpaca.timeframe = "1m".into();
+        store.replace_pine_subscriptions(&[alpaca]).expect("write");
+        let mut host = PineSubscriptionHost::load(&store);
+        let applied = [instance(source)];
+        let run = ChartRun::default();
+        // Tuesday 24 November 2026, 07:00 New York.
+        let open = 1_795_608_000_000;
+        let mut data: Vec<Kline> = (0..5)
+            .map(|minute| Kline {
+                open_time: open + minute * MINUTE,
+                close_time: open + (minute + 1) * MINUTE - 1,
+                ..bars()[0].clone()
+            })
+            .collect();
+        let late = |data: &[Kline]| ChartFeed {
+            symbol_key: "alpaca:AAPL@extended".into(),
+            timeframe: "1m".into(),
+            ..feed(data, &run, &applied)
+        };
+        let arrived = open + 5 * MINUTE + 15 * MINUTE;
+        assert!(host.run_active_on(&late(&data), arrived).is_empty());
+        data.push(Kline {
+            open_time: open + 5 * MINUTE,
+            close_time: open + 6 * MINUTE - 1,
+            ..data[4].clone()
+        });
+        let fired = host.run_active_on(&late(&data), arrived + MINUTE);
+        assert!(!fired.is_empty());
     }
 
     #[test]
@@ -1076,9 +1152,15 @@ mod tests {
         let other_script = PineInstance::new(11, Some("another".into()), "T", SAYS_OLD);
         let mut other_market = chart(1, &[copy(10, SAYS_OLD)]);
         other_market.symbol_key = "binance:ETHUSDT".into();
+        let mut other_hours = chart(1, &[copy(10, SAYS_OLD)]);
+        other_hours.symbol_key = format!("{}@extended", other_hours.symbol_key);
         for (charts, block) in [
             (vec![], Some(RearmBlock::ChartNotOpen)),
             (vec![other_market], Some(RearmBlock::OtherMarket)),
+            (
+                vec![other_hours],
+                Some(RearmBlock::OtherSession(SessionMode::Regular)),
+            ),
             (
                 vec![chart(1, &[other_script])],
                 Some(RearmBlock::ScriptNotApplied),
@@ -1099,7 +1181,10 @@ mod tests {
             host.reconcile(&charts, &store);
             assert_eq!(host.rearm_block(1), block);
             let expected = match (block, charts.first()) {
-                (None, Some(chart)) => (PineAlertState::Active, chart.instances[0].source.clone()),
+                (None, Some(chart)) => (
+                    PineAlertState::Active,
+                    chart.instances[0].source.to_string(),
+                ),
                 _ => (PineAlertState::Paused, SAYS_OLD.to_owned()),
             };
             host.rearm(1, &store);
@@ -1142,6 +1227,29 @@ mod tests {
             assert_eq!(host.rearm_block(1), None, "{tab:?}");
             host.rearm(1, &store);
             assert_eq!(store.pine_subscriptions()[0].workspace_id, Some(3));
+            assert_eq!(store.pine_subscriptions()[0].state, PineAlertState::Active);
+        }
+    }
+
+    #[test]
+    fn an_alert_whose_chart_goes_keeps_no_run_and_stays_armed() {
+        let store = Store::open_in_memory().expect("open");
+        store
+            .replace_pine_subscriptions(&[subscription(1, SAYS_NEW)])
+            .expect("write");
+        let mut host = PineSubscriptionHost::load(&store);
+        let there = [chart(1, &[instance(SAYS_NEW)])];
+        let other_market = [ChartFeed {
+            symbol_key: "binance:ETHUSDT".into(),
+            ..chart(1, &[instance(SAYS_NEW)])
+        }];
+        for gone in [&[][..], &other_market] {
+            host.reconcile(&there, &store);
+            host.run_active_on(&there[0], LIVE_NOW);
+            host.reconcile(&there, &store);
+            assert_eq!(host.running.len(), 1);
+            host.reconcile(gone, &store);
+            assert!(host.running.is_empty());
             assert_eq!(store.pine_subscriptions()[0].state, PineAlertState::Active);
         }
     }
@@ -1190,7 +1298,7 @@ mod tests {
             Some(&StoredInput::Int(9))
         );
 
-        applied.source.push_str("\nplot(open)");
+        applied.source = format!("{}\nplot(open)", applied.source).into();
         host.reconcile(&[chart(1, &[applied])], &store);
         assert_eq!(
             store.pine_subscriptions()[0].state,
@@ -1246,7 +1354,7 @@ mod tests {
         let chart = ChartRun {
             construction: Some(construction),
             bar_seconds: Some(3_600.0),
-            timeframe_seconds: Some(3_600.0),
+            timeframe: Some(Timeframe::HOUR_1),
         };
         let bricks = build_with(construction, &candles, LIVE_NOW + 2).klines();
         assert!(bricks.len() > candles.len());
@@ -1435,7 +1543,7 @@ mod tests {
         let chart = ChartRun {
             construction: Some(Construction::LineBreak { lines: 3 }),
             bar_seconds: Some(3_600.0),
-            timeframe_seconds: Some(3_600.0),
+            timeframe: Some(Timeframe::HOUR_1),
         };
         let feed = ChartFeed {
             symbol_key: "COINGECKO:bitcoin".into(),
@@ -1456,6 +1564,24 @@ mod tests {
             ("NOWHERE:THING", "USD"),
         ] {
             assert_eq!(symbol_info(key).currency, currency, "{key}");
+        }
+    }
+}
+
+#[cfg(test)]
+mod symbol_info_tests {
+    use super::symbol_info;
+
+    /// An alert reads the same `syminfo.type` as a chart, so its sessions are the market's own.
+    #[test]
+    fn an_alerts_market_says_what_kind_it_is() {
+        for (key, kind) in [
+            ("YAHOO:AAPL", "stock"),
+            ("ALPACA:AAPL", "stock"),
+            ("YAHOO:^GSPC", "index"),
+            ("BINANCE:BTCUSDT", "crypto"),
+        ] {
+            assert_eq!(symbol_info(key).kind, kind, "{key}");
         }
     }
 }

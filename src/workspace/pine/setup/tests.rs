@@ -320,7 +320,7 @@ fn esc_gives_up_the_setup_only_after_what_lies_on_top() {
 
     // Any sheet or dialog.
     frame(&ctx, |ctx| {
-        crate::ui::kit::sheet::show(ctx, egui::Id::new("some sheet"), 200.0, |_| {});
+        crate::ui::kit::sheet::show(ctx, egui::Id::unique("some sheet"), 200.0, |_| {});
     });
     workspace.escape_over_charts(&ctx);
     assert_eq!(asking(&workspace), Some(chart));
@@ -329,7 +329,7 @@ fn esc_gives_up_the_setup_only_after_what_lies_on_top() {
     frame(&ctx, |_| {});
     frame(&ctx, |ctx| {
         let anchor = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::Vec2::splat(10.0));
-        let id = egui::Id::new("some popover");
+        let id = egui::Id::unique("some popover");
         crate::ui::kit::popover::show(ctx, id, anchor, 200.0, 8, false, |_| {});
     });
     workspace.escape_over_charts(&ctx);
@@ -373,6 +373,27 @@ plot(close)";
 }
 
 #[test]
+fn a_scripts_settings_popover_opens_as_dense_as_it_was_left() {
+    let (mut workspace, chart, _ctx) = workspace();
+    let source = "//@version=6\nindicator(\"Len\")\nlen = input.int(14, \"Length\")\nplot(close)";
+    workspace.add_script(chart, NewScript::new(None, "Len", source));
+    let id = scripts(&workspace)[0].id;
+    let anchor = egui::Rect::from_min_size(egui::Pos2::new(100.0, 60.0), egui::vec2(40.0, 20.0));
+    workspace.toggle_script_popover(chart, id, anchor);
+    assert!(!workspace.script_popover.as_ref().unwrap().is_compact());
+    workspace.toggle_script_popover(chart, id, anchor);
+
+    workspace
+        .store
+        .lock()
+        .unwrap()
+        .set_script_inputs_compact(true)
+        .unwrap();
+    workspace.toggle_script_popover(chart, id, anchor);
+    assert!(workspace.script_popover.as_ref().unwrap().is_compact());
+}
+
+#[test]
 fn the_confirm_sheet_shuts_a_scripts_settings_popover() {
     let (mut workspace, chart, ctx) = workspace();
     let source = "//@version=6\nindicator(\"Len\")\nlen = input.int(14, \"Length\")\nplot(close)";
@@ -393,13 +414,12 @@ fn the_confirm_sheet_shuts_a_scripts_settings_popover() {
 
 #[test]
 fn reset_points_from_a_chip_or_a_list_menu_asks_again() {
-    use crate::ui::chart::indicator_strip::Action;
     let (mut workspace, chart, _ctx) = workspace();
     let id = add(&mut workspace, chart, ASKS);
     pick(&mut workspace, 5_000, 1.0);
     pick(&mut workspace, 6_000, 2.0);
     assert_eq!(workspace.script_setups.asking_chart(), None);
 
-    assert!(workspace.apply_indicator_action(chart, &Action::ResetPoints(id)));
+    workspace.reset_points(chart, id);
     assert_eq!(workspace.script_setups.asking_chart(), Some(chart));
 }

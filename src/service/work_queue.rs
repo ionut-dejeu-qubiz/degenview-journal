@@ -9,15 +9,35 @@ use crate::service::notify::Notify;
 use degenview_market::ports::http::Pace;
 use degenview_market_core::DataSource;
 use degenview_market_core::lock::lock;
+use std::cell::Cell;
 use std::collections::HashMap;
 use std::hash::Hash;
 use std::sync::{Arc, Mutex, OnceLock, mpsc};
 
 type Job = Box<dyn FnOnce() + Send + 'static>;
 
+thread_local! {
+    static SET_ASIDE: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Whether this thread is a worker set aside to wait for a provider's budget a minute. Any other
+/// (the UI thread, the general workers that every provider shares) must not be held that long.
+pub fn may_wait_for_budget() -> bool {
+    SET_ASIDE.get()
+}
+
+/// For the threads this one starts to do its own work: run on each, it gives them this one's
+/// leave to wait for a budget.
+pub fn pass_on_budget_leave() -> impl Fn() + Send + Sync {
+    let allowed = may_wait_for_budget();
+    move || SET_ASIDE.set(allowed)
+}
+
 /// A fixed set of worker threads, started on first use, fed from one queue.
 pub struct WorkQueue {
     workers: usize,
+    /// Its workers may wait for a budget ([`may_wait_for_budget`]).
+    set_aside: bool,
     sender: OnceLock<mpsc::Sender<Job>>,
 }
 
@@ -25,8 +45,16 @@ impl WorkQueue {
     pub const fn new(workers: usize) -> Self {
         Self {
             workers,
+            set_aside: false,
             sender: OnceLock::new(),
         }
+    }
+
+    /// Workers for requests that may wait for their provider's budget.
+    const fn set_aside(workers: usize) -> Self {
+        let mut queue = Self::new(workers);
+        queue.set_aside = true;
+        queue
     }
 
     pub fn submit(&self, job: impl FnOnce() + Send + 'static) {
@@ -35,7 +63,9 @@ impl WorkQueue {
             let receiver = Arc::new(Mutex::new(receiver));
             for _ in 0..self.workers {
                 let receiver = receiver.clone();
+                let set_aside = self.set_aside;
                 std::thread::spawn(move || {
+                    SET_ASIDE.set(set_aside);
                     loop {
                         let job = lock(&receiver).recv();
                         match job {
@@ -235,6 +265,26 @@ impl<K: Clone + Eq + Hash, T> PendingMap<K, T> {
     }
 }
 
+/// How long a test waits for a background job before it calls it hung. Only a hang gets this far: a
+/// test goes on as soon as the job ends. It is long because the tests share the queues above with
+/// every other test running, so on a loaded machine a job that takes no time can wait its turn for
+/// many seconds.
+#[cfg(test)]
+pub(crate) const JOB_DEADLINE: std::time::Duration = std::time::Duration::from_secs(180);
+
+/// Calls `step` until it says it is done, pausing a moment between calls, and fails the test with
+/// `what` if it is still not done after [`JOB_DEADLINE`]. For a test that polls as frames do: the
+/// wait is a time, not a number of tries, and running out of it is never silent.
+#[cfg(test)]
+#[track_caller]
+pub(crate) fn wait_until(what: &str, mut step: impl FnMut() -> bool) {
+    let started = std::time::Instant::now();
+    while !step() {
+        assert!(started.elapsed() < JOB_DEADLINE, "{what}");
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+}
+
 #[cfg(test)]
 impl<T> Pending<T> {
     /// A handle answered by whatever a test sends on the other end of `receiver`.
@@ -245,12 +295,12 @@ impl<T> Pending<T> {
     }
 
     /// Blocks until the answer comes, for a test with no frame loop: `None` when the job ended
-    /// without one. Gives up after eight seconds.
+    /// without one. Gives up after [`JOB_DEADLINE`].
     pub fn wait(mut self) -> Option<T> {
         let State::Running(receiver) = std::mem::replace(&mut self.state, State::Done) else {
             return None;
         };
-        match receiver.recv_timeout(std::time::Duration::from_secs(8)) {
+        match receiver.recv_timeout(JOB_DEADLINE) {
             Ok(answer) => Some(answer),
             Err(mpsc::RecvTimeoutError::Disconnected) => None,
             Err(mpsc::RecvTimeoutError::Timeout) => panic!("the job never answered"),
@@ -281,6 +331,10 @@ pub static ALERTS: WorkQueue = WorkQueue::new(1);
 /// borrow a general worker.
 pub static SNAPSHOTS: WorkQueue = WorkQueue::new(2);
 
+/// Pine scripts run on workers of their own: a run over a long history may take as long as its
+/// deadline allows, and must not hold up the candles of other charts.
+pub static SCRIPTS: WorkQueue = WorkQueue::new(4);
+
 /// The workers that requests to market providers run on, and everything else without a pool of its
 /// own. The app has one set, [`LANES`]; a test that has to hold workers busy builds its own, so it
 /// never delays the tests that run beside it.
@@ -291,12 +345,24 @@ struct Lanes {
     /// behind a busy chart; a rate-limited provider's search still takes that provider's lane.
     searches: WorkQueue,
     /// Rate-limited providers get a worker each: a request sleeping until its slot comes (seconds,
-    /// for CoinGecko, GeckoTerminal and Kraken) must not hold one of the general workers that
-    /// fetch other charts' candles. One worker matches the limiter, which lets one request through
-    /// at a time anyway.
+    /// for CoinGecko, GeckoTerminal and Kraken; a second and the download for Tiingo, a second for
+    /// the crypto market caps) must not hold
+    /// one of the general workers that fetch other charts' candles. One worker matches the limiter,
+    /// which lets one request through at a time anyway.
     coingecko: WorkQueue,
     geckoterminal: WorkQueue,
     kraken: WorkQueue,
+    tiingo: WorkQueue,
+    crypto_cap: WorkQueue,
+    /// Alpaca's requests go at once while its budget has room, so as many as the general workers.
+    /// The only workers that wait for it: elsewhere its requests are counted and go.
+    alpaca: WorkQueue,
+    /// A formula's candles wait on whatever its markets' venues keep to, so they take none of the
+    /// workers above and may wait for a budget.
+    formula: WorkQueue,
+    /// A formula with a market whose host spaces its requests: it sleeps through those slots, so
+    /// it waits apart from the formulas that need not.
+    paced_formula: WorkQueue,
 }
 
 impl Lanes {
@@ -307,33 +373,59 @@ impl Lanes {
             coingecko: WorkQueue::new(1),
             geckoterminal: WorkQueue::new(1),
             kraken: WorkQueue::new(1),
+            tiingo: WorkQueue::new(1),
+            crypto_cap: WorkQueue::new(1),
+            alpaca: WorkQueue::set_aside(4),
+            formula: WorkQueue::set_aside(4),
+            paced_formula: WorkQueue::set_aside(2),
         }
     }
 
     /// The workers that suit requests to `source`'s provider: a lane of their own where its host
     /// keeps a schedule (the lane of that schedule), else the general workers.
     fn of(&self, source: DataSource) -> &WorkQueue {
+        if source == DataSource::Formula {
+            return &self.formula;
+        }
         match crate::service::for_source(source).info().pace {
             Some(Pace::CoinGecko) => &self.coingecko,
             Some(Pace::GeckoTerminal) => &self.geckoterminal,
             Some(Pace::Kraken) => &self.kraken,
+            Some(Pace::Tiingo) => &self.tiingo,
+            Some(Pace::CryptoCap) => &self.crypto_cap,
+            Some(Pace::Alpaca { .. }) => &self.alpaca,
             None => &self.general,
         }
     }
 
-    /// The workers that suit a search of `source`'s provider: its lane when it has one, otherwise
-    /// the search workers.
+    /// [`Self::of`] for the candles or price of the market `symbol` names on `source`.
+    fn of_market(&self, source: DataSource, symbol: &str) -> &WorkQueue {
+        if source == DataSource::Formula && is_paced_formula(symbol) {
+            return &self.paced_formula;
+        }
+        self.of(source)
+    }
+
+    /// The workers that suit a search of `source`'s provider: its lane where its host spaces
+    /// requests, otherwise the search workers (a search never waits for a budget of candles).
     fn of_search(&self, source: DataSource) -> &WorkQueue {
-        let queue = self.of(source);
-        if std::ptr::eq(queue, &self.general) {
-            &self.searches
+        if crate::service::is_paced(source) {
+            self.of(source)
         } else {
-            queue
+            &self.searches
         }
     }
 }
 
 static LANES: Lanes = Lanes::new();
+
+/// Whether the formula `symbol` has a market whose host spaces its requests.
+pub fn is_paced_formula(symbol: &str) -> bool {
+    DataSource::Formula
+        .request_sources(symbol)
+        .into_iter()
+        .any(crate::service::is_paced)
+}
 
 pub fn submit(job: impl FnOnce() + Send + 'static) {
     LANES.general.submit(job);
@@ -361,6 +453,22 @@ pub fn start_for<T: Send + 'static>(
     LANES.of(source).start(notify, job)
 }
 
+/// [`submit_for`] a request for the market `symbol` names: a formula's go where its markets'
+/// providers let them.
+pub fn submit_for_market(source: DataSource, symbol: &str, job: impl FnOnce() + Send + 'static) {
+    LANES.of_market(source, symbol).submit(job);
+}
+
+/// [`submit_for_market`] as [`WorkQueue::start`].
+pub fn start_for_market<T: Send + 'static>(
+    source: DataSource,
+    symbol: &str,
+    notify: Option<Notify>,
+    job: impl FnOnce() -> T + Send + 'static,
+) -> Pending<T> {
+    LANES.of_market(source, symbol).start(notify, job)
+}
+
 /// Runs a search of `source`'s provider for a picker, as [`WorkQueue::start`]: on that provider's
 /// lane when it has one, otherwise on the search workers.
 pub fn start_search<T: Send + 'static>(
@@ -374,22 +482,25 @@ pub fn start_search<T: Send + 'static>(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_formula_with_a_paced_market_waits_apart() {
+        let lanes = Lanes::new();
+        let of = |symbol| lanes.of_market(DataSource::Formula, symbol) as *const WorkQueue;
+        assert_eq!(of("KRAKEN:BTC/USD/2"), &lanes.paced_formula as *const _);
+        assert_eq!(of("BINANCE:BTCUSDT/2"), &lanes.formula as *const _);
+    }
     use crate::service::notify::counting::counter;
     use std::sync::atomic::Ordering;
     use std::time::{Duration, Instant};
 
     fn poll_until<T>(pending: &mut Pending<T>) -> Option<T> {
-        let deadline = Instant::now() + Duration::from_secs(5);
-        loop {
-            if let Some(answer) = pending.poll() {
-                return Some(answer);
-            }
-            if !pending.is_pending() {
-                return None;
-            }
-            assert!(Instant::now() < deadline, "the job never ended");
-            std::thread::sleep(Duration::from_millis(2));
-        }
+        let mut answer = None;
+        wait_until("the job never ended", || {
+            answer = pending.poll();
+            answer.is_some() || !pending.is_pending()
+        });
+        answer
     }
 
     #[test]
@@ -457,14 +568,12 @@ mod tests {
             std::thread::sleep(Duration::from_millis(5));
         }
         release.send(()).unwrap();
-        let deadline = Instant::now() + Duration::from_secs(5);
-        let answers = loop {
-            if let Some(answers) = all.poll() {
-                break answers;
-            }
-            assert!(Instant::now() < deadline, "the jobs never ended");
-            std::thread::sleep(Duration::from_millis(2));
-        };
+        let mut answers = None;
+        wait_until("the jobs never ended", || {
+            answers = all.poll();
+            answers.is_some()
+        });
+        let answers = answers.expect("answered");
         assert_eq!(answers, [Some(1), None, Some(3)]);
         assert_eq!(all.poll(), None, "the answers are taken once");
     }
@@ -484,21 +593,18 @@ mod tests {
         jobs.start_with(&1, || unreachable!("already under way"));
         assert!(jobs.contains(&1) && jobs.contains(&2) && !jobs.contains(&3));
 
-        let deadline = Instant::now() + Duration::from_secs(5);
         let mut ended = Vec::new();
-        while ended.is_empty() {
+        wait_until("the job never ended", || {
             ended = jobs.take_ended();
-            assert!(Instant::now() < deadline, "the job never ended");
-            std::thread::sleep(Duration::from_millis(2));
-        }
+            !ended.is_empty()
+        });
         assert_eq!(ended, [(2, None)]);
         release.send(()).unwrap();
         let mut ended = Vec::new();
-        while ended.is_empty() {
+        wait_until("the job never ended", || {
             ended = jobs.take_ended();
-            assert!(Instant::now() < deadline, "the job never ended");
-            std::thread::sleep(Duration::from_millis(2));
-        }
+            !ended.is_empty()
+        });
         assert_eq!(ended, [(1, Some(1))]);
         assert!(!jobs.contains(&1));
     }
@@ -517,8 +623,20 @@ mod tests {
         assert!(dropped.elapsed() < Duration::from_secs(1));
         release.send(()).unwrap();
         did_run
-            .recv_timeout(Duration::from_secs(5))
+            .recv_timeout(JOB_DEADLINE)
             .expect("the job ran to its end");
+    }
+
+    #[test]
+    fn only_the_workers_of_alpacas_lane_may_wait_for_its_budget() {
+        let lanes = Lanes::new();
+        let may_wait = |queue: &WorkQueue| {
+            poll_until(&mut queue.start(None, may_wait_for_budget)).expect("an answer")
+        };
+        assert!(may_wait(lanes.of(DataSource::Alpaca)));
+        assert!(!may_wait(&lanes.general), "Pine scripts and the like");
+        assert!(!may_wait(&lanes.searches));
+        assert!(!may_wait_for_budget(), "any other thread, the UI one too");
     }
 
     #[test]
@@ -528,6 +646,8 @@ mod tests {
             DataSource::CoinGecko,
             DataSource::DexScreener,
             DataSource::Kraken,
+            DataSource::Tiingo,
+            DataSource::CryptoCap,
         ]
         .map(|source| (lanes.of(source), lanes.of_search(source)));
         for (index, (queue, search)) in limited.iter().enumerate() {
@@ -552,12 +672,37 @@ mod tests {
                 "lane {index} is shared"
             );
         }
+        // A budget a minute: candles on workers of their own, so that a wait holds up no other
+        // provider's, and searches (which never wait) on the search ones.
+        let alpaca = lanes.of(DataSource::Alpaca);
+        assert!(std::ptr::eq(alpaca, &lanes.alpaca));
+        assert!(std::ptr::eq(
+            lanes.of_search(DataSource::Alpaca),
+            &lanes.searches
+        ));
+        assert!(!crate::service::is_paced(DataSource::Alpaca));
+        // A formula may wait for any of them, on workers of its own, and so may its legs' threads.
+        assert!(std::ptr::eq(lanes.of(DataSource::Formula), &lanes.formula));
+        let mut pending = lanes.formula.start(None, || {
+            let inherit = pass_on_budget_leave();
+            std::thread::spawn(move || {
+                inherit();
+                may_wait_for_budget()
+            })
+            .join()
+        });
+        assert!(matches!(poll_until(&mut pending), Some(Ok(true))));
         // An unlimited provider keeps the general workers, and its searches the search ones.
-        for source in DataSource::ALL {
+        for source in DataSource::ALL
+            .into_iter()
+            .filter(|source| !matches!(source, DataSource::Alpaca | DataSource::Formula))
+        {
             let limited = [
                 DataSource::CoinGecko,
                 DataSource::DexScreener,
                 DataSource::Kraken,
+                DataSource::Tiingo,
+                DataSource::CryptoCap,
             ];
             let unlimited = !limited.contains(&source);
             assert_eq!(

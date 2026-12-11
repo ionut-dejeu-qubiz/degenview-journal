@@ -38,7 +38,7 @@ impl Store {
             .parse::<std::num::NonZeroU64>()
             .map_err(|error| rusqlite::Error::ToSqlConversionFailure(Box::new(error)))?
             .get();
-        self.in_savepoint("rectangle_watch", || {
+        self.in_transaction(|| {
             let previous = self
                 .alert_local(alert_id)?
                 .is_none_or(|(enabled, _)| enabled);

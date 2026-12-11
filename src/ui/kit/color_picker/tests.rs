@@ -584,7 +584,7 @@ mod inline_picker {
                     |ui| {
                         last = inline::show(
                             ui,
-                            ui.id().with("inline"),
+                            ui.scope_id().with("inline"),
                             &mut hsv,
                             &Header {
                                 font: egui::FontId::monospace(12.0),
@@ -696,7 +696,7 @@ mod inline_picker {
 #[test]
 fn a_text_field_hands_back_only_a_kept_change() {
     let leave = |typed, key| {
-        let id = Id::new("hex");
+        let id = Id::unique("hex");
         crate::ui::kit::focus::testing::type_then_press(id, typed, key, |ui| {
             text_field(ui, id, "#FF0000", 86.0, "Hex color")
         })
@@ -751,14 +751,14 @@ impl InPopover {
             let anchor = Rect::from_min_size(pos2(300.0, 40.0), vec2(20.0, 20.0));
             dismissed = crate::ui::kit::popover::show(
                 ui.ctx(),
-                Id::new("picker-popover"),
+                Id::unique("picker-popover"),
                 anchor,
                 300.0,
                 8,
                 true,
                 |ui| {
                     *origin = ui.cursor().min;
-                    *hex = ui.id().with("degenview-color-picker").with("hex");
+                    *hex = ui.scope_id().with("degenview-color-picker").with("hex");
                     show(ui, color, Alpha::Opaque);
                 },
             );
@@ -785,4 +785,69 @@ fn escape_in_the_hex_field_leaves_the_field_before_the_popover() {
     assert!(!picker.frame(Vec::new()));
     assert_eq!(picker.color, Color32::from_rgb(255, 0, 0));
     assert!(picker.frame(escape()), "the next Esc closes it");
+}
+
+#[test]
+fn a_swatch_at_a_half_point_position_stays_inside_its_outline() {
+    for pixels_per_point in [1.0_f32, 2.0] {
+        let ctx = egui::Context::default();
+        ctx.set_pixels_per_point(pixels_per_point);
+        // Centred in a row of an odd height, as a colour well is: the edges fall between pixels.
+        let at = Rect::from_min_size(pos2(10.3, 20.5), vec2(44.0, 24.0));
+        let mut output = ctx.run_ui(RawInput::default(), |ui| {
+            paint_swatch(
+                ui.painter(),
+                at,
+                Color32::from_rgba_unmultiplied(200, 40, 40, 90),
+                6.0,
+            );
+        });
+        output.textures_delta.clear();
+        let outline = at.round_to_pixels(pixels_per_point);
+        for clipped in &output.shapes {
+            let bounds = clipped.shape.visual_bounding_rect();
+            assert!(
+                outline.expand(0.01).contains_rect(bounds),
+                "{bounds:?} reaches out of {outline:?} at {pixels_per_point}x"
+            );
+        }
+    }
+}
+
+#[test]
+fn the_pickers_gradients_stand_on_whole_pixels_wherever_it_opens() {
+    for pixels_per_point in [1.0_f32, 2.0] {
+        let ctx = egui::Context::default();
+        ctx.set_pixels_per_point(pixels_per_point);
+        let mut output = ctx.run_ui(RawInput::default(), |ui| {
+            ui.scope_builder(
+                UiBuilder::new()
+                    .max_rect(Rect::from_min_size(pos2(10.3, 20.5), vec2(320.0, 600.0))),
+                |ui| {
+                    let mut color = Color32::from_rgba_unmultiplied(200, 40, 40, 90);
+                    show(ui, &mut color, Alpha::OnlyBlend);
+                },
+            );
+        });
+        output.textures_delta.clear();
+        let on_grid = |value: f32| {
+            let pixels = value * pixels_per_point;
+            (pixels - pixels.round()).abs() < 0.01
+        };
+        let mut meshes = 0;
+        for clipped in &output.shapes {
+            if let Shape::Mesh(mesh) = &clipped.shape {
+                meshes += 1;
+                let bounds = clipped.shape.visual_bounding_rect();
+                assert!(
+                    [bounds.left(), bounds.top(), bounds.right(), bounds.bottom()]
+                        .into_iter()
+                        .all(on_grid),
+                    "{bounds:?} is off the pixel grid at {pixels_per_point}x ({} vertices)",
+                    mesh.vertices.len()
+                );
+            }
+        }
+        assert!(meshes > 0, "the picker drew no gradient");
+    }
 }

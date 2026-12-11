@@ -35,20 +35,25 @@ pub enum DownloadError {
 /// which must be `max_bytes` long or shorter.
 /// Calls `progress` with the bytes received so far after every chunk.
 pub fn get(url: &str, max_bytes: u64, progress: &dyn Fn(u64)) -> Result<Vec<u8>, DownloadError> {
-    let config = crate::service::net::config_builder_for(url)
-        .timeout_global(Some(TIMEOUT))
-        .http_status_as_error(false)
-        .max_redirects(0)
-        .max_redirects_will_error(false)
-        .https_only(true)
-        .build();
-    fetch(
-        &ureq::Agent::new_with_config(config),
-        url,
-        max_bytes,
-        &allowed_url,
-        progress,
-    )
+    get_within(url, max_bytes, TIMEOUT, progress)
+}
+
+/// `get`, giving up after `timeout`: for a file the person is not watching arrive.
+pub fn get_within(
+    url: &str,
+    max_bytes: u64,
+    timeout: Duration,
+    progress: &dyn Fn(u64),
+) -> Result<Vec<u8>, DownloadError> {
+    let agent = crate::service::net::agent::for_url(url, |config| {
+        config
+            .timeout_global(Some(timeout))
+            .http_status_as_error(false)
+            .max_redirects(0)
+            .max_redirects_will_error(false)
+            .https_only(true)
+    });
+    fetch(&agent, url, max_bytes, &allowed_url, progress)
 }
 
 fn fetch(

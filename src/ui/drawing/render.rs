@@ -74,7 +74,7 @@ impl RulerReadout {
     pub fn new(start_price: f64, end_price: f64, bars: usize, span_secs: i64) -> Self {
         let price_delta = end_price - start_price;
         let percent = if start_price != 0.0 {
-            price_delta / start_price * 100.0
+            price_delta / start_price.abs() * 100.0
         } else {
             0.0
         };
@@ -228,7 +228,7 @@ pub fn duration(secs: i64) -> String {
 
 /// Maps candle open times to a continuous index and back. Between candles it
 /// interpolates linearly; outside the data it counts the bars the series' calendar
-/// has there (so a stock's future skips its nights and weekends), so a drawing
+/// has there (so a stock's future skips its nights, weekends and holidays), so a drawing
 /// anchored in the future or before the first bar still has a position. A series
 /// whose bars follow no clock (a price-based chart) extrapolates at the average
 /// interval.
@@ -468,6 +468,7 @@ mod tests {
         let written = PriceFormat {
             decimals: None,
             small: SmallPrices::Decimals,
+            in_units: false,
         };
         assert_eq!(tiny.price_text(written), "+0.00000278");
         let down = RulerReadout::new(67_432.19, 65_000.0, 3, 60);
@@ -475,6 +476,7 @@ mod tests {
         let pinned = PriceFormat {
             decimals: Some(2),
             small: SmallPrices::ZeroCount,
+            in_units: false,
         };
         assert_eq!(down.price_text(pinned), "-2,432.19");
     }

@@ -14,29 +14,82 @@ Details: [chart types](../chart-types.md), [chart canvas](../chart-canvas.md),
   touching axis labels, ticks, tags or the corner button. Axis-column tags: `PriceScale::tag_label`,
   not bare `PriceFormat`.
 - Every chart price (axes, tags, crosshair/OHLC, ruler/Fibonacci, high/low markers):
-  `ChartAppearance::price_format()` and `PriceFormat`, never `format::price` (fine on other
-  screens). Watchlist uses `PriceFormat::AUTO`.
+  `ChartAppearance::price_format()` and `PriceFormat`. Everywhere else a market's price is written
+  with `PriceFormat::quoted(source, symbol)` (the places it is quoted in, `DataSource::quoted_decimals`,
+  and units for a sum of trillions): watchlist rows and detail, the tab title, the Pine preview's
+  price line (its card's), portfolio cards, and the symbol picker's rows, banner and detail through
+  `watchlist::quote::market_price_text` / `market_change_text`. There is no other price formatter:
+  `format::price` is gone, so a market reads the same on every screen.
+- A market written in units (`DataSource::quoted_in_units`: the dollar market caps `TOTAL`, `TOTAL2`,
+  `TOTAL3`; never the percent dominances, never a rule on how large a number is) sets
+  `PriceFormat::in_units`: from 1,000 up, automatic precision writes `1.736T`, `773.0B`, `59.54B` (four
+  significant digits, the units table of `format::COUNT_UNITS` that volumes use), an axis takes the
+  places its tick spacing needs in that unit (`1.75T`, `1.80T`), `difference` is in its own unit.
+  `plain` (clipboard, editors) and pinned places keep the whole number; `tick_size` and `picked` follow
+  the digits printed. `ChartCard::price_format()` sets it from the market it last drew; a script pane keeps
+  its declared format. A new consumer that prints a market's price takes `PriceFormat::quoted`, not
+  `quoted_decimals` alone.
 - Automatic precision deliberately differs from Swift: no decimals from 1,000, two from 1, four
   significant digits below 1 (`0.5864`, `0.05864`, `0.003142`), leading-zero count below `0.001`
   (`0.0₅278`). The places come from the price's own decade, never from its rounded label
   (`0.9999` is in the tenths). Axis ticks add places their spacing needs, and below 1 take the
   same places across the whole axis (`0.1100`, `0.0900`; a step of 0.1 reads `0.80`, `0.90`,
   `1.00`). The spacing is `tick_step`, kept to nine digits so float error in a difference of
-  ticks never changes a label. Grid ticks: `format_tick`; `ui::chart::price_text`
+  ticks never changes a label. Grid ticks: `format_tick` (the ticks themselves come from
+  `degenview_chart_core`, [Chart canvas](../chart-canvas.md#grid-lines)); bold labels are the
+  the same face drawn twice `price_text::faux_bold_offset` (one device pixel) apart (Inter ships regular only); `ui::chart::price_text`
   paints the subscript count.
+- A bar's time on a chart is written by one function, `ui::chart::time_tag`: the time-axis tag
+  (crosshair, locked time line, point pick, drawings' time lines), the values tooltip, the bar
+  readouts, the Logs range and the scroll-to-bar marker. By default it reads as TradingView's:
+  `Fri 04 Dec '26   21:56`, with seconds below a minute, the date alone from a day up.
+- How it writes them is one `MomentFormat` for the whole app, not per chart, as in TradingView
+  (which keeps `date_format`, `date_format_with_weekday` and `time_hours_format` with the account).
+  Chart Settings ▸ Appearance ▸ Time axis edits it; `model::chart::moment_format::active` reads it;
+  the store keeps it in `chart.dateTime` (local to this computer, like the time zone).
+  - `DateFormat`: the 18 presets of TradingView's date menu, in its order. Every language writes a
+    preset the same way and translates only the names. A user who picked none gets the language's
+    default (`04 Dec '26`; Chinese `2026-12-04`).
+  - The short weekday before the date is its own switch.
+  - `TimeFormat`: 24-hour (`21:56`) or 12-hour (`9:56 PM`). The clock marks along the axis use it
+    too; the date marks stay short.
+- Other screens (the table view, tabs outside the chart) keep `format::timestamp` and a 24-hour
+  clock.
 - `axis_decimals` (0–12) and `axis_small_prices` stay chart-local across template application.
 
 ## The header over the plot
 
-- Plot reaches the card's top edge; header (logo, symbol, compare pills, indicators, price) is drawn
-  over it after the body in `workspace/grid.rs`, via `ChartCard::set_top_inset(HEADER_HEIGHT)`.
+- Plot reaches the card's top edge; the header (logo, symbol, timeframe, change) is drawn over it
+  after the body in `workspace/grid/mod.rs`, via `ChartCard::set_top_inset`. It is one row
+  (`ChartCard::header_height`), two where the change wraps under the title or a CoinMarketCap index
+  series writes its value there. A "Latest" gauge card (`card::body::draws_gauge`) writes its
+  reading itself, in the plot below the header (`ChartCard::paint_gauge`), so its header does not.
+  The header shows no price: the axis tag and the values line do.
   `PriceScale.top`/`height` start below it (`view`'s `top_inset`): bars clear it by default, may be
   panned under. Plot, grid, clip and pointer areas are the whole card.
-- Top-anchored items (OHLC/compare readouts, replay pick tag and badge, logs-range tag,
+- Top-anchored items (values line, indicator legend, compare readouts, replay pick tag and badge, logs-range tag,
   paper-trading pills) use `ChartCard::below_header(plot)` or `top_inset`, never `plot.top()`.
   Vertical pan converts pixels via `scale.height`, not `plot.height()`.
 - Snapshot: no header, zero inset, `snapshot_size()` drops the strip; geometry is the plot below the
   header.
+- The title reads like TradingView's legend: the market's name, then the timeframe, then the
+  exchange where the provider names one (`Apple Inc. · 1D · NASDAQ`; `ChartCard::header_name` and
+  `header_context`). A stock's company and exchange (`StockListing`, Alpaca's asset list) reach the
+  card through the workspace's `StockListings` book (`workspace/chart/listing.rs`), fetched on a
+  worker and held for the session; until it answers the header shows the ticker and timeframe. As the card narrows the
+  exchange goes first, then the timeframe, and only then is the name cut (`header_contexts`, longest
+  first); a prediction market or index has neither. Other providers list no exchange, so only Alpaca's stocks show one.
+- After the title comes one bar's change (`card/legend_change.rs`), as TradingView's legend reads
+  it (measured 2026-12-03): close against the previous bar's close, `+7.60 (+2.94%)`, for the bar
+  under the crosshair and else the last one; a bar that did not move has no sign. Where the title
+  row cannot hold all of it, it wraps under the title. Prediction markets and
+  indices show the percent alone, and a chart of several outcomes shows the leading one's.
+- Where the plot draws bars, its colour is the one that bar is drawn in, not the change's sign:
+  `SeriesFrame::tint` shares the painters' own rules (`barcolor()`, the type's colours). On a line
+  or area (and a line chart) it is green or red by the close against the previous one:
+  TradingView tints it with the line colour, which is blue here and says nothing of the direction.
+  The live frame (`body`) sets it; the shared painter takes `&self`, so a snapshot cannot change
+  it.
 - No interaction on the header's empty space: no widget there, a drag pans. Portfolio cards keep
   header-above-body.
 
@@ -97,7 +150,7 @@ Read [chart overlays](../chart-overlays.md) first.
 - `ChartAppearance::canvas` is presentation-only: never alters candles, rebuilds constructed bars,
   or reruns indicators/Pine. New colors: `Option<Rgba>` (`None` follows theme).
 - Resolve canvas/theme once per frame with `CanvasStyle::resolve`; painters never read canvas colors
-  from `theme::*`. Grid and axis labels share `canvas::{price_ticks,time_ticks}`. Price range,
+  from `theme::*`. Grid and axis labels share `degenview_chart_core::axis::{price,time}` (via `PriceScale::axis_ticks` and `ChartCard::time_labels`). Price range,
   visible-window, pane-split geometry stay pure in `model/chart/canvas/mod.rs`.
 - Pane order lives in the `PineInstance` list, collapse and dragged height in `PineInstance::pane`
   (`PaneLayout`); maximize is card view state. Buttons report clicks, `ChartCard` applies them.
@@ -107,13 +160,17 @@ Read [chart overlays](../chart-overlays.md) first.
 
 ## Drawings
 
-- Pinned to time+price. **Per market:** a chart's `drawings` are the set of the market it shows; the
-  other markets' sets wait in `parked_drawings` and are saved with it (`MarketDrawings`, each drawing
+- Pinned to time+price. **Per market:** a chart's `drawings` (`ChartDrawings`) read as the set of the
+  market it shows; the other markets' sets wait inside it and are saved with it (`MarketDrawings`, each drawing
   names its `market`). Never write code that reads or sets a chart's saved drawings as one list: go
   through `Chart::stored_drawings` / `set_stored_drawings` (docs/drawing-tools.md). Brush and ruler have own variants; every other tool (trend line, Fibonacci
   included) is `Drawing::Shape { geometry: Geometry, style, text, locked, hidden, visibility }`. New
   fields need `#[serde(default)]`. Never store a pixel or derived corner. No older stored form has
   shipped: no compatibility readers.
+- The measurement made with Shift from the cursor is not a drawing but `DrawingLayer` view state
+  (`layer/measure.rs`, [Measuring with Shift](../drawing-tools.md#measuring-with-shift)). It goes
+  where the Ruler's goes (`Chart::drop_rulers`); code that wants it asks the card
+  (`measure_drawing`), as the snapshot does.
 - Style fields only some tools use are omitted at default (`skip_serializing_if`): `DrawingStyle` is
   written whole, else every drawing and synced record carries a pitchfork's levels.
 - A tool = one row of `Tool::spec()` (`Placement`, `Caps`) and `Tool::default_style()`, a `Geometry`
@@ -162,6 +219,9 @@ Read [chart overlays](../chart-overlays.md) first.
   older build strips it and syncs the stripped copy over yours. Table:
   [iCloud Sync](../icloud-sync.md#newer-versions).
 - Main pane only; use the chart's drawn bars (constructed, replay-cut), never index candles directly.
+  Exception: what says whether the price reached a level (position, forecast) reads
+  `Projection::market`, the market's candles; select them by time, as their indexes are not the
+  drawn bars'.
 - Text/note/content tools ([Annotation tools](../annotation-tools.md)) add: size boxes with
   `Projection.measure` (painting context), never guess. Nothing painted at the click spot → needs
   `Screen.hit`. Screen-fixed tools (pinned table) have no anchors, move via `edit::translate`.
@@ -215,7 +275,9 @@ Read [chart overlays](../chart-overlays.md) first.
   included, reports a `model::pine::command::ScriptCommand`; it never writes the card's list.
   Restoring a saved chart (`set_pine_instances`) is not a change.
 - Undo: one typed stack (`Snapshot`) of drawings, or indicators and scripts. Bulk changes = one
-  `apply_drawing_commands` batch or one `remember_indicators` entry.
+  `apply_drawing_commands` batch or one `remember_indicators` entry. It keeps `STEP_LIMIT` steps:
+  push only through `UndoHistory`. A script step copies the chart's instances, so heavy data in
+  them is shared, as `PineInstance::source` (`Arc<str>`) is.
   [Chart context menus](../chart-context-menu.md).
 
 ## Snapshots

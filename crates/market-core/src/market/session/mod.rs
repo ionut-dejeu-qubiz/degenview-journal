@@ -2,12 +2,22 @@
 //! the exchanges' half days ([`is_early_close`]), with the clock changes of the United States
 //! (second Sunday of March to first Sunday of November).
 //!
-//! A half day needs its close, since trades go on being reported after it. A holiday holds no
-//! bar, so the bar grid, [`is_open`] and Pine's `session.*` count it as a weekday; what must know
-//! when trading really stopped asks [`is_trading_day`].
+//! A half day needs its close, since trades go on being reported after it. The bar grid,
+//! [`is_open`] and Pine's `session.*` count a holiday as a weekday; what must know when trading
+//! really stopped, or how many bars lie between two moments, asks [`is_trading_day`].
+//!
+//! A chart may show more of a stock's day than the regular session ([`SessionMode`]).
+//!
+//! The forex trading day, which rolls over at 17:00 New York on the same clock, is [`forex`].
+
+pub mod forex;
+mod toronto;
 
 use crate::calendar::{civil_from_days, days_from_civil};
+use crate::market::bucket::Grid;
 use crate::market::quote::ExtendedSession;
+use serde::{Deserialize, Serialize};
+use std::sync::LazyLock;
 
 const HOUR_MS: i64 = 3_600_000;
 const DAY_MS: i64 = 86_400_000;
@@ -23,6 +33,49 @@ pub const OPEN_MS: i64 = 9 * HOUR_MS + HOUR_MS / 2;
 pub const CLOSE_MS: i64 = 16 * HOUR_MS;
 /// A half day closes this far into the New York day: 13:00.
 pub const EARLY_CLOSE_MS: i64 = 13 * HOUR_MS;
+/// The pre market begins this far into the New York day: 04:00.
+pub const PRE_MARKET_MS: i64 = 4 * HOUR_MS;
+/// The post market ends this far into the New York day, and the next day's night begins: 20:00.
+pub const NIGHT_MS: i64 = 20 * HOUR_MS;
+const LATE_REPORT_MS: i64 = 60_000;
+
+/// Which hours of a US stock an intraday chart shows, as TradingView's session menu lists them.
+/// A day, week or month is the regular session's whatever is chosen.
+#[derive(
+    Clone, Copy, Debug, Default, Deserialize, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize,
+)]
+pub enum SessionMode {
+    /// 09:30 to 16:00 New York.
+    #[default]
+    Regular,
+    /// 04:00 to 20:00: the pre and post market too.
+    Extended,
+    /// 20:00 to 20:00: the night as well, the off-exchange venues' included.
+    Hours24,
+    /// 21:00 to 20:00: the night the exchanges themselves trade.
+    Hours23,
+}
+
+impl SessionMode {
+    pub fn is_regular(&self) -> bool {
+        *self == Self::Regular
+    }
+
+    /// Where a stock's intraday buckets are cut when its chart shows these hours.
+    pub fn grid(self) -> Grid {
+        match self {
+            Self::Regular => Grid::UsEquities,
+            Self::Extended => Grid::UsExtended,
+            Self::Hours24 => Grid::Us24h,
+            Self::Hours23 => Grid::Us23h,
+        }
+    }
+}
+
+/// Cboe starts calculating `^VIX` this far into the New York day: 03:15.
+pub const CBOE_OPEN_MS: i64 = 3 * HOUR_MS + HOUR_MS / 4;
+/// How long after the stock close Cboe goes on calculating it: to 16:15, 13:15 on a half day.
+pub const CBOE_LATE_MS: i64 = HOUR_MS / 4;
 
 /// UTC offset of America/New_York at `t_ms`, in milliseconds: -5 h, or -4 h during US daylight
 /// time (02:00 local on the second Sunday of March to 02:00 on the first Sunday of November).
@@ -94,7 +147,22 @@ pub fn is_trading_day(day: i64) -> bool {
 /// calendar. A holiday on a weekend is taken on the nearest weekday, except that New Year's Day
 /// on a Saturday is not taken at all. Closures the exchanges call once are not in it.
 pub fn is_holiday(day: i64) -> bool {
-    let (year, _, _) = civil_from_days(day);
+    holidays().binary_search(&day).is_ok()
+}
+
+/// The years holidays and half days are listed for: from the founding of the exchange's constituted board to a
+/// century and more ahead.
+const HOLIDAY_YEARS: std::ops::RangeInclusive<i64> = 1817..=2199;
+
+/// Every holiday ([`is_holiday`]) of [`HOLIDAY_YEARS`], in order, as days since the epoch. Listed
+/// once: counting bars asks for the holidays before a day many times a frame.
+pub fn holidays() -> &'static [i64] {
+    static HOLIDAYS: LazyLock<Vec<i64>> =
+        LazyLock::new(|| HOLIDAY_YEARS.flat_map(rule_holidays).collect());
+    &HOLIDAYS
+}
+
+fn rule_holidays(year: i64) -> impl Iterator<Item = i64> {
     // A date's day off: the Friday before a Saturday, the Monday after a Sunday.
     let taken = |month, date| {
         let day = days_from_civil(year, month, date);
@@ -111,13 +179,22 @@ pub fn is_holiday(day: i64) -> bool {
     };
     [
         new_year,
-        // Martin Luther King Jr. Day and Washington's Birthday.
-        Some(nth_weekday(year, 1, MONDAY, 3)),
-        Some(nth_weekday(year, 2, MONDAY, 3)),
+        // Martin Luther King Jr. Day, since 1998.
+        (year >= 1998).then(|| nth_weekday(year, 1, MONDAY, 3)),
+        // Washington's Birthday, on its date until it moved to a Monday in 1971.
+        Some(if year >= 1971 {
+            nth_weekday(year, 2, MONDAY, 3)
+        } else {
+            taken(2, 22)
+        }),
         // Good Friday.
         Some(easter(year) - 2),
-        // Memorial Day, the last Monday of May.
-        Some(nth_weekday(year, 6, MONDAY, 1) - 7),
+        // Memorial Day, the last Monday of May since 1971 and 30 May before.
+        Some(if year >= 1971 {
+            nth_weekday(year, 6, MONDAY, 1) - 7
+        } else {
+            taken(5, 30)
+        }),
         // Juneteenth, since 2022.
         (year >= 2022).then(|| taken(6, 19)),
         Some(taken(7, 4)),
@@ -126,7 +203,8 @@ pub fn is_holiday(day: i64) -> bool {
         Some(nth_weekday(year, 11, THURSDAY, 4)),
         Some(taken(12, 25)),
     ]
-    .contains(&Some(day))
+    .into_iter()
+    .flatten()
 }
 
 /// Easter Sunday of `year` in the Gregorian calendar, as days since the epoch.
@@ -147,10 +225,65 @@ fn easter(year: i64) -> i64 {
 /// itself). The rule of the NYSE calendar; closes the exchanges call once are not in it.
 pub fn is_early_close(day: i64) -> bool {
     let (year, month, date) = civil_from_days(day);
+    if !HOLIDAY_YEARS.contains(&year) {
+        return false;
+    }
     match (month, date) {
         (7, 3) | (12, 24) => weekday(day) < FRIDAY,
         (11, _) => day == nth_weekday(year, 11, THURSDAY, 4) + 1,
         _ => false,
+    }
+}
+
+/// Whose days off and half days a session keeps. Every one of them runs on the New York clock,
+/// which is Toronto's too.
+#[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
+pub enum Exchanges {
+    /// The US exchanges: [`is_holiday`] and [`is_early_close`].
+    #[default]
+    UnitedStates,
+    /// The Toronto Stock Exchange and the TSX Venture Exchange.
+    Toronto,
+}
+
+impl Exchanges {
+    /// Every day shut for a holiday, in order, as days since the epoch.
+    pub fn holidays(self) -> &'static [i64] {
+        match self {
+            Self::UnitedStates => holidays(),
+            Self::Toronto => toronto::holidays(),
+        }
+    }
+
+    /// Every half day, in order, as days since the epoch.
+    pub fn early_closes(self) -> &'static [i64] {
+        match self {
+            Self::UnitedStates => early_closes(),
+            Self::Toronto => toronto::early_closes(),
+        }
+    }
+
+    pub fn is_holiday(self, day: i64) -> bool {
+        self.holidays().binary_search(&day).is_ok()
+    }
+
+    pub fn is_trading_day(self, day: i64) -> bool {
+        is_weekday(day) && !self.is_holiday(day)
+    }
+
+    pub fn is_early_close(self, day: i64) -> bool {
+        self.early_closes().binary_search(&day).is_ok()
+    }
+
+    /// The instant the session of `day` closes (16:00, or 13:00 on a half day), in UTC
+    /// milliseconds.
+    pub fn close_ms(self, day: i64) -> i64 {
+        let close = if self.is_early_close(day) {
+            EARLY_CLOSE_MS
+        } else {
+            CLOSE_MS
+        };
+        local_instant(day, close)
     }
 }
 
@@ -161,15 +294,22 @@ pub fn midnight_ms(day: i64) -> i64 {
     day * DAY_MS - eastern_offset_ms(day * DAY_MS + 4 * HOUR_MS)
 }
 
-/// The half days of `year`, in order, as days since the epoch.
-pub fn early_closes(year: i64) -> impl Iterator<Item = i64> {
-    [
-        days_from_civil(year, 7, 3),
-        nth_weekday(year, 11, THURSDAY, 4) + 1,
-        days_from_civil(year, 12, 24),
-    ]
-    .into_iter()
-    .filter(|&day| is_early_close(day))
+/// Every half day ([`is_early_close`]) of [`HOLIDAY_YEARS`], in order, as days since the epoch.
+/// Listed once, like [`holidays`].
+pub fn early_closes() -> &'static [i64] {
+    static HALF_DAYS: LazyLock<Vec<i64>> = LazyLock::new(|| {
+        HOLIDAY_YEARS
+            .flat_map(|year| {
+                [
+                    days_from_civil(year, 7, 3),
+                    nth_weekday(year, 11, THURSDAY, 4) + 1,
+                    days_from_civil(year, 12, 24),
+                ]
+            })
+            .filter(|&day| is_early_close(day))
+            .collect()
+    });
+    &HALF_DAYS
 }
 
 /// The instant the session of New York day `day` opens (09:30), in UTC milliseconds. A weekend
@@ -195,15 +335,33 @@ pub fn is_open(t_ms: i64) -> bool {
     is_weekday(day) && (open_ms(day)..close_ms(day)).contains(&t_ms)
 }
 
-/// Which side of a session a trade at `t_ms` was made on: before the open or from the close on of
-/// a trading day. `None` inside the session, and on a day without one.
-pub fn extended_session(t_ms: i64) -> Option<ExtendedSession> {
+/// The day a trade at `t_ms` counts for (days since the epoch): its New York day, or the next one
+/// after 20:00, where the exchanges' night session and their trade date begin. 20:00 itself is
+/// still the post market's last instant, and so is the minute after it where no night follows: a
+/// late report of a Friday's last trade is stamped there.
+pub fn trade_date(t_ms: i64) -> i64 {
     let day = local_day(t_ms);
-    if !is_trading_day(day) {
+    let past = t_ms - local_instant(day, NIGHT_MS);
+    let late_report = past <= LATE_REPORT_MS && !is_trading_day(day + 1);
+    day + i64::from(past > 0 && !late_report)
+}
+
+/// When the night that leads into the trade date `date` begins: 20:00 New York the evening before.
+pub fn night_open_ms(date: i64) -> i64 {
+    local_instant(date - 1, NIGHT_MS)
+}
+
+/// Which extended session a trade at `t_ms` was made in: the night, the pre market or the post
+/// market of its [`trade_date`]. `None` inside the regular session, and where that date has none.
+pub fn extended_session(t_ms: i64) -> Option<ExtendedSession> {
+    let date = trade_date(t_ms);
+    if !is_trading_day(date) {
         None
-    } else if t_ms < open_ms(day) {
+    } else if t_ms < local_instant(date, PRE_MARKET_MS) {
+        Some(ExtendedSession::Overnight)
+    } else if t_ms < open_ms(date) {
         Some(ExtendedSession::Pre)
-    } else if t_ms >= close_ms(day) {
+    } else if t_ms >= close_ms(date) {
         Some(ExtendedSession::Post)
     } else {
         None
@@ -224,9 +382,10 @@ pub fn next_open_ms(t_ms: i64) -> i64 {
     open_ms(day)
 }
 
-/// UTC milliseconds of the New York wall-clock time `ms_of_day` on `day`. The offset is the one in
-/// force at noon that day: a clock change happens at 02:00, never during the session.
-fn local_instant(day: i64, ms_of_day: i64) -> i64 {
+/// UTC milliseconds of the New York wall-clock time `ms_of_day` on `day`; a negative one is that
+/// long before the day's midnight, the evening a night session opens on. The offset is the one in
+/// force at noon that day: a clock change happens at 02:00 on a Sunday, which opens no session.
+pub fn local_instant(day: i64, ms_of_day: i64) -> i64 {
     let noon_utc = day * DAY_MS + 17 * HOUR_MS;
     day * DAY_MS + ms_of_day - eastern_offset_ms(noon_utc)
 }

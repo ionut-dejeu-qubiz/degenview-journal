@@ -6,6 +6,7 @@ use crate::host::tab::link::TabLinkHost;
 use crate::host::tab::title::TabTitleHost;
 use crate::host::tab::window::{Placement, TabWindowHost};
 use crate::host::tradingview::Start;
+use crate::model::setup::StepKey;
 use crate::model::tab::link::LinkHub;
 use crate::model::tab::windows::{LAST_WINDOW_QUITS, WindowId};
 use crate::model::watchlist::WatchlistInstrument;
@@ -143,6 +144,7 @@ pub(super) fn show_tab(
                     WorkspaceAction::OpenAlpacaSettings => AppAction::OpenAlpacaSettings,
                     WorkspaceAction::OpenSecSettings => AppAction::OpenSecSettings,
                     WorkspaceAction::OpenOandaSettings => AppAction::OpenOandaSettings,
+                    WorkspaceAction::OpenTiingoSettings => AppAction::OpenTiingoSettings,
                     WorkspaceAction::OpenBrokerSettings => AppAction::OpenBrokerSettings,
                     WorkspaceAction::OpenSnapshotSettings => AppAction::OpenSnapshotSettings,
                     WorkspaceAction::SetAlertState { id, state } => {
@@ -237,6 +239,9 @@ pub(super) fn show_tab(
                     }
                     crate::ui::pine::scanner::ScannerAction::OpenOandaSettings => {
                         AppAction::OpenOandaSettings
+                    }
+                    crate::ui::pine::scanner::ScannerAction::OpenTiingoSettings => {
+                        AppAction::OpenTiingoSettings
                     }
                 }));
             }
@@ -363,6 +368,8 @@ pub(super) struct TabState {
     language_revision: u64,
     /// The chart time zone's revision they were last repainted for.
     timezone_revision: u64,
+    /// The same for how the charts write dates and times.
+    moment_revision: u64,
 }
 
 impl TabState {
@@ -400,6 +407,7 @@ impl TabState {
             broker_revision: 0,
             language_revision: 0,
             timezone_revision: 0,
+            moment_revision: 0,
         }
     }
 
@@ -580,17 +588,20 @@ impl TabState {
         let style_revision = self.shared.titles.revision();
         let language_revision = crate::i18n::revision();
         let timezone_revision = crate::model::timezone::revision();
+        let moment_revision = crate::model::chart::moment_format::revision();
         if revision != self.quote_revision
             || style_revision != self.title_revision
             || broker_revision != self.broker_revision
             || language_revision != self.language_revision
             || timezone_revision != self.timezone_revision
+            || moment_revision != self.moment_revision
         {
             self.quote_revision = revision;
             self.title_revision = style_revision;
             self.broker_revision = broker_revision;
             self.language_revision = language_revision;
             self.timezone_revision = timezone_revision;
+            self.moment_revision = moment_revision;
             self.repaint_windows(ctx);
         }
     }
@@ -664,10 +675,10 @@ impl DegenViewApp {
         id
     }
 
-    /// File ▸ Import from TradingView, and the offer made at launch: over the focused chart tab,
-    /// else over a new one.
+    /// File ▸ Import from TradingView, and the Setup Assistant's import step: over the focused
+    /// chart tab, else over a new one.
     pub(super) fn import_tradingview(&mut self, start: Start, ctx: &egui::Context) {
-        self.import_offer.withdraw();
+        self.setup.step_aside(StepKey::TradingView);
         let focused = self.tabs.focused_tab();
         let is_chart = self
             .tabs

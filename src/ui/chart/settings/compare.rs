@@ -77,7 +77,7 @@ pub fn page(
     if overlays.len() > SEARCH_FROM {
         kit::search_field(
             ui,
-            Id::new("compare-search"),
+            Id::unique("compare-search"),
             &mut state.query,
             tr!("Search markets"),
             ui.available_width(),
@@ -404,7 +404,7 @@ fn overlay_card(
     own_scales: &[(OverlayId, String)],
 ) -> Option<ChartSettingsAction> {
     let mut action = None;
-    let id = ui.id().with(("compare-card", overlay.id));
+    let id = ui.scope_id().with(("compare-card", overlay.id));
     let open = state.is_open(overlay.id, place.count);
     let dim = if overlay.visible { 1.0 } else { 0.5 };
     let width = ui.available_width();
@@ -534,7 +534,10 @@ fn paint_line_tile(ui: &Ui, tile: Rect, overlay: &ChartOverlay, dim: f32) {
 fn subtitle(ui: &mut Ui, input: &CompareInput, overlay: &ChartOverlay, dim: f32) {
     let feed = input.card.overlay_feed(overlay.id);
     let secondary = theme::with_alpha(theme::text_secondary(), dim);
-    let exchange = overlay.instrument.source.display_name();
+    let exchange = overlay
+        .instrument
+        .source
+        .name_beside(&overlay.instrument.symbol);
     let health = health(feed.map(|feed| &feed.status), input.price_based);
     // A row of small text: not the height of a button. Set before the row, which reads it when it
     // starts.

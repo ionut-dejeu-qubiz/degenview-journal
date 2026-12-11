@@ -501,8 +501,8 @@ impl ChartWorkspace {
 
 #[cfg(test)]
 mod tests {
+    use crate::service::work_queue::wait_until;
     use std::sync::{Mutex, OnceLock};
-    use std::time::{Duration, Instant};
 
     #[cfg(broker_brackets_api)]
     use degenview_brokers::AttachedBracket;
@@ -558,15 +558,9 @@ mod tests {
         (pair, turn)
     }
 
-    fn wait(what: &str, mut ready: impl FnMut() -> bool) {
-        let deadline = Instant::now() + Duration::from_secs(8);
-        while Instant::now() < deadline {
-            if ready() {
-                return;
-            }
-            std::thread::sleep(Duration::from_millis(10));
-        }
-        panic!("timed out waiting for {what}");
+    #[track_caller]
+    fn wait(what: &str, ready: impl FnMut() -> bool) {
+        wait_until(&format!("timed out waiting for {what}"), ready);
     }
 
     fn limit(side: Side, price: &str) -> OrderDraft {
@@ -772,7 +766,7 @@ mod tests {
             "a chart drag only opens the normal preview/review flow"
         );
 
-        workspace.replay.start(1, "BTC-USD", vec![1, 2, 3]);
+        workspace.replay.start(1, "BTC-USD", vec![1, 2, 3], None);
         workspace.configure_broker_cards();
         let replay_bracket = &workspace.charts[0].chart.live.brackets[0];
         assert!(!replay_bracket.can_edit);
@@ -909,7 +903,7 @@ mod tests {
         assert_eq!(workspace.trade.sheet.draft.side, Side::Buy);
         assert_eq!(workspace.trade.sheet.draft.class, OrderClass::Market);
 
-        workspace.replay.start(1, "BTC-USD", vec![1, 2, 3]);
+        workspace.replay.start(1, "BTC-USD", vec![1, 2, 3], None);
         assert!(workspace.replay.is_active());
         workspace.configure_broker_cards();
         assert_eq!(

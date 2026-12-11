@@ -4,6 +4,7 @@ fn context(price: Option<f64>) -> ChartContext {
     ChartContext {
         chart_id: 3,
         symbol: "BTCUSD".to_owned(),
+        title: "BTCUSD".to_owned(),
         source: DataSource::Binance,
         time_ms: Some(1_700_000_000_000),
         price,
@@ -111,13 +112,18 @@ fn counts_read_singular_and_plural() {
 fn the_background_menu_carries_the_clicked_price_and_symbol() {
     let menu = menu(&context(Some(118_150.99)), &facts());
     let labels = labels(&menu);
-    assert_eq!(labels[0], "Copy price 118,151");
-    assert_eq!(labels[1], "Paste");
-    assert_eq!(labels[2], "Add alert on BTCUSD at 118,151…");
-    assert_eq!(labels[3], "Sell 0.5 BTCUSD @ 118,151 limit");
-    assert_eq!(labels[4], "Buy 0.5 BTCUSD @ 118,151 stop");
-    assert_eq!(labels[5], "Add order on BTCUSD at 118,151…");
-    assert_eq!(labels[6], "Lock vertical cursor line by time");
+    assert_eq!(labels[0], "Reset chart view");
+    assert_eq!(
+        find(&menu, &Command::ResetChartView).unwrap().hint,
+        Some(Hint::ResetView)
+    );
+    assert_eq!(labels[1], "Copy price 118,151");
+    assert_eq!(labels[2], "Paste");
+    assert_eq!(labels[3], "Add alert on BTCUSD at 118,151…");
+    assert_eq!(labels[4], "Sell 0.5 BTCUSD @ 118,151 limit");
+    assert_eq!(labels[5], "Buy 0.5 BTCUSD @ 118,151 stop");
+    assert_eq!(labels[6], "Add order on BTCUSD at 118,151…");
+    assert_eq!(labels[7], "Lock vertical cursor line by time");
     assert!(labels.contains(&"Remove 17 drawings".to_owned()));
     assert!(labels.contains(&"Remove 5 indicators".to_owned()));
     assert_eq!(labels.last().unwrap(), "Settings…");
@@ -127,8 +133,8 @@ fn the_background_menu_carries_the_clicked_price_and_symbol() {
 fn below_the_market_the_entries_flip() {
     let menu = menu(&context(Some(117_000.0)), &facts());
     let labels = labels(&menu);
-    assert_eq!(labels[3], "Buy 0.5 BTCUSD @ 117,000 limit");
-    assert_eq!(labels[4], "Sell 0.5 BTCUSD @ 117,000 stop");
+    assert_eq!(labels[4], "Buy 0.5 BTCUSD @ 117,000 limit");
+    assert_eq!(labels[5], "Sell 0.5 BTCUSD @ 117,000 stop");
 }
 
 #[test]
@@ -136,7 +142,7 @@ fn quantity_is_never_invented() {
     let mut facts = facts();
     facts.quantity.clear();
     let menu = menu(&context(Some(118_150.0)), &facts);
-    assert_eq!(labels(&menu)[3], "Sell BTCUSD @ 118,150 limit");
+    assert_eq!(labels(&menu)[4], "Sell BTCUSD @ 118,150 limit");
 }
 
 #[test]
@@ -148,12 +154,12 @@ fn groups_are_separated_and_never_doubled() {
         menu.windows(2)
             .all(|pair| !matches!(pair, [Entry::Separator, Entry::Separator]))
     );
-    // Clipboard | trading | cursor | utilities | cleanup | settings.
+    // View | clipboard | trading | cursor | utilities | cleanup | settings.
     let separators = menu
         .iter()
         .filter(|entry| matches!(entry, Entry::Separator))
         .count();
-    assert_eq!(separators, 5);
+    assert_eq!(separators, 6);
 }
 
 #[test]
@@ -174,6 +180,25 @@ fn unsupported_sources_drop_whole_groups() {
 }
 
 #[test]
+fn a_chart_alone_in_its_tab_can_be_copied_but_not_removed() {
+    let alone = menu(&context(Some(1.0)), &facts());
+    assert!(find(&alone, &Command::DuplicateChart).is_some());
+    assert!(find(&alone, &Command::RemoveChart).is_none());
+    let mut facts = facts();
+    facts.can_remove = true;
+    let beside = menu(&context(Some(1.0)), &facts);
+    assert!(find(&beside, &Command::RemoveChart).is_some());
+}
+
+#[test]
+fn what_a_tab_holds_one_of_is_not_offered_a_copy() {
+    let mut facts = facts();
+    facts.can_duplicate = false;
+    let menu = menu(&context(Some(1.0)), &facts);
+    assert!(find(&menu, &Command::DuplicateChart).is_none());
+}
+
+#[test]
 fn a_missing_price_disables_what_needs_one() {
     let menu = menu(&context(None), &facts());
     for command in [Command::CopyPrice, Command::AddAlert, Command::AddOrder] {
@@ -187,6 +212,19 @@ fn a_missing_price_disables_what_needs_one() {
     // Settings and the panels do not need a price.
     assert!(find(&menu, &Command::OpenSettings).unwrap().is_enabled());
     assert!(find(&menu, &Command::ToggleTable).unwrap().is_enabled());
+}
+
+#[test]
+fn no_alert_is_offered_at_or_under_zero() {
+    for price in [0.0, -56_009.5] {
+        let menu = menu(&context(Some(price)), &facts());
+        assert_eq!(
+            find(&menu, &Command::AddAlert).unwrap().disabled,
+            Some("An alert level must be above zero."),
+            "{price}"
+        );
+        assert!(find(&menu, &Command::CopyPrice).unwrap().is_enabled());
+    }
 }
 
 #[test]
@@ -388,6 +426,7 @@ fn axes_get_their_own_menus_not_the_background_one() {
             "Percent",
             "Indexed to 100",
             "Logarithmic",
+            "Invert scale",
             "Countdown to bar close"
         ]
     );
@@ -533,6 +572,7 @@ fn live() -> Live {
     Live {
         chart: Some(("BTCUSD".to_owned(), DataSource::Binance)),
         instances: vec![4],
+        built_ins: Vec::new(),
         alerts: vec![9],
         orders: vec![2],
         positions: vec!["k".to_owned()],
@@ -735,4 +775,117 @@ fn without_live_facts_the_menu_is_the_paper_menu_it_was() {
             .iter()
             .any(|item| matches!(item.command, Some(Command::QuickOrder(_))))
     );
+}
+
+#[test]
+fn a_legend_rows_menu_offers_what_its_indicator_can_do() {
+    use crate::model::{BuiltIn, IndicatorKey};
+    let labels = |key, about: IndicatorFacts| {
+        let facts = Facts {
+            indicator: Some(about),
+            ..Facts::default()
+        };
+        let mut asked = context(None);
+        asked.target = Target::Indicator { key };
+        menu(&asked, &facts)
+            .into_iter()
+            .filter_map(|entry| match entry {
+                Entry::Item(item) => Some(item.label),
+                Entry::Separator | Entry::Heading(_) => None,
+            })
+            .collect::<Vec<_>>()
+    };
+    let ema = IndicatorFacts {
+        visible: true,
+        pending: false,
+        has_settings: true,
+        ema_period: Some(20),
+        order: None,
+        has_points: false,
+        has_source: false,
+    };
+    assert_eq!(
+        labels(IndicatorKey::BuiltIn(BuiltIn::Ema), ema.clone()),
+        ["EMA period", "Hide", "Remove", "Object tree", "Settings…"]
+    );
+    let script = IndicatorFacts {
+        visible: false,
+        ema_period: None,
+        order: Some(VisualOrder::Script),
+        has_points: true,
+        has_source: true,
+        ..ema.clone()
+    };
+    assert_eq!(
+        labels(IndicatorKey::Script(4), script),
+        [
+            "Visual order",
+            "Source code",
+            "Reset points…",
+            "Pine logs",
+            "Show",
+            "Remove",
+            "Object tree",
+            "Settings…"
+        ]
+    );
+    let waiting = IndicatorFacts {
+        pending: true,
+        ..ema
+    };
+    assert_eq!(labels(IndicatorKey::Script(9), waiting), ["Remove"]);
+}
+
+#[test]
+fn the_status_line_menu_checks_what_is_on() {
+    use crate::model::chart::canvas::{ChartCanvas, StatusItem};
+    let mut status = ChartCanvas::default();
+    status.toggle(StatusItem::Inputs);
+    let facts = Facts {
+        status,
+        ..Facts::default()
+    };
+    let mut asked = context(None);
+    asked.target = Target::StatusLine;
+    let rows: Vec<(String, bool)> = menu(&asked, &facts)
+        .into_iter()
+        .filter_map(|entry| match entry {
+            Entry::Item(item) => Some((item.label, item.checked)),
+            Entry::Separator | Entry::Heading(_) => None,
+        })
+        .collect();
+    let rows: Vec<(&str, bool)> = rows.iter().map(|(l, c)| (l.as_str(), *c)).collect();
+    assert_eq!(
+        rows,
+        [
+            ("Chart values", true),
+            ("Bar change values", true),
+            ("Indicator titles", true),
+            ("Indicator inputs", false),
+            ("Indicator values", true),
+            ("Settings…", false),
+        ]
+    );
+}
+
+#[test]
+fn the_status_line_menu_greys_inputs_while_titles_are_off() {
+    use crate::model::chart::canvas::{ChartCanvas, StatusItem};
+    let mut status = ChartCanvas::default();
+    status.toggle(StatusItem::Titles);
+    let facts = Facts {
+        status,
+        ..Facts::default()
+    };
+    let mut asked = context(None);
+    asked.target = Target::StatusLine;
+    let greyed: Vec<(String, bool)> = menu(&asked, &facts)
+        .into_iter()
+        .filter_map(|entry| match entry {
+            Entry::Item(item) if !item.is_enabled() => Some((item.label, item.checked)),
+            _ => None,
+        })
+        .collect();
+    // Greyed, and still checked: the choice is kept for when the titles come back.
+    assert_eq!(greyed, [("Indicator inputs".to_owned(), true)]);
 }

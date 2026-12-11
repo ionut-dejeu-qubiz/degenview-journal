@@ -143,6 +143,28 @@ fn a_week_cut_short_by_a_holiday_stops_trading_the_day_before_it() {
 }
 
 #[test]
+fn a_holiday_is_one_only_in_the_years_the_exchange_kept_it() {
+    let day = days_from_civil;
+    // Martin Luther King Jr. Day closed the exchange from 1998 on.
+    assert!(!is_holiday(day(1997, 1, 20)));
+    assert!(is_holiday(day(1998, 1, 19)));
+    // Before 1971 Washington's Birthday and Memorial Day stood on their dates.
+    assert!(is_holiday(day(1968, 2, 22)));
+    assert!(!is_holiday(day(1968, 2, 19)));
+    assert!(is_holiday(day(1968, 5, 30)));
+    assert!(!is_holiday(day(1968, 5, 27)));
+    assert!(is_holiday(day(1971, 2, 15)));
+    assert!(is_holiday(day(1971, 5, 31)));
+}
+
+#[test]
+fn the_listed_holidays_are_weekdays_in_order() {
+    let all = holidays();
+    assert!(all.windows(2).all(|pair| pair[0] < pair[1]));
+    assert!(all.iter().all(|&day| is_weekday(day)));
+}
+
+#[test]
 fn the_holidays_are_the_exchanges() {
     // 2026 to 2028 as nyse.com/trade/hours-calendars lists them, read 2026-11-30.
     let expected = [
@@ -222,6 +244,41 @@ fn a_trade_before_the_open_is_pre_market_and_one_from_the_close_on_post_market()
     assert_eq!(at("2026-11-28T12:00:00Z"), None);
     assert_eq!(at("2026-11-26T12:00:00Z"), None);
     assert!(!is_trading(parse_iso8601("2026-11-26T16:00:00Z").unwrap()));
+}
+
+#[test]
+fn a_night_trade_belongs_to_the_day_it_leads_into() {
+    use crate::calendar::{days_from_civil, parse_iso8601};
+    use crate::market::quote::ExtendedSession::{Overnight, Post, Pre};
+    let at = |text: &str| parse_iso8601(text).unwrap();
+    let session = |text: &str| extended_session(at(text));
+    // Monday 7 December 2026: New York is five hours behind UTC.
+    assert_eq!(session("2026-12-08T01:00:00Z"), Some(Post), "20:00");
+    assert_eq!(session("2026-12-08T01:00:01Z"), Some(Overnight));
+    assert_eq!(session("2026-12-08T08:59:59Z"), Some(Overnight), "03:59");
+    assert_eq!(session("2026-12-08T09:00:00Z"), Some(Pre), "04:00");
+    assert_eq!(
+        trade_date(at("2026-12-08T03:00:00Z")),
+        days_from_civil(2026, 12, 8),
+        "Monday 22:00 counts for Tuesday"
+    );
+    // The week starts on Sunday evening and ends with Friday's post market.
+    assert_eq!(session("2026-12-07T02:30:00Z"), Some(Overnight), "Sunday");
+    assert_eq!(session("2026-12-12T02:00:00Z"), None, "Friday 21:00");
+    // No night follows a Friday: what is stamped in the minute after 20:00 is still its post
+    // market's. On a Monday that minute is the night's.
+    assert_eq!(
+        session("2026-12-12T01:00:01Z"),
+        Some(Post),
+        "Friday 20:00:01"
+    );
+    assert_eq!(session("2026-12-12T01:01:01Z"), None, "Friday 20:01:01");
+    assert_eq!(session("2026-12-12T06:00:00Z"), None, "Saturday 01:00");
+    // No night leads into a holiday; the one after it leads into the half day.
+    assert_eq!(session("2026-11-26T03:00:00Z"), None, "Thanksgiving's eve");
+    assert_eq!(session("2026-11-27T03:00:00Z"), Some(Overnight));
+    // In summer 20:00 New York is midnight UTC.
+    assert_eq!(session("2027-07-13T00:00:01Z"), Some(Overnight));
 }
 
 #[test]

@@ -86,16 +86,25 @@ pub fn source_id(source: DataSource) -> &'static str {
         DataSource::Okx => "okx",
         DataSource::Kraken => "kraken",
         DataSource::Bybit => "bybit",
+        DataSource::Bitget => "bitget",
+        DataSource::KuCoin => "kucoin",
         DataSource::Gate => "gateio",
         DataSource::Mexc => "mexc",
         DataSource::Bitvavo => "bitvavo",
+        DataSource::Bitstamp => "bitstamp",
+        DataSource::Hyperliquid => "hyperliquid",
         DataSource::CoinGecko => "coingecko",
         DataSource::DexScreener => "dexscreener",
         DataSource::Alpaca => "alpaca",
+        DataSource::Yahoo => "yahoo",
         DataSource::Oanda => "oanda",
+        DataSource::Tiingo => "tiingo",
+        DataSource::Biquote => "biquote",
+        DataSource::CryptoCap => "cryptocap",
         DataSource::Polymarket => "polymarket",
         DataSource::Kalshi => "kalshi",
         DataSource::CoinMarketCap => "coinmarketcap",
+        DataSource::Formula => "formula",
     }
 }
 
@@ -181,13 +190,17 @@ pub struct QuoteInfo {
     /// `rolling_24h`, `previous_close` or `window`.
     pub change_basis: Option<String>,
     pub volume: Option<f64>,
-    /// What `volume` counts: `quote_currency`, `shares` or `base`.
+    /// What `volume` counts: `quote_currency`, `shares`, `contracts` or `base`.
     pub volume_unit: Option<String>,
     /// When the provider priced it (or, failing that, when DegenView received it), ISO-8601 UTC.
     pub as_of: Option<String>,
     /// `live`, `stale`, `market_closed` (the last price is the close), `unavailable` (no answer
     /// yet or the provider refused the symbol) or `unsupported`.
     pub status: String,
+    /// How many minutes behind the market the provider publishes this price. Absent for a market
+    /// published as it trades. `status` stays `live` while such a price arrives.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub delay_minutes: Option<u64>,
     /// Why there is no price, when the provider said.
     pub note: Option<String>,
 }
@@ -204,6 +217,7 @@ fn volume_unit(kind: VolumeKind) -> &'static str {
     match kind {
         VolumeKind::QuoteCurrency => "quote_currency",
         VolumeKind::Shares => "shares",
+        VolumeKind::Contracts => "contracts",
         VolumeKind::Base => "base",
     }
 }
@@ -237,6 +251,10 @@ pub fn quote_info(instrument: &InstrumentId, quote: Option<&WatchlistQuote>) -> 
         volume_unit: quote.volume_kind.map(|kind| volume_unit(kind).to_owned()),
         as_of: quote.timestamp_ms.map(iso),
         status: status(quote.freshness).to_owned(),
+        delay_minutes: instrument
+            .source
+            .data_delay(&instrument.symbol)
+            .map(|delay| delay.as_secs().div_ceil(60)),
         note: quote.note.clone(),
     }
 }
@@ -323,7 +341,7 @@ fn market_entry(
         title: item
             .display_name
             .clone()
-            .unwrap_or_else(|| item.name.clone()),
+            .unwrap_or_else(|| item.shown_name().to_owned()),
         label: (!item.label.is_empty()).then(|| item.label.clone()),
         source: Some(source_id(instrument.source).to_owned()),
         symbol: Some(instrument.symbol.clone()),
@@ -445,6 +463,7 @@ mod tests {
 
     fn hit(source: DataSource, display: &str, full: &str) -> SearchResult {
         SearchResult {
+            etf: false,
             symbol: display.into(),
             full_symbol: full.into(),
             source,
@@ -494,6 +513,14 @@ mod tests {
         assert_eq!(info.change_basis.as_deref(), Some("previous_close"));
         assert_eq!(info.volume_unit.as_deref(), Some("shares"));
         assert_eq!(info.as_of.as_deref(), Some("2025-10-20T00:00:00Z"));
+    }
+
+    #[test]
+    fn a_late_markets_quote_says_how_late() {
+        let late = quote_info(&InstrumentId::new(DataSource::Yahoo, "^VIX"), None);
+        assert_eq!(late.delay_minutes, Some(15));
+        let on_time = quote_info(&InstrumentId::new(DataSource::Yahoo, "^GSPC"), None);
+        assert_eq!(on_time.delay_minutes, None);
     }
 
     fn list() -> Watchlist {

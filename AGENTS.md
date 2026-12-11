@@ -11,6 +11,7 @@ Always read [Core guidance](docs/agent-guides/core.md), then every guide whose s
 | Providers, symbols, timeframes, prediction markets, caches, icons, live data, or watchlists | [Market data](docs/agent-guides/market-data.md) |
 | Live trading, brokers, broker credentials, or Settings ▸ Brokers | [Live trading](docs/broker-trading.md) |
 | The symbol picker (⌘K, Add Chart and a watchlist's plus: markets, prediction markets, indices and portfolio cards), symbol search ranking, or how markets are named | [Symbol picker](docs/symbol-picker.md) |
+| A feature that needs a key, account, sign-in or permission before it works, or the Setup Assistant itself | [Setup assistant](docs/setup-assistant.md) |
 | Any UI: a new or restyled window, sheet, panel, card, sidebar, icon, menu, button, link or dialog | [UI style](docs/agent-guides/ui-style.md) |
 | Any user-facing text, interface languages, `tr!`, dates and times, translation catalogs (`.po`), or the language setting | [Localization](docs/localization.md) |
 | Adding or updating a language, translating `.po` catalogs, or reviewing a translation | [Translation](docs/agent-guides/translation.md) |
@@ -23,12 +24,14 @@ Always read [Core guidance](docs/agent-guides/core.md), then every guide whose s
 | Chart patterns, Elliott waves or cycle drawings | [Chart patterns, Elliott waves and cycles](docs/pattern-tools.md) |
 | Position, forecast, volume profile, VWAP or measurement drawings | [Forecasting, volume and measurement tools](docs/forecast-tools.md) |
 | Fibonacci or Gann drawings, level lists, fans, circles, arcs, spirals or Gann angles | [Fibonacci and Gann tools](docs/fibonacci-gann-tools.md) |
+| Formula symbols (`BTCUSDT/ETHUSDT`, `(BTC/ETH)-TOTAL2`, spreads), `DataSource::Formula`, or reading symbols written as text | [Formula symbols](docs/formula-symbols.md) |
 | Session statistics: gap fills, prior-day breaks, weekday effects, `degenview_get_session_stats` | [Session statistics](docs/session-stats.md) |
 | Company fundamentals and corporate events: dividends, splits, event markers, `degenview-fundamentals` | [Fundamentals](docs/fundamentals.md) |
 | The market flow panel (Liquidations, Taker flow, Order book / DOM), the exchanges' liquidation, trade or order-book sockets, or adding an exchange to them | [Liquidations, taker flow and order book](docs/market-flow.md) |
 | Pine language/runtime, Pine Studio, editor behavior, or example scripts | [Pine and scripts](docs/agent-guides/pine.md) |
 | Recording a tutorial or demo video: screen capture, voice-over, subtitles | [Tutorial videos](tools/tutorial-video/README.md) |
-| Adding an indicator to a chart: the toolbar's Indicators button, the indicator catalog, or the Pine indicators bundled with the app | [Indicator catalog](docs/indicator-picker.md) |
+| The indicator picker (the toolbar's Indicators button and Pine Studio's script button), its favorites and recents, the indicator catalog, or the Pine indicators bundled with the app | [Indicator catalog](docs/indicator-picker.md) |
+| The indicator legend on a chart and its panes: rows, values, the row buttons and menu, folding, the chart values line | [Indicator legend](docs/indicator-legend.md) |
 | Inputs set by clicking the chart (`confirm = true`, "Reset points…", Confirm Inputs, script points) | [Interactive inputs](docs/interactive-inputs.md) |
 | User-defined functions or methods, overloads, call resolution, or the Pine type checker | [User-defined methods](docs/pine-user-methods.md) |
 | Editor colours, syntax roles, editor themes or fonts | [Editor themes](docs/editor-themes.md) |
@@ -40,7 +43,7 @@ Always read [Core guidance](docs/agent-guides/core.md), then every guide whose s
 | The AI assistant, LLM providers, or the AI API keys | [AI assistant](docs/ai-assistant.md) |
 | Price/Pine alerts or webhooks | [Alerts and webhooks](docs/agent-guides/alerts-webhooks.md) |
 | Tab Linking: colour-tagged tabs that share symbol, interval, time or date range across windows | [Tab Linking](docs/tab-linking.md) |
-| Proxies, VPN "system proxy", `HTTP(S)_PROXY`, building an HTTP agent, WebSocket connections, or Settings ▸ Network | [Network proxy](docs/network-proxy.md) |
+| Proxies, VPN "system proxy", `HTTP(S)_PROXY`, DNS over HTTPS, host-name lookups, building an HTTP agent, WebSocket connections, or Settings ▸ Network | [Network proxy and DNS](docs/network-proxy.md) |
 | Tabs, windows, workspaces, saved layouts, session state, or app-wide state | [Tabs and state](docs/agent-guides/tabs-state.md) |
 | MCP server, tools, permissions, or clients | [MCP](docs/agent-guides/mcp.md) |
 | Import from TradingView: its app's cache, layouts, drawings, watchlists and scripts, symbol matching | [TradingView import](docs/tradingview-import.md) |
@@ -59,6 +62,13 @@ bare literal in a widget call, and never a sentence assembled from pieces. Exist
 directory by directory. A new or reworded message is translated in every `assets/locales/*.po` in the
 same change; the tests fail otherwise. Rules and the pseudo-locale for checking a screen:
 [Localization](docs/localization.md).
+
+## Setup assistant
+
+When a feature needs a key, account or permission, add a Setup Assistant step in the same change: it
+explains why, what the user gets and whether it is free. A new step opens the assistant once for
+existing users who have not set it up. Embed the Settings page's own form piece, never a copy.
+Details and the checklist: [Setup assistant](docs/setup-assistant.md).
 
 ## Never blue
 
@@ -88,18 +98,38 @@ surrounding code, remove dead paths and update docs as needed. Add a regression 
 cause. Avoid symptom-only branches and temporary workarounds. Ask if you cannot resolve the
 cause, or if resolving it requires a user decision.
 
+## Adding a market
+
+A new market source is done when all of these hold; read [Market data](docs/agent-guides/market-data.md)
+first.
+
+- **Stream** rather than poll wherever the provider has a socket; polling is the fallback and the
+  history.
+- **Logos** load in the symbol picker and in watchlists, for every kind of market it lists.
+- **Volume**: check whether the provider gives it, and load it if so.
+- **History**: load as much as the provider has. Check whether results are paginated, and read
+  every page.
+- **Countdown** to the candle's close shows under the price on its charts
+  (`DataSource::counts_down_bars`; where the provider publishes no market hours,
+  `counts_down_only_while_said_open`), and not over a shut market.
+- **Compare with TradingView** once it works: check its candles against the live chart there.
+- **Picker tabs**: its results appear under the right one (Crypto, Stocks, Indices, Forex and so
+  on); see [Symbol picker](docs/symbol-picker.md).
+
 ## Changelog
 
 A pull request with a change a person using the app would notice and care about adds
-`changes/<short-slug>.md`: one line per change, `new: ...`, `fixed: ...` or `fixed-rc: ...` (a bug
-only release candidates had; hidden from stable updates), in plain words, what the user sees. Small
-tweaks (spacing, colours, moved or renamed buttons, copy), refactors, tests, CI and docs get none.
-One change, one fragment: look in `changes/` first and edit an existing line for the same change;
-follow-ups to an unreleased change add nothing. `tools/release.sh <v> --dry-run` shows the section
-to review before a release. `tools/release.sh` assembles `CHANGELOG.md` from the fragments; never
-edit its sections by hand except to fix wording before a release. The update sheet and the release
-notes read that shape. Details: [Releases and updates](docs/agent-guides/releases-updates.md#release-notes-and-the-changelog)
-and `changes/README.md`.
+`changes/<short-slug>.json`: a list of changes, each with a `kind` (`new`, `fixed` or `fixed-rc`, a
+bug only release candidates had), a `rank` from 0 to 10 (how important it is; the most important is
+listed first, the number is never shown) and its `text` in English and every language of
+`assets/locales/*.po`, in plain words, what the user sees. Small tweaks (spacing, colours, moved or
+renamed buttons, copy), refactors, tests, CI and docs get none. One change, one entry: look in
+`changes/` first and edit an existing entry for the same change; follow-ups to an unreleased change
+add nothing. `tools/release.sh <v> --dry-run` shows what to review before a release.
+`tools/release.sh` writes `release-notes.json` and `CHANGELOG.md` from the fragments; never edit
+either by hand. The update sheet and the release page are built from them. Format and ranking:
+`changes/README.md`; details:
+[Releases and updates](docs/agent-guides/releases-updates.md#release-notes-and-the-changelog).
 
 ## User documentation
 
@@ -116,12 +146,12 @@ Nothing reaches a release that was not reviewed, pinned and built from a signed 
 When touching `.github/`, `tools/`, `packaging/`, `build.rs`, `Cargo.toml`/`Cargo.lock` or the
 updater (`src/service/update/`): pin every `uses:` to a commit,
 keep job permissions minimal, never run third-party code on a macOS release job after the signing
-certificate is imported, use `--locked`, add no git or non-crates.io dependency (the two workspace crates, `degenview-market-core` and
-`degenview-market`, are path dependencies with `publish = false`; the dependencies they share
+certificate is imported, use `--locked`, add no git or non-crates.io dependency (the three workspace crates, `degenview-market-core`,
+`degenview-market` and `degenview-chart-core`, are path dependencies with `publish = false`; the dependencies they share
 with the app go through `[workspace.dependencies]`, and `degenview-market-core` takes no network,
 async, drawing or i18n crate: `layout_tests.rs` lists what each may name), keep
 `cargo deny check` clean. No `[patch]` and no vendored copy: `eframe` is our own crate
-`degenview-eframe` on crates.io (eframe 0.36.2 plus a Wayland fix, repository `degenview/eframe`),
+`degenview-eframe` on crates.io (eframe 0.37 plus window fixes, repository `degenview/eframe`),
 pinned like `degenview-brokers`; go back to upstream `eframe` once egui ships the fix. Never ask for,
 store or use a GitHub token with `admin:ssh_signing_key`,
 `admin:*` or `delete_repo` scope; never push a tag. Details:

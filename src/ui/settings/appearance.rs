@@ -3,6 +3,7 @@
 use crate::i18n::{Locale, Preference, tr};
 use crate::model::tab::title::TabTitleStyle;
 use crate::model::timezone::ChartTimezone;
+use crate::model::watchlist::daily_change::DailyChange;
 use crate::ui::icons::{self, Icon};
 use crate::ui::kit;
 use crate::ui::theme::{self, AppTheme};
@@ -190,6 +191,42 @@ pub fn timezone(ui: &mut egui::Ui, current: ChartTimezone) -> Option<ChartTimezo
     picked.filter(|choice| *choice != current)
 }
 
+/// Room kept for the Daily change picker: its longest choice, "Since the previous close".
+const DAILY_CHANGE_RESERVE: f32 = 200.0;
+
+/// The watchlist card: what a crypto or forex market's change is measured from. Returns the choice made
+/// this frame.
+pub fn daily_change(ui: &mut egui::Ui, current: DailyChange) -> Option<DailyChange> {
+    ui.add_space(22.0);
+    let labels: Vec<String> = DailyChange::ALL
+        .iter()
+        .map(|choice| choice.label().to_owned())
+        .collect();
+    let selected = DailyChange::ALL
+        .iter()
+        .position(|choice| *choice == current)
+        .unwrap_or(0);
+    let mut picked = None;
+    super::window::section(ui, tr!("Watchlist"), None, |ui| {
+        // The picker is as wide as its longest choice, so the hint wraps within what it leaves.
+        super::card::card_reserving(
+            ui,
+            Icon::Percent,
+            tr!("Daily change"),
+            Some(tr!(
+                "What a crypto or forex market's change is measured from. TradingView measures it since the previous daily close: 00:00 UTC for crypto, 17:00 New York for forex."
+            )),
+            DAILY_CHANGE_RESERVE,
+            |ui| {
+                if let Some(index) = kit::menu_picker_fitted(ui, 120.0, &labels, selected, true) {
+                    picked = Some(DailyChange::ALL[index]);
+                }
+            },
+        );
+    });
+    picked.filter(|choice| *choice != current)
+}
+
 /// The name of the example layout in the miniature tabs. A layout's name is the person's own, not
 /// interface text, so it is not translated.
 const SAMPLE_LAYOUT: &str = "Default";
@@ -214,13 +251,13 @@ fn tab_tile(
     let response = ui
         .interact(
             rect,
-            egui::Id::new(("appearance-tab-title", std::mem::discriminant(&style))),
+            egui::Id::unique(("appearance-tab-title", std::mem::discriminant(&style))),
             Sense::click(),
         )
         .on_hover_cursor(egui::CursorIcon::PointingHand);
     let response = crate::ui::accessibility::label_as(
         response,
-        egui::WidgetType::RadioButton,
+        egui::Role::RadioButton,
         tr!("{style} tab title", style = style.label()),
     );
     let painter = ui.painter();
@@ -421,13 +458,13 @@ fn tile(ui: &mut egui::Ui, rect: Rect, theme: AppTheme, label: &TileLabel, selec
     let response = ui
         .interact(
             rect,
-            egui::Id::new(("appearance-theme", std::mem::discriminant(&theme))),
+            egui::Id::unique(("appearance-theme", std::mem::discriminant(&theme))),
             Sense::click(),
         )
         .on_hover_cursor(egui::CursorIcon::PointingHand);
     let response = crate::ui::accessibility::label_as(
         response,
-        egui::WidgetType::RadioButton,
+        egui::Role::RadioButton,
         tr!("{theme} theme", theme = theme.title()),
     );
     let painter = ui.painter();

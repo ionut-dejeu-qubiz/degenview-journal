@@ -3,12 +3,13 @@
 //! and the market, the short name, the split of the upper-case ticker and the stored keys they
 //! file. Keys, drawings per market, watchlists and synced layouts are filed by them, so the
 //! values are those of that code, never of the one that is tested against them. What changed on
-//! purpose is in a table of its own, with what it was and what it is (`RE_READ`, `UNTRIMMED`).
+//! purpose is in a table of its own, with what it was and what it is (`RE_READ`, `RE_BASED`,
+//! `UNTRIMMED`).
 
 use crate::DataSource::{self, *};
 use crate::exchange::Market::{self, *};
 
-pub(super) const SPELLINGS: &[(DataSource, &[&str])] = &[
+pub(crate) const SPELLINGS: &[(DataSource, &[&str])] = &[
     (
         Binance,
         &[
@@ -381,10 +382,10 @@ pub(super) const EXPECTED: &[Row] = &[
     (
         Bybit,
         "BTCUSDT.P",
-        "BYBIT:BTCUSDT.PUSDT",
+        "BYBIT:BTCUSDT.P",
         "BTCUSDT.P",
-        "BTCUSDT.P",
-        None,
+        "BTC",
+        Some("USDT"),
     ),
     (
         Bybit,
@@ -938,12 +939,12 @@ pub(super) const STORED_KEYS: &[(&str, Option<&str>, Option<&str>)] = &[
     ("BINANCE:BTCUSDT.P", Some("BINANCE:BTCUSDT.P"), None),
     (
         "BINANCE:SUSDTUSDT",
-        Some("BINANCE:SUSDTUSDT"),
+        Some("BINANCE:SUSDT"),
         Some("BINANCE:SUSDT"),
     ),
     (
         "BINANCE:AUSD1USDT",
-        Some("BINANCE:AUSD1USDT"),
+        Some("BINANCE:AUSD1"),
         Some("BINANCE:AUSD1"),
     ),
     ("BINANCE:BTCUSDT", Some("BINANCE:BTCUSDT"), None),
@@ -956,19 +957,11 @@ pub(super) const STORED_KEYS: &[(&str, Option<&str>, Option<&str>)] = &[
     ("BINANCE:PENGUUSDT", Some("BINANCE:PENGUUSDT"), None),
     (
         "BINANCE:BNBUSDSOLDUSDT",
-        Some("BINANCE:BNBUSDSOLDUSDT"),
+        Some("BINANCE:BNBUSDSOLD"),
         Some("BINANCE:BNBUSDSOLD"),
     ),
-    (
-        "BYBIT:SUSDTUSDT",
-        Some("BYBIT:SUSDTUSDT"),
-        Some("BYBIT:SUSDT"),
-    ),
-    (
-        "BYBIT:AUSD1USDT",
-        Some("BYBIT:AUSD1USDT"),
-        Some("BYBIT:AUSD1"),
-    ),
+    ("BYBIT:SUSDTUSDT", Some("BYBIT:SUSDT"), Some("BYBIT:SUSDT")),
+    ("BYBIT:AUSD1USDT", Some("BYBIT:AUSD1"), Some("BYBIT:AUSD1")),
     ("BYBIT:BTCUSDT", Some("BYBIT:BTCUSDT"), None),
     ("BYBIT:WBTCUSDT", Some("BYBIT:WBTCUSDT"), None),
     ("MEXC:SUSDTUSDT", Some("MEXC:SUSDTUSDT"), None),
@@ -991,14 +984,23 @@ pub(super) const STORED_KEYS: &[(&str, Option<&str>, Option<&str>)] = &[
 /// `(source, text as typed, market it read, short name it read, market it reads, short name it
 /// reads)`: the spellings whose market changed on purpose. A trailing separator hid the `.P` from
 /// the old code, which read the text as typed and called `BTC.P/` spot though its key
-/// (`BINANCE:BTCUSDT.P`) names the perpetual; the market is read from the id now. Their rows in
-/// [`FACETS`] hold what the old code read.
+/// (`BINANCE:BTCUSDT.P`) names the perpetual; the market is read from the id now. Bybit's `.P` was
+/// part of a spot name until its perpetuals were listed. Their rows in [`FACETS`] hold what the old
+/// code read.
 pub(super) const RE_READ: &[(DataSource, &str, Market, &str, Market, &str)] = &[
     (Binance, "BTC.P/", Spot, "BTC", Perpetual, "BTC.P"),
     (Binance, "btc.p-", Spot, "BTC", Perpetual, "BTC.P"),
     (Binance, "BTC/USDT.P/", Spot, "BTC", Perpetual, "BTC.P"),
     (Binance, "BTC-USDT.P-", Spot, "BTC", Perpetual, "BTC.P"),
+    (Bybit, "BTCUSDT.P", Spot, "BTCUSDT.P", Perpetual, "BTC.P"),
+    // The short name follows the asset (`RE_BASED`).
+    (Alpaca, "BRK-B", Spot, "BRK", Spot, "BRK-B"),
 ];
+
+/// `(source, text as typed, asset it read, asset it reads)`: the spellings whose asset changed on
+/// purpose. A stock's hyphen was split as a pair's, so `BRK-B` was taken for `BRK`; no key is made
+/// of a stock's asset. Their rows in [`EXPECTED`] hold what the old code read.
+pub(super) const RE_BASED: &[(DataSource, &str, &str, &str)] = &[(Alpaca, "BRK-B", "BRK", "BRK-B")];
 
 /// `(source, text with spaces around it, key it had as a stored instrument, key it has)`: a
 /// stored instrument is trimmed where it is read, which only the venues whose ids went untrimmed

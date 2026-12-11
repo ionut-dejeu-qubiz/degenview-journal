@@ -5,14 +5,62 @@
 use super::Bybit;
 use crate::error::{ErrorKind, ProviderError, Statuses};
 use crate::ports::http::Request;
-use degenview_market_core::DataSource;
+use degenview_market_core::exchange::Market;
+use degenview_market_core::{DataSource, Listing};
 use serde_json::Value;
 
+/// How v5 divides its markets: what a REST request names as `category` and what a public socket has
+/// in its path. A perpetual is linear or inverse, each with its own list, tickers and socket.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum Category {
+    Spot,
+    /// Margined and counted in the asset: `BTCUSDT`.
+    Linear,
+    /// Margined in the coin and counted in contracts of one US dollar: `BTCUSD`. Its sizes and
+    /// volumes are dollars, and its turnover is the coin.
+    Inverse,
+}
+
+impl Category {
+    /// The category of `pair`, Bybit's name for a market of `market`. An inverse perpetual is the
+    /// one quoted in `USD`; linear ones are quoted in USDT or USDC.
+    pub fn of(market: Market, pair: &str) -> Self {
+        match market {
+            Market::Spot => Self::Spot,
+            Market::Perpetual if DataSource::Bybit.quote_asset(pair).as_deref() == Some("USD") => {
+                Self::Inverse
+            }
+            Market::Perpetual => Self::Linear,
+        }
+    }
+
+    /// The categories that make up `market`.
+    pub fn all(market: Market) -> &'static [Self] {
+        match market {
+            Market::Spot => &[Self::Spot],
+            Market::Perpetual => &[Self::Linear, Self::Inverse],
+        }
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Spot => "spot",
+            Self::Linear => "linear",
+            Self::Inverse => "inverse",
+        }
+    }
+}
+
+/// The listing of one of Bybit's markets: whose failures a request for it reports.
+pub(crate) fn listing(market: Market) -> Listing {
+    Listing::new(DataSource::Bybit, market)
+}
+
 impl Bybit {
-    /// A request, with Bybit's regional refusal told apart from a network failure.
-    pub fn get(&self, url: &str) -> Result<String, ProviderError> {
+    /// A request about `market`, with Bybit's regional refusal told apart from a network failure.
+    pub fn get(&self, market: Market, url: &str) -> Result<String, ProviderError> {
         self.http
-            .fetch(DataSource::Bybit, &Request::get(url).statuses(STATUSES))
+            .fetch(listing(market), &Request::get(url).statuses(STATUSES))
     }
 }
 
@@ -27,29 +75,27 @@ fn is_rate_limit(code: i64) -> bool {
 
 /// The `result` of an answer, or the provider's refusal. Failures arrive as HTTP 200 with a
 /// `retCode` other than 0.
-pub(crate) fn result_of(body: &str) -> Result<Value, ProviderError> {
-    let mut value: Value = serde_json::from_str(body)
-        .map_err(|error| ProviderError::malformed(DataSource::Bybit, error))?;
+pub(crate) fn result_of(market: Market, body: &str) -> Result<Value, ProviderError> {
+    let venue = listing(market);
+    let mut value: Value =
+        serde_json::from_str(body).map_err(|error| ProviderError::malformed(venue, error))?;
     let code = value
         .get("retCode")
         .and_then(Value::as_i64)
-        .ok_or_else(|| ProviderError::malformed(DataSource::Bybit, "expected a retCode"))?;
+        .ok_or_else(|| ProviderError::malformed(venue, "expected a retCode"))?;
     if code != 0 {
         if is_rate_limit(code) {
-            return Err(ProviderError::new(
-                DataSource::Bybit,
-                ErrorKind::RateLimited,
-            ));
+            return Err(ProviderError::new(venue, ErrorKind::RateLimited));
         }
         return Err(ProviderError::refused_because(
-            DataSource::Bybit,
+            venue,
             value.get("retMsg").and_then(Value::as_str),
         ));
     }
     value
         .get_mut("result")
         .map(Value::take)
-        .ok_or_else(|| ProviderError::malformed(DataSource::Bybit, "expected a result"))
+        .ok_or_else(|| ProviderError::malformed(venue, "expected a result"))
 }
 
 #[cfg(test)]
@@ -58,10 +104,22 @@ mod tests {
     use crate::ports::http;
 
     #[test]
+    fn a_perpetual_quoted_in_usd_is_inverse_and_the_same_spot_pair_is_not() {
+        let of = |market, pair| Category::of(market, pair);
+        for pair in ["BTCUSD", "ETHUSD", "HYPEUSD"] {
+            assert_eq!(of(Market::Perpetual, pair), Category::Inverse, "{pair}");
+            assert_eq!(of(Market::Spot, pair), Category::Spot, "{pair}");
+        }
+        for pair in ["BTCUSDT", "BTCUSDC", "BTCBUSD", "BTCTUSD"] {
+            assert_eq!(of(Market::Perpetual, pair), Category::Linear, "{pair}");
+        }
+    }
+
+    #[test]
     fn a_refusal_is_bybits_message_and_the_limits_are_rate_limits() {
         let unknown = r#"{"retCode":10001,"retMsg":"Not supported symbols","result":{}}"#;
         assert_eq!(
-            result_of(unknown),
+            result_of(Market::Spot, unknown),
             Err(ProviderError::refused(
                 DataSource::Bybit,
                 "Not supported symbols"
@@ -70,7 +128,7 @@ mod tests {
         for code in [10_006, 10_018] {
             let limited =
                 format!(r#"{{"retCode":{code},"retMsg":"Too many visits!","result":{{}}}}"#);
-            let error = result_of(&limited).unwrap_err();
+            let error = result_of(Market::Spot, &limited).unwrap_err();
             assert_eq!(
                 error,
                 ProviderError::new(DataSource::Bybit, ErrorKind::RateLimited),
@@ -80,8 +138,13 @@ mod tests {
         let region =
             ProviderError::http_with(DataSource::Bybit, STATUSES, http::Error::Status(403));
         assert_eq!(region.kind, ErrorKind::Blocked);
-        assert!(result_of("not json").is_err());
-        assert!(result_of(r#"{"retCode":0}"#).is_err());
-        assert!(result_of(r#"{"result":{"list":[]}}"#).is_err());
+        assert_eq!(
+            result_of(Market::Perpetual, unknown).unwrap_err().venue,
+            Listing::BYBIT_PERPETUAL,
+            "a failure names the market that was asked"
+        );
+        assert!(result_of(Market::Spot, "not json").is_err());
+        assert!(result_of(Market::Spot, r#"{"retCode":0}"#).is_err());
+        assert!(result_of(Market::Spot, r#"{"result":{"list":[]}}"#).is_err());
     }
 }

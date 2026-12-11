@@ -145,16 +145,14 @@ impl ScannerWorker {
                             None,
                             Limits::default(),
                             &LibraryRegistry,
-                            Some(Box::new(KlineSecurityDataProvider)),
+                            Some(Box::new(KlineSecurityDataProvider::default())),
                             Some(Arc::clone(&cancellation)),
                         ) {
                             Ok(controller) => {
                                 let mut controller = controller
                                     .with_theme(config.theme)
                                     .with_scanner_outputs()
-                                    .with_timeframe_seconds(
-                                        config.timeframe.nominal_ms() as f64 / 1_000.0,
-                                    )
+                                    .with_timeframe(config.timeframe)
                                     .with_settle_delay(config.venue.settle_delay_ms());
                                 let result = run(&mut controller, &request);
                                 (Engine::Ready(Box::new(controller)), result)

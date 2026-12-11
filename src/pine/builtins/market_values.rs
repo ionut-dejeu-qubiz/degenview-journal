@@ -12,6 +12,7 @@ use crate::pine::runtime::value::RuntimeValue;
 use crate::pine::time;
 use crate::pine::time::trading_session::MarketSessions;
 use degenview_market_core::Kline;
+use degenview_market_core::market::bucket::Grid;
 
 const MILLIS_PER_DAY: i64 = 86_400_000;
 
@@ -37,7 +38,12 @@ pub struct MarketContext<'a> {
 pub fn read(name: &str, context: &MarketContext) -> Option<RuntimeValue> {
     match name {
         "time_tradingday" => Some(RuntimeValue::Int(
-            context.bar.open_time.div_euclid(MILLIS_PER_DAY) * MILLIS_PER_DAY,
+            context
+                .symbol
+                .grid
+                .dated_ms(context.bar.open_time)
+                .div_euclid(MILLIS_PER_DAY)
+                * MILLIS_PER_DAY,
         )),
         "timenow" => Some(RuntimeValue::Int(now_ms())),
         "ta.tr" => Some(
@@ -50,11 +56,16 @@ pub fn read(name: &str, context: &MarketContext) -> Option<RuntimeValue> {
                 .unwrap_or(RuntimeValue::Na),
         ),
         "syminfo.timezone" => Some(RuntimeValue::String(
-            MarketSessions::for_kind(&context.symbol.kind)
-                .zone()
-                .to_owned(),
+            MarketSessions::of(context.symbol).zone().to_owned(),
         )),
-        "syminfo.session" => Some(RuntimeValue::String("session.regular".to_owned())),
+        // TradingView's own words (probed 2026-12-08): a 24 hour chart is neither of the two
+        // `session.*` constants. Its 23 hour chart ran no script then; named by analogy.
+        "syminfo.session" => match context.symbol.grid {
+            Grid::Us24h => Some(RuntimeValue::String("24h".to_owned())),
+            Grid::Us23h => Some(RuntimeValue::String("23h".to_owned())),
+            Grid::UsExtended => crate::pine::builtins::constant("session.extended"),
+            _ => crate::pine::builtins::constant("session.regular"),
+        },
         "syminfo.main_tickerid" => Some(RuntimeValue::String(context.symbol.ticker_id.clone())),
         // Neither crypto pairs nor stocks are futures contracts.
         "syminfo.current_contract" | "syminfo.expiration_date" => Some(RuntimeValue::Na),
@@ -110,26 +121,42 @@ pub fn read(name: &str, context: &MarketContext) -> Option<RuntimeValue> {
     }
 }
 
-/// The `session.*` flags of the bar being run. The app's charts show the regular session, so
-/// `session.isfirstbar` and `islastbar` mean the same as their `_regular` forms. A bar of a day or
-/// more is a whole session of its own.
+/// Whether the bars run over show hours outside the regular session.
+fn is_extended(symbol: &SymbolInfo) -> bool {
+    matches!(symbol.grid, Grid::UsExtended | Grid::Us24h | Grid::Us23h)
+}
+
+/// The `session.*` flags of the bar being run. On a chart of the regular session
+/// `session.isfirstbar` and `islastbar` mean the same as their `_regular` forms; on one of extended
+/// hours they mark the ends of the whole day shown. A bar of a day or more is a whole session of
+/// its own.
 fn session_flag(name: &str, context: &MarketContext) -> bool {
-    let sessions = MarketSessions::for_kind(&context.symbol.kind);
+    let sessions = MarketSessions::of(context.symbol);
     let open = context.bar.open_time;
     let length = (context.bar_seconds * 1_000.0).round() as i64;
     let intraday = context.bar_seconds > 0.0 && context.bar_seconds < 86_400.0;
+    let previous = || {
+        context
+            .state
+            .histories
+            .get("time")
+            .and_then(|times| times.last())
+            .and_then(RuntimeValue::int_value)
+    };
+    let grid = context.symbol.grid;
+    let extended = intraday && is_extended(context.symbol);
     match name {
         "session.ismarket" => !intraday || sessions.is_regular(open),
         "session.ispremarket" => intraday && sessions.is_premarket(open),
         "session.ispostmarket" => intraday && sessions.is_postmarket(open),
+        "session.isfirstbar" if extended => {
+            previous().is_none_or(|before| grid.session_day(before) != grid.session_day(open))
+        }
+        "session.islastbar" if extended => {
+            open + length >= grid.day_close_ms(grid.session_day(open))
+        }
         "session.isfirstbar" | "session.isfirstbar_regular" => {
-            let previous = context
-                .state
-                .histories
-                .get("time")
-                .and_then(|times| times.last())
-                .and_then(RuntimeValue::int_value);
-            !intraday || sessions.starts_regular_session(open, previous)
+            !intraday || sessions.starts_regular_session(open, previous())
         }
         _ => !intraday || sessions.ends_regular_session(open, length),
     }
@@ -225,6 +252,18 @@ mod tests {
         assert_eq!(
             fixture.read("time_tradingday"),
             Some(RuntimeValue::Int(1_714_521_600_000))
+        );
+    }
+
+    #[test]
+    fn a_currency_pairs_trading_day_is_the_date_its_sunday_evening_bars_trade_on() {
+        // Sunday 29 Nov 2026, 22:30 UTC is 17:30 in New York: Monday 30 Nov's trading day, as
+        // TradingView documents `time_tradingday` for EURUSD.
+        let mut fixture = Fixture::new(1_795_991_400_000, 1_800.0);
+        fixture.symbol.grid = degenview_market_core::market::bucket::Grid::Forex;
+        assert_eq!(
+            fixture.read("time_tradingday"),
+            Some(RuntimeValue::Int(1_795_996_800_000))
         );
     }
 

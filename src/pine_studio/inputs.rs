@@ -200,7 +200,7 @@ pub fn show(ui: &mut Ui, schema: &InputSchema, values: &InputValues) -> Vec<Inpu
             egui::Frame::new()
                 .inner_margin(Margin::same(12))
                 .show(ui, |ui| {
-                    edits = cards(ui, schema, values, |_| true);
+                    edits = cards(ui, schema, values, false, |_| true);
                     ui.add_space(12.0);
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         if ui
@@ -219,15 +219,17 @@ pub fn show(ui: &mut Ui, schema: &InputSchema, values: &InputValues) -> Vec<Inpu
 }
 
 /// `PineInputsView`: one card per input, sectioned by group. Stateless and unscrolled, so a
-/// popover and the Pine Studio can each frame it their own way.
+/// popover and the Pine Studio can each frame it their own way. `compact` lists each input as a
+/// slim row, its description on hover.
 pub fn cards(
     ui: &mut Ui,
     schema: &InputSchema,
     values: &InputValues,
+    compact: bool,
     shown: impl Fn(&InputDefinition) -> bool,
 ) -> Vec<InputEdit> {
     let mut edits = Vec::new();
-    ui.spacing_mut().item_spacing.y = 12.0;
+    ui.spacing_mut().item_spacing.y = if compact { 4.0 } else { 12.0 };
     for (title, inputs) in groups(schema) {
         let inputs: Vec<&InputDefinition> =
             inputs.into_iter().filter(|input| shown(input)).collect();
@@ -235,7 +237,7 @@ pub fn cards(
             continue;
         }
         if let Some(title) = title {
-            ui.add_space(6.0);
+            ui.add_space(if compact { 4.0 } else { 6.0 });
             ui.label(crate::ui::kit::text(
                 title,
                 11.0,
@@ -245,7 +247,7 @@ pub fn cards(
         }
         for input in inputs {
             let active = schema.is_active(input, values);
-            if let Some(value) = card(ui, input, values.get(&input.id), active) {
+            if let Some(value) = card(ui, input, values.get(&input.id), active, compact) {
                 edits.push(InputEdit::Set(input.id.clone(), value));
             }
         }
@@ -259,6 +261,7 @@ fn card(
     input: &InputDefinition,
     override_value: Option<&InputValue>,
     active: bool,
+    compact: bool,
 ) -> Option<InputValue> {
     let title = input.label().to_owned();
     let current = override_value.unwrap_or(&input.default_value).clone();
@@ -274,9 +277,13 @@ fn card(
     };
     // A greyed-out card still shows the value the script reads; it just cannot be changed.
     ui.add_enabled_ui(active, |ui| {
-        card::card(ui, icon, &title, input.tooltip.as_deref(), |ui| {
-            control(ui, input, &title, &current)
-        })
+        let hint = input.tooltip.as_deref();
+        let control = |ui: &mut Ui| control(ui, input, &title, &current);
+        if compact {
+            card::compact(ui, &title, hint, control)
+        } else {
+            card::card(ui, icon, &title, hint, control)
+        }
     })
     .inner
 }
@@ -705,8 +712,7 @@ fn number_well(ui: &mut Ui, edit_id: Id, text: &mut String, invalid: bool) -> eg
             .frame(egui::Frame::NONE)
             .font(FontId::proportional(crate::ui::kit::size::BODY))
             .text_color(theme::text_primary())
-            .horizontal_align(Align::Max)
-            .vertical_align(Align::Center)
+            .align(egui::Align2::RIGHT_CENTER)
             .desired_width(inner.width())
             .min_size(inner.size())
             .margin(Margin::symmetric(0, 3)),
@@ -822,7 +828,7 @@ fn number_field<K: NumberKind>(
 }
 
 fn int_field(ui: &mut Ui, input: &InputDefinition, title: &str, value: i64) -> Option<InputValue> {
-    let id = Id::new(("input-int", &input.id));
+    let id = Id::unique(("input-int", &input.id));
     number_field(ui, &IntBounds::of(input), id, title, value).map(InputValue::Int)
 }
 
@@ -832,7 +838,7 @@ fn float_field(
     title: &str,
     value: f64,
 ) -> Option<InputValue> {
-    let id = Id::new(("input-float", &input.id));
+    let id = Id::unique(("input-float", &input.id));
     number_field(ui, &FloatBounds::of(input), id, title, value).map(InputValue::Float)
 }
 
@@ -886,7 +892,7 @@ pub fn parse_time(text: &str) -> Option<i64> {
 }
 
 fn time_field(ui: &mut Ui, input: &InputDefinition, ms: i64) -> Option<InputValue> {
-    let id = Id::new(("input-time", &input.id));
+    let id = Id::unique(("input-time", &input.id));
     let mut text = ui
         .data_mut(|d| d.get_temp::<String>(id))
         .unwrap_or_else(|| format_time(ms));
@@ -927,7 +933,7 @@ mod tests {
                 // As a card lays its control out: from the right, after what is already there.
                 let room = ui.max_rect();
                 ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
-                    let response = number_well(ui, Id::new("long"), &mut text, false);
+                    let response = number_well(ui, Id::unique("long"), &mut text, false);
                     past = (room.left() - response.rect.left())
                         .max(response.rect.right() - room.right());
                 });
@@ -968,6 +974,7 @@ mod tests {
             step: None,
             options: None,
             option_titles: None,
+            display: crate::pine::outputs::DISPLAY_ALL,
             active: None,
         }
     }
@@ -1308,7 +1315,7 @@ mod tests {
                 ..Default::default()
             };
             let mut output = ctx.run_ui(input, |ui| {
-                *edits = cards(ui, schema, values, |_| true);
+                *edits = cards(ui, schema, values, false, |_| true);
                 used = ui.min_rect();
             });
             output.textures_delta.clear();
@@ -1390,7 +1397,7 @@ mod tests {
 
     fn type_then_press(typed: &str, key: egui::Key) -> (Vec<InputValue>, bool) {
         let input = def("len", ValueType::Int, InputValue::Int(14), None);
-        let edit = Id::new(("input-int", "len")).with("edit");
+        let edit = Id::unique(("input-int", "len")).with("edit");
         crate::ui::kit::focus::testing::type_then_press(edit, Some(typed), key, |ui| {
             int_field(ui, &input, "Length", 14)
         })

@@ -1,8 +1,10 @@
-//! Bybit spot. Public v5 endpoints, no key.
+//! Bybit spot, linear and inverse perpetuals. Public v5 endpoints, no key. A symbol says which
+//! market (`degenview_market_core::market::grammar::perpetual`), and `wire::Category` which of
+//! Bybit's categories it is: a perpetual quoted in `USD` is inverse.
 //!
 //! Its concerns are beside this file: `klines` (candles), `catalog` (its market list and the
 //! search over it), `wire` (the envelope every answer comes in and what its statuses mean),
-//! `quotes` (watchlist prices), `candle_stream` and `quote_stream` (its public spot socket),
+//! `quotes` (watchlist prices), `candle_stream` (its public sockets), `quote_stream` (spot only),
 //! `depth`, `liquidations` and `taker_flow`.
 
 mod candle_stream;
@@ -30,6 +32,7 @@ use super::venue::quotes::QuoteSource;
 use super::venue::search::SymbolSearch;
 use super::venue::streams::{CandleStream, QuoteStream};
 use crate::venue::socket::Keepalive;
+use degenview_market_core::exchange::Market;
 use degenview_market_core::{DataSource, Listing};
 use std::sync::Arc;
 
@@ -39,7 +42,9 @@ pub struct Bybit {
     http: Arc<dyn Http>,
     clock: Arc<dyn Clock>,
     /// Every spot market that is trading, downloaded at most once a day.
-    catalog: Catalog<Pair>,
+    spot_catalog: Catalog<Pair>,
+    /// Every perpetual that is trading, linear and inverse.
+    perpetual_catalog: Catalog<Pair>,
 }
 
 impl Bybit {
@@ -47,7 +52,21 @@ impl Bybit {
         Self {
             http: context.http.clone(),
             clock: context.clock.clone(),
-            catalog: Catalog::new(Listing::spot(DataSource::Bybit), "catalog_bybit", context),
+            spot_catalog: Catalog::new(Listing::spot(DataSource::Bybit), "catalog_bybit", context),
+            perpetual_catalog: Catalog::new(
+                Listing::BYBIT_PERPETUAL,
+                "catalog_bybit_linear",
+                context,
+            ),
+        }
+    }
+}
+
+impl Bybit {
+    fn catalog(&self, market: Market) -> &Catalog<Pair> {
+        match market {
+            Market::Spot => &self.spot_catalog,
+            Market::Perpetual => &self.perpetual_catalog,
         }
     }
 }

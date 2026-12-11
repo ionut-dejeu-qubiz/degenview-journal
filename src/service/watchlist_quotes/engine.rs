@@ -12,8 +12,9 @@ use super::book::WatchlistQuoteBook;
 use super::provider::{QuoteProvider, Supply};
 use crate::i18n::tr;
 use crate::model::alert::AlertProviderHealth;
+use crate::model::watchlist::daily_change::{DailyChange, day_of};
 use crate::model::watchlist::quote::{
-    Freshness, WatchlistQuote, evaluate_freshness, refresh_interval_secs,
+    Freshness, WatchlistQuote, confirmed_ms, evaluate_freshness, refresh_interval_secs,
 };
 use crate::service::provider_message::quote_message;
 use degenview_market::error::{ErrorKind, ProviderError, Scope};
@@ -46,6 +47,11 @@ pub struct Config {
     /// tick gave, for this long: a quiet market keeps its change instead of losing it every refresh.
     pub stream_reference_ms: i64,
     pub chain_lookups_per_round: usize,
+    /// Markets whose UTC-day reference is looked up in one round.
+    pub reference_lookups_per_round: usize,
+    /// A market that gave no UTC-day reference (it has not traded since 00:00 UTC) is asked
+    /// again after this long.
+    pub reference_retry_ms: i64,
 }
 
 impl Default for Config {
@@ -60,8 +66,26 @@ impl Default for Config {
             stream_refresh_ms: 30_000,
             stream_reference_ms: 600_000,
             chain_lookups_per_round: 5,
+            reference_lookups_per_round: 5,
+            reference_retry_ms: 300_000,
         }
     }
+}
+
+/// How long a look-up of a market's previous close may run before it is asked for again.
+const REFERENCE_CLAIM_MS: i64 = 120_000;
+
+/// How long a formula's request may be out before it is taken for lost: its lane may be waiting
+/// on slow providers.
+const FORMULA_CLAIM_MS: i64 = 600_000;
+
+/// When a formula is next asked.
+#[derive(Clone, Copy, Default)]
+struct FormulaTurn {
+    /// When the request now out was handed out.
+    asked_ms: Option<i64>,
+    next_ms: i64,
+    backoff_secs: f64,
 }
 
 /// How long a sidebar's demand lasts without being renewed. A sidebar draws every
@@ -71,6 +95,15 @@ pub const SIDEBAR_LEASE_MS: i64 = 3_000;
 
 /// The least time between two passes that forget idle markets.
 const PRUNE_EVERY_MS: i64 = 5_000;
+
+/// The price a market's change since 00:00 UTC is measured from, for one UTC day.
+#[derive(Clone, Copy, Debug)]
+struct DayReference {
+    day: i64,
+    /// `None` when the market gave none that day, as of `looked_up_ms`.
+    price: Option<f64>,
+    looked_up_ms: i64,
+}
 
 struct Consumer {
     instruments: BTreeMap<String, InstrumentId>,
@@ -130,11 +163,31 @@ pub struct Engine {
     /// The price a day ago the last tick of each streamed market gave, and when: instrument key ->
     /// (price, time).
     stream_references: HashMap<String, (f64, i64)>,
+    /// For markets whose ticks carry no market state: whether the last poll called each shut,
+    /// and when it answered.
+    polled_states: HashMap<String, (bool, i64)>,
+    /// The last quote polled of each market that is polled beside its socket, and when it
+    /// answered: what a tick is compared with, and completed from.
+    polls: HashMap<String, (SourceQuote, i64)>,
     /// When each remembered market stopped being asked for (see `Config::idle_grace_ms`).
     idle_since: HashMap<String, i64>,
     last_prune_ms: i64,
     /// How the provider the engine runs on gets each source's prices.
-    supplies: HashMap<DataSource, Supply>,
+    supplies: HashMap<Listing, Supply>,
+    /// What a crypto market's change is measured against (Settings ▸ Appearance). `known` holds
+    /// the exchange's own figures whatever this is; the book gets them measured as it says.
+    daily_change: DailyChange,
+    /// Per market: the previous daily close, for `DailyChange::PreviousClose`.
+    day_references: HashMap<String, DayReference>,
+    /// Markets whose look-up is running in the background, and when it was handed out: a look-up
+    /// the lane never ran, or that never came back, is asked again after `REFERENCE_CLAIM_MS`.
+    reference_pending: HashMap<String, i64>,
+    /// Per formula, by instrument key. A formula's markets are other providers', so it is asked
+    /// outside the round and backs off on its own.
+    formulas: HashMap<String, FormulaTurn>,
+    /// The day of its own grid each source was last published on, so that the quotes of a source
+    /// whose day has turned are shown again without waiting for a new price.
+    day_seen: HashMap<DataSource, i64>,
 }
 
 impl Engine {
@@ -152,17 +205,27 @@ impl Engine {
             stream_products: HashMap::new(),
             stream_subscribed_at: HashMap::new(),
             stream_references: HashMap::new(),
+            polled_states: HashMap::new(),
+            polls: HashMap::new(),
             idle_since: HashMap::new(),
             last_prune_ms: i64::MIN / 2,
+            daily_change: DailyChange::default(),
+            day_references: HashMap::new(),
+            reference_pending: HashMap::new(),
+            formulas: HashMap::new(),
+            day_seen: HashMap::new(),
             supplies: DataSource::ALL
                 .into_iter()
-                .map(|source| (source, provider.supply(source)))
+                .flat_map(|source| {
+                    [Market::Spot, Market::Perpetual].map(|market| Listing::new(source, market))
+                })
+                .map(|listing| (listing, provider.supply(listing)))
                 .collect(),
         }
     }
 
-    fn supply(&self, source: DataSource) -> Supply {
-        self.supplies[&source]
+    fn supply(&self, listing: Listing) -> Supply {
+        self.supplies[&listing]
     }
 
     pub fn poll_interval_ms(&self) -> i64 {
@@ -336,7 +399,7 @@ impl Engine {
             return;
         }
         for (key, instrument) in &wanted {
-            if self.supply(instrument.source) == Supply::None && !self.known.contains_key(key) {
+            if self.supply(instrument.listing()) == Supply::None && !self.known.contains_key(key) {
                 self.publish(
                     key,
                     WatchlistQuote::unsupported(Some(
@@ -372,7 +435,10 @@ impl Engine {
             .chain(self.rejected.keys())
             .chain(self.stream_subscribed_at.keys())
             .chain(self.stream_references.keys())
+            .chain(self.polled_states.keys())
+            .chain(self.polls.keys())
             .chain(self.unresolved_chains.iter())
+            .chain(self.day_references.keys())
             .cloned()
             .collect();
         for key in &remembered {
@@ -398,7 +464,11 @@ impl Engine {
             self.rejected.remove(key);
             self.stream_subscribed_at.remove(key);
             self.stream_references.remove(key);
+            self.polled_states.remove(key);
+            self.polls.remove(key);
             self.unresolved_chains.remove(key);
+            self.day_references.remove(key);
+            self.formulas.remove(key);
         }
         self.book.remove(&expired);
     }
@@ -410,14 +480,17 @@ impl Engine {
             + self.rejected.len()
             + self.stream_subscribed_at.len()
             + self.stream_references.len()
+            + self.polled_states.len()
+            + self.polls.len()
             + self.unresolved_chains.len()
+            + self.day_references.len()
             + self.idle_since.len()
     }
 
     fn sync_streams(&mut self, wanted: &BTreeMap<String, InstrumentId>, now: i64) {
         let mut streams: HashMap<DataSource, HashMap<VenueSymbol, String>> = HashMap::new();
         for (key, instrument) in wanted {
-            if self.supply(instrument.source) == Supply::Streamed {
+            if self.supply(instrument.listing()) == Supply::Streamed {
                 streams
                     .entry(instrument.source)
                     .or_default()
@@ -435,7 +508,7 @@ impl Engine {
         self.wanted()
             .into_iter()
             .filter(|(key, instrument)| {
-                self.supply(instrument.source) == Supply::Pools
+                self.supply(instrument.listing()) == Supply::Pools
                     && !self.chains.contains_key(key)
                     && !self.unresolved_chains.contains(key)
             })
@@ -465,13 +538,156 @@ impl Engine {
         }
     }
 
+    // MARK: Change since 00:00 UTC
+
+    /// Takes the choice of what a crypto market's change is measured against, and shows every
+    /// price again as it says.
+    pub fn set_daily_change(&mut self, choice: DailyChange, now: i64) {
+        if self.daily_change == choice {
+            return;
+        }
+        self.daily_change = choice;
+        let all = self.known.clone();
+        self.book.apply(self.measured(all, now));
+    }
+
+    /// Markets whose previous daily close is not known for today, to look up this round.
+    pub fn missing_references(&self, now: i64) -> Vec<InstrumentId> {
+        if self.daily_change != DailyChange::PreviousClose {
+            return Vec::new();
+        }
+        self.wanted()
+            .into_iter()
+            .filter(|(key, instrument)| {
+                let Some(grid) = DailyChange::day_grid(instrument.source) else {
+                    return false;
+                };
+                match self.day_references.get(key) {
+                    None => true,
+                    Some(reference) if reference.day != day_of(grid, now) => true,
+                    Some(reference) => {
+                        reference.price.is_none()
+                            && now - reference.looked_up_ms >= self.config.reference_retry_ms
+                    }
+                }
+            })
+            .map(|(_, instrument)| instrument)
+            .take(self.config.reference_lookups_per_round)
+            .collect()
+    }
+
+    /// [`Self::missing_references`] that no look-up is running for, handed out: the caller runs
+    /// each in the background and reports it with [`Self::set_reference`].
+    pub fn claim_references(&mut self, now: i64) -> Vec<InstrumentId> {
+        self.reference_pending
+            .retain(|_, since| now - *since < REFERENCE_CLAIM_MS);
+        let pending = &self.reference_pending;
+        let due: Vec<InstrumentId> = self
+            .missing_references(now)
+            .into_iter()
+            .filter(|instrument| !pending.contains_key(&instrument.key()))
+            .collect();
+        for instrument in &due {
+            self.reference_pending.insert(instrument.key(), now);
+        }
+        due
+    }
+
+    /// Records what a look-up found (`None`: the market has not traded today, or the look-up
+    /// failed) and shows the market's price measured from it.
+    pub fn set_reference(&mut self, instrument: &InstrumentId, price: Option<f64>, now: i64) {
+        let Some(grid) = DailyChange::day_grid(instrument.source) else {
+            return;
+        };
+        let key = instrument.key();
+        self.reference_pending.remove(&key);
+        self.day_references.insert(
+            key.clone(),
+            DayReference {
+                day: day_of(grid, now),
+                price,
+                looked_up_ms: now,
+            },
+        );
+        if let Some(quote) = self.known.get(&key) {
+            let updates = HashMap::from([(key, quote.clone())]);
+            self.book.apply(self.measured(updates, now));
+        }
+    }
+
+    /// `quotes` as the book shows them: with `DailyChange::PreviousClose`, a crypto or forex
+    /// market's change is measured from its previous daily close, once that is known for today.
+    /// Until then it keeps the exchange's own rolling figure rather than going blank.
+    fn measured(
+        &self,
+        mut quotes: HashMap<String, WatchlistQuote>,
+        now: i64,
+    ) -> HashMap<String, WatchlistQuote> {
+        if self.daily_change != DailyChange::PreviousClose {
+            return quotes;
+        }
+        for (key, quote) in &mut quotes {
+            let Some(grid) = self.source_of(key).and_then(DailyChange::day_grid) else {
+                continue;
+            };
+            let previous = self
+                .day_references
+                .get(key)
+                .filter(|reference| reference.day == day_of(grid, now))
+                .and_then(|reference| reference.price);
+            if let Some(previous) = previous {
+                *quote = quote.since_previous_close(previous);
+            }
+        }
+        quotes
+    }
+
+    /// Shows a source's quotes again, measured against today's reference, once its day has turned:
+    /// a market that is quiet at the turn has no price to republish them with.
+    fn turn_days(&mut self, now: i64) {
+        let mut turned: HashSet<DataSource> = HashSet::new();
+        for key in self.known.keys() {
+            let Some(source) = self.source_of(key) else {
+                continue;
+            };
+            let Some(grid) = DailyChange::day_grid(source) else {
+                continue;
+            };
+            let day = day_of(grid, now);
+            if self.day_seen.get(&source) != Some(&day) {
+                turned.insert(source);
+            }
+        }
+        for source in &turned {
+            if let Some(grid) = DailyChange::day_grid(*source) {
+                self.day_seen.insert(*source, day_of(grid, now));
+            }
+        }
+        if turned.is_empty() {
+            return;
+        }
+        let quotes: HashMap<String, WatchlistQuote> = self
+            .known
+            .iter()
+            .filter(|(key, _)| {
+                self.source_of(key)
+                    .is_some_and(|source| turned.contains(&source))
+            })
+            .map(|(key, quote)| (key.clone(), quote.clone()))
+            .collect();
+        self.book.apply(self.measured(quotes, now));
+    }
+
     /// Whether to poll `instrument` now.
     fn is_polled(&self, key: &str, instrument: &InstrumentId, now: i64) -> bool {
         if self.rejected.get(key).is_some_and(|until| *until > now) {
             return false;
         }
-        match self.supply(instrument.source) {
+        match self.supply(instrument.listing()) {
             Supply::None => false,
+            // Ticks don't stand in for these sources' quotes
+            // ([`DataSource::polls_beside_its_stream`]).
+            Supply::Streamed if instrument.source.polls_beside_its_stream() => true,
             Supply::Streamed => {
                 // The socket supplies prices; REST fills a product it has not answered, and
                 // refreshes one it has gone quiet on, so a thin market's price never ages.
@@ -487,23 +703,67 @@ impl Engine {
         }
     }
 
+    /// Whether `listing` may be asked now: not while it backs off from a failure.
+    fn is_allowed(&self, listing: Listing, now: i64) -> bool {
+        self.sources
+            .get(&listing)
+            .is_none_or(|state| now >= state.next_allowed_ms)
+    }
+
     fn is_due(&self, listing: Listing, now: i64) -> bool {
-        let state = self.sources.get(&listing).cloned().unwrap_or_default();
-        if now < state.next_allowed_ms {
+        if !self.is_allowed(listing, now) {
             return false;
         }
+        let state = self.sources.get(&listing).cloned().unwrap_or_default();
         // A second of slack: rounds drift a little late.
         now - state.last_poll_ms >= refresh_interval_secs(listing.source) as i64 * 1_000 - 1_000
     }
 
-    /// One round: every due listing gets one batched request.
+    /// The formulas that are due, handed out in up to two batches: the caller asks each in the
+    /// background with [`fetch_claimed`], as their markets' providers may keep a request waiting
+    /// for seconds, and no other price waits with it. Those with a market whose host spaces its
+    /// requests are apart from the rest.
+    pub fn claim_formulas(&mut self, now: i64) -> Vec<Planned> {
+        let wanted = self.wanted();
+        let interval = refresh_interval_secs(DataSource::Formula) as i64 * 1_000 - 1_000;
+        let mut batches: BTreeMap<bool, Planned> = BTreeMap::new();
+        for (key, instrument) in &wanted {
+            if instrument.source != DataSource::Formula || !self.is_polled(key, instrument, now) {
+                continue;
+            }
+            let turn = self.formulas.entry(key.clone()).or_default();
+            let out = turn.asked_ms.is_some_and(|at| now - at < FORMULA_CLAIM_MS);
+            if out || now < turn.next_ms {
+                continue;
+            }
+            turn.asked_ms = Some(now);
+            turn.next_ms = now + interval;
+            let request = QuoteRequest {
+                symbol: instrument.venue_symbol(),
+                chain: None,
+            };
+            let paced = crate::service::work_queue::is_paced_formula(&instrument.symbol);
+            batches
+                .entry(paced)
+                .or_insert_with(|| Planned {
+                    listing: instrument.listing(),
+                    requests: Vec::new(),
+                })
+                .requests
+                .push((key.clone(), request));
+        }
+        batches.into_values().collect()
+    }
+
+    /// One round: every due listing but the formulas' gets one batched request.
     pub fn plan(&mut self, now: i64) -> Vec<Planned> {
         let wanted = self.wanted();
         self.prune(&wanted, now);
         self.age_quotes(now);
+        self.turn_days(now);
         let mut by_listing: BTreeMap<(u8, bool), Planned> = BTreeMap::new();
         for (key, instrument) in &wanted {
-            if !self.is_polled(key, instrument, now) {
+            if instrument.source == DataSource::Formula || !self.is_polled(key, instrument, now) {
                 continue;
             }
             let listing = instrument.listing();
@@ -520,20 +780,61 @@ impl Engine {
                 .requests
                 .push((key.clone(), request));
         }
-        let plan: Vec<Planned> = by_listing
-            .into_values()
-            .filter(|planned| self.is_due(planned.listing, now))
-            .collect();
-        for planned in &plan {
-            self.sources
-                .entry(planned.listing)
-                .or_default()
-                .last_poll_ms = now;
+        let mut plan = Vec::new();
+        for mut planned in by_listing.into_values() {
+            if self.is_due(planned.listing, now) {
+                self.sources
+                    .entry(planned.listing)
+                    .or_default()
+                    .last_poll_ms = now;
+                plan.push(planned);
+                continue;
+            }
+            // A market nobody has asked about yet is asked at once, alone, rather than after
+            // its source's interval (a minute for the crypto market caps); the source's own
+            // rounds keep their time.
+            planned
+                .requests
+                .retain(|(key, _)| !self.known.contains_key(key));
+            if !planned.requests.is_empty() && self.is_allowed(planned.listing, now) {
+                plan.push(planned);
+            }
         }
         plan
     }
 
     // MARK: Applying results
+
+    /// Takes in a formula batch: each formula that failed waits by its own count.
+    fn schedule_formulas(
+        &mut self,
+        planned: &Planned,
+        failed: &HashMap<&str, &ProviderError>,
+        now: i64,
+    ) {
+        for (key, request) in &planned.requests {
+            let Some(turn) = self.formulas.get_mut(key) else {
+                continue;
+            };
+            turn.asked_ms = None;
+            let Some(failure) = failed.get(request.symbol.as_str()) else {
+                turn.backoff_secs = 0.0;
+                continue;
+            };
+            // Never sooner than a formula that answered.
+            if failure.kind == ErrorKind::MissingKey {
+                turn.next_ms = turn.next_ms.max(now + 60_000);
+                continue;
+            }
+            let (low, high) = if failure.is_rate_limited() {
+                self.config.rate_limit_backoff
+            } else {
+                self.config.failure_backoff
+            };
+            turn.backoff_secs = (turn.backoff_secs * 2.0).max(low).min(high);
+            turn.next_ms = turn.next_ms.max(now + (turn.backoff_secs * 1_000.0) as i64);
+        }
+    }
 
     pub fn apply(&mut self, planned: &Planned, outcome: &Outcome, now: i64) {
         let source = planned.listing.source;
@@ -552,7 +853,15 @@ impl Engine {
             }
         }
         let source_answered = !outcome.quotes.is_empty() || outcome.complete;
+        if source == DataSource::Formula {
+            self.schedule_formulas(planned, &failed, now);
+        }
         match outcome.worst_failure() {
+            // One formula's failing market says nothing of the others', which ask other hosts:
+            // it waits by its own turn.
+            Some(failure) if source == DataSource::Formula => {
+                state.last_error = Some(quote_message(failure));
+            }
             Some(failure) if failure.kind == ErrorKind::MissingKey => {
                 state.next_allowed_ms = now + 60_000;
                 state.last_error = Some(quote_message(failure));
@@ -581,14 +890,25 @@ impl Engine {
         }
 
         for (key, request) in &planned.requests {
+            // A tick may only take the state this round answers.
+            self.polled_states.remove(key);
             if let Some(quote) = outcome.quotes.get(request.symbol.as_str()) {
-                let quote = self.with_stream_reference(source, key, *quote, now);
-                updates.insert(
-                    key.clone(),
-                    WatchlistQuote::from_source(source, &quote, now),
-                );
+                let quote = self.with_stream_reference(planned.listing, key, *quote, now);
+                let mut row =
+                    WatchlistQuote::from_source((request.symbol.as_str(), source), &quote, now);
+                if quote.trade_time_unknown {
+                    row.timestamp_ms = self.traded_by(key, &quote);
+                }
+                updates.insert(key.clone(), row);
+                if source.polls_beside_its_stream() {
+                    self.polls.insert(key.clone(), (quote, now));
+                }
                 self.received.insert(key.clone(), now);
                 self.rejected.remove(key);
+                if source.ticks_lack_market_state() {
+                    self.polled_states
+                        .insert(key.clone(), (quote.market_closed, now));
+                }
             } else if let Some(failure) = failed.get(request.symbol.as_str()) {
                 updates.insert(
                     key.clone(),
@@ -621,19 +941,62 @@ impl Engine {
         for (key, quote) in &updates {
             self.known.insert(key.clone(), quote.clone());
         }
-        self.book.apply(updates);
+        self.book.apply(self.measured(updates, now));
+    }
+
+    /// A time by which `polled`'s price had traded, for an answer that does not give one: that of
+    /// the same price already shown, else the poll before it where the price has moved since.
+    fn traded_by(&self, key: &str, polled: &SourceQuote) -> Option<i64> {
+        let shown = self
+            .known
+            .get(key)
+            .filter(|shown| shown.last == Some(polled.price))
+            .and_then(|shown| shown.timestamp_ms);
+        shown.or_else(|| {
+            let (before, _) = self.polls.get(key)?;
+            before.timestamp_ms.filter(|_| before.price != polled.price)
+        })
+    }
+
+    /// A tick set against the last poll of its market; `None` for one the poll already saw,
+    /// which was queued while it ran and would roll the row back.
+    fn since_poll(
+        &self,
+        source: DataSource,
+        key: &str,
+        mut tick: SourceQuote,
+        now: i64,
+    ) -> Option<SourceQuote> {
+        let Some((poll, answered)) = self.polls.get(key) else {
+            return Some(tick);
+        };
+        if let (Some(traded), Some(polled)) = (tick.timestamp_ms, poll.timestamp_ms)
+            && traded < polled
+        {
+            return None;
+        }
+        if source.ticks_are_bare_trades() && now - answered <= self.config.stream_reference_ms {
+            tick.previous_day_price = poll.previous_day_price;
+            tick.volume_24h = poll.volume_24h;
+            tick.volume_kind = poll.volume_kind;
+        }
+        Some(tick)
     }
 
     /// `quote` of a streamed market with the price a day ago its last tick gave, when REST gives
     /// none and that tick is recent enough to still say what a day ago was.
     fn with_stream_reference(
         &self,
-        source: DataSource,
+        listing: Listing,
         key: &str,
         quote: SourceQuote,
         now: i64,
     ) -> SourceQuote {
-        if quote.previous_day_price.is_some() || self.supply(source) != Supply::Streamed {
+        if quote.previous_day_price.is_some()
+            || self.supply(listing) != Supply::Streamed
+            // Its ticks only repeat what its polls read, and may be a day older.
+            || listing.source.polls_beside_its_stream()
+        {
             return quote;
         }
         let reference = self
@@ -675,7 +1038,9 @@ impl Engine {
             else {
                 continue;
             };
-            if evaluate_freshness(source, *confirmed, now) == Freshness::Stale {
+            let confirmed = confirmed_ms(source, quote.timestamp_ms, *confirmed);
+            let symbol = key.split_once(':').map_or("", |(_, symbol)| symbol);
+            if evaluate_freshness((symbol, source), confirmed, now) == Freshness::Stale {
                 updates.insert(key.clone(), quote.with_freshness(Freshness::Stale));
             }
         }
@@ -685,7 +1050,7 @@ impl Engine {
         for (key, quote) in &updates {
             self.known.insert(key.clone(), quote.clone());
         }
-        self.book.apply(updates);
+        self.book.apply(self.measured(updates, now));
     }
 
     /// The source behind an instrument key (`SLUG:SYMBOL`).
@@ -709,12 +1074,27 @@ impl Engine {
             }) else {
                 continue;
             };
-            if let Some(reference) = tick.quote.previous_day_price {
+            let Some(mut quote) = self.since_poll(tick.source, key, tick.quote, now) else {
+                continue;
+            };
+            if tick.source.ticks_lack_market_state() {
+                // Until a recent poll says how the market stands, a tick is not shown: a price
+                // taken for an open market's may fill a paper order.
+                let Some((shut, _)) = self
+                    .polled_states
+                    .get(key)
+                    .filter(|(_, at)| now - at <= self.config.stream_refresh_ms)
+                else {
+                    continue;
+                };
+                quote.market_closed = *shut;
+            }
+            if let Some(reference) = quote.previous_day_price {
                 self.stream_references.insert(key.clone(), (reference, now));
             }
             latest.insert(
                 key.clone(),
-                WatchlistQuote::from_source(tick.source, &tick.quote, now),
+                WatchlistQuote::from_source((&tick.product_id, tick.source), &quote, now),
             );
             heard.insert(tick.source);
         }
@@ -726,12 +1106,17 @@ impl Engine {
             self.known.insert(key.clone(), quote.clone());
         }
         for source in heard {
+            // Polls say how a source polled beside its socket fares: a tick is no answer to
+            // them, and ends no backoff.
+            if source.polls_beside_its_stream() {
+                continue;
+            }
             let state = self.sources.entry(source.into()).or_default();
             state.last_successful_quote_ms = Some(now);
             state.last_error = None;
             state.next_allowed_ms = i64::MIN;
         }
-        self.book.apply(latest);
+        self.book.apply(self.measured(latest, now));
     }
 }
 
@@ -862,6 +1247,23 @@ fn bisect(
     }
 }
 
+/// Asks a batch [`Engine::claim_formulas`] handed out and takes in the answer. The engine lock
+/// is not held across the requests.
+pub fn fetch_claimed(
+    engine: &Mutex<Engine>,
+    provider: &dyn QuoteProvider,
+    planned: &Planned,
+    now: &dyn Fn() -> i64,
+) {
+    let requests: Vec<QuoteRequest> = planned
+        .requests
+        .iter()
+        .map(|(_, request)| request.clone())
+        .collect();
+    let outcome = fetch(provider, planned.listing, &requests);
+    lock(engine).apply(planned, &outcome, now());
+}
+
 /// One full round against a shared engine: look up missing DEX networks, plan, fetch every
 /// due source in parallel, apply. The engine lock is never held across network calls.
 pub fn poll(engine: &Mutex<Engine>, provider: &dyn QuoteProvider, now: &dyn Fn() -> i64) {
@@ -871,6 +1273,11 @@ pub fn poll(engine: &Mutex<Engine>, provider: &dyn QuoteProvider, now: &dyn Fn()
         lock(engine).set_chain(&instrument, chain);
     }
 
+    fetch_round(engine, provider, now);
+}
+
+/// The prices of every source that is due, fetched in parallel and applied.
+fn fetch_round(engine: &Mutex<Engine>, provider: &dyn QuoteProvider, now: &dyn Fn() -> i64) {
     let plan = lock(engine).plan(now());
     if plan.is_empty() {
         return;
@@ -912,11 +1319,24 @@ pub fn poll(engine: &Mutex<Engine>, provider: &dyn QuoteProvider, now: &dyn Fn()
     }
 }
 
+/// One look-up of a market's previous daily close, as the coordinator runs it on the source's own
+/// lane: the candles are read with no lock held, so a slow endpoint holds nothing else back. A
+/// look-up that fails is recorded as none and asked again after `Config::reference_retry_ms`.
+pub fn look_up_reference(
+    engine: &Mutex<Engine>,
+    provider: &dyn QuoteProvider,
+    instrument: &InstrumentId,
+    asked_at: i64,
+) {
+    let price = provider.day_reference(instrument, asked_at).ok().flatten();
+    lock(engine).set_reference(instrument, price, asked_at);
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::provider::LiveProvider;
     use super::*;
-    use crate::model::watchlist::quote::Freshness;
+    use crate::model::watchlist::quote::{ChangeBasis, Freshness};
     use degenview_market::ports::fakes::Rig;
     use degenview_market::ports::http;
     use degenview_market::venues::Venues;
@@ -931,6 +1351,8 @@ mod tests {
         failure: Mutex<Option<ProviderError>>,
         /// A request holding any of these symbols fails as a page, not as a symbol.
         page_fails: Mutex<HashSet<String>>,
+        /// These symbols fail while their page's others answer, as a formula's do.
+        symbol_fails: Mutex<HashSet<String>>,
         /// Every request is refused as if it named an unknown symbol.
         reject_all: Mutex<bool>,
         /// From this many requests on, the provider answers with a rate limit.
@@ -941,6 +1363,12 @@ mod tests {
         without_reference: Mutex<bool>,
         /// How many markets one call carries; the real venue's own when not set.
         batch: Mutex<Option<usize>>,
+        /// The time a price is of, for a provider whose answers say (a kept reading's).
+        stamps: Mutex<HashMap<String, i64>>,
+        /// The previous UTC day's close of each market that has one.
+        references: Mutex<HashMap<String, f64>>,
+        /// The markets asked for a reference, in order.
+        reference_calls: Mutex<Vec<String>>,
     }
 
     impl FakeProvider {
@@ -951,17 +1379,28 @@ mod tests {
                 reject: Mutex::default(),
                 failure: Mutex::default(),
                 page_fails: Mutex::default(),
+                symbol_fails: Mutex::default(),
                 reject_all: Mutex::default(),
                 limit_after: Mutex::default(),
                 calls: Mutex::default(),
                 chains: Mutex::default(),
                 without_reference: Mutex::default(),
                 batch: Mutex::default(),
+                stamps: Mutex::default(),
+                references: Mutex::default(),
+                reference_calls: Mutex::default(),
             }
         }
 
         fn price(&self, symbol: &str, price: f64) {
             self.prices.lock().unwrap().insert(symbol.to_owned(), price);
+        }
+        /// The price of `symbol` is the market's of `time_ms`, whenever it is asked for.
+        fn stamp(&self, symbol: &str, time_ms: i64) {
+            self.stamps
+                .lock()
+                .unwrap()
+                .insert(symbol.to_owned(), time_ms);
         }
         fn calls(&self) -> Vec<(DataSource, Vec<String>)> {
             self.calls.lock().unwrap().clone()
@@ -969,8 +1408,8 @@ mod tests {
     }
 
     impl QuoteProvider for FakeProvider {
-        fn supply(&self, source: DataSource) -> Supply {
-            Supply::of(self.venues.venue(source))
+        fn supply(&self, listing: Listing) -> Supply {
+            Supply::of(self.venues.venue(listing.source), listing.market)
         }
 
         fn quotes(
@@ -1016,7 +1455,12 @@ mod tests {
                 return Err(ProviderError::new(listing, ErrorKind::UnknownSymbol));
             }
             let prices = self.prices.lock().unwrap();
-            Ok(Outcome::from_quotes(
+            let failing: Vec<String> = requests
+                .iter()
+                .map(|r| r.symbol.as_str().to_owned())
+                .filter(|symbol| self.symbol_fails.lock().unwrap().contains(symbol))
+                .collect();
+            let mut outcome = Outcome::from_quotes(
                 requests
                     .iter()
                     .filter_map(|r| {
@@ -1027,13 +1471,26 @@ mod tests {
                                     price: *price,
                                     previous_day_price: (!*self.without_reference.lock().unwrap())
                                         .then_some(*price / 2.0),
+                                    timestamp_ms: self
+                                        .stamps
+                                        .lock()
+                                        .unwrap()
+                                        .get(r.symbol.as_str())
+                                        .copied(),
                                     ..SourceQuote::default()
                                 },
                             )
                         })
                     })
                     .collect(),
-            ))
+            );
+            if !failing.is_empty() {
+                outcome.quotes.retain(|symbol, _| !failing.contains(symbol));
+                outcome
+                    .failed
+                    .push((failing, ProviderError::refused(listing, "no answer")));
+            }
+            Ok(outcome)
         }
 
         fn batch_size(&self, listing: Listing) -> usize {
@@ -1047,6 +1504,23 @@ mod tests {
 
         fn resolve_chain(&self, _: DataSource, address: &str) -> Option<String> {
             self.chains.lock().unwrap().get(address).cloned()
+        }
+
+        fn day_reference(
+            &self,
+            instrument: &InstrumentId,
+            _: i64,
+        ) -> Result<Option<f64>, ProviderError> {
+            self.reference_calls
+                .lock()
+                .unwrap()
+                .push(instrument.symbol.clone());
+            Ok(self
+                .references
+                .lock()
+                .unwrap()
+                .get(&instrument.symbol)
+                .copied())
         }
     }
 
@@ -1086,6 +1560,58 @@ mod tests {
     }
 
     const T0: i64 = 1_700_000_000_000;
+
+    #[test]
+    fn formulas_are_asked_outside_the_round_and_fail_alone() {
+        let (engine, book, provider) = setup();
+        let fine = id(DataSource::Formula, "BINANCE:ETHUSDT/BINANCE:BTCUSDT");
+        let broken = id(DataSource::Formula, "OANDA:EUR_USD*2");
+        let slow = id(DataSource::Formula, "KRAKEN:BTC/USD/2");
+        provider.price(&fine.symbol, 0.5);
+        provider.price(&slow.symbol, 9.0);
+        provider
+            .symbol_fails
+            .lock()
+            .unwrap()
+            .insert(broken.symbol.clone());
+        provider.price("BTCUSDT", 100.0);
+        let plain = id(DataSource::Binance, "BTCUSDT");
+        let all = vec![plain.clone(), fine.clone(), broken.clone(), slow.clone()];
+        lock(&engine).update(1, all, true, T0);
+
+        // The round that everything else waits on asks for no formula.
+        round(&engine, &provider, T0);
+        assert_eq!(provider.calls().len(), 1);
+
+        let batches = lock(&engine).claim_formulas(T0);
+        assert_eq!(batches.len(), 2, "the paced one apart: {batches:?}");
+        assert!(lock(&engine).claim_formulas(T0).is_empty(), "already out");
+        for planned in &batches {
+            fetch_claimed(&engine, provider.as_ref(), planned, &|| T0);
+        }
+        assert_eq!(last(&book, &fine), Some(0.5));
+        assert_eq!(last(&book, &slow), Some(9.0));
+
+        // The good ones keep their pace while the failing one waits longer each time.
+        let mut asked = Vec::new();
+        for turn in 1..=8 {
+            let now = T0 + turn * 10_000;
+            lock(&engine).update(1, vec![fine.clone(), broken.clone()], true, now);
+            let batches = lock(&engine).claim_formulas(now);
+            for planned in batches {
+                asked.extend(
+                    planned
+                        .requests
+                        .iter()
+                        .map(|(_, r)| r.symbol.as_str().to_owned()),
+                );
+                fetch_claimed(&engine, provider.as_ref(), &planned, &|| now);
+            }
+        }
+        let times = |symbol: &str| asked.iter().filter(|asked| *asked == symbol).count();
+        assert_eq!(times(&fine.symbol), 8);
+        assert!(times(&broken.symbol) < 5, "{}", times(&broken.symbol));
+    }
 
     #[test]
     fn one_batched_request_per_source_merging_every_window_and_list() {
@@ -1395,6 +1921,58 @@ mod tests {
                 .count(),
             2
         );
+    }
+
+    #[test]
+    fn a_market_added_between_rounds_is_asked_at_once_and_alone() {
+        let (engine, book, provider) = setup();
+        provider.price("bitcoin", 1.0);
+        provider.price("ethereum", 2.0);
+        let bitcoin = id(DataSource::CoinGecko, "bitcoin");
+        let ethereum = id(DataSource::CoinGecko, "ethereum");
+        lock(&engine).update(1, vec![bitcoin.clone()], true, T0);
+        round(&engine, &provider, T0);
+        lock(&engine).update(1, vec![bitcoin, ethereum.clone()], true, T0 + 5_000);
+        round(&engine, &provider, T0 + 5_000);
+        let calls = provider.calls();
+        assert_eq!(calls.len(), 2);
+        assert_eq!(
+            calls[1],
+            (DataSource::CoinGecko, vec!["ethereum".to_owned()])
+        );
+        assert_eq!(last(&book, &ethereum), Some(2.0));
+        // Once asked, it waits for the source's own round, which kept its time.
+        round(&engine, &provider, T0 + 10_000);
+        assert_eq!(provider.calls().len(), 2);
+        round(&engine, &provider, T0 + 30_000);
+        let calls = provider.calls();
+        assert_eq!(calls.len(), 3);
+        assert_eq!(calls[2].1.len(), 2);
+    }
+
+    #[test]
+    fn a_market_added_while_its_source_backs_off_waits_for_it() {
+        let (engine, _book, provider) = setup();
+        provider.price("ethereum", 2.0);
+        *provider.failure.lock().unwrap() = Some(ProviderError::new(
+            DataSource::CoinGecko,
+            ErrorKind::RateLimited,
+        ));
+        lock(&engine).update(1, vec![id(DataSource::CoinGecko, "bitcoin")], true, T0);
+        round(&engine, &provider, T0);
+        assert_eq!(provider.calls().len(), 1);
+        *provider.failure.lock().unwrap() = None;
+        lock(&engine).update(
+            1,
+            vec![
+                id(DataSource::CoinGecko, "bitcoin"),
+                id(DataSource::CoinGecko, "ethereum"),
+            ],
+            true,
+            T0 + 1_000,
+        );
+        round(&engine, &provider, T0 + 1_000);
+        assert_eq!(provider.calls().len(), 1);
     }
 
     /// `count` Binance markets `S000USDT`.., all priced, subscribed by window 1.
@@ -1877,6 +2455,31 @@ mod tests {
     }
 
     #[test]
+    fn a_cap_the_venue_answers_from_a_kept_reading_goes_stale_as_the_reading_ages() {
+        // Offline, a cap venue answers every round with the reading it kept: the round succeeds,
+        // and the price is as old as the reading, not as new as the round.
+        let (engine, book, provider) = setup();
+        let total = id(DataSource::CryptoCap, "TOTAL");
+        provider.price("TOTAL", 1.68e12);
+        provider.stamp("TOTAL", T0 - 3 * 60_000);
+        lock(&engine).update(1, vec![total.clone()], true, T0);
+        round(&engine, &provider, T0);
+        assert_eq!(book.get(&total).unwrap().freshness, Freshness::Live);
+        // Ten minutes after the reading it is stale, though a round has just succeeded with it.
+        round(&engine, &provider, T0 + 7 * 60_000 + 1_000);
+        let quote = book.get(&total).unwrap();
+        assert_eq!(quote.freshness, Freshness::Stale);
+        assert_eq!(quote.last, Some(1.68e12), "dimmed, not dropped");
+        // A binance price stamped as long ago is current: it is as old as the round that read it.
+        let btc = id(DataSource::Binance, "BTCUSDT");
+        provider.price("BTCUSDT", 100.0);
+        provider.stamp("BTCUSDT", T0 - 3 * 60_000);
+        lock(&engine).update(1, vec![total, btc.clone()], true, T0 + 8 * 60_000);
+        round(&engine, &provider, T0 + 8 * 60_000);
+        assert_eq!(book.get(&btc).unwrap().freshness, Freshness::Live);
+    }
+
+    #[test]
     fn prices_age_into_stale_when_nothing_refreshes_them() {
         let (engine, book, provider) = setup();
         provider.price("BTCUSDT", 100.0);
@@ -1929,6 +2532,188 @@ mod tests {
     }
 
     #[test]
+    fn a_source_that_answers_from_kept_prices_is_asked_however_often_its_socket_ticks() {
+        let (engine, _book, _provider) = setup();
+        let eurusd = id(DataSource::Tiingo, "eurusd");
+        lock(&engine).update(1, vec![eurusd], true, T0);
+        for second in [5, 10, 15] {
+            let now = T0 + second * 1_000;
+            let mut ticked = tick("eurusd", 1.1, None);
+            ticked.source = DataSource::Tiingo;
+            lock(&engine).receive_ticks(vec![ticked], now);
+            let plan = lock(&engine).plan(now);
+            assert_eq!(plan.len(), 1, "at {second} s");
+        }
+    }
+
+    #[test]
+    fn a_source_polled_beside_its_socket_keeps_its_backoff_when_a_tick_arrives() {
+        let (engine, _book, _provider) = setup();
+        let eurusd = id(DataSource::Biquote, "EURUSD");
+        lock(&engine).update(1, vec![eurusd], true, T0);
+        let mut planned = lock(&engine).plan(T0);
+        let refused = ProviderError::new(DataSource::Biquote, ErrorKind::RateLimited);
+        let outcome = Outcome::failing(vec!["EURUSD".to_owned()], refused);
+        lock(&engine).apply(&planned.remove(0), &outcome, T0);
+
+        let mut ticked = tick("EURUSD", 1.1, None);
+        ticked.source = DataSource::Biquote;
+        lock(&engine).receive_ticks(vec![ticked], T0 + 5_000);
+
+        assert!(lock(&engine).plan(T0 + 5_000).is_empty());
+        let health = lock(&engine).provider_health();
+        assert!(
+            health.iter().all(|health| health.last_error.is_some()),
+            "{health:?}"
+        );
+    }
+
+    #[test]
+    fn a_poll_that_says_nothing_of_a_market_takes_its_state_from_the_ticks() {
+        let refused = ProviderError::new(DataSource::Biquote, ErrorKind::RateLimited);
+        let unanswered = Outcome {
+            complete: true,
+            ..Outcome::default()
+        };
+        let rejected = Outcome {
+            complete: true,
+            rejected: ["EURUSD".to_owned()].into(),
+            ..Outcome::default()
+        };
+        let failed = Outcome::failing(vec!["EURUSD".to_owned()], refused);
+        for silent in [failed, unanswered, rejected] {
+            let (engine, book, _provider) = setup();
+            let eurusd = id(DataSource::Biquote, "EURUSD");
+            lock(&engine).update(1, vec![eurusd.clone()], true, T0);
+            let planned = lock(&engine).plan(T0).remove(0);
+            let quote = SourceQuote {
+                price: 1.2,
+                ..SourceQuote::default()
+            };
+            let open = Outcome::from_quotes([("EURUSD".to_owned(), quote)].into());
+            lock(&engine).apply(&planned, &open, T0);
+            lock(&engine).apply(&planned, &silent, T0 + 5_000);
+
+            let before = book.get(&eurusd);
+            let mut ticked = tick("EURUSD", 1.3, None);
+            ticked.source = DataSource::Biquote;
+            lock(&engine).receive_ticks(vec![ticked], T0 + 6_000);
+            assert_eq!(book.get(&eurusd), before, "{silent:?}");
+        }
+    }
+
+    #[test]
+    fn a_tick_without_market_state_waits_for_a_poll_and_takes_what_it_said() {
+        let (engine, book, _provider) = setup();
+        let eurusd = id(DataSource::Biquote, "EURUSD");
+        lock(&engine).update(1, vec![eurusd.clone()], true, T0);
+        let ticked = |price, at| {
+            let mut ticked = tick("EURUSD", price, None);
+            ticked.source = DataSource::Biquote;
+            lock(&engine).receive_ticks(vec![ticked], at);
+            book.get(&eurusd).map(|quote| (quote.last, quote.freshness))
+        };
+        // The hub sends a shut market's last quote on subscribing, maybe before any poll.
+        assert_eq!(ticked(1.1, T0), None);
+
+        let poll = |shut, at| {
+            let planned = lock(&engine).plan(at).remove(0);
+            let quote = SourceQuote {
+                price: 1.2,
+                market_closed: shut,
+                ..SourceQuote::default()
+            };
+            let outcome = Outcome::from_quotes([("EURUSD".to_owned(), quote)].into());
+            lock(&engine).apply(&planned, &outcome, at);
+        };
+        poll(true, T0 + 5_000);
+        assert_eq!(
+            ticked(1.1, T0 + 5_100),
+            Some((Some(1.1), Freshness::MarketClosed)),
+            "a tick queued before the poll does not reopen the market"
+        );
+        poll(false, T0 + 10_000);
+        assert_eq!(ticked(1.3, T0 + 10_100), Some((Some(1.3), Freshness::Live)));
+        // A poll too long ago says nothing of now.
+        assert_eq!(
+            ticked(1.4, T0 + 60_000).and_then(|(last, _)| last),
+            Some(1.3)
+        );
+    }
+
+    /// Polls `engine`'s one Bitstamp market as its ticker answers: at `at`, with no trade's time.
+    fn bitstamp_poll(engine: &Mutex<Engine>, price: f64, at: i64) {
+        let planned = lock(engine).plan(at).remove(0);
+        let quote = SourceQuote {
+            price,
+            previous_day_price: Some(100.0),
+            volume_24h: Some(7.0),
+            timestamp_ms: Some(at),
+            trade_time_unknown: true,
+            ..SourceQuote::default()
+        };
+        let outcome = Outcome::from_quotes([("BTCUSD".to_owned(), quote)].into());
+        lock(engine).apply(&planned, &outcome, at);
+    }
+
+    fn bitstamp_trade(engine: &Mutex<Engine>, price: f64, traded: i64, now: i64) {
+        let mut ticked = tick("BTCUSD", price, None);
+        ticked.source = DataSource::Bitstamp;
+        ticked.quote.timestamp_ms = Some(traded);
+        lock(engine).receive_ticks(vec![ticked], now);
+    }
+
+    #[test]
+    fn a_price_is_dated_only_by_what_shows_when_it_traded() {
+        let (engine, book, _provider) = setup();
+        let btc = id(DataSource::Bitstamp, "BTCUSD");
+        lock(&engine).update(1, vec![btc.clone()], true, T0);
+        let row = || {
+            let row = book.get(&btc).expect("a row");
+            (row.last, row.timestamp_ms, row.freshness)
+        };
+        // A last price that may be days old is shown, and has no time a price alert could take.
+        bitstamp_poll(&engine, 110.0, T0);
+        assert_eq!(row(), (Some(110.0), None, Freshness::Live));
+        bitstamp_poll(&engine, 110.0, T0 + 10_000);
+        assert_eq!(row(), (Some(110.0), None, Freshness::Live));
+        // It moved, so it traded after the answer that had the old price.
+        bitstamp_poll(&engine, 111.0, T0 + 20_000);
+        assert_eq!(row().1, Some(T0 + 10_000));
+        // A trade gives its own time, which an answer repeating its price keeps.
+        bitstamp_trade(&engine, 112.0, T0 + 24_000, T0 + 24_100);
+        assert_eq!(row().1, Some(T0 + 24_000));
+        bitstamp_poll(&engine, 112.0, T0 + 30_000);
+        assert_eq!(row().1, Some(T0 + 24_000));
+    }
+
+    #[test]
+    fn a_trade_queued_while_a_poll_ran_does_not_roll_the_row_back() {
+        let (engine, book, _provider) = setup();
+        let btc = id(DataSource::Bitstamp, "BTCUSD");
+        lock(&engine).update(1, vec![btc.clone()], true, T0);
+        bitstamp_poll(&engine, 110.0, T0 + 10_000);
+        let polled = book.get(&btc);
+        bitstamp_trade(&engine, 90.0, T0 + 9_900, T0 + 10_100);
+        assert_eq!(book.get(&btc), polled, "the answer already saw that trade");
+
+        bitstamp_trade(&engine, 120.0, T0 + 10_200, T0 + 10_300);
+        let row = book.get(&btc).expect("a row");
+        assert_eq!(
+            (row.last, row.change, row.volume),
+            (Some(120.0), Some(20.0), Some(7.0))
+        );
+
+        let long_after = T0 + 10_000 + Config::default().stream_reference_ms + 1;
+        bitstamp_trade(&engine, 130.0, long_after, long_after);
+        let row = book.get(&btc).expect("a row");
+        assert_eq!(
+            (row.last, row.change, row.volume),
+            (Some(130.0), None, None)
+        );
+    }
+
+    #[test]
     fn ticks_for_unwatched_products_are_ignored_and_hiding_closes_the_socket_set() {
         let (engine, book, _provider) = setup();
         let btc = id(DataSource::Coinbase, "BTC-USD");
@@ -1953,6 +2738,241 @@ mod tests {
         lock(&engine).update(1, vec![btc.clone()], true, T0);
         lock(&engine).receive_ticks(vec![tick("btc-usd", 42.0, None)], T0);
         assert_eq!(last(&book, &btc), Some(42.0));
+    }
+
+    const DAY: i64 = 86_400_000;
+    /// 2023-11-14 22:13 UTC; `T0`'s day turns 1 h 47 min later.
+    const MIDNIGHT: i64 = (T0 / DAY + 1) * DAY;
+
+    /// A round of prices, then the look-ups of the previous closes it left to the background, run
+    /// here one after the other as the lanes would.
+    fn refresh(engine: &Arc<Mutex<Engine>>, provider: &FakeProvider, now: i64) {
+        round(engine, provider, now);
+        let due = lock(engine).claim_references(now);
+        for instrument in &due {
+            look_up_reference(engine, provider, instrument, now);
+        }
+    }
+
+    #[test]
+    fn a_round_of_prices_asks_for_no_candles() {
+        let (engine, _book, provider) = previous_close();
+        many_binance(&engine, &provider, 3);
+        round(&engine, &provider, T0);
+        assert!(provider.reference_calls.lock().unwrap().is_empty());
+        assert_eq!(lock(&engine).claim_references(T0).len(), 3);
+    }
+
+    #[test]
+    fn a_look_up_in_flight_is_not_handed_out_twice_and_a_lost_one_is_asked_again() {
+        let (engine, _book, provider) = previous_close();
+        many_binance(&engine, &provider, 2);
+        assert_eq!(lock(&engine).claim_references(T0).len(), 2);
+        assert!(lock(&engine).claim_references(T0 + 1_000).is_empty());
+        // Neither came back: after the claim has run out they are asked for again.
+        assert_eq!(
+            lock(&engine)
+                .claim_references(T0 + REFERENCE_CLAIM_MS)
+                .len(),
+            2
+        );
+    }
+
+    #[test]
+    fn a_quiet_market_is_shown_again_when_its_day_turns() {
+        let (engine, book, provider) = previous_close();
+        provider.price("BTCUSDT", 100.0);
+        provider
+            .references
+            .lock()
+            .unwrap()
+            .insert("BTCUSDT".into(), 80.0);
+        let btc = id(DataSource::Binance, "BTCUSDT");
+        lock(&engine).update(1, vec![btc.clone()], true, T0);
+        refresh(&engine, &provider, T0);
+        assert_eq!(
+            book.get(&btc).unwrap().change_basis,
+            Some(ChangeBasis::PreviousClose)
+        );
+
+        // No price arrives and no look-up has run, yet yesterday's measure is not left standing.
+        lock(&engine).plan(MIDNIGHT + 1_000);
+        let quote = book.get(&btc).unwrap();
+        assert_eq!(quote.change_basis, Some(ChangeBasis::Rolling24h));
+        assert!((quote.change_percent.unwrap() - 100.0).abs() < 1e-9);
+    }
+
+    fn previous_close() -> (Arc<Mutex<Engine>>, WatchlistQuoteBook, Arc<FakeProvider>) {
+        let (engine, book, provider) = setup();
+        lock(&engine).set_daily_change(DailyChange::PreviousClose, T0);
+        (engine, book, provider)
+    }
+
+    #[test]
+    fn the_rolling_24_hours_look_nothing_up() {
+        let (engine, book, provider) = setup();
+        provider.price("BTCUSDT", 100.0);
+        provider
+            .references
+            .lock()
+            .unwrap()
+            .insert("BTCUSDT".into(), 80.0);
+        let btc = id(DataSource::Binance, "BTCUSDT");
+        lock(&engine).update(1, vec![btc.clone()], true, T0);
+        refresh(&engine, &provider, T0);
+        assert!(provider.reference_calls.lock().unwrap().is_empty());
+        let quote = book.get(&btc).unwrap();
+        assert_eq!(quote.change_basis, Some(ChangeBasis::Rolling24h));
+        assert!((quote.change_percent.unwrap() - 100.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn since_the_previous_close_a_crypto_market_is_measured_from_it() {
+        let (engine, book, provider) = previous_close();
+        provider.price("BTCUSDT", 100.0);
+        provider
+            .references
+            .lock()
+            .unwrap()
+            .insert("BTCUSDT".into(), 80.0);
+        let btc = id(DataSource::Binance, "BTCUSDT");
+        lock(&engine).update(1, vec![btc.clone()], true, T0);
+
+        // The first round shows the exchange's figure and looks the reference up behind it.
+        refresh(&engine, &provider, T0);
+        let quote = book.get(&btc).unwrap();
+        assert_eq!(quote.change_basis, Some(ChangeBasis::PreviousClose));
+        assert_eq!(quote.change, Some(20.0));
+        assert!((quote.change_percent.unwrap() - 25.0).abs() < 1e-9);
+
+        // Later prices keep the reference; it is asked for once.
+        provider.price("BTCUSDT", 88.0);
+        refresh(&engine, &provider, T0 + 10_000);
+        let quote = book.get(&btc).unwrap();
+        assert!((quote.change_percent.unwrap() - 10.0).abs() < 1e-9);
+        assert_eq!(provider.reference_calls.lock().unwrap().len(), 1);
+
+        // Back to the rolling 24 hours: the exchange's own figure again, without a new request.
+        lock(&engine).set_daily_change(DailyChange::Rolling24h, T0 + 11_000);
+        let quote = book.get(&btc).unwrap();
+        assert_eq!(quote.change_basis, Some(ChangeBasis::Rolling24h));
+        assert!((quote.change_percent.unwrap() - 100.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn a_tick_is_measured_from_the_reference_too() {
+        let (engine, book, provider) = previous_close();
+        provider.price("BTC-USD", 110.0);
+        provider
+            .references
+            .lock()
+            .unwrap()
+            .insert("BTC-USD".into(), 100.0);
+        let btc = id(DataSource::Coinbase, "BTC-USD");
+        lock(&engine).update(1, vec![btc.clone()], true, T0);
+        refresh(&engine, &provider, T0);
+        lock(&engine).receive_ticks(vec![tick("BTC-USD", 120.0, Some(60.0))], T0 + 7_000);
+        let quote = book.get(&btc).unwrap();
+        assert_eq!(quote.last, Some(120.0));
+        assert!((quote.change_percent.unwrap() - 20.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn markets_with_no_tradingview_day_are_left_alone() {
+        let (engine, book, provider) = previous_close();
+        provider.price("AAPL", 1.0);
+        provider.price("bitcoin", 7.0);
+        let wanted = vec![
+            id(DataSource::Alpaca, "AAPL"),
+            id(DataSource::CoinGecko, "bitcoin"),
+        ];
+        lock(&engine).update(1, wanted.clone(), true, T0);
+        refresh(&engine, &provider, T0);
+        assert!(provider.reference_calls.lock().unwrap().is_empty());
+        for instrument in &wanted {
+            assert_eq!(
+                book.get(instrument).unwrap().change_basis,
+                Some(ChangeBasis::for_source(instrument.source)),
+                "{instrument:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_currency_pair_is_measured_from_the_close_of_its_trading_day() {
+        let (engine, book, provider) = previous_close();
+        provider.price("EUR_USD", 1.1);
+        provider
+            .references
+            .lock()
+            .unwrap()
+            .insert("EUR_USD".into(), 1.0);
+        let pair = id(DataSource::Oanda, "EUR_USD");
+        lock(&engine).update(1, vec![pair.clone()], true, T0);
+        refresh(&engine, &provider, T0);
+        let quote = book.get(&pair).unwrap();
+        assert_eq!(quote.change_basis, Some(ChangeBasis::PreviousClose));
+        assert!((quote.change_percent.unwrap() - 10.0).abs() < 1e-9);
+
+        // 17:00 New York on the next day (22:00 UTC in November) turns a pair's day, not 00:00 UTC;
+        // `T0` is 22:13 UTC, already past the day's own turn.
+        let rollover = (T0 / DAY + 1) * DAY + 22 * 3_600_000;
+        provider.references.lock().unwrap().clear();
+        refresh(&engine, &provider, rollover - 10_000);
+        assert_eq!(provider.reference_calls.lock().unwrap().len(), 1);
+        refresh(&engine, &provider, rollover + 10_000);
+        assert_eq!(provider.reference_calls.lock().unwrap().len(), 2);
+    }
+
+    #[test]
+    fn a_new_utc_day_drops_yesterdays_reference_until_todays_is_found() {
+        let (engine, book, provider) = previous_close();
+        provider.price("BTCUSDT", 100.0);
+        provider
+            .references
+            .lock()
+            .unwrap()
+            .insert("BTCUSDT".into(), 80.0);
+        let btc = id(DataSource::Binance, "BTCUSDT");
+        lock(&engine).update(1, vec![btc.clone()], true, T0);
+        refresh(&engine, &provider, T0);
+
+        // Past midnight, before the new reference arrives, yesterday's must not be used.
+        provider.references.lock().unwrap().clear();
+        refresh(&engine, &provider, MIDNIGHT + 10_000);
+        let quote = book.get(&btc).unwrap();
+        assert_eq!(quote.change_basis, Some(ChangeBasis::Rolling24h));
+        assert_eq!(provider.reference_calls.lock().unwrap().len(), 2);
+
+        // A market that gave none is asked again only after the retry pause.
+        refresh(&engine, &provider, MIDNIGHT + 20_000);
+        assert_eq!(provider.reference_calls.lock().unwrap().len(), 2);
+        provider
+            .references
+            .lock()
+            .unwrap()
+            .insert("BTCUSDT".into(), 90.0);
+        let retry = Config::default().reference_retry_ms;
+        refresh(&engine, &provider, MIDNIGHT + 10_000 + retry);
+        let quote = book.get(&btc).unwrap();
+        assert_eq!(quote.change_basis, Some(ChangeBasis::PreviousClose));
+        assert!((quote.change_percent.unwrap() - (100.0 / 90.0 - 1.0) * 100.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn only_a_few_references_are_looked_up_a_round() {
+        let (engine, _book, provider) = previous_close();
+        many_binance(&engine, &provider, 12);
+        refresh(&engine, &provider, T0);
+        assert_eq!(
+            provider.reference_calls.lock().unwrap().len(),
+            Config::default().reference_lookups_per_round
+        );
+        refresh(&engine, &provider, T0 + 5_000);
+        assert_eq!(
+            provider.reference_calls.lock().unwrap().len(),
+            2 * Config::default().reference_lookups_per_round
+        );
     }
 
     #[test]

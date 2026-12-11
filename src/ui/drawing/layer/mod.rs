@@ -22,6 +22,7 @@ mod gann_tests;
 mod line_shapes;
 #[cfg(test)]
 mod line_tests;
+mod measure;
 mod menu;
 mod note_shapes;
 mod pattern_shapes;
@@ -40,13 +41,17 @@ use super::geometry as geo;
 use super::render::{
     self, HANDLE_RADIUS, HIT_TOLERANCE, RulerCorner, RulerPart, RulerReadout, TimeIndex,
 };
+use crate::model::chart::viewport::BarWidths;
+use crate::model::chart::viewport::zoom::Slots;
 use crate::model::drawings::style::DrawingStyle;
+use crate::model::drawings::synced::{FIRST_ID, Reach, SyncedDrawing};
 use crate::model::{
     Anchor, Caps, CursorMode, Drawing, DrawingCommand, Geometry, MAX_POINTS, MagnetMode, Placement,
     PriceFormat, Tool,
 };
 use crate::ui::chart::card::PriceScale;
-use degenview_market_core::Timeframe;
+use crate::ui::kit::click;
+use degenview_market_core::{Kline, Timeframe};
 use edit::{BoxHandle, Part};
 use eframe::egui::{self, Color32, CursorIcon, Painter, PointerButton, Pos2, Rect, Response};
 use shape::Screen;
@@ -54,16 +59,16 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 pub(in crate::ui) use text::TextMeasure;
 
-/// Brush samples closer than this (px) to the previous one are dropped.
-const BRUSH_MIN_STEP: f32 = 1.5;
+/// Brush samples closer than this (px) to the previous one are dropped. TradingView takes one every
+/// 2 px (measured 2026-12-05); just under, so that a 2 px move still counts after the trip through
+/// the price and back.
+const BRUSH_MIN_STEP: f32 = 1.99;
 /// A drag shorter than this (px) starts a click-move-click draft instead.
 const MIN_DRAG: f32 = 4.0;
 /// A drawing whose anchors all lie within this many px of its first is not made.
 const MIN_EXTENT: f32 = 2.0;
 /// A click this near (px) the first vertex of an open shape closes it.
 const CLOSE_RADIUS: f32 = 9.0;
-/// How far (px) a finished stroke may stray from the sampled one when it is simplified.
-const SIMPLIFY_EPSILON: f32 = 0.4;
 /// The reach (px) of a handle beyond its drawn radius.
 const HANDLE_REACH: f32 = HANDLE_RADIUS + 3.0;
 /// The note left in the context for the workspace: a table's cell is selected on some chart, so
@@ -82,6 +87,8 @@ pub struct DrawingFrame<'a> {
     pub selected: Vec<u64>,
     /// First unused id; the layer increments it for every drawing it creates.
     pub next_id: u64,
+    /// First unused id of the chart's own drawings: `next_id` unless new drawings are shared.
+    pub own_next_id: u64,
     /// The chart's timeframe: a drawing shows only on the ones it is visible on.
     pub timeframe: Timeframe,
     pub magnet: MagnetMode,
@@ -110,17 +117,23 @@ pub struct DrawingFrame<'a> {
     pub commands: Vec<DrawingCommand>,
     /// `Some(x)` means set the selection to `x` (`Some(vec![])` clears it).
     pub select: Option<Vec<u64>>,
-    /// An Escape press was spent cancelling a draft or edit on this card.
+    /// An Escape press was spent cancelling a draft, edit or measurement on this card.
     pub escape_consumed: bool,
     /// The held tool is to be put down, back to the crosshair: a drawing was committed with
     /// `keep_drawing` off, or the chart was right-clicked.
     pub put_down: bool,
+    /// A middle click was the drawings': one was under it, so nothing beneath answers it.
+    pub middle_claimed: bool,
     /// The user asked to edit this drawing's properties (double-click or Enter).
     pub open_properties: Option<u64>,
     /// A style was copied from a drawing (menu).
     pub style_copied: Option<(Tool, DrawingStyle)>,
     /// The menu's Copy: the workspace copies the selected drawings.
     pub copy_requested: bool,
+    /// The menu's sync rows: share these drawings this far (`None`, not at all).
+    pub share_requested: Option<(Vec<u64>, Option<Reach>)>,
+    /// A removal of several drawings, some locked: the workspace asks about those.
+    pub remove_requested: Option<Vec<u64>>,
     /// A right-click on empty chart (no drawing under it, nothing else claiming it): the chart's
     /// own menu opens there.
     pub background_click: Option<Pos2>,
@@ -162,12 +175,30 @@ pub enum LinkRequest {
 }
 
 impl<'a> DrawingFrame<'a> {
+    /// Removes `ids`. A single locked drawing stays; several with a locked one among them are
+    /// left for the workspace to ask about, so that nothing is half done meanwhile.
+    pub(super) fn remove(&mut self, ids: &[u64]) {
+        let locked = |id: &u64| self.drawings.iter().any(|d| d.id() == *id && d.locked());
+        if ids.len() > 1 && ids.iter().any(locked) {
+            self.remove_requested = Some(ids.to_vec());
+            return;
+        }
+        let gone: Vec<u64> = ids.iter().copied().filter(|id| !locked(id)).collect();
+        if gone.is_empty() {
+            return;
+        }
+        self.commands
+            .extend(gone.into_iter().map(DrawingCommand::Remove));
+        self.select = Some(Vec::new());
+    }
+
     pub fn new(drawings: &'a [Drawing], tool: Tool, selected: Option<u64>, next_id: u64) -> Self {
         Self {
             drawings,
             tool,
             selected: selected.into_iter().collect(),
             next_id,
+            own_next_id: next_id,
             timeframe: Timeframe::DAY_1,
             magnet: MagnetMode::Off,
             hide_all: false,
@@ -183,9 +214,12 @@ impl<'a> DrawingFrame<'a> {
             select: None,
             escape_consumed: false,
             put_down: false,
+            middle_claimed: false,
             open_properties: None,
             style_copied: None,
             copy_requested: false,
+            share_requested: None,
+            remove_requested: None,
             background_click: None,
             reveal_all: false,
             pending_content: None,
@@ -198,6 +232,26 @@ impl<'a> DrawingFrame<'a> {
             alert_price: None,
             rectangle_alert_bounds: None,
         }
+    }
+
+    /// Where the chart's own ids go on, while new drawings take shared ones.
+    pub fn with_own_ids(mut self, own_next_id: u64) -> Self {
+        self.own_next_id = own_next_id;
+        self
+    }
+
+    /// The id for a copy of the drawing `of`, which is shared as far as that one is.
+    fn copy_id(&mut self, of: u64) -> u64 {
+        if of >= FIRST_ID {
+            return SyncedDrawing::new_id();
+        }
+        let next = if self.next_id < FIRST_ID {
+            &mut self.next_id
+        } else {
+            &mut self.own_next_id
+        };
+        *next += 1;
+        *next - 1
     }
 
     pub fn with_selection(mut self, selected: Vec<u64>) -> Self {
@@ -303,6 +357,9 @@ impl<'a> DrawingFrame<'a> {
 /// Anchor <-> screen mapping for the current frame.
 pub(in crate::ui) struct Projection<'a> {
     pub plot: Rect,
+    /// Where what the chart paints over the plot's top ends (the header and the values line
+    /// under it): a note that has to be read stays below.
+    pub header_bottom: f32,
     /// Physical pixels per point, for the shapes that are painted as images.
     pub pixels_per_point: f32,
     /// How the chart writes a price: the fib labels, the ruler's readout and the arrow's
@@ -310,10 +367,16 @@ pub(in crate::ui) struct Projection<'a> {
     pub format: PriceFormat,
     pub scale: &'a PriceScale,
     pub times: TimeIndex<'a>,
+    /// The market's own candles, cut at the replay cursor: the drawn bars, except on a price-based
+    /// chart type, whose bars may never have traded. What says whether the price reached a level
+    /// (a position, a forecast) reads these.
+    pub market: &'a [Kline],
     /// Global index of the first shown candle.
     pub start: usize,
     pub slot_width: f32,
     pub lead: f32,
+    /// Uneven slots (Volume Candles).
+    pub widths: Option<Arc<BarWidths>>,
     /// Sizes text with the painting context, for the shapes sized to their text.
     pub measure: TextMeasure,
 }
@@ -326,12 +389,38 @@ struct ProjectionKey {
     slot_width: f32,
     start: usize,
     lead: f32,
-    price: (f64, f64, f32, f32, bool),
-    data: (usize, i64, i64),
-    /// The newest bar's open, high, low, close and volume: a regression is fitted to prices, a
-    /// VWAP and a profile to prices and volume, and the live bar changes them without changing the
-    /// bars' count or times.
+    /// The units before the first bar shown and of every bar, which uneven slots move.
+    widths: Option<(u64, u64)>,
+    /// The scale's range, its screen span, and whether it is logarithmic or inverted: turning
+    /// the scale over moves every shape and leaves the rest of the tuple as it was.
+    price: (f64, f64, f32, f32, bool, bool),
+    drawn: SeriesKey,
+    /// Apart from `drawn`: on a price-based chart a tick can change the market's candle and no bar.
+    market: SeriesKey,
+}
+
+/// A series' length, first and last times, and its newest bar's open, high, low, close and volume:
+/// a regression is fitted to prices, a VWAP and a profile to prices and volume, and the live bar
+/// changes them without changing the bars' count or times.
+#[derive(Clone, Copy, PartialEq)]
+struct SeriesKey {
+    len: usize,
+    times: (i64, i64),
     newest: [u64; 5],
+}
+
+impl SeriesKey {
+    fn of(bars: &[Kline]) -> Self {
+        let first = bars.first().map_or(0, |bar| bar.open_time);
+        let last = bars.last();
+        Self {
+            len: bars.len(),
+            times: (first, last.map_or(0, |bar| bar.open_time)),
+            newest: last.map_or([0; 5], |bar| {
+                [bar.open, bar.high, bar.low, bar.close, bar.volume].map(f64::to_bits)
+            }),
+        }
+    }
 }
 
 impl Projection<'_> {
@@ -341,19 +430,26 @@ impl Projection<'_> {
 
     /// Where the bar at (fractional) `index` of the bars the chart draws sits on screen.
     pub(in crate::ui) fn x_at_index(&self, index: f64) -> f32 {
-        let index = index - self.start as f64;
-        self.plot.left() + self.slot_width * (index as f32 + 0.5) + self.slot_width * self.lead
+        self.slots().centre(index)
+    }
+
+    /// The width of the slot of the bar at (fractional) `index`.
+    pub(in crate::ui) fn width_at(&self, index: f64) -> f32 {
+        self.slots().width_of(index.round())
+    }
+
+    /// [`Self::width_at`] of the bar at `time_ms`.
+    pub(in crate::ui) fn width_at_time(&self, time_ms: i64) -> f32 {
+        self.width_at(self.times.index_of(time_ms))
     }
 
     /// The (fractional) bar index at screen position `x`.
     pub(in crate::ui) fn index_at(&self, x: f32) -> f64 {
-        let slots = (x - self.plot.left()) / self.slot_width - 0.5 - self.lead;
-        f64::from(slots) + self.start as f64
+        self.slots().at(x) - 0.5
     }
 
     pub(in crate::ui) fn time(&self, x: f32) -> i64 {
-        let slots = (x - self.plot.left()) / self.slot_width - 0.5 - self.lead;
-        self.times.time_at(f64::from(slots) + self.start as f64)
+        self.times.time_at(self.index_at(x))
     }
 
     pub(in crate::ui) fn point(&self, anchor: Anchor) -> Pos2 {
@@ -367,29 +463,77 @@ impl Projection<'_> {
         }
     }
 
-    /// The anchor on the bar whose slot holds `point`, at that bar's open (also before the first
-    /// bar and after the last), and whether the magnet took the price from the bar.
+    /// What the pointer at `point` points at: the anchor on the bar the crosshair's column
+    /// stands on, at that bar's open (also before the first bar and after the last), and whether
+    /// the magnet took the price from the bar. [`Self::anchor`] is for a screen point worked out
+    /// from a shape's own size, which belongs to no bar.
     pub(in crate::ui) fn bar_anchor(&self, point: Pos2, magnet: MagnetMode) -> (Anchor, bool) {
-        if let Some(snapped) = snap::snap(point, self, magnet) {
+        let column = self
+            .slots()
+            .middle_under(point.x, (self.plot.left(), self.plot.right()));
+        if let Some(snapped) = snap::snap(point, column, self, magnet) {
             return (snapped, true);
         }
         let anchor = Anchor {
-            time_ms: self.times.time_at(self.index_at(point.x).round()),
+            time_ms: self.bar_time(column),
             price: self.scale.price(point.y),
         };
         (anchor, false)
     }
 
+    /// `shaped`, a point held square or to an angle from `from`, moved onto the middle of the bar
+    /// that takes it, its height following so that the shape stays, as TradingView's. A shape
+    /// with any width keeps a bar of it, so that there is something to see: the next bar over, or
+    /// the one on the other side at the plot's edge. A point straight above `from` stays there.
+    pub(in crate::ui) fn on_column(&self, from: Pos2, shaped: Pos2) -> Pos2 {
+        let slots = self.slots();
+        let within = (self.plot.left(), self.plot.right());
+        let mut x = slots.middle_under(shaped.x, within);
+        let was = shaped.x - from.x;
+        if was.abs() <= 0.5 {
+            return Pos2::new(x, shaped.y);
+        }
+        if (x - from.x).abs() <= 0.5 {
+            // By bar, not by distance: a wide slot swallows a step of an ordinary one.
+            let own = slots.at(from.x).floor();
+            let beside = |step: f64| slots.middle_under(slots.centre(own + step), within);
+            let step = f64::from(was.signum());
+            x = beside(step);
+            if (x - from.x).abs() <= 0.5 {
+                x = beside(-step);
+            }
+        }
+        let scale = ((x - from.x) / was).abs();
+        Pos2::new(x, from.y + (shaped.y - from.y) * scale)
+    }
+
+    /// The open of the bar whose slot holds `x`, on screen or not.
+    pub(in crate::ui) fn bar_time(&self, x: f32) -> i64 {
+        self.times.time_at(self.index_at(x).round())
+    }
+
+    /// Whole bar slots from the one holding `from` to the one holding `to`.
+    fn slots_between(&self, from: f32, to: f32) -> f64 {
+        self.index_at(to).round() - self.index_at(from).round()
+    }
+
+    fn slots(&self) -> Slots {
+        Slots {
+            first: self.start as f64 - f64::from(self.lead),
+            left: f64::from(self.plot.left()),
+            width: f64::from(self.slot_width),
+            widths: self.widths.clone(),
+        }
+    }
+
     fn key(&self) -> ProjectionKey {
-        let time_at = |index: Option<usize>| {
-            index
-                .and_then(|index| self.times.bar(index))
-                .map_or(0, |bar| bar.open_time)
-        };
-        let len = self.times.len();
         ProjectionKey {
             plot: self.plot,
             slot_width: self.slot_width,
+            widths: self.widths.as_ref().map(|widths| {
+                let units = |slot: usize| widths.units_at(slot as f64).to_bits();
+                (units(self.start), units(self.times.bars().len()))
+            }),
             start: self.start,
             lead: self.lead,
             price: (
@@ -398,18 +542,10 @@ impl Projection<'_> {
                 self.scale.top,
                 self.scale.height,
                 self.scale.logarithmic,
+                self.scale.inverted,
             ),
-            data: (
-                len,
-                time_at((len > 0).then_some(0)),
-                time_at(len.checked_sub(1)),
-            ),
-            newest: len
-                .checked_sub(1)
-                .and_then(|index| self.times.bar(index))
-                .map_or([0; 5], |bar| {
-                    [bar.open, bar.high, bar.low, bar.close, bar.volume].map(f64::to_bits)
-                }),
+            drawn: SeriesKey::of(self.times.bars()),
+            market: SeriesKey::of(self.market),
         }
     }
 
@@ -438,8 +574,15 @@ struct Draft {
     rubber: Anchor,
     /// The button is held from the press that began this draft.
     dragging: bool,
-    /// How many anchors there were when the current press began.
-    placed_at_press: usize,
+    /// Where the button went down, while it is still the press that began this draft.
+    opening_press: Option<Pos2>,
+}
+
+/// Whether a press at `press` that is let go at `release` drew from `from` to `to`: the pointer
+/// travelled, and the two ends are apart. Ends stand on bars, so their distance alone would take
+/// a wobble over the edge between two bars for a drag.
+fn dragged_apart(press: Pos2, release: Pos2, from: Anchor, to: Anchor, proj: &Projection) -> bool {
+    press.distance(release) >= MIN_DRAG && proj.point(from).distance(proj.point(to)) >= MIN_DRAG
 }
 
 /// A placed drawing being moved or reshaped. Every drawing it touches commits together, so a
@@ -456,6 +599,17 @@ enum Gesture {
     Edit(Edit),
 }
 
+impl Gesture {
+    /// A press on the plot is held on it. An edit lasts exactly as long as its press; a draft
+    /// also waits between clicks, holding nothing.
+    fn holds_press(&self) -> bool {
+        match self {
+            Self::Draft(draft) => draft.dragging,
+            Self::Edit(_) => true,
+        }
+    }
+}
+
 struct CacheEntry {
     drawing: Drawing,
     key: ProjectionKey,
@@ -465,6 +619,8 @@ struct CacheEntry {
 #[derive(Default)]
 pub(in crate::ui) struct DrawingLayer {
     gesture: Option<Gesture>,
+    /// A measurement made with Shift from the cursor: view state, never a drawing.
+    measure: Option<measure::Measure>,
     /// The Eraser's sweep: what the pointer has passed over since the press.
     sweep: Option<erase::Sweep>,
     /// The Eraser is over a locked drawing, which it leaves alone.
@@ -489,6 +645,8 @@ pub(in crate::ui) struct DrawingLayer {
     textures: draw::Textures,
     /// Where the pointer was on the plot last frame, for the picture waiting to be placed.
     pointer: Option<Pos2>,
+    /// Drawings asked to be duplicated from outside the chart.
+    pending_clone: Option<Vec<u64>>,
     /// The right-click menu, while it is open.
     menu: Option<menu::MenuState>,
     /// The frame the layer last ran on: a gap means the card was not shown, and a gesture
@@ -517,44 +675,98 @@ fn hit_legacy(drawing: &Drawing, pointer: Pos2, proj: &Projection) -> Option<Par
 
 // MARK: Gestures
 
-/// `anchor`, kept from constructing a degenerate shape: the pointer for the second anchor of a
-/// box under Shift is held square, and a line under Shift to a multiple of 45 degrees.
-fn constrained(tool: Tool, first: Option<Pos2>, pointer: Pos2, shift: bool) -> Pos2 {
+/// The tools whose second anchor Shift holds on a multiple of 45 degrees around the first: the
+/// lines and the baseline of a channel. TradingView holds neither a pitchfork nor a regression
+/// trend (fitted to the bars between its ends), so neither is held here.
+pub(super) fn snaps_angle(tool: Tool) -> bool {
+    matches!(
+        tool,
+        Tool::TrendLine
+            | Tool::Ray
+            | Tool::InfoLine
+            | Tool::ExtendedLine
+            | Tool::TrendAngle
+            | Tool::Arrow
+            | Tool::ArrowMarker
+            | Tool::ParallelChannel
+            | Tool::FlatChannel
+            | Tool::DisjointChannel
+    )
+}
+
+/// The point [`held`] measures from: the first anchor, while the second is being placed. Later
+/// anchors (a channel's width, a pitchfork's third point) are free.
+fn baseline(placed: &[Anchor], proj: &Projection) -> Option<Pos2> {
+    match placed {
+        [first] => Some(proj.point(*first)),
+        _ => None,
+    }
+}
+
+/// Where a second anchor is held to keep a shape: a box under Shift square, a line under Shift on
+/// a multiple of 45 degrees. `None` where the pointer is free.
+fn held(tool: Tool, first: Option<Pos2>, pointer: Pos2, shift: bool) -> Option<Pos2> {
+    let first = first?;
     // A signpost's plate is straight above or below its anchor, whatever the modifiers.
-    if tool == Tool::Signpost
-        && let Some(first) = first
-    {
-        return Pos2::new(first.x, pointer.y);
+    if tool == Tool::Signpost {
+        return Some(Pos2::new(first.x, pointer.y));
     }
     // A fixed Gann square is always square on the screen, and is placed so.
-    if tool == Tool::GannSquareFixed
-        && let Some(first) = first
-    {
-        return geo::constrained_corner(first, pointer, true);
+    if tool == Tool::GannSquareFixed {
+        return Some(geo::constrained_corner(first, pointer, true));
     }
-    let Some(first) = first.filter(|_| shift) else {
-        return pointer;
-    };
+    if !shift {
+        return None;
+    }
     match tool {
         // The trend line of circles at 45 degrees is the one that makes them round.
         Tool::Rectangle | Tool::Ellipse | Tool::FibCircles => {
-            geo::constrained_corner(first, pointer, true)
+            Some(geo::constrained_corner(first, pointer, true))
         }
-        Tool::TrendLine
-        | Tool::Ray
-        | Tool::InfoLine
-        | Tool::ExtendedLine
-        | Tool::TrendAngle
-        | Tool::Arrow
-        | Tool::ArrowMarker => geo::snap_angle(first, pointer),
+        tool if snaps_angle(tool) => Some(geo::snap_angle(first, pointer)),
+        _ => None,
+    }
+}
+
+/// `pointer`, or where [`held`] keeps it, on the bar that takes it: the shape holds there too.
+fn constrained(
+    tool: Tool,
+    first: Option<Pos2>,
+    pointer: Pos2,
+    shift: bool,
+    proj: &Projection,
+) -> Pos2 {
+    match (first, held(tool, first, pointer, shift)) {
+        (Some(from), Some(shaped)) => proj.on_column(from, shaped),
         _ => pointer,
     }
 }
 
+/// The modifiers the primary button was pressed or released with, when that was this frame. The
+/// frame's own are its last state: a key let go just after the button, within the same frame, is
+/// already gone from them.
+fn button_modifiers(ui: &egui::Ui, pressed: bool) -> Option<egui::Modifiers> {
+    ui.input(|input| {
+        input.events.iter().rev().find_map(|event| match event {
+            egui::Event::PointerButton {
+                button: PointerButton::Primary,
+                pressed: down,
+                modifiers,
+                ..
+            } if *down == pressed => Some(*modifiers),
+            _ => None,
+        })
+    })
+}
+
 impl DrawingLayer {
-    /// Whether a gesture owns the plot drag, so the card must not pan.
+    /// Whether the press being held is the drawings', so the card must not act on its drag.
+    /// Something waiting for its next click holds none: the axes and panes stay draggable.
     pub(in crate::ui) fn claims_drag(&self) -> bool {
-        self.gesture.is_some() || self.sweep.is_some() || self.cancelled_drag
+        self.gesture.as_ref().is_some_and(Gesture::holds_press)
+            || self.measure_holds_press()
+            || self.sweep.is_some()
+            || self.cancelled_drag
     }
 
     /// The pointer is over a drawing it could pick (last frame's hover).
@@ -579,10 +791,11 @@ impl DrawingLayer {
 
     /// Drops everything in progress on the drawings shown, committing nothing: the gesture, an
     /// inline text edit (a draft too, so keeping it later adds nothing), the table cell being
-    /// started or selected and the open menu. For a chart that shows another market, whose
-    /// drawings these are not.
+    /// started or selected, a measurement and the open menu. For a chart that shows another
+    /// market, whose drawings these are not.
     pub(in crate::ui) fn abandon(&mut self) {
         self.abort();
+        self.measure = None;
         self.sweep = None;
         self.text_edit = None;
         self.pending_cell = None;
@@ -625,8 +838,20 @@ impl DrawingLayer {
         proj: &Projection,
         handles: bool,
     ) -> Option<Hit> {
-        if handles
-            && let [selected] = frame.selected[..]
+        handles
+            .then(|| self.selected_handle(frame, pointer, proj))
+            .flatten()
+            .or_else(|| self.topmost(frame, pointer, proj, true))
+    }
+
+    /// The handle or table border of the one selected drawing under `pointer`.
+    fn selected_handle(
+        &mut self,
+        frame: &DrawingFrame,
+        pointer: Pos2,
+        proj: &Projection,
+    ) -> Option<Hit> {
+        if let [selected] = frame.selected[..]
             && let Some(drawing) = frame.drawings.iter().find(|d| d.id() == selected)
             && frame.shows(drawing)
             && !drawing.locked()
@@ -641,6 +866,19 @@ impl DrawingLayer {
                 locked: false,
             });
         }
+        None
+    }
+
+    /// The topmost drawing whose body is under `pointer`. With `fills` off the inside of a filled
+    /// shape does not count, only its lines and the surfaces that are the drawing itself (a text
+    /// box, a table, a measurer).
+    fn topmost(
+        &mut self,
+        frame: &DrawingFrame,
+        pointer: Pos2,
+        proj: &Projection,
+        fills: bool,
+    ) -> Option<Hit> {
         for drawing in frame.drawings.iter().rev() {
             if !frame.shows(drawing) {
                 continue;
@@ -660,7 +898,7 @@ impl DrawingLayer {
                         .flatten();
                     end.or_else(|| {
                         screen
-                            .hits_body(pointer, tolerance, style.fill.enabled, open)
+                            .hits_body(pointer, tolerance, fills && style.fill.enabled, open)
                             .then_some(Part::Body)
                     })
                 }
@@ -707,6 +945,22 @@ impl DrawingLayer {
         if matches!(&self.gesture, Some(Gesture::Draft(draft)) if draft.tool != frame.tool) {
             self.abort();
         }
+        // A measurement is the cursor's: another tool, a cursor that does not pick, or a window
+        // that loses focus while it is being made ends it.
+        if frame.tool != Tool::Cursor
+            || frame.erases()
+            || frame.is_inert()
+            || (!focused && self.is_measuring())
+        {
+            self.measure = None;
+        }
+        if !frame.is_inert()
+            && response.middle_clicked()
+            && let Some(point) = click::position(ui, response, PointerButton::Middle)
+                .filter(|point| plot.contains(*point))
+        {
+            self.middle_click(point, frame, proj);
+        }
         if frame.erases() {
             self.update_eraser(ui, response, proj, frame, pointer, unseen);
             self.set_cursor(ui, pointer.filter(|_| response.hovered()), frame, plot);
@@ -726,7 +980,7 @@ impl DrawingLayer {
         }
         if self.table_cell.is_some() {
             ui.ctx()
-                .data_mut(|data| data.insert_temp(egui::Id::new(TABLE_CELL_FLAG), true));
+                .data_mut(|data| data.insert_temp(egui::Id::unique(TABLE_CELL_FLAG), true));
         }
         self.place_waiting_content(frame, proj);
         self.replace_picture(frame);
@@ -735,6 +989,7 @@ impl DrawingLayer {
 
         self.hover = None;
         if self.gesture.is_none()
+            && !self.is_measuring()
             && response.hovered()
             && let Some(point) = pointer.filter(|point| plot.contains(*point))
         {
@@ -742,41 +997,52 @@ impl DrawingLayer {
         }
 
         let primary = PointerButton::Primary;
-        if response.drag_started_by(primary) {
-            let began = press.filter(|point| plot.contains(*point));
-            if let Some(point) = began {
-                self.begin_drag(point, modifiers, frame, proj);
-            } else if matches!(&self.gesture, Some(Gesture::Draft(_))) {
-                self.begin_press_in_draft();
-            }
+        // Only a drag begun on the plot is the drawings': one on an axis or a pane is the chart's.
+        if response.drag_started_by(primary)
+            && let Some(point) = press.filter(|point| plot.contains(*point))
+        {
+            let held = button_modifiers(ui, true).unwrap_or(modifiers);
+            self.begin_drag(point, held, frame, proj);
         }
-        if response.dragged_by(primary)
+        if (response.dragged_by(primary) || response.drag_stopped_by(primary))
             && let Some(point) = pointer
         {
+            self.measure_to(proj.clamp(point), modifiers, frame, proj);
             self.continue_drag(proj.clamp(point), modifiers, frame, proj);
         }
         if response.drag_stopped_by(primary) {
             self.cancelled_drag = false;
             let at = pointer.map(|point| proj.clamp(point));
-            self.finish_drag(at, modifiers, frame, proj);
+            let held = button_modifiers(ui, false).unwrap_or(modifiers);
+            self.measure_drag_stopped(at, held, frame, proj);
+            self.finish_drag(at, held, frame, proj);
         }
         if response.clicked()
-            && let Some(point) = response
-                .interact_pointer_pos()
+            && let Some(point) = click::position(ui, response, primary)
                 .or(pointer)
                 .filter(|point| plot.contains(*point))
         {
             // A fast third click (egui counts it as a triple) is still the second click of a double.
             let double = response.double_clicked() || response.triple_clicked();
-            self.click(point, modifiers, double, frame, proj);
+            let held = button_modifiers(ui, false).unwrap_or(modifiers);
+            if !self.measure_click(point, held, frame, proj) {
+                self.click(point, held, double, frame, proj);
+            }
         }
         if frame.is_menu_click(response)
-            && let Some(point) = response
-                .interact_pointer_pos()
+            && let Some(point) = click::position(ui, response, PointerButton::Secondary)
                 .or(pointer)
                 .filter(|point| plot.contains(*point))
         {
-            self.secondary_click(point, frame, proj);
+            // A right-click takes a measurement off and opens no menu.
+            if self.measure.take().is_none() {
+                self.secondary_click(point, frame, proj);
+            }
+        }
+
+        // A measurement started by a click follows the pointer.
+        if let Some(point) = pointer.filter(|point| plot.contains(*point)) {
+            self.measure_to(point, modifiers, frame, proj);
         }
 
         // A draft follows the pointer between clicks.
@@ -784,8 +1050,8 @@ impl DrawingLayer {
             && !draft.dragging
             && let Some(point) = pointer.filter(|point| plot.contains(*point))
         {
-            let first = draft.placed.first().map(|anchor| proj.point(*anchor));
-            let point = constrained(draft.tool, first, point, modifiers.shift);
+            let first = baseline(&draft.placed, proj);
+            let point = constrained(draft.tool, first, point, modifiers.shift, proj);
             draft.rubber = Self::anchor_for(draft.tool, point, modifiers, frame, proj);
         }
 
@@ -793,9 +1059,9 @@ impl DrawingLayer {
         self.claims_drag()
     }
 
-    /// The anchor a placed or dragged point lands on: snapped by the magnet (inverted while the
-    /// invert key is held) for every tool except the freehand ones, whose samples are the
-    /// pointer's own.
+    /// The anchor a placed or dragged point lands on: on the bar under the pointer, its price
+    /// snapped by the magnet (inverted while the invert key is held; Shift holds it off, and a
+    /// freehand stroke never takes it).
     fn anchor_for(
         tool: Tool,
         point: Pos2,
@@ -804,13 +1070,12 @@ impl DrawingLayer {
         proj: &Projection,
     ) -> Anchor {
         let freehand = tool.spec().placement == Placement::Freehand;
-        if !freehand
-            && !modifiers.shift
-            && let Some(snapped) = snap::snap(point, proj, frame.magnet.inverted(modifiers.command))
-        {
-            return snapped;
-        }
-        proj.anchor(point)
+        let magnet = if freehand || modifiers.shift {
+            MagnetMode::Off
+        } else {
+            frame.magnet.inverted(modifiers.command)
+        };
+        proj.bar_anchor(point, magnet).0
     }
 
     fn handle_keys(
@@ -820,7 +1085,8 @@ impl DrawingLayer {
         frame: &mut DrawingFrame,
         proj: &Projection,
     ) {
-        let escape = crate::ui::kit::focus::escape_below_popups(ui.ctx());
+        // A press already spent (on a measurement, a script's point) is not spent twice.
+        let escape = !frame.escape_consumed && crate::ui::kit::focus::escape_below_popups(ui.ctx());
         let (enter, delete, backspace) = ui.input(|input| {
             (
                 input.key_pressed(egui::Key::Enter),
@@ -889,12 +1155,8 @@ impl DrawingLayer {
         }
         if self.gesture.is_none() && !typing {
             if (delete || backspace) && !frame.selected.is_empty() {
-                for id in &frame.selected {
-                    if frame.drawings.iter().any(|d| d.id() == *id && !d.locked()) {
-                        frame.commands.push(DrawingCommand::Remove(*id));
-                    }
-                }
-                frame.select = Some(Vec::new());
+                let ids = frame.selected.clone();
+                frame.remove(&ids);
             } else if enter
                 && let [id] = frame.selected[..]
                 && frame.drawings.iter().any(|d| d.id() == id && !d.locked())
@@ -916,13 +1178,19 @@ impl DrawingLayer {
             self.begin_press_in_draft();
             return;
         }
+        if self.measure_drag_started(press, modifiers, frame, proj) {
+            return;
+        }
         if frame.tool == Tool::Cursor {
-            if modifiers.shift {
-                return;
-            }
             let Some(hit) = self.hit_test(frame, press, proj, true) else {
                 return;
             };
+            // Shift builds a selection and starts a measurement, so a drawing outside the
+            // selection is no target. One inside it drags with Shift down, held to a line's
+            // angle or the body's axis, as on TradingView.
+            if modifiers.shift && !frame.is_selected(hit.id) {
+                return;
+            }
             // Pressing a drawing outside the selection selects it alone; inside, the selection
             // moves together.
             let selection = if frame.is_selected(hit.id) {
@@ -967,7 +1235,7 @@ impl DrawingLayer {
             placed: vec![anchor],
             rubber: anchor,
             dragging: true,
-            placed_at_press: 0,
+            opening_press: Some(press),
         }));
     }
 
@@ -986,7 +1254,7 @@ impl DrawingLayer {
     fn begin_press_in_draft(&mut self) {
         if let Some(Gesture::Draft(draft)) = &mut self.gesture {
             draft.dragging = true;
-            draft.placed_at_press = draft.placed.len();
+            draft.opening_press = None;
         }
     }
 
@@ -1007,8 +1275,15 @@ impl DrawingLayer {
                     .originals
                     .iter()
                     .map(|original| {
-                        let edited =
-                            edit::edited(original, edit.part, edit.press, pointer, target, proj);
+                        let edited = edit::edited(
+                            original,
+                            edit.part,
+                            edit.press,
+                            pointer,
+                            target,
+                            proj,
+                            modifiers.shift,
+                        );
                         // Shift holds a Gann square's ratio of price to time while a corner moves.
                         if modifiers.shift {
                             edit::keep_ratio(original, edited, edit.part, proj)
@@ -1021,18 +1296,19 @@ impl DrawingLayer {
             Some(Gesture::Draft(draft)) if draft.dragging => {
                 let tool = draft.tool;
                 if tool.spec().placement == Placement::Freehand {
-                    let anchor = proj.anchor(pointer);
+                    let anchor = Self::anchor_for(tool, pointer, modifiers, frame, proj);
                     draft.rubber = anchor;
-                    let far_enough = draft
-                        .placed
-                        .last()
-                        .is_none_or(|last| proj.point(*last).distance(pointer) >= BRUSH_MIN_STEP);
+                    // Measured sample to sample: a pointer resting beside its bar's middle
+                    // adds nothing.
+                    let far_enough = draft.placed.last().is_none_or(|last| {
+                        proj.point(*last).distance(proj.point(anchor)) >= BRUSH_MIN_STEP
+                    });
                     if far_enough && draft.placed.len() < MAX_POINTS {
                         draft.placed.push(anchor);
                     }
                 } else {
-                    let first = draft.placed.first().map(|anchor| proj.point(*anchor));
-                    let point = constrained(tool, first, pointer, modifiers.shift);
+                    let first = baseline(&draft.placed, proj);
+                    let point = constrained(tool, first, pointer, modifiers.shift, proj);
                     draft.rubber = Self::anchor_for(tool, point, modifiers, frame, proj);
                 }
             }
@@ -1071,19 +1347,20 @@ impl DrawingLayer {
                     self.commit_draft(draft, false, frame, proj);
                     return;
                 }
-                let first = draft.placed.first().map(|anchor| proj.point(*anchor));
+                let first = baseline(&draft.placed, proj);
                 let release = at.map(|point| {
-                    let point = constrained(tool, first, point, modifiers.shift);
+                    let point = constrained(tool, first, point, modifiers.shift, proj);
                     Self::anchor_for(tool, point, modifiers, frame, proj)
                 });
-                let fresh = draft.placed_at_press == 0;
-                let dragged_far = fresh
-                    && release.is_some_and(|anchor| {
-                        let origin = proj.point(draft.placed[0]);
-                        origin.distance(proj.point(anchor)) >= MIN_DRAG
-                    });
+                let opening = draft.opening_press;
+                let dragged_far =
+                    opening
+                        .zip(at.zip(release))
+                        .is_some_and(|(press, (at, anchor))| {
+                            dragged_apart(press, at, draft.placed[0], anchor, proj)
+                        });
                 if let Some(anchor) = release
-                    && (dragged_far || !fresh)
+                    && (dragged_far || opening.is_none())
                 {
                     draft.placed.push(anchor);
                 }
@@ -1124,19 +1401,21 @@ impl DrawingLayer {
                     self.finish_open(draft, false, frame, proj);
                     return;
                 }
+                // A click on the first vertex lands on it, however wide the bar it stands on.
+                let landing = proj.point(Self::anchor_for(tool, point, modifiers, frame, proj));
                 let closes = matches!(tool.spec().placement, Placement::Open { closable: true })
                     && draft.placed.len() >= 3
-                    && draft
-                        .placed
-                        .first()
-                        .is_some_and(|first| proj.point(*first).distance(point) <= CLOSE_RADIUS);
+                    && draft.placed.first().is_some_and(|first| {
+                        let first = proj.point(*first);
+                        first.distance(point).min(first.distance(landing)) <= CLOSE_RADIUS
+                    });
                 if closes {
                     self.finish_open(draft, true, frame, proj);
                     return;
                 }
             }
-            let first = draft.placed.first().map(|anchor| proj.point(*anchor));
-            let point = constrained(tool, first, point, modifiers.shift);
+            let first = baseline(&draft.placed, proj);
+            let point = constrained(tool, first, point, modifiers.shift, proj);
             draft
                 .placed
                 .push(Self::anchor_for(tool, point, modifiers, frame, proj));
@@ -1210,7 +1489,7 @@ impl DrawingLayer {
                     placed: vec![anchor],
                     rubber: anchor,
                     dragging: false,
-                    placed_at_press: 0,
+                    opening_press: None,
                 };
                 match tool.spec().placement {
                     // One click is the whole gesture for a dot and for a marker.
@@ -1265,6 +1544,29 @@ impl DrawingLayer {
         self.open_menu(point, frame, proj);
     }
 
+    /// Removes the drawing under the pointer, or the whole selection when it is part of it, as
+    /// TradingView does, whatever tool is held. A locked drawing and the inside of a filled shape
+    /// are not targets. Not while a drag or an Eraser sweep holds the drawings.
+    fn middle_click(&mut self, point: Pos2, frame: &mut DrawingFrame, proj: &Projection) {
+        if self.sweep.is_some() || matches!(self.gesture, Some(Gesture::Edit(_))) {
+            frame.middle_claimed = true;
+            return;
+        }
+        let hit = self
+            .selected_handle(frame, point, proj)
+            .or_else(|| self.topmost(frame, point, proj, false));
+        frame.middle_claimed = hit.is_some();
+        let Some(hit) = hit.filter(|hit| !hit.locked) else {
+            return;
+        };
+        let ids = if frame.is_selected(hit.id) {
+            frame.selected.clone()
+        } else {
+            vec![hit.id]
+        };
+        frame.remove(&ids);
+    }
+
     /// The held tool is being put down (a right-click on the plot or a script pane): an open
     /// shape (a polyline's documented alternative to a double-click) with two or more vertices
     /// is finished, and anything else half placed is let go.
@@ -1305,14 +1607,7 @@ impl DrawingLayer {
     ) {
         self.gesture = None;
         let tool = draft.tool;
-        let mut anchors = draft.placed;
-        if tool.spec().placement == Placement::Freehand {
-            let screen: Vec<Pos2> = anchors.iter().map(|anchor| proj.point(*anchor)).collect();
-            anchors = geo::simplify_indices(&screen, SIMPLIFY_EPSILON)
-                .into_iter()
-                .map(|index| anchors[index])
-                .collect();
-        }
+        let anchors = draft.placed;
         // Anchors that all land within a couple of pixels of the first make a shape nobody
         // can see or grab: treat the gesture as a mis-click.
         let spec = tool.spec();
@@ -1370,6 +1665,7 @@ impl DrawingLayer {
         let Some(mut drawing) = built else {
             return;
         };
+        drawing.smooth_stroke();
         if closed && let Some(Geometry::Polyline { closed, .. }) = drawing.geometry_mut() {
             *closed = true;
         }
@@ -1377,7 +1673,7 @@ impl DrawingLayer {
         if tool.caps().has(Caps::TEXT_FIRST) {
             // Nothing without its text: the editor opens, and the drawing is added with what is
             // typed. Escape leaves nothing behind.
-            self.begin_draft_text_edit(drawing, proj);
+            self.begin_draft_text_edit(drawing, frame, proj);
         } else {
             frame.commands.push(DrawingCommand::Add(drawing));
             frame.select = Some(vec![id]);
@@ -1408,6 +1704,7 @@ impl DrawingLayer {
             Some(Gesture::Edit(_)) => Some(CursorIcon::Grabbing),
             Some(Gesture::Draft(_)) => Some(CursorIcon::Crosshair),
             None if !over_plot => None,
+            None if self.is_measuring() => Some(CursorIcon::Crosshair),
             None if frame.erases() && self.erase_blocked => Some(CursorIcon::NotAllowed),
             None if frame.erases() => Some(CursorIcon::Crosshair),
             None if frame.tool != Tool::Cursor => Some(CursorIcon::Crosshair),
@@ -1461,7 +1758,18 @@ impl DrawingLayer {
         let mut live = HashSet::new();
         self.tags.clear();
         self.textures.begin();
-        for stored in frame.drawings {
+        // Input queues commands before painting; the workspace persists them after the frame.
+        // Paint that same resulting state so completing an edit is visually continuous.
+        let resolved;
+        let drawings = if frame.commands.is_empty() {
+            frame.drawings
+        } else {
+            let mut drawings = frame.drawings.to_vec();
+            crate::model::drawings::apply_commands(&mut drawings, frame.commands.clone());
+            resolved = drawings;
+            &resolved
+        };
+        for stored in drawings {
             live.insert(stored.id());
             if !frame.shows(stored) {
                 self.text_boxes.remove(&stored.id());
@@ -1500,6 +1808,10 @@ impl DrawingLayer {
 
         if let Some(Gesture::Draft(draft)) = &gesture {
             self.paint_draft(&clipped, proj, frame, draft);
+        }
+        if let Some(measure) = self.measure_drawing() {
+            let draft = self.is_measuring();
+            self.paint_drawing(&clipped, proj, &measure, false, false, draft);
         }
         // The picture waiting to be placed follows the pointer, faint, where a click would put it.
         if frame.tool.caps().has(Caps::CONTENT)
@@ -1545,9 +1857,10 @@ impl DrawingLayer {
         plot: Rect,
         proj: &Projection,
         style: &crate::ui::chart::canvas::CanvasStyle,
+        time_text: &dyn Fn(i64) -> String,
     ) {
         for tag in &self.tags {
-            draw::paint_tag(painter, *tag, rect, plot, proj, style);
+            draw::paint_tag(painter, *tag, rect, plot, proj, style, time_text);
         }
     }
 
@@ -1590,12 +1903,14 @@ impl DrawingLayer {
                     locked: false,
                     hidden: false,
                     visibility: Default::default(),
+                    filing: Default::default(),
                 })
             }
         };
-        let Some(preview) = preview else {
+        let Some(mut preview) = preview else {
             return;
         };
+        preview.smooth_stroke();
         // Handles on the placed anchors, except for a freehand stroke, which has none.
         let handles = tool.spec().placement != Placement::Freehand;
         self.paint_drawing(painter, proj, &preview, true, handles, true);
@@ -1646,8 +1961,7 @@ impl DrawingLayer {
                     self.screen(drawing, proj)
                 };
                 // Nothing showing means nothing to click: forget where the text was.
-                let Some(screen) = screen.filter(|screen| screen.bounds.intersects(proj.plot))
-                else {
+                let Some(screen) = screen.filter(|screen| screen.shows_on(proj.plot)) else {
                     if !draft {
                         self.text_boxes.remove(&drawing.id());
                     }
@@ -1749,7 +2063,7 @@ impl DrawingLayer {
             placed: vec![at],
             rubber: at,
             dragging: false,
-            placed_at_press: 0,
+            opening_press: None,
         };
         self.commit_draft(draft, false, frame, proj);
     }

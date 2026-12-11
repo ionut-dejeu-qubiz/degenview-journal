@@ -32,10 +32,18 @@ impl<K: Send + 'static> BatchRun<K> {
         repaint: egui::Context,
     ) -> Self {
         let (sender, results) = channel();
-        crate::service::work_queue::submit(move || {
+        crate::service::work_queue::SCRIPTS.submit(move || {
+            // Held for the whole batch, so scripts that read the same series fetch it once.
+            let hold = super::SeriesHold::default();
             for (key, source) in scripts {
-                let (output, failure) =
-                    super::run_script_checked(&source, &bars, &symbol, &HashMap::new());
+                let (output, failure) = super::run_holding(
+                    &source,
+                    &bars,
+                    &symbol,
+                    &HashMap::new(),
+                    None,
+                    hold.clone(),
+                );
                 if sender
                     .send(Finished {
                         key,

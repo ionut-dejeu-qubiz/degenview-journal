@@ -63,6 +63,7 @@ pub fn show(
         Some(Err(reason)) => {
             let (icon, title) = match reason {
                 Unavailable::NoBars => (Icon::Clock, tr!("Nothing to count yet")),
+                Unavailable::ExtendedBars => (Icon::Calendar, tr!("Not with these hours")),
                 Unavailable::TooCoarse | Unavailable::NeedsIntraday => {
                     (Icon::Calendar, tr!("Not on this timeframe"))
                 }
@@ -150,7 +151,7 @@ fn estimate_card(ui: &mut Ui, stats: &Stats) {
                 tr!("Small sample"),
                 kit::Tone::Warning,
             );
-            ui.interact(badge, ui.id().with("small-sample"), Sense::hover())
+            ui.interact(badge, ui.scope_id().with("small-sample"), Sense::hover())
                 .on_hover_text(tr!(
                     "Fewer than {limit} qualifying days: the interval is wide, and one more day would move the number.",
                     limit = SMALL_SAMPLE
@@ -195,7 +196,7 @@ fn stability_card(ui: &mut Ui, halves: &crate::model::session_stats::Stability) 
             let (rect, _) =
                 ui.allocate_exact_size(kit::status_badge_size(ui, label), Sense::hover());
             let badge = kit::paint_status_badge(ui, rect.right(), rect.center().y, label, tone);
-            ui.interact(badge, ui.id().with("halves"), Sense::hover())
+            ui.interact(badge, ui.scope_id().with("halves"), Sense::hover())
                 .on_hover_text(tip);
         });
         let texts = [text::share(&halves.older), text::share(&halves.newer)];
@@ -309,8 +310,18 @@ fn footer(ui: &mut Ui, stats: &Stats, setting: &Setting) {
     }
     lines.push(match stats.hours {
         MarketHours::UsStock => tr!("A day is the regular session in New York.").to_owned(),
+        MarketHours::TorontoStock => {
+            tr!("A day is the regular session in Toronto.").to_owned()
+        }
         MarketHours::Continuous => {
             tr!("A day is a UTC date: this market trades round the clock.").to_owned()
+        }
+        MarketHours::TradingDay => {
+            tr!("A day is the trading day, from 17:00 to 17:00 in New York.").to_owned()
+        }
+        MarketHours::ExchangeDays => {
+            tr!("A day is a UTC date: this exchange trades from 09:00 to 17:30 in Central European time.")
+                .to_owned()
         }
     });
     if setting.replay {

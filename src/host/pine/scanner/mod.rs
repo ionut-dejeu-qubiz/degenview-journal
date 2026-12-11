@@ -15,7 +15,6 @@ use crate::service::work_queue::{self, Pending};
 use crate::store::scripts::registry::LibraryRegistry;
 use crate::store::scripts::{ScriptStore, hash_source};
 use crate::ui::icons::Icon;
-use degenview_market_core::market::bucket::bucket_start_ms;
 use degenview_market_core::market::live::{LiveFold, apply_live};
 use degenview_market_core::{DataSource, InstrumentId, Kline, Listing, Timeframe};
 use eframe::egui;
@@ -645,6 +644,7 @@ impl ScannerHost {
                     .then_some(market.last_live_open)
                     .flatten();
                     let merged = market.fold.merge_fetched(
+                        market.instrument.venue_symbol().grid(),
                         timeframe,
                         fetched.candles,
                         fetched.bars,
@@ -699,11 +699,11 @@ impl ScannerHost {
                 continue;
             }
             let source = market.instrument.source;
-            let symbol = market.instrument.symbol.clone();
+            let symbol = market.instrument.venue_symbol();
             let timeframe = self.config.timeframe;
             market.pending = Some(FetchJob {
                 pending: work_queue::start_for(source, Some(ctx.into()), move || {
-                    crate::service::fetch_klines_live(source, &symbol, timeframe, HISTORY_LIMIT)
+                    crate::service::fetch_klines_live(&symbol, timeframe, HISTORY_LIMIT)
                 }),
                 revision_at_start: market.revision,
             });
@@ -764,11 +764,6 @@ impl ScannerHost {
         for group in &self.feeds {
             let base = group.feed.signature().1;
             for (symbol, kline) in group.feed.inbox.drain() {
-                let live_open = if timeframe == base {
-                    kline.open_time
-                } else {
-                    bucket_start_ms(timeframe, kline.open_time)
-                };
                 for market in self.markets.values_mut().filter(|market| {
                     market.instrument.source == group.listing.source
                         && market
@@ -776,12 +771,18 @@ impl ScannerHost {
                             .canonical_symbol()
                             .eq_ignore_ascii_case(&symbol)
                 }) {
+                    let grid = market.instrument.venue_symbol().grid();
+                    let live_open = if timeframe == base {
+                        kline.open_time
+                    } else {
+                        grid.bucket_start_ms(timeframe, kline.open_time)
+                    };
                     let changed = if timeframe == base {
                         apply_live(&mut market.candles, kline.clone())
                     } else {
                         market
                             .fold
-                            .apply(timeframe, base, &mut market.candles, kline.clone())
+                            .apply(grid, timeframe, base, &mut market.candles, kline.clone())
                             .is_some()
                     };
                     market.last_live_at = Some(Instant::now());
@@ -976,7 +977,7 @@ fn symbol_info(instrument: &InstrumentId) -> SymbolInfo {
         base_currency: source
             .quote_asset(&instrument.symbol)
             .map(|_| source.base_asset(&instrument.symbol)),
-        grid: source.grid(),
+        grid: instrument.venue_symbol().grid(),
         ..SymbolInfo::default()
     }
 }
@@ -988,7 +989,7 @@ mod tests {
     use crate::pine::compiler::NoLibraries;
 
     fn script() -> ScriptEntry {
-        let source = "//@version=6\nindicator(\"Scanner\")\ninput.int(14, \"Length\")\nplot(close, title = \"Close\")";
+        let source = "//@version=6\nindicator(\"Scanner\")\nlength = input.int(14, \"Length\")\nplot(close, title = \"Close\")";
         let catalog =
             compile_source_catalog(source, Limits::default(), &NoLibraries).expect("catalog");
         ScriptEntry {
@@ -1022,6 +1023,20 @@ mod tests {
         assert_eq!(host.config.instruments.len(), 1);
         host.remove_instrument(&InstrumentId::new(DataSource::Binance, "btcusdt"));
         assert!(host.config.instruments.is_empty());
+    }
+
+    #[test]
+    fn scanner_symbol_uses_the_markets_session_grid() {
+        use degenview_market_core::market::bucket::Grid;
+
+        assert_eq!(
+            symbol_info(&InstrumentId::new(DataSource::Alpaca, "AAPL")).grid,
+            Grid::UsEquities
+        );
+        assert_eq!(
+            symbol_info(&InstrumentId::new(DataSource::Binance, "BTCUSDT")).grid,
+            Grid::Utc
+        );
     }
 
     #[test]

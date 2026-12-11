@@ -161,7 +161,7 @@ impl BrokerCardState {
         let esc = ui.input(|input| input.key_pressed(egui::Key::Escape));
         if self.show_lines {
             for line in &self.lines {
-                let id = egui::Id::new(("broker-order", line.id.as_str()));
+                let id = egui::Id::unique(("broker-order", line.id.as_str()));
                 let dragging = ui.ctx().data(|data| data.get_temp::<f32>(id.with("y")));
                 let dropped_flag = id.with("dropped-by-escape");
                 if dragging.is_some() && esc && crate::ui::kit::focus::take_escape(ui.ctx()) {
@@ -301,7 +301,7 @@ impl BrokerCardState {
                 level_y: entry_y,
                 label_y: entry_label_y,
                 pill: &entry_pill,
-                id: egui::Id::new((
+                id: egui::Id::unique((
                     "broker-bracket-entry",
                     broker_id,
                     bracket.binding.account.as_str(),
@@ -333,7 +333,7 @@ impl BrokerCardState {
             ),
         ];
         for (leg, decimal_price, price, tint) in prices {
-            let id = egui::Id::new((
+            let id = egui::Id::unique((
                 "broker-bracket",
                 broker_id,
                 bracket.binding.account.as_str(),
@@ -497,7 +497,7 @@ impl BrokerCardState {
             let (Some(decimal_price), Some(price)) = (decimal_price, price) else {
                 continue;
             };
-            let id = egui::Id::new((
+            let id = egui::Id::unique((
                 "broker-ticket-bracket",
                 broker_id,
                 draft.binding.account.as_str(),

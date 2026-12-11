@@ -2,12 +2,15 @@
 //! Pure data and invariants — no persistence, no UI. `WatchlistStore` (Stage 6a)
 //! wraps these and decides how they are saved.
 
+pub mod daily_change;
 pub mod layout;
 pub mod quote;
 pub mod text;
 
 use crate::clock::now_ms;
 use crate::i18n::{tr, tr_c};
+use degenview_market_core::market::asset_name::company_name;
+use degenview_market_core::market::{contract, crypto_cap, index, well_known};
 use degenview_market_core::{DataSource, InstrumentId};
 use serde::{Deserialize, Serialize};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -117,16 +120,19 @@ pub enum WatchlistColumn {
     Change,
     ChangePercent,
     Volume,
+    /// The move of a stock's extended-hours price from its regular close.
+    ExtendedHours,
     Exchange,
     Status,
 }
 
 impl WatchlistColumn {
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 7] = [
         Self::Last,
         Self::Change,
         Self::ChangePercent,
         Self::Volume,
+        Self::ExtendedHours,
         Self::Exchange,
         Self::Status,
     ];
@@ -137,6 +143,7 @@ impl WatchlistColumn {
             Self::Change => tr!("Chg"),
             Self::ChangePercent => tr!("Chg%"),
             Self::Volume => tr!("Vol"),
+            Self::ExtendedHours => tr_c!("watchlist column, extended hours", "Ext"),
             Self::Exchange => tr!("Exchange"),
             Self::Status => tr!("Status"),
         }
@@ -149,6 +156,7 @@ impl WatchlistColumn {
             Self::Change => tr_c!("price change, spoken in full", "Change"),
             Self::ChangePercent => tr!("Change percent"),
             Self::Volume => tr!("Volume"),
+            Self::ExtendedHours => tr!("Extended hours"),
             Self::Exchange => tr!("Exchange"),
             Self::Status => tr!("Market status"),
         }
@@ -161,6 +169,7 @@ impl WatchlistColumn {
             Self::Change => Some(WatchlistSortKey::Change),
             Self::ChangePercent => Some(WatchlistSortKey::ChangePercent),
             Self::Volume => Some(WatchlistSortKey::Volume),
+            Self::ExtendedHours => Some(WatchlistSortKey::ExtendedHours),
             Self::Exchange | Self::Status => None,
         }
     }
@@ -176,16 +185,18 @@ pub enum WatchlistSortKey {
     Change,
     ChangePercent,
     Volume,
+    ExtendedHours,
 }
 
 impl WatchlistSortKey {
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 7] = [
         Self::Manual,
         Self::Symbol,
         Self::Last,
         Self::Change,
         Self::ChangePercent,
         Self::Volume,
+        Self::ExtendedHours,
     ];
 
     pub fn title(self) -> &'static str {
@@ -196,6 +207,7 @@ impl WatchlistSortKey {
             Self::Change => tr_c!("price change, column header", "Change"),
             Self::ChangePercent => tr!("Change %"),
             Self::Volume => tr!("Volume"),
+            Self::ExtendedHours => tr!("Extended hours"),
         }
     }
 }
@@ -274,7 +286,7 @@ impl WatchlistFlag {
 
 /// How one watchlist looks. Sorting lives here but never rewrites the manual order.
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
-#[serde(default)]
+#[serde(from = "StoredDisplay", into = "StoredDisplay")]
 pub struct WatchlistDisplaySettings {
     pub columns: Vec<WatchlistColumn>,
     pub sort: WatchlistSort,
@@ -315,6 +327,73 @@ impl WatchlistDisplaySettings {
     }
 }
 
+/// [`WatchlistDisplaySettings`] as it is stored. A build refuses every watchlist when one holds
+/// a column or sort key it does not know, so the extended-hours column and its sort are written
+/// as fields of their own, which an older build skips.
+#[derive(Deserialize, Serialize)]
+#[serde(default)]
+struct StoredDisplay {
+    columns: Vec<WatchlistColumn>,
+    sort: WatchlistSort,
+    shows_description: bool,
+    shows_chart: bool,
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    shows_extended_hours: bool,
+    /// Ascending or not, while the list is sorted by extended hours; `sort` is then Manual.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    extended_hours_ascending: Option<bool>,
+}
+
+impl Default for StoredDisplay {
+    fn default() -> Self {
+        WatchlistDisplaySettings::default().into()
+    }
+}
+
+impl From<WatchlistDisplaySettings> for StoredDisplay {
+    fn from(display: WatchlistDisplaySettings) -> Self {
+        let mut columns = display.columns;
+        let shown = columns.len();
+        columns.retain(|column| *column != WatchlistColumn::ExtendedHours);
+        let by_extended = display.sort.key == WatchlistSortKey::ExtendedHours;
+        Self {
+            shows_extended_hours: columns.len() != shown,
+            columns,
+            sort: if by_extended {
+                WatchlistSort::MANUAL
+            } else {
+                display.sort
+            },
+            extended_hours_ascending: by_extended.then_some(display.sort.ascending),
+            shows_description: display.shows_description,
+            shows_chart: display.shows_chart,
+        }
+    }
+}
+
+impl From<StoredDisplay> for WatchlistDisplaySettings {
+    fn from(stored: StoredDisplay) -> Self {
+        // A sort another build chose since wins over the one kept beside it.
+        let sort = match stored.extended_hours_ascending {
+            Some(ascending) if stored.sort.key == WatchlistSortKey::Manual => WatchlistSort {
+                key: WatchlistSortKey::ExtendedHours,
+                ascending,
+            },
+            _ => stored.sort,
+        };
+        let mut display = Self {
+            columns: stored.columns,
+            sort,
+            shows_description: stored.shows_description,
+            shows_chart: stored.shows_chart,
+        };
+        if stored.shows_extended_hours {
+            display.set_column(WatchlistColumn::ExtendedHours, true);
+        }
+        display
+    }
+}
+
 /// A labelled divider. The instruments after it, up to the next section, belong to it.
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub struct WatchlistSection {
@@ -332,6 +411,25 @@ impl WatchlistSection {
             is_collapsed: false,
         }
     }
+}
+
+/// What a stock's row is called: the company without the security its listing appends
+/// ("Apple Inc. Common Stock" is "Apple Inc."). A listing that is only the ticker takes the name
+/// of a well-known company, else stays the ticker.
+fn stock_name(listed: &str, ticker: &str) -> String {
+    // An index, a future or a currency pair is no company: it has one name, whatever the caller
+    // read it from.
+    if let Some(index) = index::find(ticker) {
+        return index.name.to_owned();
+    }
+    if let Some(contract) = contract::find(ticker) {
+        return contract.name.to_owned();
+    }
+    let listed = listed.trim();
+    if listed.is_empty() || listed.eq_ignore_ascii_case(ticker) {
+        return well_known::company(ticker).map_or_else(|| listed.to_owned(), str::to_owned);
+    }
+    company_name(listed)
 }
 
 /// One market in a watchlist. Carries only what is needed to find the market again
@@ -354,6 +452,11 @@ pub struct WatchlistInstrument {
     /// identity (`PortfolioCard::instrument_id`) and nothing is quoted.
     #[serde(default)]
     pub card: Option<crate::model::portfolio::card::PortfolioCard>,
+    /// The company a stock saved by its ticker alone is shown as, once the provider's list says.
+    /// Only what this run learned: never saved and never synced, so it cannot count as an edit of
+    /// the row (an edit beats another Mac's removal of it). `shown_name` reads it.
+    #[serde(skip)]
+    pub resolved_name: Option<String>,
 }
 
 impl WatchlistInstrument {
@@ -378,6 +481,7 @@ impl WatchlistInstrument {
             display_name: None,
             image_url: None,
             card: None,
+            resolved_name: None,
         }
     }
 
@@ -391,15 +495,22 @@ impl WatchlistInstrument {
             (symbol.to_owned(), String::new(), Some(symbol.to_owned()))
         } else {
             match source {
-                DataSource::Alpaca => {
-                    let parts: Vec<&str> = symbol.split(" — ").collect();
-                    let name = if parts.len() > 1 {
-                        parts[1..].join(" — ")
-                    } else {
-                        symbol.to_owned()
+                DataSource::Alpaca | DataSource::Yahoo => {
+                    let name = match symbol.split_once(" — ") {
+                        Some((_, company)) => company.to_owned(),
+                        None => symbol.to_owned(),
                     };
-                    (name, full_symbol.to_uppercase(), None)
+                    (
+                        stock_name(&name, full_symbol),
+                        full_symbol.to_uppercase(),
+                        None,
+                    )
                 }
+                // Named by its table, whichever way it came: the search's label carries the title.
+                DataSource::CryptoCap => match crypto_cap::find(full_symbol) {
+                    Some(cap) => (cap.name.to_owned(), cap.symbol.to_owned(), None),
+                    None => (symbol.to_owned(), symbol.to_uppercase(), None),
+                },
                 DataSource::CoinGecko => {
                     let name = full_symbol
                         .split('-')
@@ -424,6 +535,25 @@ impl WatchlistInstrument {
             display_name,
             ..Self::new(InstrumentId::new(source, full_symbol), name, label)
         }
+    }
+
+    /// The name to show: the row's own, or the company this run resolved for a stock saved by
+    /// its ticker alone.
+    pub fn shown_name(&self) -> &str {
+        self.resolved_name
+            .as_deref()
+            .filter(|_| self.is_named_by_ticker())
+            .unwrap_or(&self.name)
+    }
+
+    /// A stock whose name is only its ticker: it was saved before anything said the company.
+    pub fn is_named_by_ticker(&self) -> bool {
+        self.card.is_none()
+            && self.instrument.source.trades_us_session()
+            && self
+                .name
+                .trim()
+                .eq_ignore_ascii_case(&self.instrument.symbol)
     }
 
     /// A copy under a new identity, for duplicated lists.
@@ -510,6 +640,28 @@ impl Watchlist {
         self.entries.iter().filter_map(WatchlistEntry::instrument)
     }
 
+    /// Shows the stocks saved under their ticker alone (from a chart's star, a typed or imported
+    /// list, an assistant) as the company `company` knows for it, without changing the rows: see
+    /// `WatchlistInstrument::resolved_name`. A name someone or a search gave is left as it is.
+    /// Returns whether a row's shown name changed.
+    pub fn resolve_companies(&mut self, company: &dyn Fn(&InstrumentId) -> Option<String>) -> bool {
+        let mut changed = false;
+        for entry in &mut self.entries {
+            let WatchlistEntry::Instrument(item) = entry else {
+                continue;
+            };
+            if !item.is_named_by_ticker() {
+                continue;
+            }
+            let name = company(&item.instrument);
+            if name.is_some() && item.resolved_name != name {
+                item.resolved_name = name;
+                changed = true;
+            }
+        }
+        changed
+    }
+
     pub fn sections(&self) -> impl Iterator<Item = &WatchlistSection> {
         self.entries.iter().filter_map(WatchlistEntry::section)
     }
@@ -546,6 +698,7 @@ impl Watchlist {
     /// stays) and a repeated row id gets a fresh one. Returns whether anything changed.
     pub fn repair(&mut self) -> bool {
         let mut changed = self.collapse_duplicate_markets();
+        changed |= self.rename_stocks();
         let mut ids = std::collections::HashSet::new();
         for entry in &mut self.entries {
             if !ids.insert(entry.id()) {
@@ -555,6 +708,26 @@ impl Watchlist {
                     WatchlistEntry::Section(section) => section.id = fresh,
                 }
                 ids.insert(fresh);
+                changed = true;
+            }
+        }
+        changed
+    }
+
+    /// Gives a stock row the name `stock_name` would give it today: rows saved with the listing's
+    /// "Common Stock", or with the bare ticker of a well-known company. Returns whether any changed.
+    fn rename_stocks(&mut self) -> bool {
+        let mut changed = false;
+        for entry in &mut self.entries {
+            let WatchlistEntry::Instrument(item) = entry else {
+                continue;
+            };
+            if item.instrument.source != DataSource::Alpaca || item.card.is_some() {
+                continue;
+            }
+            let name = stock_name(&item.name, &item.instrument.symbol);
+            if name != item.name {
+                item.name = name;
                 changed = true;
             }
         }
@@ -955,6 +1128,64 @@ mod tests {
     }
 
     #[test]
+    fn a_stock_saved_by_its_ticker_is_shown_as_its_company_without_the_row_changing() {
+        let stock = |symbol: &str, name: &str| {
+            WatchlistInstrument::new(InstrumentId::new(DataSource::Alpaca, symbol), name, symbol)
+        };
+        let mut list = Watchlist::new("Stocks");
+        for row in [
+            stock("ANT", "ANT"),
+            stock("AAPL", "My Apple"),
+            stock("MSFT", "msft"),
+            stock("NOPE", "NOPE"),
+        ] {
+            list.add(row, None).unwrap();
+        }
+        // A coin that happens to share a ticker with a company is not a stock.
+        list.add(item("ANTUSDT"), None).unwrap();
+        let company = |instrument: &InstrumentId| match instrument.symbol.as_str() {
+            "ANT" => Some("Anthropic, PBC Class A".to_owned()),
+            "AAPL" => Some("Apple Inc.".to_owned()),
+            "MSFT" => Some("Microsoft Corporation".to_owned()),
+            _ => None,
+        };
+        let saved = serde_json::to_string(&list).unwrap();
+        assert!(list.resolve_companies(&company));
+        // What is saved and synced is what it was: the company is not an edit of the row.
+        assert_eq!(serde_json::to_string(&list).unwrap(), saved);
+        let names: Vec<_> = list
+            .instruments()
+            .map(WatchlistInstrument::shown_name)
+            .collect();
+        assert_eq!(
+            names,
+            [
+                "Anthropic, PBC Class A",
+                "My Apple",
+                "Microsoft Corporation",
+                "NOPE",
+                "ANTUSDT"
+            ]
+        );
+        assert!(
+            !list.resolve_companies(&company),
+            "a second pass changes nothing"
+        );
+        // A row renamed afterwards shows its own name, not the company found for the old one.
+        let ant = list.instruments().next().unwrap().id;
+        let renamed = list
+            .entries
+            .iter_mut()
+            .find_map(|entry| match entry {
+                WatchlistEntry::Instrument(row) if row.id == ant => Some(row),
+                _ => None,
+            })
+            .unwrap();
+        renamed.name = "Claude Corp".to_owned();
+        assert_eq!(renamed.shown_name(), "Claude Corp");
+    }
+
+    #[test]
     fn a_portfolio_card_is_a_favorite_by_its_kind_and_portfolio_not_its_range() {
         use crate::model::portfolio::card::{CardKind, PortfolioCard};
         use crate::model::portfolio::statistics::PortfolioHistoryRange;
@@ -1102,6 +1333,36 @@ mod tests {
         assert_eq!(labels, ["BTC", "ETH"]);
         assert_eq!(list.sections().count(), 1);
         assert!(!list.repair(), "nothing left to drop");
+    }
+
+    #[test]
+    fn repair_renames_stocks_saved_with_their_security_kind_or_only_a_ticker() {
+        let stock = |ticker: &str, name: &str| {
+            WatchlistInstrument::new(InstrumentId::new(DataSource::Alpaca, ticker), name, ticker)
+        };
+        let mut list = Watchlist::new("L");
+        list.entries.push(WatchlistEntry::Instrument(stock(
+            "NVDA",
+            "NVIDIA Corporation Common Stock",
+        )));
+        list.entries
+            .push(WatchlistEntry::Instrument(stock("MSFT", "MSFT")));
+        list.entries
+            .push(WatchlistEntry::Instrument(stock("ZZZZ", "ZZZZ")));
+        list.entries
+            .push(WatchlistEntry::Instrument(item("BTCUSDT")));
+        assert!(list.repair());
+        let names: Vec<&str> = list.instruments().map(|item| item.name.as_str()).collect();
+        assert_eq!(
+            names,
+            [
+                "NVIDIA Corporation",
+                "Microsoft Corporation",
+                "ZZZZ",
+                "BTCUSDT"
+            ]
+        );
+        assert!(!list.repair(), "a second pass changes nothing");
     }
 
     #[test]
@@ -1358,12 +1619,63 @@ mod tests {
         );
         assert_eq!(stock.instrument.symbol, "aapl");
 
+        // The listing's security kind is not part of the name, and a bare ticker of a
+        // well-known company is named for it.
+        let listed = WatchlistInstrument::from_market(
+            DataSource::Alpaca,
+            "TSLA — Tesla, Inc. Common Stock",
+            "TSLA",
+        );
+        assert_eq!(listed.name, "Tesla, Inc.");
+        let bare = WatchlistInstrument::from_market(DataSource::Alpaca, "MSFT", "MSFT");
+        assert_eq!(
+            (bare.name.as_str(), bare.label.as_str()),
+            ("Microsoft Corporation", "MSFT")
+        );
+        let unknown = WatchlistInstrument::from_market(DataSource::Alpaca, "ZZZZ", "ZZZZ");
+        assert_eq!(unknown.name, "ZZZZ");
+
         let market =
             WatchlistInstrument::from_market(DataSource::Polymarket, "Will it rain?", "9876");
         assert_eq!(market.name, "Will it rain?");
         assert!(market.label.is_empty());
         assert_eq!(market.display_name.as_deref(), Some("Will it rain?"));
         assert_eq!(market.instrument.symbol, "9876");
+    }
+
+    #[test]
+    fn a_crypto_market_cap_is_one_row_whichever_way_it_was_added() {
+        use super::text::{market_item, parse};
+        let from_text = market_item(DataSource::CryptoCap, "total").unwrap();
+        // The picker's pick and TradingView's match carry the search's label; a chart its ticker.
+        let from_pick = WatchlistInstrument::from_market(
+            DataSource::CryptoCap,
+            "TOTAL — Crypto Total Market Cap",
+            "TOTAL",
+        );
+        let from_chart = WatchlistInstrument::from_market(DataSource::CryptoCap, "TOTAL", "TOTAL");
+        let parsed = parse("CRYPTOCAP:total", DataSource::Alpaca);
+        let super::text::Row::Instrument(imported) = &parsed.rows[0] else {
+            panic!("a row");
+        };
+        for row in [&from_pick, &from_chart, imported] {
+            assert_eq!(
+                (
+                    &row.name,
+                    &row.label,
+                    &row.display_name,
+                    row.instrument.key()
+                ),
+                (
+                    &from_text.name,
+                    &from_text.label,
+                    &from_text.display_name,
+                    from_text.instrument.key()
+                )
+            );
+        }
+        assert_eq!(from_text.name, "Crypto Total Market Cap");
+        assert_eq!(from_text.label, "TOTAL");
     }
 
     #[test]
@@ -1416,5 +1728,45 @@ mod tests {
             serde_json::from_str(r#"{"columns":["Last"],"shows_description":false}"#).unwrap();
         assert!(display.shows_chart);
         assert!(!minimal.is_favorites);
+    }
+
+    #[test]
+    fn extended_hours_is_stored_where_an_older_build_does_not_look() {
+        let mut display = WatchlistDisplaySettings::default();
+        display.set_column(WatchlistColumn::ExtendedHours, true);
+        display.sort = WatchlistSort {
+            key: WatchlistSortKey::ExtendedHours,
+            ascending: true,
+        };
+        let stored = serde_json::to_value(&display).unwrap();
+        // An older build refuses every watchlist over a name it does not know.
+        assert_eq!(
+            stored["columns"],
+            serde_json::json!(["Last", "ChangePercent"])
+        );
+        assert_eq!(stored["sort"]["key"], "Manual");
+        assert_eq!(stored["shows_extended_hours"], true);
+        assert_eq!(stored["extended_hours_ascending"], true);
+        let read: WatchlistDisplaySettings = serde_json::from_value(stored).unwrap();
+        assert_eq!(read, display);
+    }
+
+    #[test]
+    fn a_list_without_extended_hours_is_stored_as_before() {
+        let stored = serde_json::to_value(WatchlistDisplaySettings::default()).unwrap();
+        assert!(stored.get("shows_extended_hours").is_none());
+        assert!(stored.get("extended_hours_ascending").is_none());
+        let empty: WatchlistDisplaySettings = serde_json::from_str("{}").unwrap();
+        assert_eq!(empty, WatchlistDisplaySettings::default());
+    }
+
+    #[test]
+    fn a_sort_chosen_elsewhere_wins_over_the_kept_extended_sort() {
+        let merged = serde_json::json!({
+            "sort": {"key": "Last", "ascending": false},
+            "extended_hours_ascending": true,
+        });
+        let read: WatchlistDisplaySettings = serde_json::from_value(merged).unwrap();
+        assert_eq!(read.sort.key, WatchlistSortKey::Last);
     }
 }

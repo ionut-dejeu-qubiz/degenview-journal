@@ -104,6 +104,294 @@ msgstr "{size} @ {price}"
 msgid "{size} @ {price}{note}"
 msgstr "{size} @ {price}{note}"
 
+#: src/service/provider_message.rs
+msgid "Add your Tiingo API key in Settings to see Tiingo quotes"
+msgstr "在设置中添加 Tiingo API 密钥，即可查看 Tiingo 报价"
+
+#: src/ui/chart/symbol_picker/notice.rs
+msgid "Add your free Tiingo API key to search and chart forex, metals and index CFDs."
+msgstr "添加免费的 Tiingo API 密钥，即可搜索外汇、金属和指数差价合约并查看图表。"
+
+#: src/ui/settings/window.rs
+msgid "Connect Tiingo's free plan to chart forex pairs, metals and index CFDs, with their history kept on this computer."
+msgstr "连接 Tiingo 免费套餐，即可查看货币对、金属和指数差价合约的图表，其历史数据保存在这台电脑上。"
+
+#: src/ui/settings/tiingo.rs
+msgid "Delete History"
+msgstr "删除历史数据"
+
+#: src/ui/settings/tiingo.rs
+msgid "Delete History…"
+msgstr "删除历史数据…"
+
+#: src/ui/settings/tiingo.rs
+msgid "Delete the price history?"
+msgstr "删除价格历史？"
+
+#: src/ui/settings/tiingo.rs
+msgid "Download history in the background"
+msgstr "在后台下载历史数据"
+
+#: src/ui/settings/tiingo.rs
+msgid "Each pair's half-hour candles are downloaded once and kept in {path}. Charts from 30 minutes to a month are built from them, and the socket keeps them current. The free plan allows 50 requests an hour."
+msgstr "每个货币对的 30 分钟K线只下载一次，并保存在 {path}。30 分钟到月线的图表都由这些K线生成，实时连接会让它们保持最新。免费套餐每小时允许 50 次请求。"
+
+#: src/ui/settings/api_keys.rs
+msgid "History is kept on this computer"
+msgstr "历史数据保存在这台电脑上"
+
+#: src/ui/settings/tiingo.rs
+msgid "Price history"
+msgstr "价格历史"
+
+#: src/ui/chart/symbol_picker/notice.rs
+msgid "Set up Tiingo to search forex"
+msgstr "配置 Tiingo 以搜索外汇"
+
+#: src/service/provider_message.rs
+msgid "Set up your Tiingo API key in Settings before using Tiingo charts."
+msgstr "使用 Tiingo 图表前，先在设置中配置 Tiingo API 密钥。"
+
+#: src/ui/settings/tiingo.rs
+msgid "The 30 main pairs back to January 2020, a part at a time while the app runs: about 170 MB on disk, and more to download. Charts download what they show either way."
+msgstr "30 个主要货币对自 2020 年 1 月以来的数据，应用运行时分批下载：占用约 170 MB 磁盘空间，下载量更大。无论是否开启，图表都会下载其显示的数据。"
+
+#: src/ui/settings/tiingo.rs
+msgid "The candles Tiingo sent are deleted from this computer. Charts download what they show again, and so does the background download if it is on, which spends requests of your plan."
+msgstr "Tiingo 发送的K线将从本机删除。图表会重新下载其显示的数据；如果开启了后台下载，它也会重新下载。这会消耗您套餐的请求次数。"
+
+#: src/host/settings/mod.rs
+msgid "The history could not be deleted: {error}"
+msgstr "无法删除历史数据：{error}"
+
+#: src/host/settings/mod.rs
+msgid "The history was deleted, but its file could not be made smaller: {error}"
+msgstr "历史数据已删除，但无法缩小其文件：{error}"
+
+#: src/service/provider_message.rs
+msgid "The price history saved on this computer could not be read or written: {error}"
+msgstr "无法读取或写入保存在这台电脑上的价格历史：{error}"
+
+#: src/model/watchlist/text.rs
+msgid "Tiingo instruments are written like EURUSD or XAUUSD"
+msgstr "Tiingo 品种的写法如 EURUSD 或 XAUUSD"
+
+#: src/model/watchlist/text.rs
+msgid "biquote markets are written like EURUSD, US500 or AAPL"
+msgstr "biquote 市场的写法如 EURUSD、US500 或 AAPL"
+
+#: src/ui/setup/words.rs
+msgid "A few free keys unlock more markets and features. Every step is optional."
+msgstr "几个免费密钥即可解锁更多市场和功能。每一步都是可选的。"
+
+#: src/ui/setup/words.rs
+msgid "API keys are never synced"
+msgstr "API 密钥绝不会被同步"
+
+#: src/ui/setup/welcome_page.rs
+msgid "About two minutes"
+msgstr "大约两分钟"
+
+#: src/ui/setup/words.rs
+msgid "Bring layouts, drawings, watchlists and scripts over"
+msgstr "带入布局、绘图、自选列表和脚本"
+
+#: src/ui/setup/welcome_page.rs
+msgid "Change anything later in Settings"
+msgstr "之后都能在设置中更改"
+
+#: src/ui/setup/words.rs
+msgid "Company filings in the Financials window"
+msgstr "公司申报文件显示在“财务数据”窗口中"
+
+#: src/ui/setup/words.rs
+msgid "Company search by name, dividends and splits"
+msgstr "按名称搜索公司，查看股息和拆股"
+
+#: src/ui/setup/words.rs
+msgid "Earnings dates and filings"
+msgstr "财报日期和申报文件"
+
+#: src/ui/setup/words.rs
+msgid "Earnings dates for US stocks, marked on the chart"
+msgstr "美股财报日期会标注在图表上"
+
+#: src/ui/setup/finish_page.rs
+msgid "Everything is ready."
+msgstr "一切就绪。"
+
+#: src/ui/setup/words.rs
+msgid "Fear and Greed and Altcoin Season charts"
+msgstr "恐惧与贪婪指数和山寨币季图表"
+
+#: src/platform.rs
+msgid "Finish the rest any time from Help ▸ Setup Assistant… or in Settings."
+msgstr "其余步骤可随时通过“帮助 ▸ 设置助手…”或在设置中完成。"
+
+#: src/platform.rs
+msgid "Finish the rest any time from Settings ▸ About."
+msgstr "其余步骤可随时在“设置 ▸ 关于”中完成。"
+
+#: src/ui/setup/words.rs
+msgid "Forex history kept on this computer"
+msgstr "外汇历史数据保存在这台电脑上"
+
+#: src/ui/setup/words.rs
+msgid "Forex pairs, metals and index CFDs from Oanda"
+msgstr "来自 Oanda 的货币对、金属和指数差价合约"
+
+#: src/ui/setup/words.rs
+msgid "Forex pairs, metals and index CFDs, live and with history"
+msgstr "货币对、金属和指数差价合约，含实时行情和历史数据"
+
+#: src/ui/setup/words.rs
+msgid "Forex, metals and index CFDs"
+msgstr "外汇、金属和指数差价合约"
+
+#: src/ui/setup/words.rs
+msgid "Free Basic plan"
+msgstr "免费 Basic 套餐"
+
+#: src/ui/setup/words.rs
+msgid "Free account"
+msgstr "免费账户"
+
+#: src/ui/setup/words.rs
+msgid "Free plan"
+msgstr "免费套餐"
+
+#: src/ui/setup/words.rs
+msgid "Free practice account"
+msgstr "免费模拟账户"
+
+#: src/ui/setup/words.rs
+msgid "Free with your Apple Account"
+msgstr "使用你的 Apple 账户即可免费"
+
+#: src/ui/setup/words.rs
+msgid "Free, no account"
+msgstr "免费，无需账户"
+
+#: src/ui/setup/mod.rs
+msgid "Get Started"
+msgstr "开始"
+
+#: src/ui/setup/words.rs
+msgid "Higher request limits with a free Basic plan key"
+msgstr "使用免费 Basic 套餐的密钥可获得更高的请求限额"
+
+#: src/ui/setup/words.rs
+msgid "History kept on this computer, within the free plan's limits"
+msgstr "历史数据保存在这台电脑上，不超出免费套餐的限额"
+
+#: src/platform.rs
+msgid "Keys stay in Windows Credential Manager"
+msgstr "密钥保存在 Windows 凭据管理器中"
+
+#: src/platform.rs
+msgid "Keys stay in secure storage"
+msgstr "密钥保存在安全存储中"
+
+#: src/platform.rs
+msgid "Keys stay in your Keychain"
+msgstr "密钥保存在你的钥匙串中"
+
+#: src/ui/setup/words.rs
+msgid "Live quotes and candles for US stocks and ETFs from an official feed, with years of intraday history"
+msgstr "来自官方数据源的美股和 ETF 实时报价与 K 线，附带多年日内历史数据"
+
+#: src/ui/setup/words.rs
+msgid "Market sentiment charts"
+msgstr "市场情绪图表"
+
+#: src/ui/setup/finish_page.rs
+msgid "Not now"
+msgstr "暂不"
+
+#: src/ui/setup/words.rs
+msgid "Oanda's markets need an account ID and an access token. A practice account works."
+msgstr "Oanda 的市场需要账户 ID 和访问令牌。模拟账户即可。"
+
+#: src/ui/settings/about.rs
+msgid "Open…"
+msgstr "打开…"
+
+#: src/ui/setup/words.rs
+msgid "Portfolios and paper-trading accounts too"
+msgstr "投资组合和模拟交易账户也会同步"
+
+#: src/ui/setup/words.rs
+msgid "Review what is set up and finish the rest. Every step is optional."
+msgstr "查看已设置的内容，并完成其余步骤。每一步都是可选的。"
+
+#: src/ui/setup/words.rs
+msgid "Sentiment charts such as Fear and Greed and Altcoin Season come from CoinMarketCap. They work without a key; a free one raises the request limits."
+msgstr "恐惧与贪婪指数、山寨币季等情绪图表来自 CoinMarketCap。无需密钥也能使用；免费密钥可提高请求限额。"
+
+#: src/ui/setup/mod.rs
+msgid "Set Up Later"
+msgstr "稍后设置"
+
+#: src/ui/settings/about.rs src/ui/setup/words.rs
+msgid "Setup Assistant"
+msgstr "设置助手"
+
+#: src/native_bridge.rs
+msgid "Setup Assistant…"
+msgstr "设置助手…"
+
+#: src/ui/setup/words.rs
+msgid "Since you last went through setup, DegenView added these."
+msgstr "自你上次完成设置后，DegenView 新增了这些内容。"
+
+#: src/ui/setup/words.rs
+msgid "Something New to Set Up"
+msgstr "有新内容可设置"
+
+#: src/ui/setup/progress.rs
+msgid "Step {at} of {of}"
+msgstr "第 {at} 步，共 {of} 步"
+
+#: src/ui/setup/progress.rs
+msgid "Summary"
+msgstr "概览"
+
+#: src/ui/setup/words.rs
+msgid "The same setup on every Mac"
+msgstr "每台 Mac 上的设置保持一致"
+
+#: src/ui/setup/words.rs
+msgid "Tiingo's free plan covers forex pairs, metals and index CFDs. DegenView keeps the history it downloads on this computer, so it stays within the plan's limits."
+msgstr "Tiingo 的免费套餐涵盖货币对、金属和指数差价合约。DegenView 会把下载的历史数据保存在这台电脑上，因此不会超出套餐的限额。"
+
+#: src/ui/setup/words.rs
+msgid "US stock data comes from Alpaca, which asks every app for an API key. A free account is enough. Without one, stock charts use Yahoo Finance."
+msgstr "美股数据来自 Alpaca，它要求每个应用提供 API 密钥。免费账户即可。没有密钥时，股票图表会使用 Yahoo Finance。"
+
+#: src/ui/setup/words.rs
+msgid "US stocks and ETFs"
+msgstr "美股和 ETF"
+
+#: src/ui/setup/words.rs
+msgid "Watchlists, layouts, drawings, templates and scripts, the same on every Mac"
+msgstr "自选列表、布局、绘图、模板和脚本在每台 Mac 上保持一致"
+
+#: src/ui/setup/words.rs
+msgid "Welcome to DegenView"
+msgstr "欢迎使用 DegenView"
+
+#: src/ui/setup/step_page.rs
+msgid "What you get"
+msgstr "你将获得"
+
+#: src/ui/setup/words.rs
+msgid "Works with practice and live accounts"
+msgstr "模拟账户和真实账户均可使用"
+
+#: src/ui/setup/finish_page.rs
+msgid "You’re All Set"
+msgstr "设置完成"
+
 #: src/model/editor_theme/codec/mod.rs
 msgid "\"fontFamily\" is not a usable font name."
 msgstr "“fontFamily”不是可用的字体名称。"
@@ -321,12 +609,22 @@ msgid "A copy kept in the drawing: later changes to the chart do not move it."
 msgstr "绘图内保存的一份副本：之后图表的变化不会影响它。"
 
 #: src/ui/chart/session_stats_view/result.rs
+msgid ""
+"A day is a UTC date: this exchange trades from 09:00 to 17:30 in Central "
+"European time."
+msgstr "一天即一个 UTC 日期：该交易所在中欧时间 09:00 至 17:30 交易。"
+
+#: src/ui/chart/session_stats_view/result.rs
 msgid "A day is a UTC date: this market trades round the clock."
 msgstr "一天按 UTC 日期计算：该市场全天候交易。"
 
 #: src/ui/chart/session_stats_view/result.rs
 msgid "A day is the regular session in New York."
 msgstr "一天指纽约的常规交易时段。"
+
+#: src/ui/chart/session_stats_view/result.rs
+msgid "A day is the regular session in Toronto."
+msgstr "一天指多伦多的常规交易时段。"
 
 #: src/service/update/install/portable_binary.rs
 msgid "A development build does not update itself."
@@ -356,7 +654,7 @@ msgstr "蜡烛图后面淡淡的市场名称。已关闭。"
 msgid "A fractal is a bar whose high (or low) is the highest (lowest) of the bars either side of it. Each is confirmed after those bars close, and the mark is placed back on the bar. Fractals are often used as support, resistance and stop levels."
 msgstr "分形是指其最高价（或最低价）高于（或低于）两侧相邻K线的一根K线。每个分形在两侧K线收盘后才会被确认，标记会回溯画在对应的K线上。分形常被用作支撑、阻力和止损位。"
 
-#: src/ui/alert/editor.rs
+#: src/model/alert/draft/mod.rs
 msgid "A fresh current price is required for percentage alerts."
 msgstr "百分比提醒需要最新的当前价格。"
 
@@ -938,10 +1236,6 @@ msgstr "在此添加顶点"
 msgid "Add your Alpaca API key in Settings to see stock quotes"
 msgstr "在设置中添加 Alpaca API 密钥后即可查看股票报价"
 
-#: src/pine_studio/preview/market_picker.rs
-msgid "Add your Alpaca API keys in Settings."
-msgstr "在设置中添加你的 Alpaca API 密钥。"
-
 #: src/service/snapshot/providers/imgbb.rs
 msgid "Add your ImgBB API key in Settings ▸ Snapshots to share."
 msgstr "在设置 ▸ 快照中添加 ImgBB API 密钥后即可分享。"
@@ -955,8 +1249,8 @@ msgid "Add your Oanda credentials to search forex, metals and index CFDs."
 msgstr "添加 Oanda 凭据，即可搜索外汇、金属和指数差价合约。"
 
 #: src/ui/chart/symbol_picker/notice.rs
-msgid "Add your free Alpaca API keys to search and chart US stocks."
-msgstr "添加你的免费 Alpaca API 密钥，即可搜索美股并绘制图表。"
+msgid "Stocks already work through Yahoo Finance. Free Alpaca API keys add years of intraday history and an official data feed."
+msgstr "股票已可通过 Yahoo Finance 使用。免费的 Alpaca API 密钥可提供数年的日内历史数据和官方数据源。"
 
 #: src/pine_studio/ai/host.rs
 msgid "Add your {provider} API key to start"
@@ -1712,10 +2006,6 @@ msgstr "卖价 {price}"
 msgid "Ask {size} ({worth})"
 msgstr "卖价挂单 {size}（{worth}）"
 
-#: src/ui/tradingview/offer/mod.rs
-msgid "Asked only once. Later, choose Import from TradingView in the layout menu."
-msgstr "此提示只出现一次。以后可在布局菜单中选择“从 TradingView 导入”。"
-
 #: src/ui/broker/panel.rs
 msgid "Asking the broker to cancel…"
 msgstr "正在请求券商取消…"
@@ -2095,6 +2385,14 @@ msgstr "比特币价格"
 msgid "Bitvavo markets are written BASE-QUOTE, like BTC-EUR"
 msgstr "Bitvavo 市场的写法为 基础币-计价币，例如 BTC-EUR"
 
+#: src/model/watchlist/text.rs
+msgid "KuCoin markets are written BASE-QUOTE, like BTC-USDT"
+msgstr "KuCoin 市场的写法为 基础币-计价币，例如 BTC-USDT"
+
+#: src/model/watchlist/text.rs
+msgid "Hyperliquid markets are written like BTC, xyz:SP500 or PURR/USDC"
+msgstr "Hyperliquid 市场的写法如 BTC、xyz:SP500 或 PURR/USDC"
+
 #: src/model/tab/link/mod.rs src/model/watchlist/mod.rs
 msgid "Blue"
 msgstr "蓝色"
@@ -2472,6 +2770,10 @@ msgstr "不能为负数。"
 msgid "Can't trade this market here"
 msgstr "无法在此交易该市场"
 
+#: src/model/portfolio/mod.rs
+msgid "Canadian Dollar"
+msgstr "加元"
+
 #: src/pine_studio/profiler/ui.rs src/pine_studio/sheets.rs
 #: src/ui/alert/editor.rs src/ui/alert/pine_editor.rs src/ui/broker/panel.rs
 #: src/ui/chart/settings/compare.rs src/ui/chart/settings/templates/mod.rs
@@ -2712,6 +3014,11 @@ msgstr "修改订单"
 #: src/model/watchlist/quote.rs
 msgid "Change over the last 24 hours"
 msgstr "过去 24 小时的涨跌"
+
+#: src/model/watchlist/quote.rs
+msgctxt "watchlist status"
+msgid "Delayed"
+msgstr "延迟"
 
 #: src/model/watchlist/quote.rs
 msgid "Change over the market's comparison window"
@@ -3453,6 +3760,11 @@ msgstr "社区脚本"
 msgid "Compact"
 msgstr "紧凑"
 
+#: src/ui/pine/settings_popover.rs
+msgctxt "script inputs"
+msgid "Compact"
+msgstr "紧凑"
+
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Compact stats"
 msgstr "精简统计"
@@ -3763,10 +4075,6 @@ msgstr "复制所有问题"
 msgid "Copy as Text"
 msgstr "复制为文本"
 
-#: src/ui/settings/api_keys.rs
-msgid "Copy both values here. Alpaca only shows the secret once."
-msgstr "把两个值复制到这里。Alpaca 只会显示一次私密密钥。"
-
 #: src/ui/settings/about.rs
 msgid "Copy build info"
 msgstr "复制构建信息"
@@ -3817,11 +4125,6 @@ msgstr "复制回复"
 #: src/ui/drawing/layer/menu.rs
 msgid "Copy style"
 msgstr "复制样式"
-
-#: src/ui/settings/api_keys.rs
-msgid ""
-"Copy the account ID and the token here. Oanda only shows the token once."
-msgstr "将账户 ID 和令牌复制到这里。Oanda 只显示一次令牌。"
 
 #: src/ui/chart/session_stats_view/mod.rs
 msgid "Copy the answer"
@@ -4119,6 +4422,10 @@ msgstr "无法加载 {symbol}。此标签页保留为 {previous}。"
 msgid "Couldn’t rename the layout: {error}"
 msgstr "无法重命名布局：{error}"
 
+#: src/workspace/drawing/shared/mod.rs
+msgid "Couldn’t save the drawing: {error}"
+msgstr "无法保存绘图：{error}"
+
 #: src/workspace/layout/mod.rs
 msgid "Couldn’t save the layout: {error}"
 msgstr "无法保存布局：{error}"
@@ -4191,6 +4498,10 @@ msgstr "创建你的第一个脚本"
 #: src/ui/settings/api_keys.rs
 msgid "Create a free Alpaca account."
 msgstr "创建免费的 Alpaca 账户。"
+
+#: src/ui/chart/object_tree/mod.rs
+msgid "Create a group of drawings"
+msgstr "创建绘图组"
 
 #: src/pine_studio/library/picker.rs
 msgid "Create a new script"
@@ -4331,6 +4642,10 @@ msgstr "添加到自选列表的加密货币和股票会显示在这里。"
 #: src/ui/chart/symbol_picker/search.rs
 msgid "Crypto exchanges"
 msgstr "加密货币交易所"
+
+#: src/ui/chart/symbol_picker/dashboards.rs
+msgid "Crypto sentiment"
+msgstr "加密市场情绪"
 
 #: src/ui/alert/editor.rs src/ui/paper/account_sheet.rs
 msgid "Currency"
@@ -4558,10 +4873,6 @@ msgstr "DegenView 找不到可用于缓存的文件夹，因此两次启动之�
 #: src/app/window.rs
 msgid "DegenView couldn’t save which tabs are open, so they may not reopen after a restart. It keeps trying in the background."
 msgstr "DegenView 无法保存当前打开的标签页，重新启动后它们可能不会重新打开。DegenView 会在后台继续尝试。"
-
-#: src/ui/tradingview/offer/mod.rs
-msgid "DegenView found it on this computer. You choose what comes over."
-msgstr "DegenView 在此电脑上找到了它。导入内容由您选择。"
 
 #: src/service/update/install/mod.rs
 msgid "DegenView is missing from {target} and the previous version is in {old}. Move it back, then try the update again."
@@ -4996,6 +5307,10 @@ msgstr "美元符号"
 msgid "Don't Sync"
 msgstr "不同步"
 
+#: src/workspace/drawing/mod.rs
+msgid "Don't show again"
+msgstr "不再显示"
+
 #: src/pine_studio/debug/panel/bar_break.rs
 msgid "Don't stop at this bar"
 msgstr "不在这根K线处停止"
@@ -5172,6 +5487,10 @@ msgstr "正在绘制图片…"
 #: src/model/chart/object_tree.rs src/ui/snapshot_studio/window/toolbar.rs
 msgid "Drawings"
 msgstr "绘图"
+
+#: src/ui/tradingview/preview/cards.rs
+msgid "Drawings synced globally"
+msgstr "全局同步的绘图"
 
 #: src/ui/chart/settings/canvas.rs
 msgid "Drawn on the price axis' labels."
@@ -5555,6 +5874,10 @@ msgstr "端点"
 msgid "Ends"
 msgstr "结束时间"
 
+#: src/native_bridge.rs
+msgid "Enter Full Screen"
+msgstr "进入全屏幕"
+
 #: src/pine_studio/debug/mod.rs
 msgid "Enter a bar index, or a time like 2026-10-24 12:00 (UTC)."
 msgstr "输入K线序号，或时间，例如 2026-10-24 12:00（UTC）。"
@@ -5815,6 +6138,10 @@ msgstr "你订单的成交记录会列在这里。"
 msgid "Exit"
 msgstr "出场价"
 
+#: src/native_bridge.rs
+msgid "Exit Full Screen"
+msgstr "退出全屏"
+
 #: src/ui/watchlist/sidebar/menus.rs
 msgid "Expand Section"
 msgstr "展开分组"
@@ -5920,6 +6247,10 @@ msgstr "延长控制点"
 #: src/ui/drawing/properties/style.rs
 msgid "Extend right"
 msgstr "向右延伸"
+
+#: src/model/watchlist/mod.rs
+msgid "Extended hours"
+msgstr "盘前盘后"
 
 #: src/model/drawings/tool.rs
 msgid "Extended line"
@@ -6186,8 +6517,8 @@ msgid "Filter by portfolio"
 msgstr "按投资组合筛选"
 
 #: src/ui/chart/symbol_picker/search.rs
-msgid "Filter indices and portfolio views"
-msgstr "筛选指数和投资组合视图"
+msgid "Filter sentiment charts and portfolio views"
+msgstr "筛选情绪图表和投资组合视图"
 
 #: src/ui/pine/logs_view/mod.rs
 msgid "Filter levels"
@@ -6647,6 +6978,15 @@ msgstr "聚合"
 msgid "Group transactions and track them together."
 msgstr "将交易记录归组，一起追踪。"
 
+#: src/model/tradingview/plan/layout.rs
+#: src/workspace/chart/context/mod.rs
+msgid "Group {number}"
+msgstr "分组 {number}"
+
+#: src/workspace/chart/context/mod.rs
+msgid "Groups nest up to {number} deep."
+msgstr "分组最多嵌套 {number} 层。"
+
 #: src/model/editor_theme/roles.rs
 msgid "Gutter"
 msgstr "行号栏"
@@ -6806,6 +7146,10 @@ msgstr "隐藏详情，{caption}"
 #: src/ui/workspace/favorites_bar.rs
 msgid "Hide favorites toolbar"
 msgstr "隐藏收藏工具栏"
+
+#: src/ui/workspace/toolbar.rs
+msgid "Hide object tree ({shortcut})"
+msgstr "隐藏对象树（{shortcut}）"
 
 #: src/ui/chart/settings/compare.rs
 msgid "Hide on the chart"
@@ -7373,6 +7717,10 @@ msgstr "指标：添加到当前图表"
 msgid "Indicators: this chart takes none"
 msgstr "指标：此图表不支持"
 
+#: src/ui/chart/symbol_picker/search.rs
+msgid "Indices"
+msgstr "指数"
+
 #: src/model/drawings/style.rs
 msgid "Infinity"
 msgstr "无穷"
@@ -7490,6 +7838,10 @@ msgstr "迭代次数"
 #: src/ui/settings/broker_words.rs
 msgid "Its answers are fixed examples. The balances, orders and fills do not change when you place, edit or cancel an order, and it has no live prices."
 msgstr "它的返回是固定的示例。下单、修改或撤单时，余额、订单和成交都不会变化，也没有实时价格。"
+
+#: src/host/mcp/confirmation.rs
+msgid "Its drawings go with it, except synced ones."
+msgstr "它的绘图也会一并删除，已同步的除外。"
 
 #: src/host/mcp/confirmation.rs
 msgid "Its drawings go with it."
@@ -7809,6 +8161,14 @@ msgstr "布局名称"
 msgid "Layout name only"
 msgstr "仅布局名称"
 
+#: src/ui/setup/words.rs
+msgid "iCloud Sync uses your Apple Account and your own iCloud storage, so there is nothing else to sign up for."
+msgstr "iCloud 同步使用你的 Apple 账户和你自己的 iCloud 存储空间，无需再注册其他任何服务。"
+
+#: src/model/tab/title.rs
+msgid "stale"
+msgstr "已过时"
+
 #: src/ui/workspace/toolbar.rs
 msgid "Layout: {help}"
 msgstr "布局：{help}"
@@ -8086,6 +8446,10 @@ msgid "Line {line}: the price is not a number of zero or more."
 msgstr "第 {line} 行：价格不是大于或等于零的数字。"
 
 #: src/model/portfolio/csv.rs
+msgid "Line {line}: this market can't be held in a portfolio."
+msgstr "第 {line} 行：该市场无法在投资组合中持有。"
+
+#: src/model/portfolio/csv.rs
 msgid "Line {line}: total value differs from price × amount."
 msgstr "第 {line} 行：总价值与价格 × 数量不符。"
 
@@ -8148,18 +8512,6 @@ msgstr "链接标签页"
 #: src/ui/workspace/link_charts.rs
 msgid "Link charts"
 msgstr "链接图表"
-
-#: src/ui/workspace/link_charts.rs
-msgid "Link charts: position"
-msgstr "链接图表：位置"
-
-#: src/ui/workspace/link_charts.rs
-msgid "Link charts: position and zoom"
-msgstr "链接图表：位置和缩放"
-
-#: src/ui/workspace/link_charts.rs
-msgid "Link charts: zoom"
-msgstr "链接图表：缩放"
 
 #: src/ui/window/tab_bar/mod.rs
 msgid "Linked tab: {color} ({synced})"
@@ -8269,6 +8621,14 @@ msgstr "正在加载"
 #: src/ui/replay/bar.rs
 msgid "Loading history"
 msgstr "正在加载历史"
+
+#: src/ui/chart/card/body.rs
+msgid "Loading older candles for the replay…"
+msgstr "正在加载回放所需的更早K线…"
+
+#: src/ui/chart/card/body.rs
+msgid "No {timeframe} candles this far back"
+msgstr "没有这么早的 {timeframe} K线"
 
 #: src/ui/broker/panel.rs
 msgid "Loading history…"
@@ -8580,10 +8940,6 @@ msgstr "休市"
 #: src/ui/settings/network/mod.rs
 msgid "Market data, live price feeds, updates, link previews, webhooks, AI requests, chart sharing and live trading."
 msgstr "行情数据、实时价格推送、更新、链接预览、Webhook、AI 请求、图表分享和实盘交易。"
-
-#: src/ui/chart/symbol_picker/dashboards.rs
-msgid "Market indices"
-msgstr "市场指数"
 
 #: src/ui/chart/symbol_picker/detail.rs
 msgid "Market open"
@@ -9202,6 +9558,18 @@ msgstr "新建列"
 msgid "New drawings start with the built-in style again"
 msgstr "新绘图将重新使用内置样式"
 
+#: src/ui/workspace/tool_sidebar.rs
+msgid "New drawings: no sync"
+msgstr "新绘图：不同步"
+
+#: src/ui/workspace/tool_sidebar.rs
+msgid "New drawings: sync globally"
+msgstr "新绘图：全局同步"
+
+#: src/ui/workspace/tool_sidebar.rs
+msgid "New drawings: sync in layout"
+msgstr "新绘图：在布局内同步"
+
 #: src/ui/trade/panel_header.rs
 msgid "New order"
 msgstr "新建订单"
@@ -9330,10 +9698,6 @@ msgstr "无分组"
 #: src/ui/watchlist/sidebar/content.rs
 msgid "No Symbols"
 msgstr "没有标的"
-
-#: src/ui/tradingview/offer.rs
-msgid "No Thanks"
-msgstr "不用了"
 
 #: src/ui/portfolio/asset_detail.rs src/ui/portfolio/import_preview.rs
 #: src/ui/portfolio/transactions.rs
@@ -9653,10 +10017,6 @@ msgstr "未应用脚本"
 msgid "No script open"
 msgstr "没有打开的脚本"
 
-#: src/pine_studio/library/picker.rs
-msgid "No script's name or source contains that text."
-msgstr "没有名称或源码包含该文本的脚本。"
-
 #: src/ui/chart/settings/scripts/mod.rs
 msgid "No scripts match “{query}”"
 msgstr "没有匹配“{query}”的脚本"
@@ -9670,9 +10030,66 @@ msgstr "此图表上没有脚本"
 msgid "No scripts yet"
 msgstr "还没有脚本"
 
+#: src/ui/drawing/sync.rs
+msgid "No sync"
+msgstr "不同步"
+
 #: src/ui/window/update_sheet/mod.rs
-msgid "No summary of changes is available for this version."
-msgstr "此版本没有可用的更改摘要。"
+msgid "Collapse all"
+msgstr "全部折叠"
+
+#: src/ui/chart/object_tree/mod.rs
+msgid "Collapse group"
+msgstr "收起分组"
+
+#: src/ui/window/update_sheet/mod.rs
+msgid "Expand all"
+msgstr "全部展开"
+
+#: src/ui/chart/object_tree/mod.rs
+msgid "Expand group"
+msgstr "展开分组"
+
+#: src/ui/window/update_sheet/mod.rs
+msgid "No changes you would notice."
+msgstr "没有值得注意的更改。"
+
+#: src/ui/window/update_sheet/mod.rs
+msgid "Older versions are not listed here."
+msgstr "此处未列出更早的版本。"
+
+#: src/ui/window/update_sheet/mod.rs
+msgid "The release notes could not be loaded."
+msgstr "无法加载更新说明。"
+
+#: src/ui/window/update_sheet/mod.rs
+msgid "{count} fixed"
+msgid_plural "{count} fixed"
+msgstr[0] "{count} 项修复"
+
+#: src/ui/window/update_sheet/mod.rs
+msgid "{count} new"
+msgid_plural "{count} new"
+msgstr[0] "{count} 项新增"
+
+#: src/ui/window/update_sheet/mod.rs
+msgid "{count} new version"
+msgid_plural "{count} new versions"
+msgstr[0] "{count} 个新版本"
+
+#: src/workspace/drawing/mod.rs
+msgid "{count} of them is synced and goes from other charts too."
+msgid_plural "{count} of them are synced and go from other charts too."
+msgstr[0] "其中 {count} 个已同步，也会从其他图表中移除。"
+
+#: src/host/mcp/confirmation.rs
+msgid ""
+"{count} of them is synced and goes from other charts too. The user can undo it"
+" in the app."
+msgid_plural ""
+"{count} of them are synced and go from other charts too. The user can undo it "
+"in the app."
+msgstr[0] "其中 {count} 个已同步，也会从其他图表中移除。用户可以在应用中撤销。"
 
 #: src/ui/portfolio/empty.rs
 msgid "No transactions yet."
@@ -9710,6 +10127,10 @@ msgstr "没有选中任何星期，因此没有符合条件的日子。"
 msgid "No working orders"
 msgstr "无挂单"
 
+#: src/workspace/drawing/mod.rs
+msgid "No, keep them"
+msgstr "否，保留"
+
 #: src/model/chart/snapshot/studio.rs src/ui/paper/account_sheet.rs
 #: src/ui/settings/mcp/permissions_sheet.rs
 msgid "None"
@@ -9738,6 +10159,10 @@ msgstr "不是有效的时段。写法如 0930-1600，天数跟在冒号后（09
 #: src/ui/settings/brokers.rs
 msgid "Not allowed"
 msgstr "不允许"
+
+#: src/model/watchlist/text.rs
+msgid "Not an index DegenView charts"
+msgstr "DegenView 不支持显示该指数"
 
 #: src/pine_studio/ai/host.rs
 msgid "Not applied automatically: {reason}"
@@ -9780,8 +10205,8 @@ msgid "Not in any line"
 msgstr "不属于任何一行"
 
 #: src/ui/workspace/link_charts.rs
-msgid "Not linked: {charts}. Price-based chart types have no shared time."
-msgstr "未链接：{charts}。基于价格的图表类型没有共同的时间轴。"
+msgid "Time not linked: {charts}. Price-based chart types have no shared time."
+msgstr "时间未链接：{charts}。基于价格的图表类型没有共同的时间轴。"
 
 #: src/ui/portfolio/cmc_import.rs
 msgid "Not matched"
@@ -10041,8 +10466,8 @@ msgid "OBV"
 msgstr "OBV"
 
 #: src/ui/chart/settings/canvas.rs
-msgid "OHLC values"
-msgstr "OHLC 数值"
+msgid "Chart values"
+msgstr "图表数值"
 
 #: src/pine_studio/sheets.rs src/ui/drawing/properties/mod.rs
 #: src/ui/drawing/properties/tests.rs src/ui/kit/confirm.rs
@@ -10124,6 +10549,10 @@ msgstr "最早在前"
 #: src/ui/chart/table_view.rs
 msgid "Oldest first: click for newest first"
 msgstr "最早在前：点击切换为最新在前"
+
+#: src/ui/chart/session_menu.rs
+msgid "On Alpaca's free plan, bars outside regular hours are 15 minutes late."
+msgstr "在 Alpaca 免费套餐中，常规时段以外的 K 线延迟 15 分钟。"
 
 #: src/ui/drawing/properties/fib_pages.rs
 msgid "On a logarithmic chart, space levels by the ratio of the prices."
@@ -10378,8 +10807,8 @@ msgid "Open {layout}"
 msgstr "打开 {layout}"
 
 #: src/ui/chart/settings/canvas.rs
-msgid "Open, high, low and close under the crosshair, with volume where the market has it."
-msgstr "十字光标下方显示开盘价、最高价、最低价和收盘价，有成交量的市场还会显示成交量。"
+msgid "Open, high, low and close above the chart, for the bar under the crosshair or else the last one."
+msgstr "图表上方显示十字线所在 K 线的开盘价、最高价、最低价和收盘价，否则显示最后一根。"
 
 #: src/service/llm/mod.rs
 msgid "OpenAI-compatible"
@@ -10750,6 +11179,14 @@ msgstr "暂停（Shift–下箭头）"
 #: src/model/mcp/operation.rs
 msgid "Pause a price alert"
 msgstr "暂停价格提醒"
+
+#: src/ui/workspace/empty_state/mod.rs
+msgid "Pause animation"
+msgstr "暂停动画"
+
+#: src/ui/workspace/empty_state/mod.rs
+msgid "Play animation"
+msgstr "播放动画"
 
 #: src/model/chart/context/mod.rs
 msgid "Pause alert"
@@ -11123,6 +11560,10 @@ msgstr "点 3"
 msgid "Point of control"
 msgstr "控制点"
 
+#: src/ui/drawing/properties/forecast_pages.rs
+msgid "Point of control line style"
+msgstr "控制点线条样式"
+
 #: src/ui/drawing/properties/coordinates.rs
 msgid "Point on the 1x1 angle"
 msgstr "1x1 角度线上的点"
@@ -11134,6 +11575,10 @@ msgstr "螺旋线上的点"
 #: src/ui/drawing/properties/coordinates.rs
 msgid "Point {number}"
 msgstr "点 {number}"
+
+#: src/model/alert/unit/mod.rs
+msgid "Points"
+msgstr "点"
 
 #: src/model/drawings/tool.rs
 msgid "Polyline"
@@ -11354,6 +11799,62 @@ msgstr "价格提醒送达方式"
 #: src/ui/chart/settings/appearance.rs
 msgid "Price axis"
 msgstr "价格轴"
+
+#: src/ui/chart/settings/appearance.rs
+msgid "Day of week on labels"
+msgstr "标签显示星期"
+
+#: src/ui/chart/settings/appearance.rs
+msgid "Writes the day of the week before the date."
+msgstr "在日期前显示星期。"
+
+#: src/ui/chart/settings/appearance.rs
+msgid "The order and the separators of a date."
+msgstr "日期的顺序和分隔符。"
+
+#: src/ui/chart/settings/appearance.rs
+msgid "Time axis"
+msgstr "时间轴"
+
+#: src/ui/chart/settings/appearance.rs
+msgid "Date format"
+msgstr "日期格式"
+
+#: src/ui/chart/settings/appearance.rs
+msgid "How every chart writes dates and times, on the crosshair, the time tags and the time axis."
+msgstr "所有图表在十字光标、时间标签和时间轴上显示日期和时间的方式。"
+
+#: src/ui/chart/settings/appearance.rs
+msgid "The same date and time, written the way the charts will show them."
+msgstr "同样的日期和时间，按图表呈现的方式书写。"
+
+#: src/ui/chart/settings/appearance.rs
+msgid "Time format"
+msgstr "时间格式"
+
+#: src/ui/chart/settings/appearance.rs
+msgid "Hours from 00 to 23."
+msgstr "小时从 00 到 23。"
+
+#: src/ui/chart/settings/appearance.rs
+msgid "Hours from 1 to 12, with AM or PM."
+msgstr "小时从 1 到 12，带上午或下午。"
+
+#: src/model/chart/time_format.rs
+msgid "24-hour"
+msgstr "24 小时"
+
+#: src/model/chart/time_format.rs
+msgid "12-hour"
+msgstr "12 小时"
+
+#: src/model/chart/time_format.rs
+msgid "{clock} AM"
+msgstr "上午{clock}"
+
+#: src/model/chart/time_format.rs
+msgid "{clock} PM"
+msgstr "下午{clock}"
 
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Price change"
@@ -12018,6 +12519,10 @@ msgstr "从收藏中移除"
 msgid "Remove from watchlist"
 msgstr "从自选列表移除"
 
+#: src/ui/chart/card/header.rs
+msgid "Data is delayed"
+msgstr "数据有延迟"
+
 #: src/ui/webhook/editor.rs
 msgid "Remove header"
 msgstr "移除请求头"
@@ -12091,10 +12596,6 @@ msgstr[0] "移除 {count} 个指标"
 #: src/ui/chart/settings/scripts/rows.rs
 msgid "Remove {name} from this chart"
 msgstr "从此图表中移除 {name}"
-
-#: src/ui/chart/indicator_strip.rs
-msgid "Remove {title}"
-msgstr "移除 {title}"
 
 #: src/ui/settings/card.rs
 msgid "Removed"
@@ -12696,10 +13197,6 @@ msgstr "风险回报比：{ratio}"
 msgid "Rotated rectangle"
 msgstr "旋转矩形"
 
-#: src/ui/settings/network/tests.rs src/ui/settings/window.rs
-msgid "Route DegenView's connections through a proxy, such as the one your VPN or network sets."
-msgstr "让 DegenView 的连接经过代理，例如 VPN 或网络设置的代理。"
-
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Row size"
 msgstr "行大小"
@@ -13143,10 +13640,6 @@ msgstr "搜索市场（例如比特币、美联储、大选）"
 msgid "Search matches"
 msgstr "搜索匹配项"
 
-#: src/pine_studio/library/picker.rs
-msgid "Search name or source"
-msgstr "搜索名称或源码"
-
 #: src/ui/chart/settings/scripts/mod.rs
 msgid "Search scripts"
 msgstr "搜索脚本"
@@ -13477,6 +13970,10 @@ msgstr "服务器基础 URL"
 msgid "Services"
 msgstr "服务"
 
+#: src/ui/chart/session_menu.rs
+msgid "Session"
+msgstr "时段"
+
 #: src/model/chart/context/mod.rs src/ui/chart/session_stats_view/mod.rs
 msgid "Session statistics"
 msgstr "时段统计"
@@ -13496,6 +13993,15 @@ msgstr "设置价位以创建提醒。"
 #: src/model/alert/pine.rs
 msgid "Set by script"
 msgstr "由脚本设定"
+
+#: src/ui/setup/progress.rs
+msgid "New in DegenView"
+msgstr "DegenView 新增"
+
+#: src/ui/setup/finish_page.rs src/ui/setup/step_page.rs src/ui/setup/welcome_page.rs
+msgctxt "setup status"
+msgid "Set up"
+msgstr "已设置"
 
 #: src/ui/settings/brokers.rs src/ui/settings/provider_card.rs
 msgid "Set up"
@@ -13525,10 +14031,6 @@ msgstr "使用 Oanda 图表前，先在设置中配置 Oanda 账户。"
 #: src/ui/drawing/layer/menu.rs src/ui/window/tab_bar/mod.rs
 msgid "Settings"
 msgstr "设置"
-
-#: src/ui/chart/indicator_strip.rs
-msgid "Settings {title}"
-msgstr "{title} 设置"
 
 #: src/model/chart/context/mod.rs src/native_bridge.rs
 #: src/ui/chart/card/overlay_card.rs src/ui/chart/indicator_strip.rs
@@ -13710,6 +14212,10 @@ msgstr "显示更多（已显示 {total} 项中的 {loaded} 项）"
 #: src/ui/settings/pine_studio/mod.rs
 msgid "Show more themes"
 msgstr "显示更多主题"
+
+#: src/ui/workspace/toolbar.rs
+msgid "Show object tree ({shortcut})"
+msgstr "显示对象树（{shortcut}）"
 
 #: src/ui/drawing/properties/visibility.rs
 msgid "Show on"
@@ -13904,6 +14410,96 @@ msgstr "跳过此项"
 msgid "Skip the proxy"
 msgstr "绕过代理"
 
+#: src/ui/settings/network/mod.rs
+msgid ""
+"\"{host}\" is not a host name or address. Leave out http:// and the path."
+msgstr "“{host}”不是主机名或地址。请去掉 http:// 和路径。"
+
+#: src/ui/settings/network/mod.rs
+msgid ""
+"Address ranges such as {range} are not supported; list the hosts or a prefix "
+"like 10.1.*"
+msgstr "不支持 {range} 这样的地址段；请逐一列出主机，或使用 10.1.* 这样的前缀"
+
+#: src/ui/settings/network/mod.rs
+msgid "Enter the proxy's host name or address."
+msgstr "请输入代理的主机名或地址。"
+
+#: src/ui/settings/network/mod.rs
+msgid "Enter the proxy's port."
+msgstr "请输入代理的端口。"
+
+#: src/ui/settings/network/mod.rs
+msgid "This proxy server cannot be used, so connections go directly."
+msgstr "无法使用该代理服务器，因此将直接连接。"
+
+#: src/ui/settings/network/dns.rs
+msgid "Checking the server…"
+msgstr "正在检查服务器…"
+
+#: src/ui/settings/network/dns.rs
+msgid "Live trading requests still use your system's DNS."
+msgstr "实盘交易请求仍使用系统的 DNS。"
+
+#: src/ui/settings/network/dns.rs
+msgid ""
+"Looks up host names through an encrypted DNS server instead of your system's."
+msgstr "通过加密的 DNS 服务器解析主机名，而不是使用系统的 DNS 服务器。"
+
+#: src/ui/settings/network/dns.rs
+msgid ""
+"Looks up host names through an encrypted DNS server. While a proxy is in use, "
+"the proxy looks them up instead."
+msgstr "通过加密的 DNS 服务器解析主机名。使用代理时，由代理负责解析。"
+
+#: src/ui/settings/network/dns.rs
+msgid "Names your system looks up"
+msgstr "由系统解析的名称"
+
+#: src/ui/settings/network/dns.rs
+msgid ""
+"Separated by commas. Local names such as nas.lan, names in your hosts file and"
+" hosts that skip the proxy are already looked up by your system."
+msgstr "用逗号分隔。nas.lan 之类的本地名称、hosts 文件中的名称以及绕过代理的主机，本来就由系统解析。"
+
+#: src/ui/settings/network/dns.rs
+msgid "Test again"
+msgstr "重新测试"
+
+#: src/ui/settings/network/dns.rs
+msgid "The server answered in {milliseconds} ms."
+msgstr "服务器在 {milliseconds} 毫秒内作出响应。"
+
+#: src/ui/settings/network/dns.rs
+msgid "This server answered with HTTP status {status}. Check its URL."
+msgstr "该服务器返回了 HTTP 状态码 {status}。请检查其 URL。"
+
+#: src/ui/settings/network/dns.rs
+msgid ""
+"This server cannot be reached. Until it can, DegenView cannot look up names."
+msgstr "无法连接到该服务器。在此之前，DegenView 无法解析名称。"
+
+#: src/ui/settings/network/dns.rs
+msgid ""
+"This server did not answer in time. Until it does, DegenView cannot look up "
+"names."
+msgstr "该服务器未及时响应。在它响应之前，DegenView 无法解析名称。"
+
+#: src/ui/settings/network/dns.rs
+msgid ""
+"This server needs HTTP/2, which DegenView does not speak. Choose another one."
+msgstr "该服务器需要 HTTP/2，而 DegenView 不支持。请选择其他服务器。"
+
+#: src/ui/settings/network/dns.rs
+msgid "This server's answer cannot be used. Check its URL."
+msgstr "无法使用该服务器的响应。请检查其 URL。"
+
+#: src/ui/settings/network/dns.rs
+msgid ""
+"With an address in place of a name, such as https://192.0.2.1/dns-query, your "
+"system is not asked for the server either."
+msgstr "如果用地址代替名称（例如 https://192.0.2.1/dns-query），连该服务器本身也无需向系统查询。"
+
 #: src/ui/portfolio/cmc_import.rs src/ui/watchlist/sidebar/modals.rs
 msgid "Skipped"
 msgstr "已跳过"
@@ -14012,8 +14608,12 @@ msgid "Spend an amount of {unit}"
 msgstr "按 {unit} 金额下单"
 
 #: src/model/watchlist/text.rs
-msgid "Not a Binance symbol like BTCUSDT or BTCUSDT.P (dated futures aren't supported)"
-msgstr "不是 BTCUSDT 或 BTCUSDT.P 这样的 Binance 代码（不支持交割合约）"
+msgid "Not a {exchange} symbol like BTCUSDT or BTCUSDT.P (dated futures aren't supported)"
+msgstr "不是 BTCUSDT 或 BTCUSDT.P 这样的 {exchange} 代码（不支持交割合约）"
+
+#: src/model/watchlist/text.rs
+msgid "Not a {exchange} spot symbol (perpetuals and futures aren't supported)"
+msgstr "不是 {exchange} 现货代码（不支持永续合约和期货）"
 
 #: src/ui/chart/symbol_picker/search.rs
 msgid "Perpetual"
@@ -14079,6 +14679,11 @@ msgstr "在自选列表中为市场加星标后，会显示在这里。"
 #: src/ui/replay/bar.rs
 msgid "Start"
 msgstr "起点"
+
+#: src/ui/replay/bar.rs
+msgctxt "replay button"
+msgid "Start"
+msgstr "开始"
 
 #: src/ui/replay/date_sheet.rs
 msgid "Start Replay"
@@ -14252,13 +14857,9 @@ msgstr "股票与外汇"
 msgid "Stocks could not be searched"
 msgstr "无法搜索股票"
 
-#: src/pine_studio/preview/market_picker.rs
-msgid "Stocks need Alpaca market data"
-msgstr "股票需要 Alpaca 行情数据"
-
 #: src/ui/chart/symbol_picker/mod.rs
-msgid "Stocks need an Alpaca key"
-msgstr "股票需要 Alpaca 密钥"
+msgid "Get deeper stock history with Alpaca"
+msgstr "用 Alpaca 获取更长的股票历史"
 
 #: src/ui/drawing/layer/forecast_shapes.rs
 #: src/ui/drawing/properties/coordinates.rs
@@ -14485,6 +15086,10 @@ msgstr "瑞士法郎"
 msgid "Switch a script on to run it on this chart."
 msgstr "打开脚本开关即可在此图表上运行。"
 
+#: src/model/alert/pine.rs
+msgid "Switch its chart to the {session} session to re-arm it"
+msgstr "将它的图表切换到“{session}”交易时段即可重新激活"
+
 #: src/ui/paper/header.rs
 msgid "Switch paper account"
 msgstr "切换模拟账户"
@@ -14492,6 +15097,10 @@ msgstr "切换模拟账户"
 #: src/ui/chart/symbol_picker/mod.rs
 msgid "Switch tab"
 msgstr "切换分类"
+
+#: src/ui/chart/session_menu.rs
+msgid "Switches this chart to Alpaca, which needs a free API key."
+msgstr "将此图表切换到 Alpaca，需要免费的 API 密钥。"
 
 #: src/pine_studio/ai/panel.rs
 msgid "Switches to Edit mode and asks for these changes."
@@ -14528,13 +15137,29 @@ msgstr "通过 iCloud 同步 DegenView 数据"
 msgid "Sync Now"
 msgstr "立即同步"
 
+#: src/ui/drawing/sync.rs
+msgid "Sync globally"
+msgstr "全局同步"
+
 #: src/ui/workspace/link_charts.rs
 msgid "Sync horizontal position"
 msgstr "同步水平位置"
 
+#: src/ui/drawing/sync.rs
+msgid "Sync in layout"
+msgstr "在布局内同步"
+
+#: src/ui/workspace/link_charts.rs
+msgid "Sync timeframe"
+msgstr "同步周期"
+
 #: src/ui/settings/sync.rs
 msgid "Sync is off. Everything on this Mac is still here, and your other Macs will ask what to do with their copies."
 msgstr "同步已关闭。本机上的所有内容仍然保留，你的其他 Mac 会询问如何处理它们的副本。"
+
+#: src/ui/workspace/tool_sidebar.rs
+msgid "Sync new drawings"
+msgstr "同步新绘图"
 
 #: src/ui/window/tab_link_menu/mod.rs
 msgid "Sync this tab’s charts with other tabs."
@@ -14547,6 +15172,10 @@ msgstr "同步内容"
 #: src/ui/workspace/link_charts.rs
 msgid "Sync zoom level"
 msgstr "同步缩放级别"
+
+#: src/ui/workspace/link_charts.rs
+msgid "Off, the timeframe you pick applies to the selected chart only."
+msgstr "关闭后，所选周期仅应用于当前选中的图表。"
 
 #: src/ui/settings/sync.rs
 msgid "Syncing…"
@@ -15733,10 +16362,6 @@ msgstr "图表所跟随的每根K线的取值。脚本仍读取真实的 OHLC。
 msgid "The value of each candle the line follows."
 msgstr "线条所跟随的每根K线的取值。"
 
-#: src/ui/chart/settings/canvas.rs
-msgid "The values box under the crosshair is hidden. The crosshair itself stays."
-msgstr "十字光标下方的数值框已隐藏，十字光标本身保留。"
-
 #: src/ui/trade/order_sheet/status.rs
 msgid "The venue would refuse this order."
 msgstr "交易平台会拒绝此订单。"
@@ -16001,6 +16626,15 @@ msgstr "此密钥可以转移资金。DegenView 从不转移资金，也不需�
 #: src/model/broker/chart.rs
 msgid "This key can view but not trade."
 msgstr "此密钥只能查看，不能交易。"
+
+#: src/model/portfolio/mod.rs
+msgid "This market can't be held in a portfolio."
+msgstr "该市场无法在投资组合中持有。"
+
+#: src/model/chart/kind.rs
+#: src/ui/chart/settings/indicators.rs
+msgid "This market has no volume at this timeframe"
+msgstr "该市场在此时间周期没有成交量"
 
 #: src/ui/settings/brokers.rs
 msgid "This key can view but not trade. You can watch balances and orders; to place orders, create a key with the Trade permission."
@@ -16372,6 +17006,14 @@ msgstr "手续费"
 msgid "Trading fee ({percent}%)"
 msgstr "手续费（{percent}%）"
 
+#: src/model/chart/context/mod.rs
+msgid "Trading session"
+msgstr "交易时段"
+
+#: src/ui/chart/session_menu.rs
+msgid "Trading session: {session}"
+msgstr "交易时段：{session}"
+
 #: src/ui/trade/order_sheet/mod.rs
 msgid "Trading settings"
 msgstr "交易设置"
@@ -16604,13 +17246,33 @@ msgstr "排版"
 msgid "US Dollar"
 msgstr "美元"
 
+#: src/ui/chart/symbol_picker/results.rs
+msgid "Search indices"
+msgstr "搜索指数"
+
+#: src/ui/chart/symbol_picker/results.rs
+msgid "Type an index name or ticker: US500, DE30, JP225."
+msgstr "输入指数名称或代码：US500、DE30、JP225。"
+
+#: src/ui/chart/symbol_picker/mod.rs
+msgid "US indices"
+msgstr "美国股指"
+
 #: src/model/session_stats/mod.rs
 msgid "US regular hours"
 msgstr "美股常规交易时段"
 
+#: src/model/session_stats/mod.rs
+msgid "Toronto regular hours"
+msgstr "多伦多常规交易时段"
+
 #: src/ui/portfolio/asset_picker.rs
 msgid "US stock symbol or company name (e.g. AAPL)"
 msgstr "美股代码或公司名称（例如 AAPL）"
+
+#: src/model/session_stats/mod.rs
+msgid "Exchange days"
+msgstr "交易所交易日"
 
 #: src/model/session_stats/mod.rs
 msgid "UTC days"
@@ -17003,6 +17665,10 @@ msgstr "价值区间"
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Value area high and low"
 msgstr "价值区域高低点"
+
+#: src/ui/drawing/properties/forecast_pages.rs
+msgid "Value area line style"
+msgstr "价值区域线条样式"
 
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Value area lines"
@@ -17670,6 +18336,10 @@ msgstr "X 列"
 msgid "XABCD pattern"
 msgstr "XABCD 形态"
 
+#: src/ui/chart/session_menu.rs
+msgid "Yahoo reports no volume outside regular hours."
+msgstr "Yahoo 不提供常规时段以外的成交量。"
+
 #: src/ui/chart/cmc_gauge.rs
 msgid "Yearly High"
 msgstr "年度最高"
@@ -17690,6 +18360,10 @@ msgstr "黄色"
 msgid "Yen"
 msgstr "日元符号"
 
+#: src/workspace/drawing/mod.rs
+msgid "Yes, remove them"
+msgstr "是，移除"
+
 #: src/model/alert/feed.rs src/ui/chart/cmc_gauge.rs
 msgid "Yesterday"
 msgstr "昨天"
@@ -17709,6 +18383,12 @@ msgstr "你已同意上传到 {hosts}。对于其他任何主机，DegenView 会
 #: src/model/editor_theme/theme/mod.rs
 msgid "You can keep at most {max} custom themes."
 msgstr "最多可保留 {max} 个自定义主题。"
+
+#: src/workspace/drawing/mod.rs
+msgid ""
+"You have locked drawings on this symbol. Do you want to remove the locked "
+"drawings too?"
+msgstr "此商品上有已锁定的绘图。是否也移除已锁定的绘图？"
 
 #: src/pine_studio/library/disk_banner.rs
 msgid "You have unsaved changes too. Saving is on hold until you choose."
@@ -17921,10 +18601,6 @@ msgstr "color.red、math.pi 及其他固定值。"
 #: src/service/update/archive.rs
 msgid "could not measure it ({error})"
 msgstr "无法测量其大小（{error}）"
-
-#: src/model/tab/title.rs
-msgid "delayed"
-msgstr "延迟"
 
 #: src/ui/portfolio/sheets.rs
 msgid "e.g. Long-term holds"
@@ -18602,11 +19278,6 @@ msgid "{count} hr. ago"
 msgid_plural "{count} hr. ago"
 msgstr[0] "{count} 小时前"
 
-#: src/ui/chart/indicator_strip.rs
-msgid "{count} indicator"
-msgid_plural "{count} indicators"
-msgstr[0] "{count} 个指标"
-
 #: src/workspace/chart/context/mod.rs
 msgid "{count} indicator will be removed from this chart. Saved scripts are kept, and you can undo it."
 msgid_plural "{count} indicators will be removed from this chart. Saved scripts are kept, and you can undo it."
@@ -18730,11 +19401,6 @@ msgid "{count} more in the orders panel"
 msgid_plural "{count} more in the orders panel"
 msgstr[0] "订单面板中还有 {count} 笔"
 
-#: src/ui/chart/indicator_strip.rs
-msgid "{count} more indicator"
-msgid_plural "{count} more indicators"
-msgstr[0] "另外 {count} 个指标"
-
 #: src/ui/drawing/properties/coordinates.rs
 msgid "{count} more point: drag it on the chart."
 msgid_plural "{count} more points: drag them on the chart."
@@ -18841,6 +19507,11 @@ msgstr[0] "已删除所选的 {count} 个 Webhook，发送时会跳过。"
 msgid "{count} sell"
 msgid_plural "{count} sells"
 msgstr[0] "{count} 笔卖出"
+
+#: src/ui/setup/progress.rs
+msgid "{count} set up"
+msgid_plural "{count} set up"
+msgstr[0] "已设置 {count} 项"
 
 #: src/ui/chart/indicator_picker/mod.rs
 msgid "{count} shown"
@@ -19120,6 +19791,10 @@ msgstr "另有 {hidden} 个"
 msgid "{host} needs setting up"
 msgstr "{host} 需要设置"
 
+#: src/ui/chart/session_menu.rs
+msgid "{hours} New York time"
+msgstr "纽约时间 {hours}"
+
 #: src/ui/settings/about.rs
 msgid "{hours} h ago"
 msgstr "{hours} 小时前"
@@ -19171,10 +19846,6 @@ msgstr "{label} 提示图片太大。"
 #: src/model/chart/snapshot/mod.rs
 msgid "{label} took too long to answer."
 msgstr "{label} 响应超时。"
-
-#: src/ui/chart/card/header.rs
-msgid "{label} · {price}"
-msgstr "{label} · {price}"
 
 #: src/ui/kit/markdown_view.rs
 msgid "{label} …"
@@ -19595,6 +20266,10 @@ msgstr "{sessions} 个时段 · {first} 至 {last}"
 msgid "{sessions} sessions, {first} to {last} · {hours}"
 msgstr "{sessions} 个时段，{first} 至 {last} · {hours}"
 
+#: src/model/chart/context/mod.rs
+msgid "{session} (Alpaca)"
+msgstr "{session}（Alpaca）"
+
 #: src/ui/chart/session_stats_view/text.rs
 msgid "{share} ({hits} of {days} days) · 95% CI {low} – {high}"
 msgstr "{share}（{days} 天中有 {hits} 天）· 95% 置信区间 {low} – {high}"
@@ -19681,6 +20356,10 @@ msgstr "较当前 {signed}。价格已低于该价位，需先升破再重新下
 msgid "{signed} from the current price"
 msgstr "较当前价格 {signed}"
 
+#: src/ui/settings/tiingo.rs
+msgid "{size} on this computer"
+msgstr "本机占用 {size}"
+
 #: src/ui/portfolio/transactions.rs
 msgid "{size} per page"
 msgstr "每页 {size} 条"
@@ -19700,6 +20379,18 @@ msgstr "已达到 {source} 的速率限制 · 显示上次结果"
 #: src/ui/drawing/layer/forecast_shapes.rs
 msgid "{standing}, Qty: {quantity}"
 msgstr "{standing}，数量：{quantity}"
+
+#: src/ui/setup/progress.rs
+msgid "{step}: not set up"
+msgstr "{step}：未设置"
+
+#: src/ui/setup/progress.rs
+msgid "{step}: set up"
+msgstr "{step}：已设置"
+
+#: src/ui/setup/progress.rs
+msgid "{step}: skipped"
+msgstr "{step}：已跳过"
 
 #: src/pine_studio/ai/panel.rs
 msgid "{stored} The script is sent to the provider you pick."
@@ -20056,10 +20747,10 @@ msgctxt "Oanda environment"
 msgid "Practice"
 msgstr "模拟"
 
-#: src/model/chart/object_tree.rs
-msgctxt "a numbered drawing, such as Trend Line 3"
-msgid "{name} {number}"
-msgstr "{name} {number}"
+#: src/ui/chart/object_tree/mod.rs
+msgctxt "a group of drawings in the Object tree"
+msgid "Group"
+msgstr "分组"
 
 #: src/model/annotation/link_card.rs
 msgctxt "a post on X"
@@ -20525,11 +21216,6 @@ msgid "Vol"
 msgstr "量"
 
 #: src/ui/chart/card/crosshair.rs
-msgctxt "readout label"
-msgid "to"
-msgstr "至"
-
-#: src/ui/chart/card/crosshair.rs
 msgctxt "readout label: close"
 msgid "C"
 msgstr "收"
@@ -20569,6 +21255,26 @@ msgctxt "select changes"
 msgid "None"
 msgstr "全不选"
 
+#: src/model/chart/session_choice.rs
+msgctxt "session button"
+msgid "23h"
+msgstr "23h"
+
+#: src/model/chart/session_choice.rs
+msgctxt "session button"
+msgid "24h"
+msgstr "24h"
+
+#: src/model/chart/session_choice.rs
+msgctxt "session button: extended trading hours"
+msgid "ETH"
+msgstr "ETH"
+
+#: src/model/chart/session_choice.rs
+msgctxt "session button: regular trading hours"
+msgid "RTH"
+msgstr "RTH"
+
 #: src/model/broker/ticket.rs src/model/paper/format.rs src/trading/draft.rs
 #: src/trading/edit/mod.rs src/ui/broker/panel.rs
 #: src/ui/market_flow/book/tape.rs src/ui/portfolio/transaction_editor.rs
@@ -20606,6 +21312,26 @@ msgctxt "text or image size"
 msgid "Size"
 msgstr "大小"
 
+#: src/model/chart/session_choice.rs
+msgctxt "trading session"
+msgid "23 hours"
+msgstr "23 小时"
+
+#: src/model/chart/session_choice.rs
+msgctxt "trading session"
+msgid "24 hours"
+msgstr "24 小时"
+
+#: src/model/chart/session_choice.rs
+msgctxt "trading session"
+msgid "Extended"
+msgstr "盘前盘后"
+
+#: src/model/chart/session_choice.rs
+msgctxt "trading session"
+msgid "Regular"
+msgstr "常规"
+
 #: src/service/update/check.rs
 msgctxt "update channel"
 msgid "Release Candidate"
@@ -20635,6 +21361,11 @@ msgstr "测试"
 msgctxt "warning row"
 msgid "Note"
 msgstr "注意"
+
+#: src/model/watchlist/mod.rs
+msgctxt "watchlist column, extended hours"
+msgid "Ext"
+msgstr "盘外"
 
 #: src/ui/watchlist/sidebar/header.rs src/ui/watchlist/sidebar/menus.rs
 msgctxt "watchlist columns"
@@ -20702,9 +21433,6 @@ msgstr "从 TradingView 导入…"
 msgid "Install the TradingView desktop app, sign in, and open the layouts and watchlists you want to bring over."
 msgstr "请安装 TradingView 桌面应用并登录，然后打开想要导入的布局和自选列表。"
 
-msgid "Its charts had different intervals. A DegenView layout has one:"
-msgstr "其中各图表的周期不同。DegenView 的一个布局只有一个周期："
-
 msgid "Layouts, drawings, watchlists and scripts the TradingView app has loaded."
 msgstr "TradingView 应用已加载的布局、绘图、自选列表和脚本。"
 
@@ -20726,6 +21454,9 @@ msgstr "其中没有任何图表匹配到市场，因此不导入"
 msgid "Not found on any exchange"
 msgstr "所有交易所均未找到"
 
+msgid "Not on Yahoo Finance; try an Alpaca key"
+msgstr "Yahoo Finance 上没有；试试 Alpaca 密钥"
+
 msgid "Nothing Was Added"
 msgstr "未添加任何内容"
 
@@ -20740,6 +21471,12 @@ msgstr "打开布局"
 
 msgid "Other exchange"
 msgstr "其他交易所"
+
+msgid "Other provider"
+msgstr "其他数据源"
+
+msgid "Without an Alpaca key, US stocks are matched on Yahoo Finance, which needs none. Add an Alpaca key in Settings to chart them on Alpaca’s own feed instead."
+msgstr "没有 Alpaca 密钥时，美国股票会匹配到无需密钥的 Yahoo Finance。在设置中添加 Alpaca 密钥，即可改用 Alpaca 自己的数据源绘制图表。"
 
 msgid "This perpetual or future isn’t available"
 msgstr "不支持该永续合约或期货"
@@ -20765,9 +21502,6 @@ msgstr "重新搜索"
 msgid "Some things couldn’t be added"
 msgstr "部分内容无法添加"
 
-msgid "Stocks need an Alpaca key (Settings)"
-msgstr "股票需要 Alpaca 密钥（设置）"
-
 msgid "Text of {count} drawing is shortened"
 msgid_plural "Text of {count} drawings is shortened"
 msgstr[0] "{count} 个绘图的文字被截短"
@@ -20780,6 +21514,14 @@ msgstr "与 {symbol} 的对比：没有对应市场"
 
 msgid "The script library couldn’t be opened."
 msgstr "无法打开脚本库。"
+
+#: src/ui/tradingview/preview/cards.rs
+msgid "Charts whose interval can’t be kept open on:"
+msgstr "无法保留原周期的图表将使用："
+
+#: src/ui/tradingview/words.rs
+msgid "{source} has no {interval} candles"
+msgstr "{source} 没有 {interval} K线"
 
 msgid "The {interval} interval isn’t a timeframe here"
 msgstr "{interval} 周期在这里不是可用的时间周期"
@@ -20824,6 +21566,11 @@ msgstr[0] "{symbol} 上的 {count} 个绘图，该代码没有对应市场"
 msgid "{count} drawing that couldn’t be read"
 msgid_plural "{count} drawings that couldn’t be read"
 msgstr[0] "{count} 个无法读取的绘图"
+
+#: src/ui/tradingview/words.rs
+msgid "{count} drawing was imported before and isn’t added again"
+msgid_plural "{count} drawings were imported before and aren’t added again"
+msgstr[0] "{count} 个绘图之前已导入，不会再次添加"
 
 msgid "{count} picture: TradingView keeps it online"
 msgid_plural "{count} pictures: TradingView keeps them online"
@@ -20886,6 +21633,15 @@ msgstr[0] "{count} 个锚定 VWAP 失去百分比通道"
 msgid "{count} drawing is on {symbol} ({exchange}): switch the chart to that market to see it"
 msgid_plural "{count} drawings are on {symbol} ({exchange}): switch the chart to that market to see them"
 msgstr[0] "{count} 个绘图位于 {symbol}（{exchange}）：将图表切换到该市场即可看到"
+
+#: src/ui/tradingview/words.rs
+msgid ""
+"{count} drawing is synced in the layout, as in TradingView: every chart of its"
+" market shows it"
+msgid_plural ""
+"{count} drawings are synced in the layout, as in TradingView: every chart of "
+"their market shows them"
+msgstr[0] "{count} 个绘图像在 TradingView 中一样在布局内同步：该市场的所有图表都会显示"
 
 msgid "None of its symbols has a market, so it isn’t imported"
 msgstr "其中没有任何代码匹配到市场，因此不导入"
@@ -20964,6 +21720,10 @@ msgstr "取消此保护单；另一保护单将继续有效。"
 #: src/ui/pine/setup/dialog.rs
 msgid "Confirm Inputs"
 msgstr "确认输入"
+
+#: src/workspace/drawing/mod.rs
+msgid "Confirm to remove locked drawings"
+msgstr "确认移除已锁定的绘图"
 
 #: src/model/chart/context/mod.rs
 #: src/ui/chart/indicator_strip.rs
@@ -21255,10 +22015,6 @@ msgid "Earnings"
 msgstr "财报"
 
 #: src/ui/settings/sec_edgar.rs
-msgid "Earnings dates and company filings come from the SEC's public EDGAR system. No account or key is needed."
-msgstr "财报日期和公司申报文件来自美国证监会公开的 EDGAR 系统，无需账户或密钥。"
-
-#: src/ui/settings/sec_edgar.rs
 msgid "Email"
 msgstr "邮箱"
 
@@ -21305,10 +22061,6 @@ msgstr "美国证监会没有以此代码登记的公司。"
 #: src/ui/fundamentals/message.rs
 msgid "The SEC lists this ticker under another company's name, so no filings are shown."
 msgstr "美国证监会将此代码登记在另一家公司名下，因此不显示申报文件。"
-
-#: src/ui/settings/sec_edgar.rs
-msgid "The SEC requires automated requests to say who to write to. DegenView sends this to sec.gov with each request, and nowhere else."
-msgstr "美国证监会要求自动请求注明联系人。DegenView 仅在向 sec.gov 发送请求时附带此邮箱，不发往别处。"
 
 #: src/ui/fundamentals/message.rs
 msgid "The company the SEC lists no longer claims this ticker, so no filings are shown."
@@ -21667,6 +22419,14 @@ msgstr "每股股息"
 msgid "EBITDA margin"
 msgstr "EBITDA 利润率"
 
+#: src/ui/chart/symbol_picker/search.rs
+msgid "ETF"
+msgstr "ETF"
+
+#: src/ui/chart/symbol_picker/search.rs
+msgid "ETFs"
+msgstr "ETF"
+
 #: src/ui/fundamentals/labels.rs
 msgid "EV to EBITDA"
 msgstr "企业价值/EBITDA"
@@ -21899,9 +22659,17 @@ msgstr "SEC 的数据截至 {reached}。{date} 提交的 {form} 尚未包含在�
 msgid "Post-market"
 msgstr "盘后"
 
+#: src/ui/chart/card/header.rs src/ui/watchlist/sidebar/detail.rs
+msgid "Overnight"
+msgstr "夜盘"
+
 #: src/ui/watchlist/rows.rs
 msgid "Post-market {price} ({percent})"
 msgstr "盘后 {price} ({percent})"
+
+#: src/ui/watchlist/rows.rs
+msgid "Overnight {price} ({percent})"
+msgstr "夜盘 {price} ({percent})"
 
 #: src/ui/chart/card/header.rs src/ui/watchlist/sidebar/detail.rs
 msgid "Pre-market"
@@ -21915,6 +22683,11 @@ msgstr "盘前 {price} ({percent})"
 msgctxt "post-market price tag"
 msgid "Post"
 msgstr "盘后"
+
+#: src/ui/chart/card/paint.rs
+msgctxt "overnight price tag"
+msgid "Overnight"
+msgstr "夜盘"
 
 #: src/ui/chart/card/paint.rs
 msgctxt "pre-market price tag"
@@ -21936,3 +22709,594 @@ msgstr "已取消 {symbol} 的 PAPER 订单：它以 {quote} 计价，{currency}
 #: src/model/paper/note.rs
 msgid "PAPER position of {quantity} {symbol} removed with no profit or loss: it is priced in {quote}, which a {currency} account cannot book"
 msgstr "已移除 {quantity} {symbol} 的 PAPER 持仓，不计盈亏：它以 {quote} 计价，{currency} 账户无法入账"
+
+#: src/ui/settings/window.rs
+msgid "Configure the proxy and DNS resolver DegenView uses for network connections."
+msgstr "配置 DegenView 网络连接使用的代理和 DNS 解析器。"
+
+#: src/ui/settings/network/mod.rs
+msgid "DNS over HTTPS"
+msgstr "HTTPS DNS"
+
+#: src/ui/settings/network/mod.rs
+msgid "Use DNS over HTTPS"
+msgstr "使用 HTTPS DNS"
+
+#: src/ui/settings/network/mod.rs
+msgid "DNS server URL"
+msgstr "DNS 服务器 URL"
+
+#: src/ui/settings/network/mod.rs
+msgid "Enter a DNS server URL."
+msgstr "输入 DNS 服务器 URL。"
+
+#: src/ui/settings/network/mod.rs
+msgid "The DNS server URL must use HTTPS and have no credentials or query string."
+msgstr "DNS 服务器 URL 必须使用 HTTPS，且不能包含凭据或查询字符串。"
+#: src/model/labels.rs
+msgid "{count} min delayed"
+msgid_plural "{count} min delayed"
+msgstr[0] "延迟 {count} 分钟"
+
+#: src/model/labels.rs
+msgctxt "badge beside a delayed price"
+msgid "D"
+msgstr "D"
+
+#: src/ui/chart/legend/mod.rs
+msgid "Hide indicators legend"
+msgstr "隐藏指标图例"
+
+#: src/ui/chart/legend/mod.rs
+msgid "Show indicators legend"
+msgstr "显示指标图例"
+
+#: src/ui/chart/settings/status_line.rs
+msgid "Bar change values"
+msgstr "K 线涨跌值"
+
+#: src/ui/chart/settings/status_line.rs
+msgid "Each indicator's name in the legend, with its inputs."
+msgstr "图例中每个指标的名称及其参数。"
+
+#: src/ui/chart/settings/status_line.rs
+msgid "Each indicator's readings, in the colours it draws with."
+msgstr "每个指标的读数，使用其绘制颜色。"
+
+#: src/ui/chart/settings/status_line.rs
+msgid "How far the bar moved, beside the chart's title."
+msgstr "当前 K 线的变动幅度，显示在图表标题旁。"
+
+#: src/ui/chart/settings/status_line.rs
+msgid "Indicator inputs"
+msgstr "指标参数"
+
+#: src/model/chart/context/mod.rs
+msgid "Turn on Indicator titles to show inputs."
+msgstr "开启“指标名称”后才能显示指标参数。"
+
+#: src/ui/chart/settings/status_line.rs
+msgid "Indicator titles"
+msgstr "指标名称"
+
+#: src/ui/chart/settings/status_line.rs
+msgid "Indicator values"
+msgstr "指标数值"
+
+#: src/ui/chart/settings/status_line.rs
+msgid "Status line"
+msgstr "状态栏"
+
+#: src/ui/chart/settings/status_line.rs
+msgid "The settings an indicator is computed with, after its name."
+msgstr "计算指标所用的参数，显示在名称之后。"
+
+#: src/ui/tradingview/words.rs
+msgid "{count} drawing is hidden, as in TradingView: show it from the Object tree"
+msgid_plural "{count} drawings are hidden, as in TradingView: show them from the Object tree"
+msgstr[0] "{count} 个绘图与 TradingView 中一样处于隐藏状态：可在对象树中显示"
+
+#: src/ui/tradingview/words.rs
+msgid "{count} drawing isn’t shown on its chart’s interval, as in TradingView"
+msgid_plural "{count} drawings aren’t shown on their chart’s interval, as in TradingView"
+msgstr[0] "{count} 个绘图与 TradingView 中一样，不在其图表的周期上显示"
+
+#: src/graphics/prefs.rs
+msgid "Snappy"
+msgstr "灵敏"
+
+#: src/graphics/prefs.rs
+msgid "Smoother"
+msgstr "更流畅"
+
+#: src/graphics/prefs.rs
+msgid "Keeps the mouse feeling immediate."
+msgstr "鼠标响应更即时。"
+
+#: src/graphics/prefs.rs
+msgid "Can look smoother when the GPU is busy, but the mouse may feel heavier."
+msgstr "GPU 繁忙时画面可能更流畅，但鼠标可能显得迟钝。"
+
+#: src/ui/settings/graphics.rs
+msgid "Mouse and display"
+msgstr "鼠标与显示"
+
+#: src/ui/settings/graphics.rs
+msgid "VSync"
+msgstr "垂直同步"
+
+#: src/ui/settings/graphics.rs
+msgid "On locks drawing to the screen refresh. Off can feel snappier on some computers, but it may tear and use more power while something animates."
+msgstr "开启时绘制与屏幕刷新同步。关闭后在某些电脑上响应更灵敏，但可能出现画面撕裂，并且在有动画时更耗电。"
+
+#: src/ui/settings/graphics.rs
+msgid "Feel"
+msgstr "手感"
+
+#: src/ui/settings/graphics.rs
+msgid "Fine-tune how frames are queued. Most people can leave these alone."
+msgstr "微调画面帧的排队方式。大多数人无需改动。"
+
+#: src/ui/settings/graphics.rs
+msgid "Buffering"
+msgstr "缓冲"
+
+#: src/ui/settings/graphics.rs
+msgid "Graphics API"
+msgstr "图形 API"
+
+#: src/ui/settings/graphics.rs
+msgid "Which API starts the app first. A change needs a restart; if it cannot start, the app falls back to another."
+msgstr "应用优先使用哪个 API 启动。更改需要重启；如果无法启动，应用会改用其他 API。"
+
+#: src/ui/settings/graphics.rs
+msgid "API"
+msgstr "API"
+
+#: src/ui/settings/graphics.rs
+msgid "Only change this if the app fails to start or still feels wrong."
+msgstr "仅在应用无法启动或体验仍不对劲时才更改。"
+
+#: src/ui/settings/graphics.rs
+msgid "Restart DegenView to use the new graphics API."
+msgstr "重新启动 DegenView 以使用新的图形 API。"
+
+#: src/ui/settings/graphics.rs
+msgid "This computer"
+msgstr "这台电脑"
+
+#: src/ui/settings/graphics.rs
+msgid "GPU"
+msgstr "GPU"
+
+#: src/ui/settings/graphics.rs
+msgid "In use"
+msgstr "使用中"
+
+#: src/ui/settings/window.rs
+msgid "Graphics"
+msgstr "图形"
+
+#: src/ui/settings/window.rs
+msgid "If the mouse feels sticky inside DegenView, try turning VSync off."
+msgstr "如果鼠标在 DegenView 内发卡，请尝试关闭垂直同步。"
+
+#: src/graphics/prefs.rs
+msgid "Automatic"
+msgstr "自动"
+
+#: src/ui/chart/symbol_picker/search.rs
+msgid "Futures"
+msgstr "期货"
+
+#: src/ui/chart/symbol_picker/mod.rs
+msgid "Currency pairs"
+msgstr "货币对"
+
+#: src/model/watchlist/text.rs
+msgid "Not a future or currency pair DegenView charts"
+msgstr "DegenView 不支持显示该期货或货币对"
+
+#: src/model/session_stats/mod.rs
+msgid "Trading days"
+msgstr "交易日"
+
+#: src/ui/chart/session_stats_view/result.rs
+msgid "A day is the trading day, from 17:00 to 17:00 in New York."
+msgstr "一天指交易日，按纽约时间从 17:00 到次日 17:00。"
+
+#: src/ui/workspace/grid/splitter.rs
+msgid "Resize charts"
+msgstr "调整图表大小"
+
+#: src/ui/workspace/grid/splitter.rs
+msgid "Resize columns"
+msgstr "调整列宽"
+
+#: src/ui/workspace/toolbar.rs
+msgid "Chart grid"
+msgstr "图表网格"
+
+#: src/model/chart/context/mod.rs
+msgid "Duplicate chart"
+msgstr "复制图表"
+
+#: src/model/chart/context/mod.rs
+msgid "Remove chart"
+msgstr "移除图表"
+
+#: src/workspace/grid/preset.rs
+msgid "These leave this tab: {charts}. You can add them again from the symbol search."
+msgstr "以下图表将从此标签页移除：{charts}。你可以通过标的搜索重新添加。"
+
+#: src/workspace/grid/preset.rs
+msgid "Remove {count} chart?"
+msgid_plural "Remove {count} charts?"
+msgstr[0] "移除 {count} 个图表？"
+
+#: src/ui/workspace/link_charts.rs
+msgid "Sync symbol"
+msgstr "同步标的"
+
+#: src/ui/workspace/link_charts.rs
+msgid "Changing the market of one chart changes the others."
+msgstr "更改一个图表的市场时，其他图表一起更改。"
+
+#: src/ui/setup/words.rs
+msgid "The SEC asks automated requests to say who to write to. It doesn't check the address, so a made-up one such as name@example.com works too."
+msgstr "美国证监会要求自动化请求注明联系方式。它不会核实这个地址，所以随便编一个，例如 name@example.com，也可以。"
+
+#: src/ui/settings/sec_edgar.rs
+msgid "DegenView sends this to sec.gov with each request, and nowhere else."
+msgstr "DegenView 仅在向 sec.gov 发送请求时附带此邮箱，不发往别处。"
+
+#: src/ui/settings/sec_edgar.rs
+msgid "Earnings dates and company filings come from the SEC's public EDGAR system. No account or key is needed, and the SEC doesn't check the address, so a made-up one works too."
+msgstr "财报日期和公司申报文件来自美国证监会公开的 EDGAR 系统，无需账户或密钥。美国证监会不会核实这个地址，所以随便编一个也可以。"
+
+#: src/ui/settings/api_keys.rs
+msgid "Copy both values here."
+msgstr "把两个值复制到这里。"
+
+#: src/ui/settings/api_keys.rs
+msgid "Alpaca only shows the secret once."
+msgstr "Alpaca 只会显示一次私密密钥。"
+
+#: src/ui/settings/api_keys.rs
+msgid "Copy the account ID and the token here."
+msgstr "将账户 ID 和令牌复制到这里。"
+
+#: src/ui/settings/api_keys.rs
+msgid "Oanda's API is only available with accounts from the US, Canada, the UK, Australia, Singapore and Japan, practice accounts included. Oanda's EU and Global Markets accounts don't have it: use Tiingo instead."
+msgstr "Oanda 的 API 仅适用于美国、加拿大、英国、澳大利亚、新加坡和日本的账户，模拟账户也不例外。Oanda 在欧盟的账户以及 Global Markets 的账户不提供 API：请改用 Tiingo。"
+
+#: src/ui/settings/api_keys.rs
+msgid "Oanda only shows the token once."
+msgstr "Oanda 只显示一次令牌。"
+
+#: src/ui/settings/api_keys.rs
+msgid "Getting your key"
+msgstr "获取密钥"
+
+#: src/ui/settings/api_keys.rs
+msgid "Create a free account at tiingo.com."
+msgstr "在 tiingo.com 创建免费账户。"
+
+#: src/ui/settings/api_keys.rs
+msgid "Open the API section of your account and copy your API token."
+msgstr "打开账户中的 API 部分，复制你的 API 令牌。"
+
+#: src/ui/settings/api_keys.rs
+msgid "Paste it here."
+msgstr "粘贴到这里。"
+
+#: src/ui/settings/api_keys.rs
+msgid "Open Tiingo’s API page"
+msgstr "打开 Tiingo 的 API 页面"
+
+#: src/ui/settings/api_keys.rs
+msgid "Sign up for the free Basic plan."
+msgstr "注册免费的 Basic 套餐。"
+
+#: src/ui/settings/api_keys.rs
+msgid "Copy the API key from the developer dashboard."
+msgstr "从开发者控制台复制 API 密钥。"
+
+#: src/ui/settings/api_keys.rs
+msgid "Open the CoinMarketCap sign-up"
+msgstr "打开 CoinMarketCap 注册页面"
+
+#: src/ui/setup/words.rs
+msgid "DegenView reads TradingView’s data only when you choose to import."
+msgstr "只有在您选择导入时，DegenView 才会读取 TradingView 的数据。"
+
+#: src/ui/setup/words.rs
+msgid "Layouts and drawings"
+msgstr "布局和绘图"
+
+#: src/ui/setup/words.rs
+msgid "The Pine scripts you wrote, saved to your script library."
+msgstr "您编写的 Pine 脚本，保存到您的脚本库中。"
+
+#: src/ui/setup/words.rs
+msgid "Your chart grids, with the markets, timeframes and drawings on them."
+msgstr "您的图表网格，包括其中的市场、周期和绘图。"
+
+#: src/ui/setup/words.rs
+msgid "Your lists and their sections, matched to markets here."
+msgstr "您的列表及其分组，并匹配到这里的市场。"
+
+#: src/model/indicators/catalog.rs
+msgid "A Pine library from your Scripts folder."
+msgstr "来自你的脚本文件夹的 Pine 库。"
+
+#: src/pine_studio/library/picker.rs
+msgid "All scripts"
+msgstr "全部脚本"
+
+#: src/pine_studio/library/picker.rs
+msgid "Edit a copy"
+msgstr "编辑副本"
+
+#: src/pine_studio/library/picker.rs
+msgid "In editor"
+msgstr "编辑器中"
+
+#: src/pine_studio/library/picker.rs
+msgid "No script's name or code contains “{query}”."
+msgstr "没有脚本的名称或代码包含“{query}”。"
+
+#: src/ui/indicator_picker/sections.rs
+msgid "Nothing used yet. What you use shows up here."
+msgstr "尚未使用任何内容。你用过的会显示在这里。"
+
+#: src/pine_studio/library/picker.rs
+msgid "Open your copy"
+msgstr "打开你的副本"
+
+#: src/ui/indicator_picker/sections.rs
+msgid "Recents"
+msgstr "最近使用"
+
+#: src/pine_studio/library/picker.rs
+msgid "Search {total} scripts, names and code"
+msgstr "搜索 {total} 个脚本的名称和代码"
+
+#: src/ui/indicator_picker/card.rs
+msgid "Your library"
+msgstr "你的库"
+
+#: src/model/indicators/catalog.rs
+msgid "Your saved Pine library."
+msgstr "你保存的 Pine 库。"
+
+#: src/ui/indicator_picker/card.rs
+msgid "Your strategy"
+msgstr "你的策略"
+
+msgid "Back to stocks"
+msgstr "返回股票"
+
+msgid "Bid / ask"
+msgstr "买价 / 卖价"
+
+msgid "Calls"
+msgstr "看涨"
+
+msgid "Expires"
+msgstr "到期"
+
+msgid "Expiry date"
+msgstr "到期日"
+
+msgid "Filter strikes of {symbol}"
+msgstr "筛选 {symbol} 的行权价"
+
+msgid "Implied volatility"
+msgstr "隐含波动率"
+
+msgid "No contract expires on this date."
+msgstr "该日期没有到期的合约。"
+
+msgid "No options for {symbol}"
+msgstr "没有 {symbol} 的期权"
+
+msgid "No strike starts with “{query}”."
+msgstr "没有以“{query}”开头的行权价。"
+
+msgid "Puts"
+msgstr "看跌"
+
+msgid "Search a US stock or ETF for its options"
+msgstr "搜索美股或 ETF 以查看其期权"
+
+msgid "Show options"
+msgstr "显示期权"
+
+msgid "Yahoo Finance lists no options on it."
+msgstr "Yahoo Finance 未提供其期权。"
+
+msgctxt "market kind"
+msgid "Option"
+msgstr "期权"
+
+msgctxt "option chain column"
+msgid "Ask"
+msgstr "卖价"
+
+msgctxt "option chain column"
+msgid "Bid"
+msgstr "买价"
+
+msgctxt "option chain column"
+msgid "IV"
+msgstr "隐波"
+
+msgctxt "option chain column"
+msgid "Last"
+msgstr "最新"
+
+msgctxt "option chain column"
+msgid "Open int."
+msgstr "持仓量"
+
+msgctxt "option chain column"
+msgid "Strike"
+msgstr "行权价"
+
+msgctxt "option chain column"
+msgid "Volume"
+msgstr "成交量"
+
+msgctxt "symbol picker tab"
+msgid "Options"
+msgstr "期权"
+
+msgid "The night is Blue Ocean's, one overnight venue."
+msgstr "夜间数据来自夜盘交易场所 Blue Ocean。"
+
+msgid "The night is the exchanges' own trading."
+msgstr "夜间数据来自交易所自身的交易。"
+
+msgid "These bars mix pre-market and regular trades. Show the regular session, or pick 30 minutes or less."
+msgstr "这些 K 线混合了盘前和常规时段的成交。请显示常规时段，或选择 30 分钟或更短周期。"
+
+msgid "Not with these hours"
+msgstr "当前交易时段不支持"
+
+msgid "Other session on chart"
+msgstr "图表上是其他交易时段"
+
+#: src/model/watchlist/text.rs
+msgid "Crypto market caps are written TOTAL, TOTAL2, TOTAL3, BTC.D, ETH.D or USDT.D"
+msgstr "加密市值写作 TOTAL、TOTAL2、TOTAL3、BTC.D、ETH.D 或 USDT.D"
+
+#: src/trading/paper/backend.rs
+msgid "Crypto market caps have no tradable price, so paper trading skips them."
+msgstr "加密市值没有可交易的价格，模拟交易会跳过它们。"
+
+#: src/ui/chart/symbol_picker/mod.rs
+msgid "Crypto market cap"
+msgstr "加密市值"
+
+#: src/model/labels.rs
+msgid "CoinMarketCap website data (unofficial)"
+msgstr "CoinMarketCap 网站数据（非官方）"
+
+#: src/ui/tradingview/choose/symbols.rs
+msgid "Not the same figure"
+msgstr "并非同一数值"
+
+#: src/ui/tradingview/choose/symbols.rs
+msgid "Crypto market caps count the same 125 coins as TradingView, from CoinMarketCap’s data. Recent values agree closely and older ones can differ by a few percent, so levels, and drawings placed on them, can land a little differently."
+msgstr "加密市值统计的是与 TradingView 相同的 125 种币，数据来自 CoinMarketCap。近期数值非常接近，较早的数值可能相差几个百分点，因此价位以及画在其上的绘图可能会略有偏差。"
+
+msgid "500 bars"
+msgstr "500 根K线"
+
+msgid "5,000 bars"
+msgstr "5,000 根K线"
+
+msgid "20,000 bars"
+msgstr "20,000 根K线"
+
+msgid "99,000 bars"
+msgstr "99,000 根K线"
+
+msgid "How much history the script runs over"
+msgstr "脚本运行所覆盖的历史长度"
+
+msgid "loading older bars…"
+msgstr "正在加载更早的K线…"
+
+msgid "Rising volume"
+msgstr "上涨成交量"
+
+msgid "Falling volume"
+msgstr "下跌成交量"
+
+msgid "Invert scale"
+msgstr "反转刻度"
+
+msgid "Prices grow downward instead of upward."
+msgstr "价格向下增长而不是向上。"
+
+msgid "Colors a bar's volume by its close against the previous close, not against its own open."
+msgstr "按收盘价相对前收盘价而不是自身开盘价来为K线成交量着色。"
+
+#: src/ui/settings/appearance.rs
+msgid "Daily change"
+msgstr "每日涨跌"
+
+#: src/model/watchlist/daily_change.rs
+msgid "Since the previous close"
+msgstr "较前收盘价"
+
+#: src/ui/settings/appearance.rs
+msgid "What a crypto or forex market's change is measured from. TradingView measures it since the previous daily close: 00:00 UTC for crypto, 17:00 New York for forex."
+msgstr "加密货币或外汇市场的涨跌以何为起点计算。TradingView 按前一日收盘价计算：加密货币为 00:00 UTC，外汇为纽约时间 17:00。"
+
+#: src/model/mcp/mod.rs
+msgid "Search markets, read quotes and company data"
+msgstr "搜索市场、读取报价和公司数据"
+
+#: src/model/mcp/mod.rs
+msgid "Search the data providers for symbols, read the last price, 24-hour change and volume of a market, and read a US stock's company data: financial statements, earnings, dividends and SEC filings."
+msgstr "在数据提供方中搜索代码，读取市场的最新价格、24 小时涨跌幅和成交量，并读取美股公司的数据：财务报表、财报、股息和 SEC 申报文件。"
+
+#: src/model/labels.rs
+msgid "A formula can hold at most {count} market."
+msgid_plural "A formula can hold at most {count} markets."
+msgstr[0] "公式最多可包含 {count} 个市场。"
+
+#: src/model/labels.rs
+msgid "A formula can't hold another formula."
+msgstr "公式中不能再包含公式。"
+
+#: src/model/labels.rs
+msgid "A formula needs at least one market."
+msgstr "公式至少需要一个市场。"
+
+#: src/model/labels.rs
+msgid "This formula is too long."
+msgstr "此公式过长。"
+
+#: src/model/labels.rs
+msgid "Check the formula at “{text}”."
+msgstr "请检查公式中“{text}”处。"
+
+#: src/ui/chart/symbol_picker/search.rs
+msgid "Formula"
+msgstr "公式"
+
+#: src/trading/paper/backend.rs
+msgid "Formulas have no tradable price, so paper trading skips them."
+msgstr "公式没有可交易的价格，模拟交易会跳过它们。"
+
+#: src/ui/chart/symbol_picker/results.rs
+msgid "Not a formula yet"
+msgstr "公式尚不完整"
+
+#: src/ui/chart/symbol_picker/search.rs
+msgid "Spread"
+msgstr "价差"
+
+#: src/model/labels.rs
+msgid "The formula is not finished."
+msgstr "公式尚未写完。"
+
+#: src/model/labels.rs
+msgid "{prefix} isn't supported."
+msgstr "不支持 {prefix}。"
+
+#: src/model/labels.rs
+msgid "{venue} has no candles to calculate with."
+msgstr "{venue} 没有可用于计算的 K 线。"
+
+#: src/model/labels.rs
+msgid "An alert level must be above zero."
+msgstr "提醒价位必须大于零。"
+
+#: src/model/alert/draft/mod.rs
+msgid "A percentage alert needs a price above zero."
+msgstr "百分比提醒需要大于零的价格。"

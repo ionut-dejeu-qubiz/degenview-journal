@@ -4,6 +4,7 @@
 use super::{OpenTrade, StrategyReport, StrategySettings, Trade};
 use crate::pine::runtime::rewind::Log;
 use degenview_market_core::Kline;
+use degenview_market_core::market::bucket::Grid;
 
 pub const EPSILON: f64 = 1e-12;
 const MAX_FILLS_PER_SEGMENT: usize = 64;
@@ -165,6 +166,8 @@ pub struct Broker {
     consecutive_loss_days: usize,
     /// The time zone the trading days are counted in (the exchange's).
     pub zone: Option<&'static str>,
+    /// Where the chart's candles are cut: a stock's day with a night begins the evening before.
+    pub grid: Grid,
 }
 
 impl Broker {
@@ -185,6 +188,7 @@ impl Broker {
             day: None,
             consecutive_loss_days: 0,
             zone: None,
+            grid: Grid::Utc,
         }
     }
 
@@ -297,8 +301,12 @@ impl Broker {
 
     // MARK: Risk rules
 
-    /// The number of the trading day `millis` falls in, in the broker's zone.
+    /// The number of the trading day `millis` falls in: a stock's session day, else the date in
+    /// the broker's zone.
     fn local_day(&self, millis: i64) -> i64 {
+        if self.grid.is_us_session() {
+            return self.grid.session_day(millis);
+        }
         let offset = crate::pine::time::zone_offset_secs(self.zone, millis);
         (millis + offset * 1_000).div_euclid(86_400_000)
     }
@@ -564,11 +572,11 @@ impl Broker {
 
     /// The quantity an entry gets when the script gives none, if it filled at `price`.
     pub fn default_quantity(&self, price: f64) -> f64 {
-        if price <= 0.0 {
-            return 0.0;
-        }
         match self.settings.quantity_type {
+            // A number of contracts needs no price: a spread at or below zero still fills.
             super::QuantityType::Fixed => self.settings.quantity_value,
+            // No sum of money buys a quantity of something priced at nothing or less.
+            _ if price <= 0.0 => 0.0,
             super::QuantityType::Cash => self.settings.quantity_value / price,
             super::QuantityType::PercentOfEquity => {
                 self.equity(price).max(0.0) * self.settings.quantity_value / 100.0 / price
@@ -578,8 +586,9 @@ impl Broker {
 
     fn commission(&self, quantity: f64, price: f64, charges_order: bool) -> f64 {
         match self.settings.commission_type {
+            // Of the trade's size: a spread below zero is charged, not paid for trading it.
             super::CommissionType::Percent => {
-                quantity * price * self.settings.commission_value / 100.0
+                quantity * price.abs() * self.settings.commission_value / 100.0
             }
             super::CommissionType::CashPerContract => quantity * self.settings.commission_value,
             super::CommissionType::CashPerOrder => {
@@ -1098,6 +1107,42 @@ mod tests {
             slippage: 0,
             ..StrategySettings::default()
         }
+    }
+
+    #[test]
+    fn a_stocks_night_counts_for_the_day_it_leads_into() {
+        let mut broker = Broker::new(settings());
+        broker.grid = Grid::Us24h;
+        // 8 December 2026, New York is five hours behind UTC.
+        let at = |day: i64, hour: i64| (20_795 + day) * 86_400_000 + (hour + 5) * 3_600_000;
+        assert_eq!(broker.local_day(at(0, 21)), broker.local_day(at(1, 10)));
+        assert_ne!(broker.local_day(at(0, 19)), broker.local_day(at(0, 21)));
+    }
+
+    #[test]
+    fn a_percentage_fee_is_a_cost_below_zero_too() {
+        let broker = Broker::new(StrategySettings {
+            commission_type: crate::pine::strategy::CommissionType::Percent,
+            commission_value: 1.0,
+            ..settings()
+        });
+        assert_eq!(broker.commission(2.0, -500.0, true), 10.0);
+    }
+
+    #[test]
+    fn a_number_of_contracts_needs_no_price_above_zero() {
+        let fixed = Broker::new(StrategySettings {
+            quantity_type: crate::pine::strategy::QuantityType::Fixed,
+            quantity_value: 3.0,
+            ..settings()
+        });
+        assert_eq!(fixed.default_quantity(-5.0), 3.0);
+        let cash = Broker::new(StrategySettings {
+            quantity_type: crate::pine::strategy::QuantityType::Cash,
+            ..settings()
+        });
+        assert_eq!(cash.default_quantity(-5.0), 0.0);
+        assert_eq!(cash.default_quantity(0.0), 0.0);
     }
 
     #[test]

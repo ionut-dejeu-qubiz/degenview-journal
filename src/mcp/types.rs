@@ -38,6 +38,9 @@ macro_rules! wire_words {
 }
 
 wire_words! {
+    /// How far a drawing is shared: this chart's own, every chart of the market in the
+    /// layout, or every chart of the market.
+    DrawingSync { NoSync, Layout, Global }
     /// Whether a chart's candles have arrived.
     ChartStatus { Loading, Ready, Error }
     /// Whether a chart was added or the workspace already charted the market.
@@ -93,6 +96,21 @@ wire_words! {
     EditStatus { Updated, Saved, Unchanged }
     /// What a change did to a chart's drawings.
     DrawingsStatus { Added, Updated, Unchanged, Removed }
+    /// Whether a section of a company's fundamentals has its figures.
+    SectionStatus { Ready, Loading, Unavailable }
+    /// Why a section of a company's fundamentals could not be given.
+    UnavailableReason {
+        AlpacaKeysMissing, SecContactMissing, NoSecCompany, SecCompanyMismatch, NotAuthorized, RateLimited, Network,
+        ProviderError, Unknown
+    }
+    /// What a company figure is counted in.
+    FigureUnit { Money, MoneyPerShare, Shares, Percent, Times }
+    /// How often a company pays its regular dividend.
+    DividendFrequency { Monthly, Quarterly, SemiAnnual, Annual }
+    /// Whether a dividend is paid in cash or in shares.
+    DividendKind { Cash, Stock }
+    /// What a cash dividend is.
+    DividendCharacter { Dividend, ReturnOfCapital, Interest }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
@@ -103,7 +121,8 @@ pub struct WorkspaceInfo {
     pub chart_count: usize,
     /// Whether this is the workspace whose window last had focus.
     pub active: bool,
-    /// The timeframe every chart in the workspace uses (`1h`, `22m`, `1D`, `2W`, `3M`, `1Y`, ...).
+    /// The focused chart's timeframe (`1h`, `22m`, `1D`, `2W`, `3M`, `1Y`, ...). A workspace's
+    /// charts may each have their own: degenview_list_charts gives every chart's.
     pub timeframe: String,
 }
 
@@ -162,7 +181,7 @@ pub struct AddChartResult {
     pub source: String,
     pub symbol: String,
     pub display_symbol: String,
-    /// The workspace's timeframe, which the new chart uses.
+    /// The timeframe the chart is on.
     pub timeframe: String,
     /// `created`, or `already_present` when the workspace already charted this market (that
     /// chart is returned and focused, so a retried request is harmless).
@@ -224,6 +243,7 @@ pub struct AlertInfo {
     /// For `rises_by` / `falls_by`: the percentage, and the price it counts from.
     pub percent: Option<String>,
     pub reference_price: Option<String>,
+    /// The currency the prices are in, or `points` for a stock market index.
     pub currency: String,
     /// `once` or `every_time`.
     pub frequency: AlertFrequencyKind,
@@ -609,6 +629,9 @@ pub struct PineAlertInfo {
     /// Source-qualified market the script watches, e.g. `binance:BTCUSDT`.
     pub instrument: String,
     pub timeframe: String,
+    /// The hours of a US stock's day it watches: `regular`, `extended`, `24h` or `23h`. It does
+    /// not run while its chart shows others.
+    pub session: String,
     /// `active`, `paused`, `script_changed` or `script_deleted`.
     pub state: ScriptAlertState,
     /// Set when an `active` alert's script cannot run, so the alert does not fire. Known only for
@@ -801,7 +824,7 @@ pub struct CandlesResult {
     pub workspace_id: String,
     pub chart_id: String,
     pub instrument: String,
-    /// The workspace timeframe, i.e. the length of each bar.
+    /// This chart's timeframe, i.e. the length of each bar.
     pub timeframe: String,
     /// How the chart draws its bars. The candles below are always the market's own.
     pub chart_type: String,
@@ -857,6 +880,10 @@ pub struct DrawingInfo {
     pub text: Option<String>,
     pub locked: bool,
     pub hidden: bool,
+    /// `no_sync` (this chart only), `layout` (every chart of the market in this layout) or
+    /// `global` (every chart of the market, in every layout). A change or removal of a synced
+    /// drawing reaches all of them.
+    pub sync: DrawingSync,
     /// Whether this server can change it: a tool `degenview_add_drawings` draws, not locked.
     pub editable: bool,
 }

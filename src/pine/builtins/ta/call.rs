@@ -65,7 +65,7 @@ impl Session {
         let key = self.site_key(site, context);
         let bar = context.bar.clone();
         let previous_close = market_values::previous_close(&self.working);
-        let state = self.working.ta_states.entry(key).or_default();
+        let state = self.ta_state(key);
         let value = match name {
             "ta.alma" => extra::alma(
                 &source("series"),
@@ -162,6 +162,7 @@ impl Session {
                     flag("anchor"),
                     flag("developing"),
                     &bar,
+                    previous_close,
                     state,
                 );
                 let Some(levels) = levels else {
@@ -191,6 +192,14 @@ impl Session {
         Ok(Some(value))
     }
 
+    /// The state of the `ta.*` call site `key`, told which bar of its series is running.
+    pub(crate) fn ta_state(&mut self, key: usize) -> &mut super::State {
+        let bar = usize::try_from(self.working.bar_index).unwrap_or(0);
+        let state = self.working.ta_states.entry(key).or_default();
+        state.bar = bar;
+        state
+    }
+
     /// `ta.obv`, `ta.accdist`, `ta.vwap`, … read as variables. None when `name` is not one of them.
     pub(crate) fn cumulative_variable(
         &mut self,
@@ -204,7 +213,8 @@ impl Session {
         let key = usize::MAX - slot;
         // The state leaves the map while it reads the committed history out of `working`.
         let mut state = self.working.ta_states.remove(&key).unwrap_or_default();
-        let value = extra::cumulative(variable, &context.bar, &self.working, &mut state);
+        let grid = self.request_grid.unwrap_or(self.symbol.grid);
+        let value = extra::cumulative(variable, &context.bar, grid, &self.working, &mut state);
         self.working.ta_states.insert(key, state);
         Some(value)
     }

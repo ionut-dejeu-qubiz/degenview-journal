@@ -22,6 +22,7 @@ For US stocks:
 | `host/fundamentals/` | `FundamentalsHost`, shared by every window: `view` asks for a security and returns what is known now |
 | `model/chart/events/` | Which bar an event belongs to, and how close markers share a place. Pure |
 | `workspace/events.rs` | Hands each stock chart's card its actions and company every frame, asking only for what the chart marks |
+| `mcp/fundamentals/` | `degenview_get_fundamentals`: the same figures for an MCP client, asked through `FundamentalsHost::ask` and read with `peek` (no window to repaint), a `markets.read` tool ([MCP](agent-guides/mcp.md)) |
 | `ui/settings/sec_edgar.rs` | The SEC contact page |
 | `ui/chart/card/events.rs` | The markers: placed and painted with the frame; hover, click and the dashed date line on the live chart only |
 | `ui/fundamentals/event_popover.rs` | What a marker says |
@@ -103,7 +104,8 @@ seasonals, technicals, analyst ratings, bonds and options.
 ## Rules
 
 - **Asking is the only trigger.** A view calls `FundamentalsHost::view` each frame it shows
-  something. Nothing is scheduled, so a hidden tab downloads nothing.
+  something. Nothing is scheduled, so a hidden tab downloads nothing. An MCP client asking
+  for company data is the one other trigger (`FundamentalsHost::ask`, on that call only).
 - **Only Alpaca markets are securities** (`host::fundamentals::security`). Never match another
   source's symbol to a company.
 - **Markers never touch prices or the scale.** Alpaca's candles are already
@@ -115,14 +117,15 @@ seasonals, technicals, analyst ratings, bonds and options.
   exchange's scheduled holidays (`session::is_holiday`); closures called once are not in it.
   A bar of a day or less takes the first bar trading on or after the date; a longer bar takes the
   one whose period holds it. Past the newest bar, the slot comes from
-  `degenview_market_core::market::bucket::Calendar` (weekends skipped, holidays not known).
+  `degenview_market_core::market::bucket::Calendar` (weekends and holidays skipped).
 - **A replay shows nothing past its newest bar**: Alpaca states no announcement date, so an
   upcoming action cannot be shown as known then.
 - **Earnings**: an `E` is dated by the 8-K item 2.02 that announced the results, else by the
   periodic report and then called "Results filed", never an announcement. The square is grey:
   there are no analyst estimates, so no surprise to colour it by, and there are no upcoming dates.
   Before/after market is read from the SEC's acceptance time. On bars shorter than a day, a
-  release marks the bar it was made in, or after the close the next session, also while the
+  release marks the bar it was made in, or after the last hours drawn (the close, 20:00 with the
+  post market) the next session, also while the
   candles lag behind it (`events::bar_of_event`); a replay shows a release only once its newest bar's last session
   closed after it, and of that release only the filings public by then (`ChartCard::releases`).
 - Chart types that close bars by price movement (`!ChartType::is_time_based`) place a marker on
@@ -150,6 +153,10 @@ seasonals, technicals, analyst ratings, bonds and options.
 - No declaration or announcement dates.
 - Amounts are as paid then, not restated for later splits.
 - Alpaca makes no promise how soon an announced action appears.
+
+Seen on TradingView (2026-12-08, `AAPL` hourly): with extended hours an earnings release at 16:30
+marks the 16:00 bar and a dividend the 04:00 bar of its ex-date; on 24 hours the dividend marks the
+20:00 bar of the evening before.
 
 ## Not verified yet
 

@@ -15,6 +15,7 @@ pub mod depth;
 pub mod exchange;
 pub mod flows;
 pub mod info;
+pub mod options;
 pub(crate) mod prediction;
 pub mod quotes;
 pub mod search;
@@ -25,10 +26,11 @@ pub(crate) mod ticker;
 #[cfg(test)]
 mod tests;
 
-use candles::Candles;
+use candles::{Candles, KeptCandles};
 use coins::CoinDirectory;
 use exchange::ExchangeVenue;
 use info::VenueInfo;
+use options::OptionChains;
 use quotes::{PoolChains, QuoteSource};
 use search::{NamedAssets, SymbolSearch, Trending};
 use streams::{CandleStream, QuoteStream};
@@ -41,8 +43,18 @@ pub trait Venue: Send + Sync {
 
     fn search(&self) -> &dyn SymbolSearch;
 
+    /// Its candles as kept on this computer, for a glance that must not ask the provider.
+    fn kept(&self) -> Option<&dyn KeptCandles> {
+        None
+    }
+
     /// The venue's busiest markets, when it can say.
     fn trending(&self) -> Option<&dyn Trending> {
+        None
+    }
+
+    /// The option contracts on a market it lists.
+    fn option_chains(&self) -> Option<&dyn OptionChains> {
         None
     }
 

@@ -37,7 +37,7 @@ pub fn show(
     values: &InputValues,
 ) -> Outcome {
     let mut outcome = Outcome::default();
-    let id = Id::new(("confirm-inputs", chart_id));
+    let id = Id::unique(("confirm-inputs", chart_id));
     let ((), escaped) = sheet::show_escapable(ctx, id, WIDTH, |ui| {
         sheet::inset(ui, |ui| {
             ui.add_space(20.0);
@@ -61,7 +61,7 @@ pub fn show(
                 .max_height(MAX_LIST_HEIGHT)
                 .auto_shrink([false, true])
                 .show(ui, |ui| {
-                    outcome.edits = inputs::cards(ui, schema, values, |input| input.confirm);
+                    outcome.edits = inputs::cards(ui, schema, values, false, |input| input.confirm);
                 });
             ui.add_space(14.0);
         });

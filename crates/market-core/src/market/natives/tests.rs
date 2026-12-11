@@ -11,7 +11,7 @@ const TABLE: [&str; 24] = [
     "3D", "5D", "1W", "2W", "1M", "2M", "3M", "6M", "1Y",
 ];
 
-const CANDLE_SOURCES: [DataSource; 10] = [
+const CANDLE_SOURCES: [DataSource; 11] = [
     DataSource::Binance,
     DataSource::Coinbase,
     DataSource::Okx,
@@ -22,6 +22,7 @@ const CANDLE_SOURCES: [DataSource; 10] = [
     DataSource::Alpaca,
     DataSource::DexScreener,
     DataSource::Oanda,
+    DataSource::Tiingo,
 ];
 
 #[test]
@@ -227,9 +228,25 @@ fn a_candle_source_serves_every_length_it_can_fold_from_its_candles() {
                 source.plan(timeframe).is_some(),
                 "{source:?} {text}"
             );
-            // Each of these has a minute and a day candle to fold from.
-            assert!(source.serves(timeframe), "{source:?} {text}");
+            // A source with minute candles folds every one of these from them.
+            if source.natives().contains(&Timeframe::MINUTE_1) {
+                assert!(source.serves(timeframe), "{source:?} {text}");
+            }
         }
+    }
+}
+
+#[test]
+fn tiingo_charts_half_hours_and_everything_they_fold_into_on_the_forex_day() {
+    let tiingo = DataSource::Tiingo;
+    assert_eq!(tiingo.grid(), Grid::Forex);
+    for text in ["30m", "1h", "4h", "1D", "1W", "1M"] {
+        let plan = tiingo.plan(tf(text)).expect(text);
+        assert_eq!(plan.base(), Timeframe::MINUTE_30, "{text}");
+        assert_eq!(plan.grid(), Grid::Forex, "{text}");
+    }
+    for text in ["1m", "5m", "15m", "45m"] {
+        assert!(!tiingo.serves(tf(text)), "{text}");
     }
 }
 
@@ -268,9 +285,9 @@ fn lines_follow_any_timeframe() {
 }
 
 #[test]
-fn only_geckoterminals_history_ends_within_a_page() {
+fn only_geckoterminals_and_biquotes_history_can_end_within_a_page() {
     for source in DataSource::ALL {
-        if source == DataSource::DexScreener {
+        if matches!(source, DataSource::DexScreener | DataSource::Biquote) {
             continue;
         }
         for text in TABLE {
@@ -352,4 +369,40 @@ fn only_binance_okx_gate_and_oanda_serve_seconds_and_gate_only_those_of_ten() {
         assert!(!source.serves(tf("30s")), "{source:?}");
     }
     assert!(DataSource::Polymarket.serves(tf("1m")));
+}
+
+#[test]
+fn a_session_a_stocks_provider_lacks_is_alpacas() {
+    use crate::market::session::SessionMode;
+    let own = DataSource::Yahoo.session_market("AAPL", SessionMode::Extended);
+    assert_eq!(own, Some((DataSource::Yahoo, "AAPL".to_owned())));
+    let night = DataSource::Yahoo.session_market("BRK-B", SessionMode::Hours24);
+    assert_eq!(night, Some((DataSource::Alpaca, "BRK.B".to_owned())));
+    assert_eq!(DataSource::Yahoo.session_choices("AAPL").len(), 4);
+    assert!(DataSource::Binance.session_choices("BTCUSDT").is_empty());
+    // A preferred share has no known name at Alpaca, so no night.
+    assert_eq!(DataSource::Yahoo.session_choices("BAC-PL").len(), 2);
+}
+
+#[test]
+fn a_night_a_stocks_provider_lacks_still_shows_its_extended_hours() {
+    use crate::market::session::SessionMode;
+    let yahoo = DataSource::Yahoo;
+    for night in [SessionMode::Hours24, SessionMode::Hours23] {
+        let shown = yahoo.session_shown("AAPL", tf("1h"), night);
+        assert_eq!(shown, SessionMode::Extended, "{night:?}");
+        assert_eq!(
+            yahoo.session_shown("AAPL", tf("1d"), night),
+            SessionMode::Regular
+        );
+        // A market with no hours to choose between keeps the ones it has.
+        assert_eq!(
+            DataSource::Binance.session_held("BTCUSDT", night),
+            SessionMode::Regular
+        );
+    }
+    assert_eq!(
+        yahoo.session_held("AAPL", SessionMode::Regular),
+        SessionMode::Regular
+    );
 }

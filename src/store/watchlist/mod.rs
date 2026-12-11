@@ -8,8 +8,8 @@ use crate::model::watchlist::{
     WatchlistInstrument, WatchlistSort,
 };
 use crate::store::{Document, SharedStore};
-use degenview_market_core::InstrumentId;
 use degenview_market_core::lock::lock;
+use degenview_market_core::{DataSource, InstrumentId};
 
 impl Document for Watchlist {
     fn document_id(&self) -> String {
@@ -164,8 +164,10 @@ impl WatchlistStore {
             return;
         }
         let mut lists = loaded.unwrap_or_default();
-        let (flags, flags_respelled) =
-            respell_flags(loaded_flags.unwrap_or_default().unwrap_or_default());
+        // Read under today's keys but not written back: a device on an older build respells
+        // them again as it takes them from sync, and the two would rewrite each other for as
+        // long as both run. The next change to a flag, or the next start, saves these.
+        let (flags, _) = respell_flags(loaded_flags.unwrap_or_default().unwrap_or_default());
         self.flags = flags;
         self.load_failed = false;
         self.last_error = None;
@@ -179,9 +181,6 @@ impl WatchlistStore {
         let repaired = self.repair();
         if !had_favorites || repaired {
             self.persist();
-        }
-        if flags_respelled {
-            self.persist_flags();
         }
     }
 
@@ -491,6 +490,16 @@ impl WatchlistStore {
         Ok((edit, changed))
     }
 
+    /// Shows the stocks every list holds under their ticker alone as their company
+    /// (`Watchlist::resolve_companies`). Held in memory only: nothing is saved, no list is
+    /// touched, so another Mac's sync never sees an edit it could weigh against a removal. A
+    /// reload forgets it and the next call finds it again.
+    pub fn resolve_companies(&mut self, company: &dyn Fn(&InstrumentId) -> Option<String>) {
+        for list in &mut self.lists {
+            list.resolve_companies(company);
+        }
+    }
+
     pub fn remove_entry(&mut self, list: EntryId, entry: EntryId) -> Result<bool, WatchlistError> {
         self.modify(list, true, |list| list.remove_entry(entry))
     }
@@ -611,12 +620,14 @@ impl WatchlistStore {
     // MARK: Import / export
 
     /// Imports `text` into a list. The list is replaced only when the whole import worked.
+    /// `us_stocks` serves the lines that name a US exchange.
     pub fn import_into(
         &mut self,
         list: EntryId,
         text: &str,
+        us_stocks: DataSource,
     ) -> Result<ImportReport, WatchlistError> {
-        let parsed = crate::model::watchlist::text::parse(text);
+        let parsed = crate::model::watchlist::text::parse(text, us_stocks);
         let mut report = None;
         self.modify(list, true, |target| {
             report = Some(crate::model::watchlist::text::import_into(target, &parsed)?);

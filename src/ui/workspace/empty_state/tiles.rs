@@ -60,7 +60,7 @@ impl<'a> Frame<'a> {
 
 /// What a market shortcut shows.
 pub struct Market<'a> {
-    /// The ticker the artwork is looked up by.
+    /// What the market is written as, whose base asset names its coin or company.
     pub icon_symbol: &'a str,
     /// The id the provider takes, to read its week by.
     pub canonical_symbol: &'a str,
@@ -144,7 +144,13 @@ fn market_content(
         pos2(bounds.left(), bounds.center().y - icon_side / 2.0),
         Vec2::splat(icon_side),
     );
-    kit::ticker_icon(ui, icon, market.icon_symbol, market.source);
+    kit::ticker_icon(
+        ui,
+        icon,
+        market.canonical_symbol,
+        market.icon_symbol,
+        market.source,
+    );
     if market.badged {
         kit::source_badge(ui, icon, market.source);
     }
@@ -276,7 +282,7 @@ pub fn market_row(ui: &mut Ui, rect: Rect, id: Id, market: Market, frame: &mut F
     let mut right = chevron.left() - 20.0;
     if rect.width() >= CHANGE_MIN_ROW
         && let Some(Trend::Ready(closes)) = trend
-        && let Some(change) = sparkline::change_text(closes, !market.source.is_prediction_market())
+        && let Some(change) = sparkline::change_text(closes, market.source)
     {
         right = paint_change(ui, rect, right, &change, sparkline::rising(closes)) - 18.0;
     }
@@ -294,19 +300,16 @@ pub fn market_row(ui: &mut Ui, rect: Rect, id: Id, market: Market, frame: &mut F
     response
 }
 
-/// The week's move, right-aligned to `right`: the share over the amount, in the colour of the
-/// direction. Returns where it starts.
+/// The week's move, right-aligned to `right`: the share over the amount, or the amount alone
+/// where the move has no share, in the colour of the direction. Returns where it starts.
 fn paint_change(ui: &Ui, row: Rect, right: f32, change: &ChangeText, up: bool) -> f32 {
     let color = if up { theme::UP } else { theme::DOWN };
-    let percent = kit::galley(
-        ui,
-        &change.percent,
-        size::BODY,
-        MEDIUM,
-        color,
-        f32::INFINITY,
-    );
-    let amount = change.amount.as_deref().map(|text| {
+    let (lead, under) = match &change.percent {
+        Some(percent) => (percent.as_str(), change.amount.as_deref()),
+        None => (change.amount.as_deref().unwrap_or_default(), None),
+    };
+    let lead_galley = kit::galley(ui, lead, size::BODY, MEDIUM, color, f32::INFINITY);
+    let amount = under.map(|text| {
         kit::galley(
             ui,
             text,
@@ -318,19 +321,19 @@ fn paint_change(ui: &Ui, row: Rect, right: f32, change: &ChangeText, up: bool) -
     });
     let width = amount
         .as_ref()
-        .map_or(percent.size().x, |amount| {
-            amount.size().x.max(percent.size().x)
+        .map_or(lead_galley.size().x, |amount| {
+            amount.size().x.max(lead_galley.size().x)
         })
         .max(CHANGE_MIN_WIDTH);
-    let total = percent.size().y + amount.as_ref().map_or(0.0, |text| 2.0 + text.size().y);
+    let total = lead_galley.size().y + amount.as_ref().map_or(0.0, |text| 2.0 + text.size().y);
     let top = row.center().y - total / 2.0;
-    let percent_height = percent.size().y;
-    let percent_x = right - percent.size().x;
-    ui.painter().galley(pos2(percent_x, top), percent, color);
+    let lead_height = lead_galley.size().y;
+    let lead_x = right - lead_galley.size().x;
+    ui.painter().galley(pos2(lead_x, top), lead_galley, color);
     if let Some(amount) = amount {
         let x = right - amount.size().x;
         ui.painter().galley(
-            pos2(x, top + percent_height + 2.0),
+            pos2(x, top + lead_height + 2.0),
             amount,
             color.gamma_multiply(0.75),
         );
@@ -388,7 +391,7 @@ pub fn more_tile(ui: &mut Ui, rect: Rect, hidden: usize) -> Response {
     let response = tile(
         ui,
         rect,
-        Id::new("empty-favorites-more"),
+        Id::unique("empty-favorites-more"),
         tr!("Show every favorite in the watchlist"),
     );
     let response = crate::ui::accessibility::label(
@@ -439,14 +442,14 @@ pub fn layout_card(ui: &mut Ui, rect: Rect, layout: &LayoutSummary) -> Response 
     let response = tile(
         ui,
         rect,
-        Id::new(("empty-layout", layout.id)),
+        Id::unique(("empty-layout", layout.id)),
         &tr!("Open {layout}", layout = layout.name),
     );
     let subtitle = tr_n!(
         layout.chart_count,
         "{count} chart · {timeframe}",
         "{count} charts · {timeframe}",
-        timeframe = layout.timeframe
+        timeframe = &layout.timeframe
     );
     let response = crate::ui::accessibility::label(
         response,
@@ -495,7 +498,7 @@ pub fn layout_card(ui: &mut Ui, rect: Rect, layout: &LayoutSummary) -> Response 
         let icon = Rect::from_min_size(pos2(x, inner.bottom() - 20.0), Vec2::splat(20.0));
         ui.painter()
             .circle_filled(icon.center(), 11.5, theme::background());
-        kit::ticker_icon(ui, icon, &source.display_symbol(symbol), *source);
+        kit::ticker_icon(ui, icon, symbol, &source.display_symbol(symbol), *source);
         x -= 14.0;
     }
     response

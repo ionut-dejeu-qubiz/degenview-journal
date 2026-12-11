@@ -7,9 +7,14 @@
 //! drawing never touch each other.
 
 pub mod favorites;
+pub mod filing;
+pub mod groups;
+pub mod layers;
 pub mod market;
+pub mod patch;
 pub mod regression;
 pub mod style;
+pub mod synced;
 pub mod template;
 pub mod tool;
 
@@ -17,6 +22,7 @@ use crate::i18n::tr;
 use crate::model::annotation::image_content::{Content, ImageData};
 use crate::model::annotation::link_card::LinkCard;
 use crate::model::annotation::table::TableData;
+use crate::model::drawings::filing::Filing;
 use crate::model::drawings::style::{DrawingStyle, Visibility};
 use crate::model::drawings::tool::Tool;
 use crate::model::fib::FibKind;
@@ -29,6 +35,7 @@ use crate::model::pattern::cycle::CycleKind;
 use crate::model::pattern::elliott::WaveKind;
 use degenview_market_core::Timeframe;
 use serde::{Deserialize, Serialize};
+use std::collections::HashSet;
 
 /// The most vertices one drawing may hold: a safety limit on memory and rendering, far above
 /// anything drawn by hand.
@@ -137,6 +144,9 @@ impl LeaderKind {
 pub enum Geometry {
     Highlighter {
         points: Vec<Anchor>,
+        /// See [`Drawing::Brush`]'s.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        smooth: bool,
     },
     /// A thick filled arrow from `a` to `b`.
     ArrowMarker {
@@ -557,7 +567,7 @@ impl Geometry {
     /// Every anchor, in the order they were placed.
     pub fn anchors(&self) -> Vec<Anchor> {
         match self {
-            Self::Highlighter { points }
+            Self::Highlighter { points, .. }
             | Self::Path { points }
             | Self::Polyline { points, .. }
             | Self::Fib { points, .. }
@@ -632,7 +642,7 @@ impl Geometry {
     /// Mutable access to every anchor, in placement order.
     pub fn anchors_mut(&mut self) -> Vec<&mut Anchor> {
         match self {
-            Self::Highlighter { points }
+            Self::Highlighter { points, .. }
             | Self::Path { points }
             | Self::Polyline { points, .. }
             | Self::Fib { points, .. }
@@ -713,6 +723,14 @@ impl Geometry {
             (Self::Signpost { .. }, 1) => (false, true),
             // A position's stop is under its target: only its price is its own.
             (Self::Position { .. }, 2) => (false, true),
+            // A time cycle's baseline is one price: the end of its first cycle is only a time.
+            (
+                Self::Cycle {
+                    kind: CycleKind::TimeCycles,
+                    ..
+                },
+                1,
+            ) => (true, false),
             // What a VWAP or a profile reads is the bar, not the price the handle was left at.
             (Self::Vwap { .. } | Self::AnchoredProfile { .. } | Self::FixedProfile { .. }, _) => {
                 (true, false)
@@ -729,8 +747,8 @@ impl Geometry {
     }
 
     /// `self`, just edited from `original`, brought back to what its tool can be: a horizontal
-    /// line keeps its time and a vertical one its price (the handle slid along the line), and a
-    /// flat channel's level edge keeps its time at the middle of the sloped one.
+    /// line keeps its time and a vertical one its price (the handle slid along the line), and
+    /// the parts that follow other anchors are lined up again.
     pub fn constrain(&mut self, original: &Self) {
         match (&mut *self, original) {
             (Self::HorizontalLine { at }, Self::HorizontalLine { at: before }) => {
@@ -739,11 +757,29 @@ impl Geometry {
             (Self::VerticalLine { at }, Self::VerticalLine { at: before }) => {
                 at.price = before.price;
             }
-            (Self::FlatChannel { a, b, c }, _) => {
+            _ => {}
+        }
+        self.align_followers();
+    }
+
+    /// Puts each time (or price) that follows other anchors back where they are: a flat
+    /// channel's level edge in the middle of the sloped one, a signpost's plate on its anchor's
+    /// bar, a position's stop under its target and a time cycle's end at its start's price.
+    /// Handles are drawn at these.
+    fn align_followers(&mut self) {
+        match self {
+            Self::FlatChannel { a, b, c } => {
                 c.time_ms = a.time_ms / 2 + b.time_ms / 2 + (a.time_ms % 2 + b.time_ms % 2) / 2;
             }
-            (Self::Signpost { anchor, label }, _) => label.time_ms = anchor.time_ms,
-            (Self::Position { target, stop, .. }, _) => stop.time_ms = target.time_ms,
+            Self::Signpost { anchor, label } => label.time_ms = anchor.time_ms,
+            Self::Position { target, stop, .. } => stop.time_ms = target.time_ms,
+            // Both ends of a time cycle are on its baseline, at the first one's price, as in
+            // TradingView: the second handle slides along it and the arcs always rise from it.
+            Self::Cycle {
+                kind: CycleKind::TimeCycles,
+                a,
+                b,
+            } => b.price = a.price,
             _ => {}
         }
     }
@@ -793,6 +829,7 @@ impl Geometry {
         Some(match tool {
             Tool::Highlighter => Self::Highlighter {
                 points: anchors.to_vec(),
+                smooth: false,
             },
             Tool::ArrowMarker => Self::ArrowMarker { a: first, b: last },
             Tool::Arrow => Self::Arrow { a: first, b: last },
@@ -982,11 +1019,15 @@ impl Geometry {
                     points: (0..kind.points()).map(at).collect(),
                 }
             }
-            Tool::CyclicLines | Tool::TimeCycles | Tool::SineLine => Self::Cycle {
-                kind: CycleKind::of_tool(tool)?,
-                a: first,
-                b: last,
-            },
+            Tool::CyclicLines | Tool::TimeCycles | Tool::SineLine => {
+                let mut cycle = Self::Cycle {
+                    kind: CycleKind::of_tool(tool)?,
+                    a: first,
+                    b: last,
+                };
+                cycle.align_followers();
+                cycle
+            }
             // The layer sizes a position from the view; this is its entry alone.
             Tool::LongPosition => Self::default_position(Side::Long, last),
             Tool::ShortPosition => Self::default_position(Side::Short, last),
@@ -1034,6 +1075,7 @@ impl Geometry {
         let geometry = match (tool, anchors) {
             (Tool::Highlighter, points) if !points.is_empty() => Self::Highlighter {
                 points: points.to_vec(),
+                smooth: false,
             },
             (Tool::ArrowMarker, [a, b]) if a != b => Self::ArrowMarker { a: *a, b: *b },
             (Tool::Arrow, [a, b]) if a != b => Self::Arrow { a: *a, b: *b },
@@ -1216,11 +1258,13 @@ impl Geometry {
             }
             // A cycle's period is the distance in time between its anchors.
             (tool, [a, b]) if CycleKind::of_tool(tool).is_some() && a.time_ms != b.time_ms => {
-                Self::Cycle {
+                let mut cycle = Self::Cycle {
                     kind: CycleKind::of_tool(tool)?,
                     a: *a,
                     b: *b,
-                }
+                };
+                cycle.align_followers();
+                cycle
             }
             (tool, [p1, p2, p3]) if p1 != p2 && PitchforkVariant::of_tool(tool).is_some() => {
                 Self::Pitchfork {
@@ -1253,6 +1297,12 @@ pub enum Drawing {
         hidden: bool,
         #[serde(default)]
         visibility: Visibility,
+        #[serde(default, skip_serializing_if = "Filing::is_empty")]
+        filing: Filing,
+        /// A stroke sampled on bars and drawn along TradingView's curve. Strokes saved before
+        /// have thinned samples that curve would pull out of shape, and keep their own rounding.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        smooth: bool,
     },
     Ruler {
         id: u64,
@@ -1273,6 +1323,8 @@ pub enum Drawing {
         hidden: bool,
         #[serde(default)]
         visibility: Visibility,
+        #[serde(default, skip_serializing_if = "Filing::is_empty")]
+        filing: Filing,
     },
     /// A stored drawing this version cannot decode (a newer tool, or damage). It is kept and
     /// written back byte for byte, never drawn, edited or counted, so nothing a newer build
@@ -1377,6 +1429,7 @@ impl Drawing {
             locked: false,
             hidden: false,
             visibility: Visibility::ALL,
+            filing: Filing::default(),
         })
     }
 
@@ -1391,6 +1444,7 @@ impl Drawing {
             locked: false,
             hidden: false,
             visibility: Visibility::ALL,
+            filing: Filing::default(),
         })
     }
 
@@ -1421,6 +1475,8 @@ impl Drawing {
                     style,
                     hidden: false,
                     visibility: Visibility::ALL,
+                    filing: Filing::default(),
+                    smooth: false,
                 }
             }
             tool => Self::Shape {
@@ -1431,8 +1487,21 @@ impl Drawing {
                 locked: false,
                 hidden: false,
                 visibility: Visibility::ALL,
+                filing: Filing::default(),
             },
         })
+    }
+
+    /// Draws a freehand stroke's samples along TradingView's curve. Nothing for other drawings.
+    pub fn smooth_stroke(&mut self) {
+        if let Self::Brush { smooth, .. }
+        | Self::Shape {
+            geometry: Geometry::Highlighter { smooth, .. },
+            ..
+        } = self
+        {
+            *smooth = true;
+        }
     }
 
     /// The ruler is a transient measurement: never saved, never in undo history.
@@ -1495,6 +1564,21 @@ impl Drawing {
         match self {
             Self::Brush { visibility, .. } | Self::Shape { visibility, .. } => *visibility = value,
             Self::Ruler { .. } | Self::Unreadable(_) => {}
+        }
+    }
+
+    /// The name and groups, for the drawings that can be filed (the brush and every shape).
+    pub fn filing(&self) -> Option<&Filing> {
+        match self {
+            Self::Brush { filing, .. } | Self::Shape { filing, .. } => Some(filing),
+            Self::Ruler { .. } | Self::Unreadable(_) => None,
+        }
+    }
+
+    pub fn filing_mut(&mut self) -> Option<&mut Filing> {
+        match self {
+            Self::Brush { filing, .. } | Self::Shape { filing, .. } => Some(filing),
+            Self::Ruler { .. } | Self::Unreadable(_) => None,
         }
     }
 
@@ -1591,6 +1675,18 @@ impl Drawing {
         }
     }
 
+    /// Moves anchor `index` to `anchor`, keeping the drawing what its tool can be (see
+    /// [`Geometry::constrain`]). An index the drawing does not have changes nothing.
+    pub fn set_anchor(&mut self, index: usize, anchor: Anchor) {
+        let before = self.geometry().cloned();
+        if let Some(slot) = self.anchors_mut().into_iter().nth(index) {
+            *slot = anchor;
+        }
+        if let (Some(geometry), Some(before)) = (self.geometry_mut(), before) {
+            geometry.constrain(&before);
+        }
+    }
+
     /// The geometry of a shape drawing.
     pub fn geometry(&self) -> Option<&Geometry> {
         match self {
@@ -1635,10 +1731,38 @@ pub enum DrawingCommand {
     },
     Remove(u64),
     /// Moves a drawing in the stacking order: positive steps bring it forward (later, drawn
-    /// over more), negative send it back.
+    /// over more), negative send it back. A group beside it is one step.
     Reorder {
-        id: u64,
+        ids: Vec<u64>,
         step: i32,
+    },
+    /// Puts `items` into a new group `id` ([`groups::create`]).
+    Group {
+        items: Vec<groups::Item>,
+        id: u64,
+        name: String,
+    },
+    /// Moves drawings and groups in the Object Tree ([`groups::move_to`]).
+    Move {
+        items: Vec<groups::Item>,
+        place: groups::Place,
+    },
+    RenameGroup {
+        id: u64,
+        name: String,
+    },
+    /// Shares the drawing `id` as far as `reach`, or makes it the chart's own again. It takes
+    /// `new_id` when that moves it between the chart's own and the shared ones, which are
+    /// numbered apart; else `new_id` is `id`.
+    Share {
+        id: u64,
+        new_id: u64,
+        reach: Option<synced::Reach>,
+    },
+    /// The user's own name for a drawing, by the id it is stored with; empty takes it away.
+    RenameDrawing {
+        id: u64,
+        name: String,
     },
 }
 
@@ -1647,16 +1771,38 @@ pub enum DrawingCommand {
 /// adds a ruler, replaces a drawing with itself or names one that is gone is no edit at all.
 pub fn apply_commands(drawings: &mut Vec<Drawing>, commands: Vec<DrawingCommand>) -> bool {
     let mut changed = false;
+    // What the groups were, so what this edit makes of them counts as newer.
+    let was = groups::claims(drawings);
     for command in commands {
         match command {
             DrawingCommand::Add(drawing) => {
                 changed |= !drawing.is_ruler();
-                drawings.push(drawing);
+                // A copy of a grouped drawing joins its group at the top, not the stack's.
+                let group = drawing
+                    .filing()
+                    .and_then(|filing| filing.groups.last())
+                    .map(|group| group.id);
+                let top_of_group = group.and_then(|group| {
+                    drawings
+                        .iter()
+                        .rposition(|d| d.filing().is_some_and(|filing| filing.is_in(group)))
+                });
+                match top_of_group {
+                    Some(index) => drawings.insert(index + 1, drawing),
+                    None => drawings.push(drawing),
+                }
             }
-            DrawingCommand::Replace { id, drawing } | DrawingCommand::Style { id, drawing } => {
-                if let Some(slot) = drawings.iter_mut().find(|d| d.id() == id)
-                    && *slot != drawing
-                {
+            DrawingCommand::Replace { id, mut drawing }
+            | DrawingCommand::Style { id, mut drawing } => {
+                let Some(slot) = drawings.iter_mut().find(|d| d.id() == id) else {
+                    continue;
+                };
+                // Filing is the tree's to change: an edit made from an older copy (an open
+                // dialog, an agent's plan) must not move the drawing back.
+                if let (Some(kept), Some(filing)) = (slot.filing(), drawing.filing_mut()) {
+                    filing.clone_from(kept);
+                }
+                if *slot != drawing {
                     changed |= !slot.is_ruler();
                     *slot = drawing;
                 }
@@ -1668,20 +1814,106 @@ pub fn apply_commands(drawings: &mut Vec<Drawing>, commands: Vec<DrawingCommand>
                 drawings.retain(|d| d.stored_id() != id);
                 changed |= drawings.len() != before && !ruler;
             }
-            DrawingCommand::Reorder { id, step } => {
-                if let Some(index) = drawings.iter().position(|d| d.id() == id) {
-                    let last = drawings.len() as i64 - 1;
-                    let target = (index as i64 + i64::from(step)).clamp(0, last) as usize;
-                    if target != index && !drawings[index].is_ruler() {
-                        let drawing = drawings.remove(index);
-                        drawings.insert(target, drawing);
-                        changed = true;
-                    }
+            DrawingCommand::Share { id, new_id, reach } => {
+                let Some(slot) = drawings
+                    .iter_mut()
+                    .find(|d| d.id() == id && d.filing().is_some())
+                else {
+                    continue;
+                };
+                let mut shared = slot.clone().with_id(new_id);
+                if let Some(filing) = shared.filing_mut() {
+                    filing.reach = reach;
+                }
+                changed |= *slot != shared;
+                *slot = shared;
+            }
+            DrawingCommand::Reorder { ids, step } => {
+                let ids: Vec<u64> = ids
+                    .into_iter()
+                    .filter(|id| drawings.iter().any(|d| d.id() == *id && !d.is_ruler()))
+                    .collect();
+                changed |= groups::restack(drawings, &ids, step);
+            }
+            DrawingCommand::Group { items, id, name } => {
+                let grouped = groups::create(drawings, &items, id, &name);
+                changed |= replace_list(drawings, grouped);
+            }
+            DrawingCommand::Move { items, place } => {
+                let moved = groups::move_to(drawings, &items, place);
+                changed |= replace_list(drawings, moved);
+            }
+            DrawingCommand::RenameGroup { id, name } => {
+                let renamed = groups::rename(drawings, id, &name);
+                changed |= replace_list(drawings, Some(renamed));
+            }
+            DrawingCommand::RenameDrawing { id, name } => {
+                let filing = drawings
+                    .iter_mut()
+                    .find(|d| d.stored_id() == id)
+                    .and_then(Drawing::filing_mut);
+                let name = filing::clean_name(&name);
+                if let Some(filing) = filing.filter(|filing| filing.name != name) {
+                    filing.name = name;
+                    changed = true;
                 }
             }
         }
     }
+    if changed {
+        groups::normalize(drawings);
+        groups::supersede(&was, drawings);
+    }
     changed
+}
+
+/// The drawings `commands` move among `drawings`, as opposed to those they only pass.
+pub fn moved_by(commands: &[DrawingCommand], drawings: &[Drawing]) -> HashSet<u64> {
+    let mut moved = HashSet::new();
+    let mut take = |items: &[groups::Item]| {
+        for item in items {
+            match item {
+                groups::Item::Drawing(id) => {
+                    moved.insert(*id);
+                }
+                groups::Item::Group(group) => moved.extend(
+                    drawings
+                        .iter()
+                        .filter(|d| {
+                            d.filing()
+                                .is_some_and(|f| f.groups.iter().any(|claim| claim.id == *group))
+                        })
+                        .map(Drawing::stored_id),
+                ),
+            }
+        }
+    };
+    for command in commands {
+        match command {
+            DrawingCommand::Reorder { ids, .. } => {
+                take(
+                    &ids.iter()
+                        .copied()
+                        .map(groups::Item::Drawing)
+                        .collect::<Vec<_>>(),
+                );
+            }
+            DrawingCommand::Group { items, .. } | DrawingCommand::Move { items, .. } => take(items),
+            _ => {}
+        }
+    }
+    moved
+}
+
+/// Takes the list a group operation made; `None` is a refusal. Returns whether it differs.
+fn replace_list(drawings: &mut Vec<Drawing>, next: Option<Vec<Drawing>>) -> bool {
+    match next {
+        Some(next) if next != *drawings => {
+            *drawings = next;
+            true
+        }
+        _ => false,
+    }
 }
 
 /// The newest drawing format this build reads.
@@ -1695,7 +1927,13 @@ pub fn apply_commands(drawings: &mut Vec<Drawing>, commands: Vec<DrawingCommand>
 /// older build then treats the drawing as unreadable. See `docs/agent-guides/charts.md`.
 ///
 /// 2: every drawing carries the market it was drawn on ([`market::MarketDrawings`]).
-pub const DRAWING_FORMAT: u32 = 2;
+/// 3: a drawing may carry a name and the groups it is in ([`filing::Filing`]); only one that
+/// does says so, so the others stay readable to older builds.
+pub const DRAWING_FORMAT: u32 = FILED_FORMAT;
+/// What a drawing with a name or a group is written as.
+pub const FILED_FORMAT: u32 = 3;
+/// What every other drawing is written as.
+pub const MARKET_FORMAT: u32 = 2;
 
 /// Whether a stored drawing says it was written for a newer format than this build reads: a
 /// `since` number in its body (`{"Shape": {"id": 1, "since": 2, ...}}`) above [`DRAWING_FORMAT`].
@@ -1747,6 +1985,17 @@ pub mod lenient {
         serde_json::from_value::<Drawing>(value.clone())
             .ok()
             .filter(drawing_is_sane)
+            .map(|mut drawing| {
+                // Rows saved with a follower left behind are lined up again.
+                if let Some(geometry) = drawing.geometry_mut() {
+                    geometry.align_followers();
+                }
+                // A damaged or crafted row does not bring in a name the app would not type.
+                if let Some(filing) = drawing.filing_mut() {
+                    filing.sanitize();
+                }
+                drawing
+            })
             .unwrap_or(Drawing::Unreadable(value))
     }
 
@@ -1796,6 +2045,21 @@ mod tests {
             Tool::Brush.default_style(),
             "the old orange survives"
         );
+    }
+
+    #[test]
+    fn only_a_stroke_taken_on_bars_is_stored_as_smooth() {
+        for tool in [Tool::Brush, Tool::Highlighter] {
+            let style = tool.default_style();
+            let mut drawing = Drawing::build(tool, 1, &[anchor(0, 1.0)], style).unwrap();
+            // A stroke saved before reads and writes as it was, without the word.
+            let old = serde_json::to_string(&drawing).unwrap();
+            assert!(!old.contains("smooth"), "{old}");
+            drawing.smooth_stroke();
+            let new = serde_json::to_string(&drawing).unwrap();
+            assert!(new.contains("\"smooth\":true"), "{new}");
+            assert_eq!(serde_json::from_str::<Drawing>(&new).unwrap(), drawing);
+        }
     }
 
     #[test]
@@ -2217,6 +2481,31 @@ mod tests {
     }
 
     #[test]
+    fn a_time_cycles_end_follows_its_start_in_price() {
+        let (start, end) = (anchor(1_000, 100.0), anchor(5_000, 108.0));
+        let cycle = Geometry::from_anchors(Tool::TimeCycles, &[start, end]).unwrap();
+        // Built on one baseline, and its end is read for its time only.
+        assert_eq!(cycle.anchors()[1], anchor(5_000, 100.0));
+        assert_eq!(cycle.reads(0), (true, true));
+        assert_eq!(cycle.reads(1), (true, false));
+        // Dragging the end up or down changes only when it is.
+        let mut dragged = cycle.clone();
+        dragged.anchors_mut()[1].price = 140.0;
+        dragged.anchors_mut()[1].time_ms = 7_000;
+        dragged.constrain(&cycle);
+        assert_eq!(dragged.anchors()[1], anchor(7_000, 100.0));
+        // Dragging the start moves the baseline, and the end with it.
+        let mut lifted = cycle.clone();
+        lifted.anchors_mut()[0].price = 90.0;
+        lifted.constrain(&cycle);
+        assert_eq!(lifted.anchors()[1].price, 90.0);
+        // The other cycles keep both prices: a sine's extremes are two heights.
+        let sine = Geometry::from_anchors(Tool::SineLine, &[start, end]).unwrap();
+        assert_eq!(sine.anchors()[1], end);
+        assert_eq!(sine.reads(1), (true, true));
+    }
+
+    #[test]
     fn a_position_from_its_entry_alone_has_a_target_a_stop_and_a_width() {
         use crate::model::forecast::position::Side;
         let entry = anchor(0, 100.0);
@@ -2339,7 +2628,12 @@ mod tests {
             let drawing = Drawing::build(tool, 7, &anchors[..count], tool.default_style())
                 .unwrap_or_else(|| panic!("{tool:?}"));
             assert_eq!(drawing.tool(), Some(tool));
-            assert_eq!(drawing.anchors(), anchors[..count]);
+            let mut placed = anchors[..count].to_vec();
+            if tool == Tool::TimeCycles {
+                // Its end stands on its start's baseline.
+                placed[1].price = placed[0].price;
+            }
+            assert_eq!(drawing.anchors(), placed);
             let written = serde_json::to_value(&drawing).unwrap();
             let geometry = &written["Shape"]["geometry"];
             let key = geometry
@@ -2498,6 +2792,20 @@ mod tests {
     }
 
     #[test]
+    fn a_stored_position_with_its_stop_left_behind_is_lined_up_on_load() {
+        let mut stored = Drawing::sample(
+            Tool::LongPosition,
+            1,
+            &[anchor(0, 100.0), anchor(9_000, 110.0), anchor(9_000, 95.0)],
+            Tool::LongPosition.default_style(),
+        )
+        .unwrap();
+        stored.anchors_mut()[2].time_ms = 20_000;
+        let read = lenient::read(serde_json::to_value(&stored).unwrap());
+        assert_eq!(read.anchors()[2], anchor(9_000, 95.0));
+    }
+
+    #[test]
     fn editing_keeps_each_tool_what_it_is() {
         let at = anchor(5_000, 10.0);
         let moved = anchor(9_000, 12.0);
@@ -2627,7 +2935,10 @@ mod tests {
                     drawing: rect(99)
                 },
                 DrawingCommand::Remove(99),
-                DrawingCommand::Reorder { id: 99, step: 1 },
+                DrawingCommand::Reorder {
+                    ids: vec![99],
+                    step: 1,
+                },
             ]
         ));
         assert_eq!(drawings.len(), 3);
@@ -2655,7 +2966,10 @@ mod tests {
         let mut drawings = vec![rect(1), rect(2), rect(3)];
         assert!(apply_commands(
             &mut drawings,
-            vec![DrawingCommand::Reorder { id: 1, step: 1 }]
+            vec![DrawingCommand::Reorder {
+                ids: vec![1],
+                step: 1
+            }]
         ));
         assert_eq!(
             drawings.iter().map(Drawing::id).collect::<Vec<_>>(),
@@ -2663,7 +2977,10 @@ mod tests {
         );
         assert!(apply_commands(
             &mut drawings,
-            vec![DrawingCommand::Reorder { id: 1, step: 99 }]
+            vec![DrawingCommand::Reorder {
+                ids: vec![1],
+                step: 99
+            }]
         ));
         assert_eq!(
             drawings.iter().map(Drawing::id).collect::<Vec<_>>(),
@@ -2671,11 +2988,17 @@ mod tests {
         );
         assert!(!apply_commands(
             &mut drawings,
-            vec![DrawingCommand::Reorder { id: 1, step: 1 }]
+            vec![DrawingCommand::Reorder {
+                ids: vec![1],
+                step: 1
+            }]
         ));
         assert!(apply_commands(
             &mut drawings,
-            vec![DrawingCommand::Reorder { id: 1, step: -9 }]
+            vec![DrawingCommand::Reorder {
+                ids: vec![1],
+                step: -9
+            }]
         ));
         assert_eq!(
             drawings.iter().map(Drawing::id).collect::<Vec<_>>(),

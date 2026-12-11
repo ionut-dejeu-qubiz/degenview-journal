@@ -25,6 +25,20 @@ pub struct SearchResult {
     /// What the provider calls the two sides (`Bitcoin`, `Tether`), when it says. Boxed, like an
     /// event's figures, to keep a hit small enough to be an enum's variant.
     pub names: Box<AssetNames>,
+    /// An exchange-traded fund, where the provider says (Yahoo's `quoteType`) or can be told
+    /// (Alpaca's list has no such field, so its hits are matched against the US listing
+    /// directories). Every other market is not one.
+    pub etf: bool,
+}
+
+/// What a provider lists a US stock as: the company, and the exchange it trades on when the
+/// provider says. Market data, so never translated.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct StockListing {
+    /// The company without the security its listing appends ("Apple Inc.").
+    pub company: String,
+    /// The exchange as TradingView names it ("NASDAQ", "AMEX").
+    pub exchange: Option<String>,
 }
 
 /// What separates an equity's ticker from its company name in [`SearchResult::symbol`].
@@ -46,7 +60,14 @@ impl SearchResult {
             base: None,
             quote: None,
             names: Box::default(),
+            etf: false,
         }
+    }
+
+    /// Marks the hit as an exchange-traded fund.
+    pub fn fund(mut self, etf: bool) -> Self {
+        self.etf = etf;
+        self
     }
 
     /// The provider's own names for the market's two sides.
@@ -152,6 +173,12 @@ pub(crate) fn whole_dollars(raw: &serde_json::Value) -> Option<u64> {
 pub trait SymbolSearch: Send + Sync {
     /// The venue's markets matching `query`.
     fn search_tickers(&self, query: &str) -> Result<Found, ProviderError>;
+
+    /// The markets matching `query` that the venue knows without asking anyone: what is still to
+    /// be listed when [`Self::search_tickers`] fails, beside the failure. Most know none.
+    fn known_tickers(&self, _query: &str) -> Found {
+        Found::none()
+    }
 }
 
 /// What a venue found for a query, and how the app is to put it in order and cut it. Which hit is
@@ -214,7 +241,8 @@ impl Order {
 pub enum Cut {
     /// All of them.
     All,
-    /// The first `n`.
+    /// The first `n` of each kind of market (a venue whose markets are all of one kind keeps
+    /// `n`).
     First(usize),
     /// The first `n` of the spot markets and the first `n` of the perpetuals, together.
     OfEachMarket(usize),

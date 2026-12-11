@@ -208,7 +208,7 @@ impl Store {
         rates: &HashMap<AlertCurrency, f64>,
         mut quote_for: impl FnMut(&InstrumentId) -> Option<WatchlistQuote>,
     ) -> rusqlite::Result<RectangleQuoteCycle> {
-        self.in_savepoint("evaluate_rectangle_quotes", || {
+        self.in_transaction(|| {
             let alerts: Vec<RectangleAlert> = self.documents_strict("rectangle_alert")?;
             let mut checkpoints: Vec<RectangleCheckpoint> =
                 self.documents_strict("rectangle_alert_checkpoint")?;

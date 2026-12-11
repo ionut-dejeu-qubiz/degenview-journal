@@ -152,11 +152,9 @@ impl ChartCard {
 
     /// The markers of the events in view, at the foot of `plot`.
     pub(super) fn event_markers(&self, data: &FrameData, view: &View, plot: Rect) -> Vec<Placed> {
-        // The candles' own clock, whatever is drawn from them.
-        let (Some(timeframe), Some(grid)) = (self.timeframe, data.source.bar_clock()) else {
+        let Some(calendar) = self.event_calendar(data) else {
             return Vec::new();
         };
-        let calendar = Calendar { grid, timeframe };
         // A type that closes its bars by price movement has bars of its own and no slot for a
         // date. Every other type, Heikin Ashi included, has one bar per candle.
         let by_price = data
@@ -176,8 +174,7 @@ impl ChartCard {
                 Some(built) => events::constructed_bar_of(source, &built.series.bars)?,
                 None => source,
             };
-            let x =
-                plot.left() + view.slot_width * (bar as f32 - view.start as f32 + 0.5 + view.lead);
+            let x = view.slots(plot).centre(bar as f64);
             (plot.left()..=plot.right())
                 .contains(&x)
                 .then_some((x, event))
@@ -196,11 +193,22 @@ impl ChartCard {
     }
 
     /// The moment a replay has reached: when the newest bar it shows stopped trading, so that a
-    /// release after that session's close is not yet known. `None` when live.
+    /// release after that is not yet known. `None` when live.
     fn replay_clock(&self, data: &FrameData) -> Option<i64> {
-        self.series_cutoff
-            .and_then(|_| data.candles.last())
-            .map(|candle| session::traded_until(candle.close_time))
+        let candle = self.series_cutoff.and_then(|_| data.candles.last())?;
+        Some(match self.event_calendar(data) {
+            Some(calendar) => events::traded_until(candle, calendar),
+            None => session::traded_until(candle.close_time),
+        })
+    }
+
+    /// The calendar of the candles' own clock, whatever is drawn from them.
+    fn event_calendar(&self, data: &FrameData) -> Option<Calendar> {
+        data.source.bar_clock(data.symbol)?;
+        Some(Calendar {
+            grid: self.grid(data.symbol, data.source),
+            timeframe: self.timeframe?,
+        })
     }
 
     /// The New York date the chart stands at, a replay's own: events after it are still to come.
@@ -302,7 +310,7 @@ pub(super) fn pointer(
         };
         let response = ui.interact(
             placed.rect,
-            Id::new(("chart-event", chart_id, key.0, key.1.epoch_days())),
+            Id::unique(("chart-event", chart_id, key.0, key.1.epoch_days())),
             Sense::click(),
         );
         let response = accessibility::label(response, name(placed.marker.kind));
@@ -335,7 +343,7 @@ pub(super) fn pointer(
         DASH,
         DASH,
     ));
-    let id = Id::new(("chart-event-popover", chart_id));
+    let id = Id::unique(("chart-event-popover", chart_id));
     // Clear of the marker, which the popover's point would otherwise cover.
     let anchor = shown.rect.expand(2.0);
     let pinned = open.is_some();

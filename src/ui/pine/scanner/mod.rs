@@ -29,6 +29,7 @@ enum BarAction {
 pub enum ScannerAction {
     OpenAlpacaSettings,
     OpenOandaSettings,
+    OpenTiingoSettings,
 }
 
 /// Draw the scanner tab.
@@ -125,6 +126,9 @@ pub fn show(
             }
             PickerOutput::OpenOandaSettings => {
                 actions.push(ScannerAction::OpenOandaSettings);
+            }
+            PickerOutput::OpenTiingoSettings => {
+                actions.push(ScannerAction::OpenTiingoSettings);
             }
             PickerOutput::AddCard(_)
             | PickerOutput::Replace(_)
@@ -446,7 +450,9 @@ fn input_profiles(ui: &mut Ui, host: &mut ScannerHost) {
                     .collect();
                 let before = values.clone();
                 let edits =
-                    crate::pine_studio::inputs::cards(ui, schema, &values, |input| !input.confirm);
+                    crate::pine_studio::inputs::cards(ui, schema, &values, false, |input| {
+                        !input.confirm
+                    });
                 if schema.inputs.iter().any(|input| input.confirm) {
                     ui.label(kit::text(
                         tr!("Inputs that require chart clicks are unavailable in the scanner."),
@@ -714,7 +720,10 @@ fn show_cell(ui: &mut Ui, cell: ScannerCell<'_>) {
             time,
             provisional,
         } => {
-            let text = value.map_or_else(|| "na".to_owned(), crate::format::price);
+            let text = value.map_or_else(
+                || "na".to_owned(),
+                |value| crate::model::chart::price_format::PriceFormat::default().format(value),
+            );
             let label = if provisional {
                 format!("~{text}")
             } else {

@@ -91,14 +91,14 @@ pub fn venue_text_width(ui: &Ui) -> f32 {
     PROVIDERS
         .into_iter()
         .chain(PREDICTION_PROVIDERS)
-        .chain([DataSource::CoinMarketCap])
+        .chain([DataSource::CoinMarketCap, DataSource::Formula])
         .flat_map(|source| {
             [
                 (source.display_name(), VENUE_SIZE, MEDIUM),
                 (market_kind(source), VENUE_KIND_SIZE, REGULAR),
             ]
         })
-        // A Binance perpetual says so where its exchange's other markets say "Crypto".
+        // A perpetual says so where its exchange's other markets say "Crypto".
         .chain([(tr!("Perpetual"), VENUE_KIND_SIZE, REGULAR)])
         .map(|(text, size, weight)| {
             kit::galley(ui, text, size, weight, theme::text_primary(), f32::INFINITY)

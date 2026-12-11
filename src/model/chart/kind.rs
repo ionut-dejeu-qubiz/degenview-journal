@@ -92,6 +92,12 @@ impl ChartKind {
     pub const fn is_standard(self) -> bool {
         matches!(self, Self::Standard)
     }
+
+    /// Whether the bars are built out of price moves, with times that follow no clock: several can
+    /// come out of one candle.
+    pub const fn is_price_based(self) -> bool {
+        !matches!(self, Self::Standard | Self::HeikinAshi)
+    }
 }
 
 impl ChartType {
@@ -228,40 +234,50 @@ impl ChartType {
         }
     }
 
-    /// Why `source` cannot show this type, or `None` when it can.
+    /// Why a market of `source` cannot show this type, or `None` when it can. `has_volume` is
+    /// [`DataSource::provides_volume`] of the market at the chart's timeframe.
     ///
     /// Sources that draw a line (prediction markets, CoinMarketCap indices) have no open, high,
     /// low or volume to build any of these from, so they keep their own line.
     ///
     /// The reason is English in every language: it goes to MCP clients. The menu shows
     /// [`Self::unsupported_reason_text`].
-    pub fn unsupported_reason(self, source: DataSource) -> Option<&'static str> {
-        self.unsupported(source).map(|why| match why {
+    pub fn unsupported_reason(self, source: DataSource, has_volume: bool) -> Option<&'static str> {
+        self.unsupported(source, has_volume).map(|why| match why {
             Unsupported::DrawnAsLine => "This market is drawn as a line",
             Unsupported::NoVolume => "This source reports no volume",
+            Unsupported::NoVolumeHere => "This market has no volume at this timeframe",
         })
     }
 
     /// [`Self::unsupported_reason`] in the language in use, for a screen.
-    pub fn unsupported_reason_text(self, source: DataSource) -> Option<&'static str> {
-        self.unsupported(source).map(|why| match why {
+    pub fn unsupported_reason_text(
+        self,
+        source: DataSource,
+        has_volume: bool,
+    ) -> Option<&'static str> {
+        self.unsupported(source, has_volume).map(|why| match why {
             Unsupported::DrawnAsLine => tr!("This market is drawn as a line"),
             Unsupported::NoVolume => tr!("This source reports no volume"),
+            Unsupported::NoVolumeHere => tr!("This market has no volume at this timeframe"),
         })
     }
 
-    fn unsupported(self, source: DataSource) -> Option<Unsupported> {
+    fn unsupported(self, source: DataSource, has_volume: bool) -> Option<Unsupported> {
         if source.is_line_chart() {
             return Some(Unsupported::DrawnAsLine);
         }
-        if self == Self::VolumeCandles && !source.provides_volume() {
+        if self == Self::VolumeCandles && !source.reports_volume() {
             return Some(Unsupported::NoVolume);
+        }
+        if self == Self::VolumeCandles && !has_volume {
+            return Some(Unsupported::NoVolumeHere);
         }
         None
     }
 
-    pub fn supported_by(self, source: DataSource) -> bool {
-        self.unsupported(source).is_none()
+    pub fn supported_by(self, source: DataSource, has_volume: bool) -> bool {
+        self.unsupported(source, has_volume).is_none()
     }
 }
 
@@ -269,6 +285,8 @@ impl ChartType {
 enum Unsupported {
     DrawnAsLine,
     NoVolume,
+    /// The source reports volume, but none for this market in bars of this length.
+    NoVolumeHere,
 }
 
 /// The value of a bar a line, area, baseline or column chart follows.
@@ -368,6 +386,21 @@ impl SizeMethod {
     }
 }
 
+/// The most boxes of a percentage size the series' whole range may hold. The size is taken of one
+/// close, and a series can stand arbitrarily near zero while its history is far from it (a spread
+/// between two markets): without this bound a builder would make millions of bars of one move.
+const MAX_PERCENT_BOXES: f64 = 10_000.0;
+
+/// From the series' lowest low to its highest high.
+fn span(bars: &[Kline]) -> f64 {
+    let low = bars.iter().map(|bar| bar.low).fold(f64::INFINITY, f64::min);
+    let high = bars
+        .iter()
+        .map(|bar| bar.high)
+        .fold(f64::NEG_INFINITY, f64::max);
+    (high - low).max(0.0)
+}
+
 /// A brick/reversal/range size: the method plus the value each method reads.
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Serialize)]
 #[serde(default)]
@@ -377,7 +410,8 @@ pub struct SizeRule {
     pub amount: f64,
     /// `Atr`: the averaging length.
     pub atr_length: u32,
-    /// `Percent`: the size as a percentage of the newest close.
+    /// `Percent`: the size as a percentage of the newest close, never finer than
+    /// [`MAX_PERCENT_BOXES`] across the series.
     pub percent: f64,
 }
 
@@ -404,7 +438,9 @@ impl SizeRule {
         let size = match self.method {
             SizeMethod::Traditional => self.amount,
             SizeMethod::Atr => average_true_range(bars, self.atr_length.max(1) as usize),
-            SizeMethod::Percent => last.close.abs() * self.percent / 100.0,
+            SizeMethod::Percent => {
+                (last.close.abs() * self.percent / 100.0).max(span(bars) / MAX_PERCENT_BOXES)
+            }
         };
         (size.is_finite() && size > 0.0).then_some(size)
     }
@@ -930,9 +966,10 @@ impl ChartStyle {
         (up.unwrap_or(base.0), down.unwrap_or(base.1))
     }
 
-    /// The type the chart can draw for `source`: the selected one, else plain candles.
-    pub fn effective_type(&self, source: DataSource) -> ChartType {
-        if self.chart_type.supported_by(source) {
+    /// The type the chart can draw for a market of `source`: the selected one, else plain
+    /// candles.
+    pub fn effective_type(&self, source: DataSource, has_volume: bool) -> ChartType {
+        if self.chart_type.supported_by(source, has_volume) {
             self.chart_type
         } else {
             ChartType::Candles
@@ -1064,17 +1101,26 @@ mod tests {
 
     #[test]
     fn line_markets_and_volumeless_sources_refuse_what_they_cannot_draw() {
-        assert!(!ChartType::Renko.supported_by(DataSource::Polymarket));
-        assert!(!ChartType::Candles.supported_by(DataSource::CoinMarketCap));
-        assert!(!ChartType::VolumeCandles.supported_by(DataSource::CoinGecko));
-        assert!(ChartType::VolumeCandles.supported_by(DataSource::Binance));
-        assert!(ChartType::HeikinAshi.supported_by(DataSource::CoinGecko));
+        assert!(!ChartType::Renko.supported_by(DataSource::Polymarket, true));
+        assert!(!ChartType::Candles.supported_by(DataSource::CoinMarketCap, true));
+        assert!(!ChartType::VolumeCandles.supported_by(DataSource::CoinGecko, true));
+        assert!(ChartType::VolumeCandles.supported_by(DataSource::Binance, true));
+        assert!(ChartType::HeikinAshi.supported_by(DataSource::CoinGecko, true));
+        // An index with no volume of its own, on a source that has it for its stocks.
+        assert!(!ChartType::VolumeCandles.supported_by(DataSource::Yahoo, false));
+        assert!(ChartType::VolumeCandles.supported_by(DataSource::Yahoo, true));
         let style = ChartStyle {
             chart_type: ChartType::Kagi,
             ..ChartStyle::default()
         };
-        assert_eq!(style.effective_type(DataSource::Kalshi), ChartType::Candles);
-        assert_eq!(style.effective_type(DataSource::Binance), ChartType::Kagi);
+        assert_eq!(
+            style.effective_type(DataSource::Kalshi, true),
+            ChartType::Candles
+        );
+        assert_eq!(
+            style.effective_type(DataSource::Binance, true),
+            ChartType::Kagi
+        );
     }
 
     #[test]
@@ -1232,6 +1278,23 @@ mod tests {
             None
         );
         assert_eq!(SizeRule::default().resolve(&[]), None);
+    }
+
+    /// A spread between two markets can stand at 0.4 after swinging through tens of thousands;
+    /// one percent of that close would make tens of millions of bricks.
+    #[test]
+    fn a_percentage_size_stays_usable_when_the_newest_close_is_near_zero() {
+        let bars = vec![
+            bar(-20_000.0, -20_000.0, -20_000.0, -20_000.0),
+            bar(30_000.0, 30_000.0, 30_000.0, 30_000.0),
+            bar(0.4, 0.4, 0.4, 0.4),
+        ];
+        let percent = SizeRule {
+            method: SizeMethod::Percent,
+            percent: 1.0,
+            ..SizeRule::default()
+        };
+        assert_eq!(percent.resolve(&bars), Some(5.0));
     }
 
     #[test]

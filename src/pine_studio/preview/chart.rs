@@ -14,6 +14,7 @@ use crate::ui::icons::{self, Icon};
 use crate::ui::{DrawingFrame, ReplayChartFrame, theme};
 use degenview_market_core::DataSource;
 use degenview_market_core::market::feed::SETTLED_POLL;
+use degenview_market_core::market::session::SessionMode;
 use eframe::egui::{
     self, Align, Color32, CursorIcon, FontId, Id, Layout, Rect, RichText, Sense, Stroke, Ui, Vec2,
     pos2, vec2,
@@ -30,9 +31,6 @@ pub fn chart(
     ui.painter().rect_filled(area, 0.0, theme::background());
     preview.source_changed(input);
     preview.maybe_apply(input);
-    if std::mem::take(&mut preview.pending_settings) {
-        cmds.borrow_mut().push(Cmd::OpenAlpacaSettings);
-    }
 
     if input.script_type == ScriptType::Library {
         message(
@@ -66,15 +64,24 @@ pub fn chart(
         && preview.last_fetch.is_some_and(|at| {
             // A failed fetch is retried as soon as in an open market.
             let settled = preview.error.is_none()
-                && preview
-                    .market
-                    .source
-                    .bars_are_settled(crate::clock::now_ms());
+                && preview.market.source.bars_are_settled(
+                    preview.market.ticker.as_str(),
+                    SessionMode::Regular,
+                    crate::clock::now_ms(),
+                );
             at.elapsed()
                 >= if settled {
                     SETTLED_POLL
                 } else {
-                    REFRESH_INTERVAL
+                    // The preview has no socket.
+                    preview
+                        .market
+                        .source
+                        .request_sources(&preview.market.ticker)
+                        .into_iter()
+                        .filter_map(|source| source.metered_poll(None))
+                        .reduce(|total, next| total + next)
+                        .unwrap_or(REFRESH_INTERVAL)
                 }
         })
     {
@@ -83,6 +90,7 @@ pub fn chart(
         preview.fetch(&ctx);
         preview.loading = false;
     }
+    preview.request_older(&ctx);
     ctx.request_repaint_after(REFRESH_INTERVAL);
 
     let inner = area.shrink(6.0);
@@ -144,7 +152,7 @@ pub fn chart(
     // The stale banner, over the top of the chart.
     if preview.stale {
         let rect = stale_banner(ui, area);
-        let response = ui.interact(rect, Id::new("preview-stale"), Sense::click());
+        let response = ui.interact(rect, Id::unique("preview-stale"), Sense::click());
         if response.clicked() {
             cmds.borrow_mut().push(Cmd::SetDrawerTab(
                 crate::pine_studio::library::prefs::DrawerTab::Problems,
@@ -261,7 +269,7 @@ fn error_banner(ui: &mut Ui, area: Rect, message: &str) -> bool {
         retry,
         theme::SYSTEM_ACCENT,
     );
-    ui.interact(retry_rect, Id::new("preview-retry"), Sense::click())
+    ui.interact(retry_rect, Id::unique("preview-retry"), Sense::click())
         .on_hover_cursor(CursorIcon::PointingHand)
         .clicked()
 }

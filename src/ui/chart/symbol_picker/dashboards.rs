@@ -94,7 +94,7 @@ pub fn groups(portfolios: &[Portfolio], scope: Option<u64>, query: &str) -> Vec<
             .filter(matches)
             .collect()
     };
-    [(tr!("Market indices"), gauges), (tr!("Portfolio"), cards)]
+    [(tr!("Crypto sentiment"), gauges), (tr!("Portfolio"), cards)]
         .into_iter()
         .filter(|(_, tiles): &(&str, Vec<Tile>)| !tiles.is_empty())
         .map(|(heading, tiles)| Group { heading, tiles })
@@ -131,7 +131,10 @@ pub fn row(ui: &mut Ui, tile: &Tile, state: RowState, columns: &Columns) -> (Res
     );
     icons::paint(ui.painter(), icon, tile.icon, theme::text_secondary());
     match &tile.pick {
-        TilePick::Gauge(result) => venue_block(ui, rect, columns, result.source, hit_kind(result)),
+        TilePick::Gauge(result) => {
+            let venue = (result.source, result.source.display_name());
+            venue_block(ui, rect, columns, venue, hit_kind(result));
+        }
         // A card's venue column names the portfolio it covers.
         TilePick::Card(_) => {
             venue_lines(
@@ -174,7 +177,7 @@ mod tests {
         let groups = groups(&[portfolio(1, "Main")], None, "");
         assert_eq!(
             groups.iter().map(|group| group.heading).collect::<Vec<_>>(),
-            ["Market indices", "Portfolio"]
+            ["Crypto sentiment", "Portfolio"]
         );
         assert_eq!(groups[0].tiles.len(), CHART_TYPES.len());
         assert_eq!(groups[1].tiles.len(), CardKind::ALL.len());
@@ -202,7 +205,7 @@ mod tests {
     fn with_no_portfolio_there_are_no_cards() {
         let groups = groups(&[], None, "");
         assert_eq!(groups.len(), 1);
-        assert_eq!(groups[0].heading, "Market indices");
+        assert_eq!(groups[0].heading, "Crypto sentiment");
     }
 
     #[test]

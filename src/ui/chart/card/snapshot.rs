@@ -7,8 +7,7 @@
 
 use super::events::Placed as PlacedEvent;
 use super::frame::{
-    Decor, FrameData, FrameLayout, Overlays, PaneSlot, Placed, paint_pane_title,
-    split_forced_overlays,
+    Decor, FrameData, FrameLayout, Overlays, Placed, Written, split_forced_overlays,
 };
 use super::overlays::OverlayFrame;
 use super::*;
@@ -28,6 +27,8 @@ pub struct SnapshotInput<'a> {
     /// The market's candles as the chart shows them (cut at the replay's time while it runs).
     pub candles: &'a [Kline],
     pub scale_mode: PriceScaleMode,
+    /// Whether prices grow downward on the price scale.
+    pub scale_inverted: bool,
     pub indicators: &'a IndicatorConfig,
     pub drawings: &'a [Drawing],
     /// The drawings whose note is open on the chart (a pin's).
@@ -38,7 +39,7 @@ pub struct SnapshotInput<'a> {
     pub replay_active: bool,
     /// The time the forming bar had left when the picture was taken, frozen with it.
     pub countdown: Option<Countdown>,
-    /// The pre or post market price when the picture was taken.
+    /// The extended-hours price when the picture was taken.
     pub extended: Option<ExtendedQuote>,
     /// Draw the paper-trading orders and positions, if the chart shows them.
     pub include_trading: bool,
@@ -91,18 +92,25 @@ impl Default for SnapshotFrame<'_> {
 /// What the scripts' last runs drew, kept as it was: a snapshot given these draws them whatever
 /// the scripts do afterwards. Cheap to clone (the outputs are shared).
 #[derive(Clone)]
-pub struct FrozenOutputs(Vec<Placed>);
+pub struct FrozenOutputs {
+    outputs: Vec<Placed>,
+    /// The scripts as they were, so the legend still names them.
+    instances: Vec<PineInstance>,
+    /// What each of them declared, by instance id: the card's own cache follows its scripts as
+    /// they are now.
+    declared: HashMap<u64, Arc<ScriptDeclaration>>,
+}
 
 impl FrozenOutputs {
     /// Whether no script drew anything.
     pub fn is_empty(&self) -> bool {
-        self.0.is_empty()
+        self.outputs.is_empty()
     }
 }
 
 /// Where a snapshot puts its parts, in points from the corner of the frame it is drawn in: what
 /// a caller needs to frame a picture of it, read the way [`ChartCard::paint_snapshot`] lays it out.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct SnapshotGeometry {
     pub view: ViewGeometry,
     pub axis_width: f32,
@@ -160,10 +168,6 @@ impl Overlays for SnapshotOverlays<'_> {
         );
     }
 
-    fn pane(&mut self, painter: &egui::Painter, layout: &FrameLayout, slot: &PaneSlot) {
-        paint_pane_title(painter, layout, slot, false);
-    }
-
     fn finish(
         &mut self,
         _data: &FrameData,
@@ -171,6 +175,7 @@ impl Overlays for SnapshotOverlays<'_> {
         view: &View,
         _overlays: &OverlayFrame,
         _events: &[PlacedEvent],
+        _written: Written,
     ) {
         let painter = self.painter.with_clip_rect(layout.plot);
         lines::paint(
@@ -178,7 +183,7 @@ impl Overlays for SnapshotOverlays<'_> {
             layout.plot,
             &view.scale,
             &self.card.alert_lines,
-            self.card.appearance.price_format(),
+            self.card.price_format(),
             &self.card.alert_open,
         );
         if self.include_trading {
@@ -241,16 +246,28 @@ impl ChartCard {
     /// its `bars`. Unlike [`Self::pine_outputs`] it starts and requests nothing.
     fn last_pine_outputs(&self, input: &SnapshotInput, bars: &[Kline]) -> Vec<Placed> {
         let series = self.pine_series(input.symbol, input.source, self.timeframe, input.candles);
-        self.pine.last_outputs(&self.instances, &series, bars)
+        self.with_empty_panes(self.pine.last_outputs(&self.instances, &series, bars))
     }
 
     /// The scripts' last runs, frozen for a snapshot to draw whatever happens to them next.
     pub fn snapshot_outputs(&self, input: &SnapshotInput) -> FrozenOutputs {
-        let constructed = self.constructed_for(input.candles, self.plotted_type(input.source));
+        let constructed = self.constructed_for(
+            input.candles,
+            self.plotted_type(input.source),
+            (input.symbol, input.source),
+        );
         let bars = constructed
             .as_ref()
             .map_or(input.candles, |built| built.klines.as_slice());
-        FrozenOutputs(self.last_pine_outputs(input, bars))
+        FrozenOutputs {
+            outputs: self.last_pine_outputs(input, bars),
+            instances: self.instances.clone(),
+            declared: self
+                .instances
+                .iter()
+                .map(|instance| (instance.id, self.declaration(instance)))
+                .collect(),
+        }
     }
 
     /// Lays the snapshot out in `rect` of `painter` and hands what it finds to `then`, the one
@@ -267,22 +284,20 @@ impl ChartCard {
             return Err(SnapshotError::Empty);
         }
         let source = input.source;
-        if source == DataSource::CoinMarketCap
-            && degenview_market_core::market::cmc::is_latest(input.symbol)
-        {
+        if body::draws_gauge(input.symbol, source) {
             return Err(SnapshotError::Unsupported);
         }
         let frame = &input.frame;
         let style = CanvasStyle::resolve(&self.appearance.canvas).restyled(frame.restyle);
         let line = source.is_line_chart();
         let chart_type = self.plotted_type(source);
-        let constructed = self.constructed_for(candles, chart_type);
+        let constructed = self.constructed_for(candles, chart_type, (input.symbol, source));
         let bars: &[Kline] = constructed
             .as_ref()
             .map_or(candles, |built| built.klines.as_slice());
         let outputs = match (frame.include_indicators, frame.outputs) {
             (false, _) => Vec::new(),
-            (true, Some(frozen)) => split_forced_overlays(frozen.0.clone(), line),
+            (true, Some(frozen)) => split_forced_overlays(frozen.outputs.clone(), line),
             (true, None) => split_forced_overlays(self.last_pine_outputs(input, bars), line),
         };
         let indicators = if frame.include_indicators {
@@ -291,7 +306,7 @@ impl ChartCard {
             IndicatorConfig::default()
         };
         let viewport = frame.viewport.as_ref().unwrap_or(&self.viewport);
-        let extent = self.extent_of(viewport, &outputs, line, bars.len(), frame.reserved);
+        let extent = self.extent_of(viewport, &outputs, line, (bars, chart_type), frame.reserved);
         let framing = Framing {
             viewport,
             extent: &extent,
@@ -306,21 +321,29 @@ impl ChartCard {
             line,
             chart_type,
             scale_mode: input.scale_mode,
+            scale_inverted: input.scale_inverted,
             candles,
             bars,
             constructed: constructed.as_deref(),
             outputs: &outputs,
             indicators: &indicators,
+            scripts: Some(match (frame.include_indicators, frame.outputs) {
+                (false, _) => &[],
+                (true, Some(frozen)) => &frozen.instances,
+                (true, None) => &self.instances,
+            }),
+            frozen_declared: frame.outputs.map(|frozen| &frozen.declared),
             countdown: input.countdown,
             extended: input.extended,
+            delay: self.shown_delay(input.symbol, source),
         };
         let layout = self.frame_layout(&data, framing, rect, 0.0, painter, &style);
         let view = self
-            .view(
+            .view_with(
                 framing,
                 bars,
                 (layout.plot, 0.0),
-                input.scale_mode,
+                (input.scale_mode, input.scale_inverted),
                 chart_type,
             )
             .ok_or(SnapshotError::Empty)?;

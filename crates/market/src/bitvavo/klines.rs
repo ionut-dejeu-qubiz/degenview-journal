@@ -1,13 +1,16 @@
 //! Bitvavo candles: `/{market}/candles` answers up to 1,440 rows newest first, `[open ms, open,
 //! high, low, close, base volume]`, and pages back with `end`, the moment by which a candle must
-//! have closed. A bucket nothing traded in has no row, and `limit` counts rows, so a short page
-//! is the start of the market's history.
+//! have closed. A bucket nothing traded in has no row.
+//!
+//! A request does not always read back far enough to fill its `limit`: it holds the rows of a
+//! window before `end` that grows with the `limit` (often `limit + 50` candle lengths), so a page
+//! can be short, or empty for a small one, with years of history behind it (measured 2026-12-05).
 
 use super::wire::MARKET_STATUSES;
 use super::{BASE_URL, Bitvavo};
 use crate::error::ProviderError;
 use crate::kline_endpoint::{self, KlineEndpoint};
-use crate::paging::Paging;
+use crate::paging::{HistoryStart, Paging};
 use crate::venue::candles::{CandleRequest, CandleSource};
 use degenview_market_core::market::bucket::{bucket_start_ms, next_bucket_start_ms};
 use degenview_market_core::{DataSource, Kline, TimeUnit, Timeframe};
@@ -23,10 +26,15 @@ const PAGING: Paging = Paging {
     page: 1_440,
     max_candles: 20_000,
     pause: Duration::from_millis(100),
+    history_start: HistoryStart::EmptyPage,
 };
 
-/// Bitvavo's `interval` for a candle length it serves itself: `1m` to `12h`, `1d`, `1W` (weeks,
-/// from Monday) and `1M` (the calendar month).
+/// Bitvavo's `interval` for a candle length asked of it: `1m` to `12h` and `1d`.
+///
+/// It has `1W` and `1M` too, which are not used (measured 2026-12-10): such a candle is built from
+/// the days closed by `end`, or by `end` less a week or 30 days for an old `end`, so no `end` pages
+/// them without losing the candle before the cursor or cutting it short. Days page exactly and add
+/// up to the same weeks and months.
 pub(crate) fn interval(timeframe: Timeframe) -> Option<String> {
     if !DataSource::Bitvavo.natives().contains(&timeframe) {
         return None;
@@ -35,8 +43,6 @@ pub(crate) fn interval(timeframe: Timeframe) -> Option<String> {
         TimeUnit::Minute => "m",
         TimeUnit::Hour => "h",
         TimeUnit::Day => "d",
-        TimeUnit::Week => "W",
-        TimeUnit::Month => "M",
         _ => return None,
     };
     Some(format!("{}{unit}", timeframe.count()))
@@ -82,6 +88,12 @@ impl KlineEndpoint for Bitvavo {
 }
 
 impl CandleSource for Bitvavo {
+    // As far as its paging goes: a short page is not taken for the start of the history
+    // (`HistoryStart::EmptyPage`), so where a request stops does not depend on where it began.
+    fn request_reach(&self) -> Option<usize> {
+        Some(PAGING.max_candles)
+    }
+
     fn fetch_candles(&self, request: &CandleRequest<'_>) -> Result<Vec<Kline>, ProviderError> {
         kline_endpoint::candles(self, self.clock.now_ms(), request)
     }
@@ -150,10 +162,10 @@ mod tests {
         assert_eq!(
             intervals,
             [
-                "1m", "5m", "15m", "30m", "1h", "2h", "4h", "6h", "8h", "12h", "1d", "1W", "1M"
+                "1m", "5m", "15m", "30m", "1h", "2h", "4h", "6h", "8h", "12h", "1d"
             ]
         );
-        for other in ["1s", "3m", "3h", "3D", "3M"] {
+        for other in ["1s", "3m", "3h", "3D", "1W", "1M", "3M"] {
             assert_eq!(interval(Timeframe::parse(other).unwrap()), None, "{other}");
         }
     }
@@ -182,11 +194,32 @@ mod tests {
         // Those that open before 05:00 have closed by 05:00; before 05:30, the 05:00 one too.
         assert_eq!(end(MONDAY + 5 * HOUR), MONDAY + 5 * HOUR);
         assert_eq!(end(MONDAY + 5 * HOUR + HOUR / 2), MONDAY + 6 * HOUR);
-        assert_eq!(
-            end_ms(Timeframe::WEEK_1, Some(MONDAY), now),
-            MONDAY,
-            "weeks end on Mondays"
-        );
+    }
+
+    #[test]
+    fn weeks_and_months_are_made_of_days() {
+        const DAY: i64 = 24 * HOUR;
+        // The Monday before the rig's, and the Sunday that ends its week.
+        let days: Vec<String> = [-7, -6, -1]
+            .iter()
+            .rev()
+            .map(|day| format!(r#"[{},"1","1","1","1","1"]"#, MONDAY + day * DAY))
+            .collect();
+        for (timeframe, volume) in [(Timeframe::WEEK_1, 3.0), (Timeframe::MONTH_1, 3.0)] {
+            let rig = Rig::new();
+            rig.http
+                .on("/candles", &format!("[{}]", days.join(",")))
+                .on("/candles", "[]");
+            let candles = Bitvavo::new(&rig.context())
+                .fetch_candles(&CandleRequest::between(&symbol(), timeframe, 0, MONDAY, 5))
+                .unwrap();
+            assert_eq!(candles.len(), 1, "{timeframe}");
+            assert_eq!(candles[0].volume, volume, "{timeframe}");
+            let urls = rig.http.urls();
+            assert!(urls[0].contains("?interval=1d&"), "{}", urls[0]);
+            // The page ends where the days wanted do.
+            assert!(urls[0].ends_with(&format!("&end={MONDAY}")), "{}", urls[0]);
+        }
     }
 
     #[test]
@@ -225,6 +258,58 @@ mod tests {
         let older = venue.page("BTC-EUR", Timeframe::DAY_1, 5, Some(FIRST_END_MS));
         assert!(older.unwrap().is_empty());
         assert!(rig.http.urls().is_empty());
+    }
+
+    /// An answer holding the hourly candles that open `hours` after `MONDAY`, newest first.
+    fn rows(hours: &[i64]) -> String {
+        let rows: Vec<String> = hours
+            .iter()
+            .rev()
+            .map(|hour| format!(r#"[{},"1","1","1","1","1"]"#, MONDAY + hour * HOUR))
+            .collect();
+        format!("[{}]", rows.join(","))
+    }
+
+    #[test]
+    fn a_short_page_with_history_behind_it_is_paged_past() {
+        let rig = Rig::new();
+        // As Bitvavo answers: a page short of its limit, then an older one, then no more.
+        rig.http
+            .on("/candles", &rows(&[8, 9, 10]))
+            .on("/candles", &rows(&[3, 4]))
+            .on("/candles", "[]");
+        let candles = Bitvavo::new(&rig.context())
+            .fetch_candles(&CandleRequest::latest(&symbol(), Timeframe::HOUR_1, 5))
+            .unwrap();
+        let opens: Vec<i64> = candles.iter().map(|candle| candle.open_time).collect();
+        assert_eq!(opens, [3, 4, 8, 9, 10].map(|hour| MONDAY + hour * HOUR));
+        let urls = rig.http.urls();
+        assert_eq!(urls.len(), 2, "{urls:?}");
+        assert!(urls[0].contains("&limit=5&"), "{}", urls[0]);
+        assert!(
+            urls[1].ends_with(&format!("&limit=1440&end={}", MONDAY + 8 * HOUR)),
+            "{}",
+            urls[1]
+        );
+    }
+
+    #[test]
+    fn only_an_empty_page_of_the_full_size_ends_a_markets_history() {
+        let rig = Rig::new();
+        rig.http.on("/candles", &rows(&[8, 9])).on("/candles", "[]");
+        let candles = Bitvavo::new(&rig.context())
+            .fetch_candles(&CandleRequest::between(
+                &symbol(),
+                Timeframe::HOUR_1,
+                0,
+                MONDAY + 10 * HOUR,
+                100,
+            ))
+            .unwrap();
+        assert_eq!(candles.len(), 2);
+        let urls = rig.http.urls();
+        assert_eq!(urls.len(), 2, "{urls:?}");
+        assert!(urls[1].contains("&limit=1440&"), "{}", urls[1]);
     }
 
     #[test]

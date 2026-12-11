@@ -1,35 +1,60 @@
 //! Market artwork: coin, company and chart logos from the shared icon cache, clipped to a circle,
 //! the monogram that stands in for one, and the data source's corner badge.
 
-use super::{BOLD, galley_on, source_logo, window};
+use super::{BOLD, emblem, galley_on, source_logo, window};
 use crate::service::image::icon;
 use degenview_market_core::DataSource;
+use degenview_market_core::market::emblem as marks;
+use degenview_market_core::market::grammar::biquote::Class;
 use eframe::egui::{self, Color32, CornerRadius, FontId, Painter, Rect, Ui, Vec2};
 
 /// A coin, company or market logo in a circle; a hue-seeded monogram until (or unless) the
 /// shared icon cache resolves one. Crypto shares one lookup per base asset.
-pub fn ticker_icon(ui: &Ui, rect: Rect, symbol: &str, source: DataSource) {
+///
+/// `market` is the provider's id, which says what the market is; `label` is what it is written
+/// as, whose base asset names the coin or company (a CoinGecko id or a DEX pair names neither).
+pub fn ticker_icon(ui: &Ui, rect: Rect, market: &str, label: &str, source: DataSource) {
     if source == DataSource::CoinMarketCap {
         // Its charts are indices, not assets: the CoinMarketCap mark stands in for a coin logo.
         source_logo::paint(ui, source, rect);
         return;
     }
-    let base = source.base_asset(symbol);
+    if let Some(marks) = marks::of(source, market) {
+        emblem::show(ui, rect, marks, Color32::WHITE);
+        return;
+    }
+    let base = source.base_asset(label);
     let lookup = match source {
+        // Not looked up under the coin of the same ticker; the cache finds nothing for it.
+        DataSource::Hyperliquid if source.is_builder_market(market) => {
+            Some((source, market.to_owned()))
+        }
         DataSource::Binance
         | DataSource::Coinbase
         | DataSource::Okx
         | DataSource::Kraken
         | DataSource::Bybit
+        | DataSource::Bitget
+        | DataSource::KuCoin
         | DataSource::Gate
         | DataSource::Mexc
         | DataSource::Bitvavo
-        | DataSource::CoinGecko => Some((DataSource::Binance, format!("{base}USDT"))),
-        DataSource::Alpaca => Some((DataSource::Alpaca, base.clone())),
+        | DataSource::Bitstamp
+        | DataSource::Hyperliquid
+        | DataSource::CoinGecko => {
+            let coin = source.multiple_of(market).unwrap_or_else(|| base.clone());
+            Some((DataSource::Binance, format!("{coin}USDT")))
+        }
+        DataSource::Alpaca | DataSource::Yahoo => Some((source, base.clone())),
+        DataSource::Biquote => match source.biquote_class(market) {
+            Some(Class::Crypto) => Some((DataSource::Binance, format!("{base}USDT"))),
+            Some(Class::Stock) => Some((source, base.clone())),
+            _ => None,
+        },
         _ => None,
     };
-    if let Some((source, market)) = &lookup
-        && cached_logo(ui, rect, *source, market, None, Color32::WHITE)
+    if let Some((source, found)) = &lookup
+        && cached_logo(ui, rect, *source, found, None, Color32::WHITE)
     {
         return;
     }
@@ -68,8 +93,10 @@ pub fn chart_icon_with_label(
 }
 
 /// The shared icon cache's logo for `market` on `source`, clipped to a circle in `rect` and
-/// multiplied by `tint` (white leaves it as it is). Returns whether it was drawn: while the cache
-/// has none it asks for one and returns false, so the caller draws its stand-in. `base` is the
+/// multiplied by `tint` (white leaves it as it is); for a currency pair, a metal or an index, its
+/// emblem. Returns whether it was drawn: while the cache
+/// has none it asks for one and returns false, so the caller draws its stand-in, as it does for
+/// artwork a circle cannot hold ([`fits_a_circle`]). `base` is the
 /// asset the artwork is shared by when the caller knows it (a portfolio asset's ticker, while
 /// `market` is a CoinGecko id or a DEX pair); without it the cache reads it off `market`.
 pub fn cached_logo(
@@ -80,7 +107,15 @@ pub fn cached_logo(
     base: Option<&str>,
     tint: Color32,
 ) -> bool {
+    if let Some(marks) = marks::of(source, market) {
+        emblem::show(ui, rect, marks, tint);
+        return true;
+    }
     if let Some(url) = icon::get_url(source, market) {
+        // Not drawn: the caller's stand-in says more than a squashed wordmark.
+        if !holds(ui.ctx(), url.clone().into(), rect.size()) {
+            return false;
+        }
         round_image(ui, rect, url, tint);
         return true;
     }
@@ -89,6 +124,21 @@ pub fn cached_logo(
         None => icon::request(source, market),
     }
     false
+}
+
+/// Whether artwork of `size` can stand in a market's circle. A company's wordmark, many times
+/// wider than it is high (`BBD-B.TO`'s is 128 by 17), is squashed into stripes there.
+pub fn fits_a_circle(size: Vec2) -> bool {
+    size.x <= size.y * 3.0
+}
+
+/// [`fits_a_circle`] of the picture at `source`; true while it has not loaded.
+fn holds(ctx: &egui::Context, source: egui::ImageSource<'_>, shown: Vec2) -> bool {
+    egui::Image::new(source)
+        .load_for_size(ctx, shown)
+        .ok()
+        .and_then(|texture| texture.size())
+        .is_none_or(fits_a_circle)
 }
 
 /// An image clipped to the circle `rect` is the bounds of, multiplied by `tint`.
@@ -151,7 +201,32 @@ pub fn source_badge(ui: &Ui, icon: Rect, source: DataSource) {
     let side = (icon.width() * 0.55).round();
     let center = icon.right_bottom() - Vec2::splat(side * 0.5) + Vec2::splat(side * 0.3);
     let rect = Rect::from_center_size(center, Vec2::splat(side));
-    ui.painter()
-        .rect_filled(rect.expand(1.0), side * 0.3, window());
+    ui.painter().add(source_logo::ring(source, rect, window()));
     source_logo::paint(ui, source, rect);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_wordmark_is_left_to_the_stand_in() {
+        let ctx = egui::Context::default();
+        // The sizes of real artwork: a coin or a square mark, a banner twice as wide as high,
+        // and the wordmarks of Bombardier and RioCan.
+        for (size, drawn) in [
+            ([100, 100], true),
+            ([200, 100], true),
+            ([128, 17], false),
+            ([128, 12], false),
+        ] {
+            let texture = ctx.load_texture(
+                format!("logo-{size:?}"),
+                egui::ColorImage::filled(size, Color32::BLACK),
+                egui::TextureOptions::default(),
+            );
+            let source = egui::ImageSource::Texture((&texture).into());
+            assert_eq!(holds(&ctx, source, Vec2::splat(24.0)), drawn, "{size:?}");
+        }
+    }
 }

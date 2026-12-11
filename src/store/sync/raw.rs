@@ -38,6 +38,9 @@ pub fn row_decodes(table: &str, payload: &str) -> bool {
             serde_json::from_str::<model::alert::rectangle::RectangleAlert>(payload).is_ok()
         }
         "portfolio" => serde_json::from_str::<model::portfolio::Portfolio>(payload).is_ok(),
+        "synced_drawing" => {
+            serde_json::from_str::<model::drawings::synced::SyncedDrawing>(payload).is_ok()
+        }
         "portfolio_transaction" => {
             serde_json::from_str::<model::portfolio::PortfolioTransaction>(payload).is_ok()
         }
@@ -82,7 +85,7 @@ impl Store {
             return Ok(self.replace_raw_transactions(rows)?);
         }
         let docs: Vec<RawDoc> = rows.iter().cloned().map(RawDoc).collect();
-        Ok(self.replace_documents(table, &docs)?)
+        Ok(self.replace_written_by(table, &docs, crate::store::Writer::Elsewhere)?)
     }
 
     pub fn raw_setting(&self, key: &str) -> Result<Option<Value>, RawDataError> {
@@ -104,14 +107,15 @@ impl Store {
     /// iCloud's data. Deliberately bypasses sync tracking: the cloud must never be told these
     /// rows were deleted. Alerts and scripts are never cleared; they merge instead.
     pub fn clear_replaceable_collections(&self) -> rusqlite::Result<()> {
-        // All five or none: a failure part way must not leave a mixture of cleared and kept.
-        self.in_savepoint("clear_replaceable", || {
+        // All of them or none: a failure part way must not leave a mixture of cleared and kept.
+        self.in_transaction(|| {
             for table in [
                 "watchlist",
                 "saved_view",
                 "chart_template",
                 "drawing_template",
                 "editor_theme",
+                "synced_drawing",
             ] {
                 self.connection
                     .execute(&format!("DELETE FROM {table}"), [])?;

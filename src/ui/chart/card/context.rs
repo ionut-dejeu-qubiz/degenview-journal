@@ -8,11 +8,12 @@
 use super::navigation::{Region, Regions};
 use super::{ChartCard, PriceScale};
 use crate::model::chart::context::Target;
-use crate::model::chart::price_scale::PriceScaleMode;
-use crate::model::{Anchor, Tool};
+use crate::model::chart::price_scale::ScalePick;
+use crate::model::{Anchor, MagnetMode, Tool};
 use crate::ui::alert::lines;
 use crate::ui::drawing::layer::DrawingFrame;
 use crate::ui::drawing::layer::Projection;
+use degenview_market_core::market::session::SessionMode;
 use eframe::egui::{self, Pos2, Rect};
 
 /// A right-click that is the chart menu's to answer.
@@ -60,11 +61,11 @@ pub(super) fn request(
     let finite = |price: f64| price.is_finite().then_some(price);
     let (time_ms, price, target) = match spot {
         Spot::Plot => {
-            let Anchor { time_ms, price } = projection.anchor(at);
+            let Anchor { time_ms, price } = projection.bar_anchor(at, MagnetMode::Off).0;
             (Some(time_ms), finite(price), Target::Background)
         }
         Spot::PriceAxis => (None, finite(scale.price(at.y)), Target::PriceAxis),
-        Spot::TimeAxis => (Some(projection.time(at.x)), None, Target::TimeAxis),
+        Spot::TimeAxis => (Some(projection.bar_time(at.x)), None, Target::TimeAxis),
         Spot::Pane(index) => match pane_ids.get(index) {
             Some(&instance) => (None, None, Target::Pane { instance }),
             None => (None, None, Target::Background),
@@ -97,6 +98,7 @@ impl ChartCard {
         // Every candidate is taken, so one that is not chosen cannot open on a later frame.
         let marker = self.paper.menu.take();
         let alert = self.alert_menu.take();
+        let indicator = self.indicator_menu.take();
         // The layer reports a plot click it did not use (no drawing, no draft to finish).
         let background = drawing.background_click.take();
         if let Some(marker) = marker {
@@ -105,6 +107,14 @@ impl ChartCard {
                 time_ms: None,
                 price: None,
                 target: marker.target,
+            });
+        }
+        if let Some((key, at)) = indicator {
+            return Some(ContextRequest {
+                at,
+                time_ms: None,
+                price: None,
+                target: key.map_or(Target::StatusLine, |key| Target::Indicator { key }),
             });
         }
         if let Some(menu) = alert {
@@ -171,9 +181,14 @@ impl ChartCard {
         self.scale_menu = shown;
     }
 
-    /// The mode picked from the corner menu since the last call.
-    pub fn take_scale_request(&mut self) -> Option<PriceScaleMode> {
+    /// What was picked from the corner menu since the last call.
+    pub fn take_scale_request(&mut self) -> Option<ScalePick> {
         self.scale_request.take()
+    }
+
+    /// The session picked from the corner menu since the last call.
+    pub fn take_session_request(&mut self) -> Option<SessionMode> {
+        self.session_request.take()
     }
 
     /// The alert tags dropped on a new level since the last call.

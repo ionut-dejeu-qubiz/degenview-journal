@@ -108,7 +108,7 @@ fn chart_wording_follows_the_language() {
     follows_the_language(|| UploadError::Timeout.message("ImgBB"));
     follows_the_language(|| {
         ChartType::VolumeCandles
-            .unsupported_reason_text(DataSource::CoinGecko)
+            .unsupported_reason_text(DataSource::CoinGecko, true)
             .unwrap_or_default()
             .to_owned()
     });
@@ -119,7 +119,7 @@ fn the_names_a_chart_type_goes_by_to_tools_stay_english() {
     stays_english(|| ChartType::HollowCandles.slug().to_owned());
     stays_english(|| {
         ChartType::VolumeCandles
-            .unsupported_reason(DataSource::CoinGecko)
+            .unsupported_reason(DataSource::CoinGecko, true)
             .unwrap_or_default()
             .to_owned()
     });
@@ -149,6 +149,8 @@ fn session_statistics_split_what_is_shown_from_what_tools_are_told() {
     follows_the_language(|| Outcome::GapFill.hit_when().to_owned());
     follows_the_language(|| Outcome::GapFill.display_question().to_owned());
     follows_the_language(|| MarketHours::UsStock.display_label().to_owned());
+    follows_the_language(|| MarketHours::TorontoStock.display_label().to_owned());
+    follows_the_language(|| MarketHours::ExchangeDays.display_label().to_owned());
     follows_the_language(|| Unavailable::NoBars.display_text().to_owned());
     follows_the_language(|| Note::NoGaps.display_text().to_owned());
     let filter = Filter {
