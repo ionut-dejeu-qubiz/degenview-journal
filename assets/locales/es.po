@@ -12454,6 +12454,24 @@ msgstr "Conexiones remotas"
 msgid "Remove"
 msgstr "Quitar"
 
+msgid "Apply take-profit change"
+msgstr "Aplicar cambio del take profit"
+
+msgid "Apply stop-loss change"
+msgstr "Aplicar cambio del stop loss"
+
+msgid "Remove draft take profit"
+msgstr "Quitar take profit del borrador"
+
+msgid "Remove draft stop loss"
+msgstr "Quitar stop loss del borrador"
+
+msgid "The remaining bracket change could not be kept. Review it again."
+msgstr "No se ha podido conservar el cambio restante de las órdenes de protección. Revísalo de nuevo."
+
+msgid "Review or discard the other bracket change first."
+msgstr "Revisa o descarta primero el otro cambio de las órdenes de protección."
+
 #: src/ui/kit/dialog/tests.rs src/workspace/chart/context/mod.rs
 #: src/workspace/drawing/mod.rs
 msgid "Remove All"
@@ -21915,6 +21933,21 @@ msgstr "Amplía el gráfico para editar los niveles de take profit y stop loss."
 #: src/ui/paper/chart_trading.rs
 msgid "Cancel this protection leg; the other remains active."
 msgstr "Cancela esta orden de protección; la otra seguirá activa."
+
+msgid "Cancel this protection leg; no other protection remains."
+msgstr "Cancela esta orden de protección; no quedará ninguna otra protección."
+
+msgid "Cancel this pending protection leg; the other remains attached to the entry."
+msgstr "Cancela este nivel de protección pendiente; el otro seguirá vinculado a la orden de entrada."
+
+msgid "Cancel this pending protection leg; the entry will have no attached protection."
+msgstr "Cancela este nivel de protección pendiente; la orden de entrada se quedará sin protección."
+
+msgid "Pending protection cannot be edited after a partial fill."
+msgstr "La protección pendiente no se puede editar después de una ejecución parcial."
+
+msgid "A fresh executable quote is required to edit protection for a market entry."
+msgstr "Se necesita una cotización ejecutable reciente para editar la protección de una orden de mercado."
 
 
 #: src/ui/pine/setup/dialog.rs

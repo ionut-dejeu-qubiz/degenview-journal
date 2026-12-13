@@ -234,6 +234,152 @@ Here is a comprehensive set of product, UX, and engineering requirements to buil
 * Keep draft entry/TP/SL visually distinct from accepted working orders and filled-position
   brackets. Only offer fields the selected venue and order class support.
 
+#### Planned direct-manipulation design
+
+The following extends the draft and proposal UX; it is not a claim that these details are already
+implemented. Use the existing order sheet and trading panel as the inspector, not a second order
+model. Preview changes immediately in both directions, but keep the Paper Apply and broker
+preview/confirmation requirements above. A preview never changes a confirmed order.
+
+**Canvas and inspector**
+
+* Show a floating entry pill on its dashed price line with the draft's Buy/Sell side, quantity,
+  order type, a drag grip when its price is editable, and a dismiss action. Dismissing an
+  unsubmitted draft closes its ticket and removes its preview; it does not cancel a working order.
+  Editing a working entry remains the existing order-edit flow; a filled entry remains fixed.
+* Dock a compact TP or SL handle near the draft entry when that supported exit has no price. For
+  Buy, place TP above and SL below; for Sell, SL above and TP below. Each handle has a grip,
+  hover feedback and a localized “Drag to add take profit” or “Drag to add stop loss” tooltip.
+  Offer keyboard access as well; do not draw an actionable handle for an unsupported leg.
+* Once placed, draw each exit as a dashed line and a pill showing protected quantity and its
+  estimated signed outcome when available, with a grip and a capability-gated remove action.
+  Draw the corresponding price tag on the axis. Move the preview, tag and inspector readouts
+  together as the level is dragged.
+* Fill the region between entry and TP with a faint profit tint and the region between entry and
+  SL with a faint loss tint. Clip to the plot and paint behind candles and indicators. The fill
+  follows the draft or proposal and must not imply that it has been accepted or will execute.
+* In the inspector, synchronize exit switches, numeric price inputs, tick steppers, distance and
+  risk/reward with chart edits. Show percentage of balance, cash equivalent and pip value only
+  when the account, market and conversion data support them; distinguish estimates from executed
+  values. Distance is in pips only when the instrument defines a pip; otherwise use the
+  appropriate ticks, points or price difference. A ratio needs valid levels and nonzero risk;
+  show an unavailable state rather than a fabricated result.
+* A “+ Add level” control for partial exits is a future capability: offer it only after the
+  selected venue, ticket model and execution path support multiple legs and their quantities.
+  The existing TP/SL pair does not by itself provide that capability.
+
+**Geometry and appearance**
+
+| Element | Shape and contents, left to right | Placement |
+| --- | --- | --- |
+| Entry pill | One rounded rectangle with a flat fill and hairline border: **Buy/Sell** segment, divider, quantity, order-type badge, six-dot drag grip. Only the side segment and grip are separate controls when editable; quantity and type label the order or focus their existing ticket fields. | Center the pill vertically on the dashed entry line. Start around 180–210 × 30 pt and size to content. |
+| Dismiss / remove | A `−` glyph with a circular outline matching the pill's border, a separate hit target, focus ring and accessible name. A staged change uses a checkmark in the same outline. Use an 18 pt visual footprint as a starting point, not as the touch-target size. | Center beside the pill, about 6 pt to its left. Label the actual action: dismiss draft, remove one leg, or cancel the linked group. |
+| Docked exit handle | Compact, rounded rectangular button: **TP** or **SL**, then a miniature six-dot grip. The label and grip form one target. Give the button a subtle border change on hover or focus. | Start around 38 × 20 pt, with a 4 pt gap above or below the entry pill. Align it roughly 35–40% of the way across the entry pill so it clears the dismiss target. |
+| Placed exit pill | Rounded rectangle: **TP** or **SL**, protected quantity, divider, signed estimated P&L with currency, and a six-dot grip if editable. Put the remove action outside the pill. Keep the label even when colour already indicates profit or loss. | Center on the exit's dashed line; start around 170–190 × 26 pt with a 24 pt rightward offset from entry when space permits. |
+| Axis price tag | Compact rounded chip with high-contrast price text. Use the instrument's price format and tick size, not a fixed five decimal places. | Place in the price axis at the level, separate from the current-market tag. If labels collide, offset the labels without moving the price lines. |
+| Inspector exit row | Stack a heading with the exit switch at its trailing edge over a row with the price field and tick stepper, then the distance readout. Below both exit rows, show the risk/reward summary and, only if supported, the add-level action. | In the existing ticket or inspector. On narrow widths, stack price and distance instead of truncating either. |
+
+**Stack order.** On a normal price axis, read the group from top to bottom as
+`[TP · grip] / [−] [Buy | quantity | Limit | grip] / [SL · grip]` for a buy. For a sell, swap TP
+and SL around the entry and show Sell. On an inverted axis, follow the valid price side rather
+than hard-coding screen up or down. Each handle leaves the stack independently when placed: its
+exit pill replaces it on the exit line while the other blank leg stays docked. Clearing a draft
+leg returns only that handle to the stack.
+
+These dimensions are visual starting points, not fixed widths. Measure translated text and keep
+hit targets distinct, including at narrow widths. Use existing rounded pill and segmented-control
+styling: flat fills, hairline borders and neutral buttons, with no blue accent. Reserve colour
+for price, profit/loss and status data. Try the reference's 8% profit/loss fills in both themes
+and adjust for legibility behind the plotted data.
+
+**Drag handles and feedback**
+
+* Use a two-column, three-row dot grip at the trailing edge of editable entry and placed exit
+  pills. Give it a dedicated hit target larger than the glyph; keep it clear of the side switch,
+  ticket fields and remove button. For a docked TP or SL handle, the entire rounded button is
+  the target. A fixed entry or read-only leg has no grip and no drag cursor.
+* Show a neutral hover highlight, a visible keyboard focus ring and a vertical-resize cursor over
+  an editable grip. Name each target for its action and level (for example, “Move take profit”).
+  Arrow Up/Down on a focused grip moves the proposal one tick visually up/down, respecting axis
+  inversion and price constraints; blank legs also have an accessible price input in the ticket.
+* Once the pointer crosses the drag threshold, the handle owns the gesture so the chart does not
+  pan or start a drawing. Map the pointer through `PriceScale`, snapping to the venue's price
+  increment. Highlight the active pill and show a readout next to it with the proposed price,
+  distance and estimated P&L. Keep the readout within the plot without covering the grip or axis
+  tag. An invalid placement gives visible feedback and cannot replace the last valid draft value.
+* On a valid release, update the draft field or stage a working-order proposal; do not send an
+  order. Escape, pointer cancellation or loss of the bound chart or venue ends the drag and
+  restores the prior state. Only the active handle captures the pointer; dragging elsewhere
+  keeps the chart's normal navigation.
+
+**TP and SL area backgrounds**
+
+| Zone | Fill | Extent |
+| --- | --- | --- |
+| Take profit | Translucent theme green/teal profit tint, starting at 8% opacity. | Between the entry and the valid TP price. |
+| Stop loss | Translucent theme warm amber or muted red loss tint, starting at 8% opacity. | Between the entry and the valid SL price. |
+
+Use a flat fill across the visible plot width, clipped to the plot, behind candles, indicator
+plots, and order markers. Keep the axis unshaded. Anchor each band to the actual price
+coordinates, not the pill's collision-adjusted label position; the colours follow TP and SL on
+short trades and inverted axes. During a valid drag, resize the preview band instead of stacking
+it over the previous fill. A blank, removed or invalid leg adds no band. Check contrast in light
+and dark themes, and keep the TP/SL labels and dashed boundaries legible without colour alone.
+
+**Interaction states**
+
+1. A press on a docked handle becomes placement only after the normal drag threshold (the
+   reference suggests 4 pt). While dragging, preview the line, fill, price, distance, estimate
+   and inspector state; on release, write the snapped price to the corresponding draft field.
+   Escape or a canceled drag restores the previous draft. A click alone places nothing.
+2. A draft side toggle swaps the TP and SL field values, including blank values, and reverses the
+   docked handles. Revalidate the resulting levels against the new side before submission; never
+   silently alter a live bracket.
+3. Dragging a draft entry edits its field and recalculates the preview. Whether exits retain their
+   absolute prices or fixed offsets, and whether a selectable lock mode is wanted, requires a
+   product decision. Until then do not silently move exit prices; validate them against the new
+   entry. Never move a filled entry and protection as one edit.
+4. Removing a draft leg clears its field, preview line, fill and tag and returns its handle to the
+   dock. Removing a working leg follows the venue's supported operation: Paper can remove one
+   leg under its existing rules, while a broker may require canceling the entire linked group.
+   Explain which protection remains and keep live confirmed levels visible until the venue
+   confirms the request.
+
+An unmodified Paper protection level has a minus action; a changed level has a checkmark that
+applies that leg alone. A second staged Paper leg is retained against the newly persisted
+fingerprint, including when the other leg is removed. For a live bracket the checkmark opens the broker's normal paired preview and
+confirmation; only one live leg is staged at a time, and the unchanged minus requests cancellation
+of the entire broker-managed group. Draft drops still update only the unsubmitted ticket.
+
+**Acceptance checks:** Exercise both side arrangements, hover and keyboard access, drag threshold,
+drop and Escape, inspector-to-chart and chart-to-inspector updates, entry and side changes with
+existing exits, and draft versus working-order removal. Verify tick snapping, unavailable
+pip/conversion data, zero risk, partial fills, narrow charts, long localized labels, collision
+handling and fill layering in both themes. Verify that no preview triggers an execution or
+bypasses the normal Paper or broker review flow.
+
+**Direct-manipulation progress:** Paper draft exits now follow the trade side and inverted price
+scale when their labels overlap; Paper bracket keyboard adjustments follow the screen direction.
+The ticket's TP and SL fields are stacked and have price-increment steppers. Paper ticket drags
+are bound to the chart, account and draft, cancel on Escape or loss of the pointer, and reject
+exit prices on the wrong side of the displayed entry reference. A market draft's fixed entry
+follows its quote/reference, not a price left over from a limit draft. Paper draft and working
+bracket profit/loss bands are clipped behind chart data and follow valid drags and proposals.
+Snapshots include confirmed bands only when trading overlays are enabled, never ticket drafts.
+An existing Paper bracket with one working leg offers a drag handle for adding the missing leg,
+sized to the remaining protected quantity and persisted through the same reviewed operation.
+Paper protection attached to a pending entry is persisted as unarmed child orders and becomes
+working protection only after that entry fills. Pending TP/SL levels now appear as chart handles:
+dragging or using arrow keys stages one level, a checkmark applies that level, and the minus removes
+only that pending child while leaving its sibling attached. Missing levels can be added through the
+same reviewed flow. Actions are routed through the workspace and revalidated against the selected
+Paper account, chart market, replay state and the parent-plus-children fingerprint before the host
+persists them. Partially filled entries cannot be edited this way; market entries require a fresh
+executable quote, and their handles show why editing is unavailable without one. Adding a first
+bracket now protects the whole remaining position; existing bracket groups remain separately
+editable.
+The remaining direct-manipulation design and acceptance checks above are not yet complete.
+
 **Status:** the Paper ticket preview and the feature-enabled broker bracket-ticket preview both
 project only the open sheet's draft. New tickets show blank TP/SL drag handles where brackets are
 supported; a drop writes the chosen field to `TradeDraft` and never sends an order. Broker draft
@@ -276,7 +422,9 @@ absent from the default app build while the broker dependency remains pinned to 
 2. **Paper chart controls and bracket management — implemented in the app checkout.** Paper
    SELL/BUY controls are visible while the Trading panel is open, independently of the position/
    order-overlay preference. Existing bracket edits are grouped, validated, and persisted
-   together; cancelling a single leg leaves its sibling active. Replay disables new chart orders
+   together; cancelling a single leg leaves its sibling active. Pending-entry protection can be
+   added, edited or removed one level at a time through the same fingerprint-checked workspace and
+   host path. Replay disables new chart orders
    and price edits, while existing Paper orders continue to process eligible current-market
    quotes, never replay-cursor prices.
 3. **Ticket chart preview — implemented in Paper and the opt-in broker integration.** Each preview
@@ -285,7 +433,10 @@ absent from the default app build while the broker dependency remains pinned to 
 4. **Visual/accessibility hardening — continue verification.** Review both themes, chart-header
    spacing, collisions, narrow/off-screen levels, keyboard actions, pointer priority, snapshot
    preference behavior, and pseudo-locale output before shipping.
-5. **Coinbase/live bracket management — implemented behind a release gate.** Adapter and fake
+5. **Whole-position protection — implemented.** An unprotected Paper position offers blank TP/SL
+   handles; the first committed leg creates a group for the position's whole remaining quantity.
+   The group is fingerprinted, persisted through PaperHost and rebased if its sibling is staged.
+6. **Coinbase/live bracket management — implemented behind a release gate.** Adapter and fake
    exchange work are in the external `degenview-brokers` feature branch; the app's generic chart,
    ticket and edit integration is opt-in because its committed dependency remains pinned to 0.4.0.
    The external crate and app feature build pass their focused suites. A maintainer release and pin
@@ -311,4 +462,17 @@ Validation at this checkpoint:
   dependency graph.
 * App strict Clippy remains blocked by pre-existing warnings in update installation code and the
   Paper bracket implementation; no new bracket-specific Clippy warning remains.
+
+Pending-entry chart edit follow-up: `cargo test --locked -p degenview --lib paper` passed
+**279 tests, 10 ignored**; `cargo test --locked -p degenview --lib
+i18n::tests::every_catalog_matches_the_messages_in_the_source` and
+`cargo test --locked -p degenview --lib i18n::tests::the_template_lists` passed. The
+`gallery_of_pending_paper_bracket_editor` gallery rendered the pending levels and staged/missing
+leg states in light and dark themes; all four images were reviewed. This does not verify a real
+application window or any live broker.
+
+Whole-position first-bracket follow-up: `cargo test --locked -p degenview --lib paper` passed
+**283 tests, 11 ignored**; the same catalog and template checks passed, as did
+`cargo fmt --all -- --check` and release-fragment JSON parsing. The first-protection chart gallery
+rendered and was reviewed in both themes.
 

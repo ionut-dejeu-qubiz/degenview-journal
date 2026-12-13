@@ -611,6 +611,72 @@ fn escape_cancels_a_bracket_proposal_before_putting_down_the_drawing_tool() {
     );
 }
 
+#[test]
+fn escape_cancels_a_paper_ticket_drag_before_chart_input() {
+    use crate::model::paper::{PaperInstrument, PaperOrderSide};
+    use crate::trading::draft::DraftField;
+    use crate::ui::paper::chart_trading::{PaperBracketDraft, PaperBracketDraftLevel};
+
+    let mut live = Live::new(crate::model::Tool::Cursor);
+    let plot = live.plot();
+    let view = live
+        .card
+        .view(
+            live.card.framing(),
+            &live.candles,
+            (plot, live.card.top_inset),
+            PriceScaleMode::Regular,
+            ChartType::Candles,
+        )
+        .unwrap();
+    let price = view.scale.price(plot.center().y);
+    live.card.paper.ticket_draft_edit_allowed = true;
+    live.card
+        .paper
+        .set_ticket_bracket_draft(Some(PaperBracketDraft {
+            chart_id: 1,
+            account_id: Some(1),
+            draft_key: "draft".to_owned(),
+            side: PaperOrderSide::Buy,
+            instrument: PaperInstrument::chart("BTCUSDT", "BTC/USDT", DataSource::Binance),
+            quantity: Some(1.0),
+            entry_reference: Some(price - 20.0),
+            levels: vec![PaperBracketDraftLevel {
+                field: Some(DraftField::TakeProfit),
+                label: "Take profit".to_owned(),
+                price,
+                placeholder: false,
+            }],
+        }));
+    live.frame(vec![]);
+    let origin = Pos2::new(plot.right() - 20.0, plot.center().y);
+    let moved = origin + vec2(0.0, -30.0);
+    let button = |at, pressed| egui::Event::PointerButton {
+        pos: at,
+        button: egui::PointerButton::Primary,
+        pressed,
+        modifiers: egui::Modifiers::NONE,
+    };
+    live.frame(vec![egui::Event::PointerMoved(origin)]);
+    live.frame(vec![button(origin, true)]);
+    let viewport = live.card.viewport;
+    live.frame(vec![egui::Event::PointerMoved(moved)]);
+    assert_eq!(
+        live.card.viewport, viewport,
+        "dragging the pill must not pan the chart"
+    );
+    live.spent();
+    live.press(egui::Key::Escape);
+    let (_, escape_left, _, drawing_escape) = live.spent();
+    assert!(!escape_left);
+    assert!(drawing_escape, "Escape is consumed before drawing input");
+    live.frame(vec![button(moved, false)]);
+    assert!(
+        live.card.paper.actions.is_empty(),
+        "a canceled drag changes no ticket"
+    );
+}
+
 fn plot_x(live: &Live, share: f32) -> f32 {
     let plot = live.plot();
     plot.left() + plot.width() * share

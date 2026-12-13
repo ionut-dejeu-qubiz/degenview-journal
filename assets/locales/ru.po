@@ -13297,6 +13297,24 @@ msgstr "Удалённые подключения"
 msgid "Remove"
 msgstr "Удалить"
 
+msgid "Apply take-profit change"
+msgstr "Применить изменение тейк-профита"
+
+msgid "Apply stop-loss change"
+msgstr "Применить изменение стоп-лосса"
+
+msgid "Remove draft take profit"
+msgstr "Удалить тейк-профит из черновика"
+
+msgid "Remove draft stop loss"
+msgstr "Удалить стоп-лосс из черновика"
+
+msgid "The remaining bracket change could not be kept. Review it again."
+msgstr "Не удалось сохранить оставшееся изменение защитных ордеров. Проверьте его снова."
+
+msgid "Review or discard the other bracket change first."
+msgstr "Сначала проверьте или отмените другое изменение защитного ордера."
+
 #: src/ui/kit/dialog/tests.rs src/workspace/chart/context/mod.rs
 #: src/workspace/drawing/mod.rs
 msgid "Remove All"
@@ -23639,6 +23657,21 @@ msgstr "Расширьте график, чтобы редактировать �
 #: src/ui/paper/chart_trading.rs
 msgid "Cancel this protection leg; the other remains active."
 msgstr "Отменить этот защитный ордер; второй останется активным."
+
+msgid "Cancel this protection leg; no other protection remains."
+msgstr "Отменить этот защитный ордер; другой защиты не останется."
+
+msgid "Cancel this pending protection leg; the other remains attached to the entry."
+msgstr "Отменить этот ожидающий защитный ордер; другой останется связан с ордером входа."
+
+msgid "Cancel this pending protection leg; the entry will have no attached protection."
+msgstr "Отменить этот ожидающий защитный ордер; после этого у ордера входа не останется защиты."
+
+msgid "Pending protection cannot be edited after a partial fill."
+msgstr "Ожидающую защиту нельзя изменить после частичного исполнения."
+
+msgid "A fresh executable quote is required to edit protection for a market entry."
+msgstr "Для изменения защиты рыночного ордера нужна свежая исполнимая котировка."
 
 
 #: src/ui/pine/setup/dialog.rs

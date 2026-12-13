@@ -12408,6 +12408,24 @@ msgstr "远程连接"
 msgid "Remove"
 msgstr "移除"
 
+msgid "Apply take-profit change"
+msgstr "应用止盈更改"
+
+msgid "Apply stop-loss change"
+msgstr "应用止损更改"
+
+msgid "Remove draft take profit"
+msgstr "移除草稿止盈"
+
+msgid "Remove draft stop loss"
+msgstr "移除草稿止损"
+
+msgid "The remaining bracket change could not be kept. Review it again."
+msgstr "无法保留剩余保护订单更改。重新复核一次。"
+
+msgid "Review or discard the other bracket change first."
+msgstr "先复核或放弃另一项保护订单更改。"
+
 #: src/ui/kit/dialog/tests.rs src/workspace/chart/context/mod.rs
 #: src/workspace/drawing/mod.rs
 msgid "Remove All"
@@ -21715,6 +21733,21 @@ msgstr "请扩大图表，以编辑止盈和止损价位。"
 #: src/ui/paper/chart_trading.rs
 msgid "Cancel this protection leg; the other remains active."
 msgstr "取消此保护单；另一保护单将继续有效。"
+
+msgid "Cancel this protection leg; no other protection remains."
+msgstr "取消此保护单后，将不再有其他保护单。"
+
+msgid "Cancel this pending protection leg; the other remains attached to the entry."
+msgstr "取消此待成交保护单；另一个仍会关联到入场订单。"
+
+msgid "Cancel this pending protection leg; the entry will have no attached protection."
+msgstr "取消此待成交保护单后，入场订单将不再有保护。"
+
+msgid "Pending protection cannot be edited after a partial fill."
+msgstr "部分成交后无法编辑待成交保护。"
+
+msgid "A fresh executable quote is required to edit protection for a market entry."
+msgstr "编辑市价入场订单的保护价位需要最新的可执行报价。"
 
 
 #: src/ui/pine/setup/dialog.rs

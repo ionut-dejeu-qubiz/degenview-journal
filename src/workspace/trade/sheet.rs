@@ -343,6 +343,12 @@ mod tests {
             Some(120.0)
         );
         let chart_id = workspace.charts[0].id;
+        let account_id = paper
+            .lock()
+            .unwrap()
+            .snapshot()
+            .selected_account_id
+            .unwrap();
         let old_key = workspace.trade.sheet.draft.key();
 
         {
@@ -351,6 +357,7 @@ mod tests {
                 .update_paper_ticket_draft_price(
                     &paper_host,
                     chart_id,
+                    account_id,
                     &old_key,
                     DraftField::TakeProfit,
                     130.0,
@@ -379,6 +386,7 @@ mod tests {
                 .update_paper_ticket_draft_price(
                     &paper.lock().unwrap(),
                     chart_id,
+                    account_id,
                     &old_key,
                     DraftField::TakeProfit,
                     140.0,
@@ -393,6 +401,7 @@ mod tests {
                 .update_paper_ticket_draft_price(
                     &paper_host,
                     chart_id,
+                    account_id,
                     &updated_key,
                     DraftField::StopLoss,
                     80.0,
@@ -400,5 +409,80 @@ mod tests {
                 .unwrap();
         }
         assert_eq!(workspace.trade.sheet.draft.stop_loss_text, "80");
+        workspace.configure_paper_cards(&paper.lock().unwrap());
+        let current_key = workspace.trade.sheet.draft.key();
+        assert!(
+            workspace
+                .update_paper_ticket_draft_price(
+                    &paper.lock().unwrap(),
+                    chart_id,
+                    account_id,
+                    &current_key,
+                    DraftField::TakeProfit,
+                    80.0,
+                )
+                .is_err(),
+            "an invalid take-profit cannot replace the last valid value"
+        );
+        assert_eq!(workspace.trade.sheet.draft.take_profit_text, "130");
+        {
+            let mut host = paper.lock().unwrap();
+            let second = host
+                .create_account(
+                    "Second",
+                    crate::model::paper::PaperCurrency::Usd,
+                    100_000.0,
+                    crate::model::paper::PaperAccountSettings::default(),
+                )
+                .unwrap();
+            host.select_account(second).unwrap();
+            assert!(
+                workspace
+                    .update_paper_ticket_draft_price(
+                        &host,
+                        chart_id,
+                        account_id,
+                        &current_key,
+                        DraftField::TakeProfit,
+                        140.0,
+                    )
+                    .is_err(),
+                "a gesture on the previous account cannot change the new account's ticket"
+            );
+        }
+        assert_eq!(workspace.trade.sheet.draft.take_profit_text, "130");
+        paper.lock().unwrap().select_account(account_id).unwrap();
+        workspace.configure_paper_cards(&paper.lock().unwrap());
+        let current_key = workspace.trade.sheet.draft.key();
+        workspace
+            .remove_paper_ticket_draft(
+                &paper.lock().unwrap(),
+                chart_id,
+                account_id,
+                &current_key,
+                Some(DraftField::TakeProfit),
+            )
+            .unwrap();
+        assert!(workspace.trade.sheet.draft.take_profit_text.is_empty());
+        assert_eq!(workspace.trade.sheet.draft.stop_loss_text, "80");
+        assert!(workspace.trade.sheet_visible);
+        workspace.configure_paper_cards(&paper.lock().unwrap());
+        assert!(
+            workspace.charts[0]
+                .chart
+                .paper
+                .ticket_bracket_draft
+                .as_ref()
+                .unwrap()
+                .levels
+                .iter()
+                .any(|level| level.field == Some(DraftField::TakeProfit) && level.placeholder)
+        );
+        let key = workspace.trade.sheet.draft.key();
+        workspace
+            .remove_paper_ticket_draft(&paper.lock().unwrap(), chart_id, account_id, &key, None)
+            .unwrap();
+        assert!(!workspace.trade.sheet_visible);
+        assert!(paper.lock().unwrap().snapshot().orders.is_empty());
     }
 }

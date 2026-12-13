@@ -12454,6 +12454,24 @@ msgstr "Remote-Verbindungen"
 msgid "Remove"
 msgstr "Entfernen"
 
+msgid "Apply take-profit change"
+msgstr "Take-Profit-Änderung anwenden"
+
+msgid "Apply stop-loss change"
+msgstr "Stop-Loss-Änderung anwenden"
+
+msgid "Remove draft take profit"
+msgstr "Take-Profit aus dem Entwurf entfernen"
+
+msgid "Remove draft stop loss"
+msgstr "Stop-Loss aus dem Entwurf entfernen"
+
+msgid "The remaining bracket change could not be kept. Review it again."
+msgstr "Die verbleibende Änderung der Schutzorders konnte nicht erhalten werden. Prüfe sie erneut."
+
+msgid "Review or discard the other bracket change first."
+msgstr "Prüfe oder verwirf zuerst die andere Änderung der Schutzorders."
+
 #: src/ui/kit/dialog/tests.rs src/workspace/chart/context/mod.rs
 #: src/workspace/drawing/mod.rs
 msgid "Remove All"
@@ -21978,6 +21996,21 @@ msgstr "Verbreitern Sie den Chart, um Take-Profit- und Stop-Loss-Levels zu bearb
 #: src/ui/paper/chart_trading.rs
 msgid "Cancel this protection leg; the other remains active."
 msgstr "Diesen Schutzauftrag stornieren; der andere bleibt aktiv."
+
+msgid "Cancel this protection leg; no other protection remains."
+msgstr "Diesen Schutzauftrag stornieren; es bleibt kein weiterer Schutz bestehen."
+
+msgid "Cancel this pending protection leg; the other remains attached to the entry."
+msgstr "Diesen ausstehenden Schutzauftrag stornieren; der andere bleibt mit dem Einstieg verknüpft."
+
+msgid "Cancel this pending protection leg; the entry will have no attached protection."
+msgstr "Diesen ausstehenden Schutzauftrag stornieren; der Einstieg hat danach keinen Schutz mehr."
+
+msgid "Pending protection cannot be edited after a partial fill."
+msgstr "Ausstehender Schutz kann nach einer Teilausführung nicht bearbeitet werden."
+
+msgid "A fresh executable quote is required to edit protection for a market entry."
+msgstr "Zum Bearbeiten des Schutzes einer Market-Order ist ein aktueller ausführbarer Kurs erforderlich."
 
 
 #: src/ui/pine/setup/dialog.rs

@@ -124,7 +124,7 @@ is applied and that a new price may lose its place in the queue.
 
 With the opt-in `broker-brackets` integration (`DEGENVIEW_BROKER_BRACKETS_API=1` plus a compatible
 broker crate), an attached Coinbase bracket is shown as one linked OCO group. Dragging either exit
-opens the same edit sheet with both TP and SL prices; one broker
+stages a price; its checkmark opens the same edit sheet with both TP and SL prices. One broker
 preview and confirmation cover the paired change. The close control on either level requests
 cancellation of the whole attached bracket, not one leg. The average entry line and protected size
 come from the linked filled parent and Coinbase's `workable_size`; balances are never treated as
@@ -166,7 +166,7 @@ left alone, and the menu says why instead of trading a similar market. The rules
   Greyed, with the reason as the tooltip, when orders are not possible (reconnecting, view-only key,
   market not tradable, replay).
 * **Order lines**: one per working order, on the chart's price scale, tagged `LIVE`. A line is the
-  order *as the broker has it*. ✕ asks to cancel (the single-cancel setting decides whether it asks
+  order *as the broker has it*. − asks to cancel (the single-cancel setting decides whether it asks
   first) and the line stays, marked "cancel requested", until the broker confirms. Clicking the pill
   opens the edit sheet. **Dragging** shows where the line would land (on the market's price step) and,
   on release, opens the edit sheet with that price: the broker is asked nothing until the user has
@@ -175,7 +175,8 @@ left alone, and the menu says why instead of trading a similar market. The rules
   edit, a cancel in progress) cannot be dragged.
 * **Attached brackets** (only when the adapter capability is enabled): linked parent/child IDs and
   the broker-reported protected size identify the group. TP and SL are separate draggable levels;
-  either opens a paired edit review. Either close control requests cancellation of the complete
+  after a drop, the checkmark opens a paired edit review. Only one leg can be staged at a time;
+  Escape discards it. Either minus control requests cancellation of the complete
   broker-managed OCO. The fixed entry is the parent's actual average fill, never a balance-derived
   position. Gross P&L labels use protected size and quote currency, are estimates, and exclude fees.
 * **Ticket draft preview** (in the opt-in integration): a new ticket enables its TP/SL bracket when

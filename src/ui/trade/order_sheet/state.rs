@@ -90,7 +90,14 @@ impl SheetState {
     }
 
     pub fn chart_bracket_draft_market(&self, venue: TradingVenue) -> Option<MarketRef> {
-        (self.venue == Some(venue) && self.draft.bracket)
+        self.draft
+            .bracket
+            .then(|| self.chart_draft_market(venue))
+            .flatten()
+    }
+
+    pub fn chart_draft_market(&self, venue: TradingVenue) -> Option<MarketRef> {
+        (self.venue == Some(venue))
             .then(|| self.market.clone())
             .flatten()
     }
@@ -151,9 +158,17 @@ impl SheetState {
         venue: TradingVenue,
         draft_key: &str,
     ) -> bool {
+        self.draft.bracket && self.can_edit_chart_draft(market, venue, draft_key)
+    }
+
+    pub fn can_edit_chart_draft(
+        &self,
+        market: &MarketRef,
+        venue: TradingVenue,
+        draft_key: &str,
+    ) -> bool {
         self.market.as_ref() == Some(market)
             && self.venue == Some(venue)
-            && self.draft.bracket
             && self.draft.key() == draft_key
             && matches!(self.stage, Stage::Editing)
     }
@@ -164,10 +179,7 @@ impl SheetState {
         price: Decimal,
         draft_key: &str,
     ) -> bool {
-        if !self.draft.bracket
-            || self.draft.key() != draft_key
-            || !matches!(self.stage, Stage::Editing)
-        {
+        if self.draft.key() != draft_key || !matches!(self.stage, Stage::Editing) {
             return false;
         }
         let text = price.normalize().to_string();
@@ -182,6 +194,26 @@ impl SheetState {
             return false;
         }
         *target = text;
+        self.notice = None;
+        true
+    }
+
+    pub fn clear_chart_bracket_price(&mut self, field: DraftField, draft_key: &str) -> bool {
+        if !self.draft.bracket
+            || self.draft.key() != draft_key
+            || !matches!(self.stage, Stage::Editing)
+        {
+            return false;
+        }
+        let text = match field {
+            DraftField::TakeProfit => &mut self.draft.take_profit_text,
+            DraftField::StopLoss => &mut self.draft.stop_loss_text,
+            _ => return false,
+        };
+        if text.is_empty() {
+            return false;
+        }
+        text.clear();
         self.notice = None;
         true
     }

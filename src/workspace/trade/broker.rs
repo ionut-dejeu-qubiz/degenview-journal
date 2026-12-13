@@ -437,6 +437,55 @@ impl ChartWorkspace {
                             .set_chart_bracket_price(field, price, &draft_key);
                     }
                 }
+                BrokerOverlayAction::RemoveDraft {
+                    market,
+                    venue,
+                    binding,
+                    draft_key,
+                    field,
+                } => {
+                    let current = !self.replay_blocks_trading()
+                        && self.trade.panel_visible
+                        && self.trade.sheet_visible
+                        && self.trade.venue == venue
+                        && backend.binding() == binding
+                        && matches!(
+                            backend.market(&market),
+                            MarketAccess::Ready(rules)
+                                if rules.caps.brackets
+                                    && (!rules.caps.bracket_requires_both_legs
+                                        || matches!(
+                                            self.trade.sheet.draft.class,
+                                            OrderClass::Market | OrderClass::Limit
+                                        ))
+                        )
+                        && self
+                            .trade
+                            .sheet
+                            .can_edit_chart_bracket_draft(&market, venue, &draft_key);
+                    if !current {
+                        self.say(
+                            tr!("The order changed while you were reviewing it. Nothing was sent. Review it again."),
+                            true,
+                        );
+                        continue;
+                    }
+                    match field {
+                        None => self.trade.sheet_visible = false,
+                        Some(field) => {
+                            if !self
+                                .trade
+                                .sheet
+                                .clear_chart_bracket_price(field, &draft_key)
+                            {
+                                self.say(
+                                    tr!("The order changed while you were reviewing it. Nothing was sent. Review it again."),
+                                    true,
+                                );
+                            }
+                        }
+                    }
+                }
             }
         }
     }

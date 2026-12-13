@@ -136,6 +136,9 @@ pub(super) struct Written<'a> {
 
 /// What the live chart adds to a frame, in the places it adds it.
 pub(super) trait Overlays {
+    /// Trading zones behind series and indicator plots.
+    fn background(&mut self, _painter: &egui::Painter, _layout: &FrameLayout, _view: &View) {}
+
     /// After the drawings: the selection toolbar and the drawing menu.
     fn after_drawings(
         &mut self,
@@ -528,6 +531,7 @@ impl ChartCard {
         // A bar the pan cuts at the plot's edge, or a price panned off the plot, stops there: it
         // must not run over the axes.
         let clipped = main_painter.with_clip_rect(plot);
+        overlays.background(&clipped, layout, view);
         for (pine_layer, _) in &pine_layers {
             pine_layer.draw_background(&clipped);
         }

@@ -3,7 +3,10 @@
 use crate::host::paper::PaperHost;
 use crate::i18n::tr;
 use crate::model::broker::venue::TradingVenue;
-use crate::model::paper::{PaperCurrency, PaperInstrument, PaperOrderSide, PaperQuote};
+use crate::model::paper::{
+    PaperBracketEdit, PaperCurrency, PaperInstrument, PaperOrderRole, PaperOrderSide,
+    PaperPendingBracketEdit, PaperQuote,
+};
 use crate::model::watchlist::quote::{Freshness, WatchlistQuote, evaluate_freshness};
 use crate::trading::draft::{DraftField, TradeDraft};
 use crate::trading::model::OrderClass;
@@ -101,11 +104,11 @@ impl ChartWorkspace {
             if controls_enabled && self.trade.sheet_visible && !self.replay.is_engaged() {
                 self.trade
                     .sheet
-                    .chart_bracket_draft_market(TradingVenue::Paper)
+                    .chart_draft_market(TradingVenue::Paper)
                     .map(|market| {
                         let draft = self.trade.sheet.draft.clone();
                         let draft_key = draft.key();
-                        let editable = self.trade.sheet.can_edit_chart_bracket_draft(
+                        let editable = self.trade.sheet.can_edit_chart_draft(
                             &market,
                             TradingVenue::Paper,
                             &draft_key,
@@ -120,7 +123,12 @@ impl ChartWorkspace {
             .filter(|account| {
                 account.settings.show_positions_on_chart && account.settings.show_orders_on_chart
             })
-            .map(|account| host.snapshot().working_brackets(account.id))
+            .map(|account| {
+                let snapshot = host.snapshot();
+                let mut brackets = snapshot.working_brackets(account.id);
+                brackets.extend(snapshot.unprotected_brackets(account.id));
+                brackets
+            })
             .unwrap_or_default();
         for chart in &mut self.charts {
             let instrument = Self::paper_instrument(chart);
@@ -163,6 +171,7 @@ impl ChartWorkspace {
                         });
                     Self::paper_bracket_draft(
                         chart.id,
+                        account_id,
                         instrument,
                         draft_key,
                         draft,
@@ -170,6 +179,8 @@ impl ChartWorkspace {
                     )
                 });
             let ticket_draft_edit_allowed = chart_enabled
+                && account.is_some()
+                && !host.load_failed()
                 && ticket_bracket_draft.is_some()
                 && ticket_draft
                     .as_ref()
@@ -183,7 +194,10 @@ impl ChartWorkspace {
             chart.chart.paper.bracket_edit_allowed = paper_edits_allowed;
             chart.chart.paper.order_edit_allowed = paper_edits_allowed;
             chart.chart.paper.ticket_draft_edit_allowed = ticket_draft_edit_allowed;
-            chart.chart.paper.ticket_bracket_draft = ticket_bracket_draft;
+            chart
+                .chart
+                .paper
+                .set_ticket_bracket_draft(ticket_bracket_draft);
             chart.chart.paper.currency = currency;
             chart.chart.paper.positions = host
                 .snapshot()
@@ -201,6 +215,13 @@ impl ChartWorkspace {
                 .filter(|bracket| bracket.instrument_key == key)
                 .cloned()
                 .collect();
+            let pending_brackets: Vec<crate::model::paper::PaperPendingBracket> = account
+                .filter(|account| account.settings.show_orders_on_chart)
+                .map(|account| host.snapshot().pending_brackets(account.id))
+                .unwrap_or_default()
+                .into_iter()
+                .filter(|bracket| bracket.parent.instrument.key == key)
+                .collect();
             if !chart.chart.paper.bracket_edit_allowed
                 || chart
                     .chart
@@ -211,7 +232,22 @@ impl ChartWorkspace {
             {
                 chart.chart.paper.bracket_proposal = None;
             }
+            if !chart.chart.paper.bracket_edit_allowed
+                || chart
+                    .chart
+                    .paper
+                    .pending_bracket_proposal
+                    .as_ref()
+                    .is_some_and(|edit| {
+                        !pending_brackets
+                            .iter()
+                            .any(|bracket| edit.expected.matches(bracket))
+                    })
+            {
+                chart.chart.paper.pending_bracket_proposal = None;
+            }
             chart.chart.paper.brackets = chart_brackets;
+            chart.chart.paper.pending_brackets = pending_brackets;
             chart.chart.paper.orders = host
                 .snapshot()
                 .orders
@@ -220,7 +256,9 @@ impl ChartWorkspace {
                     account.is_some_and(|account| account.settings.show_orders_on_chart)
                         && Some(order.account_id) == account_id
                         && order.instrument.key == key
-                        && order.status.is_working()
+                        && (order.status.is_working()
+                            || order.status
+                                == crate::model::paper::PaperOrderStatus::AwaitingParent)
                 })
                 .cloned()
                 .collect();
@@ -241,14 +279,12 @@ impl ChartWorkspace {
 
     fn paper_bracket_draft(
         chart_id: u64,
+        account_id: Option<u64>,
         instrument: PaperInstrument,
         draft_key: &str,
         draft: &TradeDraft,
         reference_price: Option<f64>,
     ) -> Option<PaperBracketDraft> {
-        if !draft.bracket {
-            return None;
-        }
         let mut levels = Vec::new();
         let mut add_level = |field: Option<DraftField>, label: &str, text: &str| {
             if let Some(price) = ticket_price(text) {
@@ -261,9 +297,7 @@ impl ChartWorkspace {
             }
         };
         match draft.class {
-            OrderClass::Market => {
-                add_level(None, tr!("Market"), &draft.price_text);
-            }
+            OrderClass::Market => {}
             OrderClass::Limit => {
                 add_level(
                     Some(DraftField::Price),
@@ -294,7 +328,7 @@ impl ChartWorkspace {
         let valid_price =
             |price: Option<f64>| price.filter(|price| price.is_finite() && *price > 0.0);
         let entry_reference = valid_price(match draft.class {
-            OrderClass::Market => ticket_price(&draft.price_text),
+            OrderClass::Market => reference_price,
             OrderClass::Limit => ticket_price(&draft.price_text),
             OrderClass::StopLimit => {
                 ticket_price(&draft.price_text).or_else(|| ticket_price(&draft.stop_text))
@@ -302,6 +336,16 @@ impl ChartWorkspace {
             OrderClass::Stop => ticket_price(&draft.stop_text),
         });
         let anchor = entry_reference.or_else(|| valid_price(reference_price));
+        if (draft.class == OrderClass::Market || levels.is_empty())
+            && let Some(price) = anchor
+        {
+            levels.push(PaperBracketDraftLevel {
+                field: None,
+                label: draft.class.label().to_owned(),
+                price,
+                placeholder: false,
+            });
+        }
         for (field, label, text) in [
             (
                 DraftField::TakeProfit,
@@ -314,6 +358,9 @@ impl ChartWorkspace {
                 draft.stop_loss_text.as_str(),
             ),
         ] {
+            if !draft.bracket {
+                break;
+            }
             if let Some(price) = ticket_price(text) {
                 levels.push(PaperBracketDraftLevel {
                     field: Some(field),
@@ -338,6 +385,7 @@ impl ChartWorkspace {
             .flatten();
         Some(PaperBracketDraft {
             chart_id,
+            account_id,
             draft_key: draft_key.to_owned(),
             side: match draft.side {
                 Side::Buy => PaperOrderSide::Buy,
@@ -345,19 +393,18 @@ impl ChartWorkspace {
             },
             instrument,
             quantity,
+            entry_reference: anchor,
             levels,
         })
     }
 
-    /// `render_grid` already holds the PaperHost guard; do not re-enter the PaperBackend here.
-    pub(in crate::workspace) fn update_paper_ticket_draft_price(
-        &mut self,
+    fn checked_paper_ticket_draft<'a>(
+        &'a self,
         paper_host: &PaperHost,
         chart_id: u64,
+        account_id: u64,
         draft_key: &str,
-        field: DraftField,
-        price: f64,
-    ) -> Result<(), String> {
+    ) -> Result<&'a Chart, String> {
         let stale = || {
             tr!("The order changed while you were reviewing it. Nothing was sent. Review it again.")
                 .to_owned()
@@ -366,8 +413,6 @@ impl ChartWorkspace {
             || !self.trade.sheet_visible
             || self.trade.venue != TradingVenue::Paper
             || self.replay.is_engaged()
-            || !price.is_finite()
-            || price <= 0.0
         {
             return Err(stale());
         }
@@ -386,7 +431,7 @@ impl ChartWorkspace {
         if !self
             .trade
             .sheet
-            .can_edit_chart_bracket_draft(&market, TradingVenue::Paper, draft_key)
+            .can_edit_chart_draft(&market, TradingVenue::Paper, draft_key)
         {
             return Err(stale());
         }
@@ -399,6 +444,45 @@ impl ChartWorkspace {
         if paper_host.snapshot().accounts.is_empty() {
             return Err(tr!("There is no paper account yet.").to_owned());
         }
+        if paper_host.snapshot().selected_account_id != Some(account_id)
+            || !paper_host
+                .snapshot()
+                .accounts
+                .iter()
+                .any(|account| account.id == account_id)
+        {
+            return Err(stale());
+        }
+        chart
+            .chart
+            .paper
+            .ticket_bracket_draft
+            .as_ref()
+            .filter(|projection| {
+                projection.account_id == Some(account_id) && projection.draft_key == draft_key
+            })
+            .ok_or_else(stale)?;
+        Ok(chart)
+    }
+
+    /// `render_grid` already holds the PaperHost guard; do not re-enter the PaperBackend here.
+    pub(in crate::workspace) fn update_paper_ticket_draft_price(
+        &mut self,
+        paper_host: &PaperHost,
+        chart_id: u64,
+        account_id: u64,
+        draft_key: &str,
+        field: DraftField,
+        price: f64,
+    ) -> Result<(), String> {
+        let stale = || {
+            tr!("The order changed while you were reviewing it. Nothing was sent. Review it again.")
+                .to_owned()
+        };
+        if !price.is_finite() || price <= 0.0 {
+            return Err(stale());
+        }
+        let chart = self.checked_paper_ticket_draft(paper_host, chart_id, account_id, draft_key)?;
         let field_supported = match field {
             DraftField::Price => self.trade.sheet.draft.uses_limit_price(),
             DraftField::StopPrice => self.trade.sheet.draft.uses_stop_price(),
@@ -407,6 +491,18 @@ impl ChartWorkspace {
         };
         if !field_supported {
             return Err(stale());
+        }
+        let projection = chart
+            .chart
+            .paper
+            .ticket_bracket_draft
+            .as_ref()
+            .filter(|projection| {
+                projection.account_id == Some(account_id) && projection.draft_key == draft_key
+            })
+            .ok_or_else(stale)?;
+        if let Some(issue) = projection.exit_issue(field, price) {
+            return Err(issue);
         }
         let instrument = Self::paper_instrument(chart);
         let invalid_step = || tr!("The market's price step is unavailable.").to_owned();
@@ -439,6 +535,232 @@ impl ChartWorkspace {
         Ok(())
     }
 
+    pub(in crate::workspace) fn remove_paper_ticket_draft(
+        &mut self,
+        paper_host: &PaperHost,
+        chart_id: u64,
+        account_id: u64,
+        draft_key: &str,
+        field: Option<DraftField>,
+    ) -> Result<(), String> {
+        self.checked_paper_ticket_draft(paper_host, chart_id, account_id, draft_key)?;
+        match field {
+            None => self.trade.sheet_visible = false,
+            Some(field) => {
+                if !self.trade.sheet.clear_chart_bracket_price(field, draft_key) {
+                    return Err(tr!(
+                        "The order changed while you were reviewing it. Nothing was sent. Review it again."
+                    ).to_owned());
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn checked_paper_bracket_index(
+        &self,
+        host: &PaperHost,
+        chart_id: u64,
+        edit: &PaperBracketEdit,
+    ) -> Result<usize, String> {
+        let stale = || {
+            tr!("The order changed while you were reviewing it. Nothing was sent. Review it again.")
+                .to_owned()
+        };
+        let index = self
+            .charts
+            .iter()
+            .position(|chart| chart.id == chart_id)
+            .ok_or_else(stale)?;
+        let chart = &self.charts[index];
+        let snapshot = host.snapshot();
+        let bracket_matches = snapshot
+            .working_brackets(edit.account_id)
+            .into_iter()
+            .chain(snapshot.unprotected_brackets(edit.account_id))
+            .any(|bracket| edit.matches(&bracket));
+        if host.load_failed()
+            || !self.trade.panel_visible
+            || self.trade.venue != TradingVenue::Paper
+            || self.replay.is_engaged()
+            || snapshot.selected_account_id != Some(edit.account_id)
+            || !chart.chart.paper.bracket_edit_allowed
+            || Self::paper_instrument(chart).key != edit.instrument_key
+            || !bracket_matches
+            || chart.chart.paper.bracket_proposal.as_ref() != Some(edit)
+        {
+            return Err(stale());
+        }
+        Ok(index)
+    }
+
+    pub(in crate::workspace) fn apply_paper_bracket_review(
+        &mut self,
+        host: &mut PaperHost,
+        chart_id: u64,
+        edit: PaperBracketEdit,
+    ) -> Result<(), String> {
+        let index = self.checked_paper_bracket_index(host, chart_id, &edit)?;
+        if let Err(error) = host.modify_bracket(edit) {
+            self.charts[index].chart.paper.bracket_proposal = None;
+            return Err(error.to_string());
+        }
+        self.charts[index].chart.paper.bracket_proposal = None;
+        Ok(())
+    }
+
+    fn checked_pending_paper_bracket_index(
+        &self,
+        host: &PaperHost,
+        chart_id: u64,
+        edit: &PaperPendingBracketEdit,
+        applying: bool,
+    ) -> Result<usize, String> {
+        let stale = || {
+            tr!("The order changed while you were reviewing it. Nothing was sent. Review it again.")
+                .to_owned()
+        };
+        let index = self
+            .charts
+            .iter()
+            .position(|chart| chart.id == chart_id)
+            .ok_or_else(stale)?;
+        let chart = &self.charts[index];
+        let proposal_matches = chart
+            .chart
+            .paper
+            .pending_bracket_proposal
+            .as_ref()
+            .is_some_and(|proposal| proposal == edit);
+        let proposal_absent = chart.chart.paper.pending_bracket_proposal.is_none();
+        let chart_instrument = Self::paper_instrument(chart);
+        let pending_matches = host
+            .snapshot()
+            .pending_brackets(edit.expected.parent.account_id)
+            .into_iter()
+            .any(|pending| edit.expected.matches(&pending));
+        if host.load_failed()
+            || !self.trade.panel_visible
+            || self.trade.venue != TradingVenue::Paper
+            || self.replay.is_engaged()
+            || host.snapshot().selected_account_id != Some(edit.expected.parent.account_id)
+            || !chart.chart.paper.bracket_edit_allowed
+            || chart_instrument.key != edit.expected.parent.instrument.key
+            || !pending_matches
+            || (applying && (!proposal_matches || edit.price.is_none()))
+            || (!applying && (!proposal_absent || edit.price.is_some()))
+        {
+            return Err(stale());
+        }
+        Ok(index)
+    }
+
+    pub(in crate::workspace) fn apply_pending_paper_bracket_edit(
+        &mut self,
+        host: &mut PaperHost,
+        chart_id: u64,
+        edit: PaperPendingBracketEdit,
+        applying: bool,
+    ) -> Result<(), String> {
+        let index = self.checked_pending_paper_bracket_index(host, chart_id, &edit, applying)?;
+        if let Err(error) = host.modify_pending_bracket(edit) {
+            self.charts[index].chart.paper.pending_bracket_proposal = None;
+            return Err(error.to_string());
+        }
+        self.charts[index].chart.paper.pending_bracket_proposal = None;
+        Ok(())
+    }
+
+    fn rebase_paper_bracket_proposal(
+        &mut self,
+        host: &PaperHost,
+        index: usize,
+        edit: &PaperBracketEdit,
+        remaining: (Option<f64>, Option<f64>),
+    ) -> Result<(), String> {
+        self.charts[index].chart.paper.bracket_proposal = None;
+        if remaining.0.is_some() || remaining.1.is_some() {
+            let proposal = host
+                .snapshot()
+                .working_brackets(edit.account_id)
+                .into_iter()
+                .find(|bracket| edit.belongs_to(bracket))
+                .and_then(|bracket| bracket.edit(remaining.0, remaining.1))
+                .ok_or_else(|| {
+                    tr!("The remaining bracket change could not be kept. Review it again.")
+                        .to_owned()
+                })?;
+            self.charts[index].chart.paper.bracket_proposal = Some(proposal);
+        }
+        Ok(())
+    }
+
+    pub(in crate::workspace) fn apply_paper_bracket_leg(
+        &mut self,
+        host: &mut PaperHost,
+        chart_id: u64,
+        edit: PaperBracketEdit,
+        role: PaperOrderRole,
+    ) -> Result<(), String> {
+        let index = self.checked_paper_bracket_index(host, chart_id, &edit)?;
+        let stale = || {
+            tr!("The order changed while you were reviewing it. Nothing was sent. Review it again.")
+                .to_owned()
+        };
+        let mut selected = edit.clone();
+        let remaining = match role {
+            PaperOrderRole::TakeProfit if edit.take_profit_price.is_some() => {
+                selected.stop_loss_price = None;
+                (None, edit.stop_loss_price)
+            }
+            PaperOrderRole::StopLoss if edit.stop_loss_price.is_some() => {
+                selected.take_profit_price = None;
+                (edit.take_profit_price, None)
+            }
+            _ => return Err(stale()),
+        };
+        if let Err(error) = host.modify_bracket(selected) {
+            self.charts[index].chart.paper.bracket_proposal = None;
+            return Err(error.to_string());
+        }
+        self.rebase_paper_bracket_proposal(host, index, &edit, remaining)
+    }
+
+    pub(in crate::workspace) fn cancel_paper_bracket_leg(
+        &mut self,
+        host: &mut PaperHost,
+        chart_id: u64,
+        edit: PaperBracketEdit,
+        role: PaperOrderRole,
+    ) -> Result<(), String> {
+        let index = self.checked_paper_bracket_index(host, chart_id, &edit)?;
+        let stale = || {
+            tr!("The order changed while you were reviewing it. Nothing was sent. Review it again.")
+                .to_owned()
+        };
+        let bracket = host
+            .snapshot()
+            .working_brackets(edit.account_id)
+            .into_iter()
+            .find(|bracket| edit.matches(bracket))
+            .ok_or_else(stale)?;
+        let (leg, remaining) = match role {
+            PaperOrderRole::TakeProfit if edit.take_profit_price.is_none() => {
+                (bracket.take_profit, (None, edit.stop_loss_price))
+            }
+            PaperOrderRole::StopLoss if edit.stop_loss_price.is_none() => {
+                (bracket.stop_loss, (edit.take_profit_price, None))
+            }
+            _ => return Err(stale()),
+        };
+        let leg = leg.ok_or_else(stale)?;
+        if let Err(error) = host.cancel(leg.order_id) {
+            self.charts[index].chart.paper.bracket_proposal = None;
+            return Err(error.to_string());
+        }
+        self.rebase_paper_bracket_proposal(host, index, &edit, remaining)
+    }
+
     /// Runs what the chart overlay asked for and returns why any of it failed, for the panel to
     /// show: the host keeps only its last error, which a following success would clear.
     pub(in crate::workspace) fn apply_paper_overlay_actions(
@@ -461,14 +783,23 @@ impl ChartWorkspace {
                 PaperOverlayAction::ModifyOrder { order_id, price } => {
                     host.move_order(order_id, price)
                 }
-                PaperOverlayAction::ModifyBracket(_) if replay_active => {
+                PaperOverlayAction::ModifyBracket { .. } => {
                     Err(crate::host::paper::PaperHostError::Engine(
                         crate::model::paper::PaperTradingError::InvalidTransition,
                     ))
                 }
-                PaperOverlayAction::ModifyBracket(edit) => host.modify_bracket(edit),
                 PaperOverlayAction::UpdateBracketProposal(_)
-                | PaperOverlayAction::UpdateTicketDraftPrice { .. } => {
+                | PaperOverlayAction::UpdatePendingBracketProposal(_)
+                | PaperOverlayAction::UpdateTicketDraftPrice { .. }
+                | PaperOverlayAction::RemoveTicketDraft { .. }
+                | PaperOverlayAction::ApplyBracketLeg { .. }
+                | PaperOverlayAction::CancelBracketLeg { .. } => {
+                    Err(crate::host::paper::PaperHostError::Engine(
+                        crate::model::paper::PaperTradingError::InvalidTransition,
+                    ))
+                }
+                PaperOverlayAction::ApplyPendingBracket { .. }
+                | PaperOverlayAction::CancelPendingBracket { .. } => {
                     Err(crate::host::paper::PaperHostError::Engine(
                         crate::model::paper::PaperTradingError::InvalidTransition,
                     ))
@@ -651,6 +982,7 @@ mod tests {
 
         let projection = ChartWorkspace::paper_bracket_draft(
             7,
+            Some(1),
             PaperInstrument::chart("BTCUSDT", "BTC/USDT", DataSource::Binance),
             &key,
             &draft,
@@ -692,6 +1024,7 @@ mod tests {
 
         let projection = ChartWorkspace::paper_bracket_draft(
             7,
+            Some(1),
             PaperInstrument::chart("BTCUSDT", "BTC/USDT", DataSource::Binance),
             &draft.key(),
             &draft,
@@ -707,10 +1040,53 @@ mod tests {
                 .map(|level| (level.field, level.price, level.placeholder))
                 .collect::<Vec<_>>(),
             [
+                (None, 100.0, false),
                 (Some(DraftField::TakeProfit), 100.0, true),
                 (Some(DraftField::StopLoss), 100.0, true),
             ]
         );
+    }
+
+    #[test]
+    fn a_market_ticket_uses_its_current_quote_for_the_fixed_entry() {
+        let mut draft = TradeDraft::new(Side::Buy);
+        draft.class = OrderClass::Market;
+        draft.bracket = true;
+        draft.price_text = "90".to_owned();
+        let projection = ChartWorkspace::paper_bracket_draft(
+            7,
+            Some(1),
+            PaperInstrument::chart("BTCUSDT", "BTC/USDT", DataSource::Binance),
+            &draft.key(),
+            &draft,
+            Some(100.0),
+        )
+        .unwrap();
+        assert_eq!(projection.entry_reference, Some(100.0));
+        assert!(
+            projection.levels.iter().any(|level| {
+                level.field.is_none() && level.price == 100.0 && !level.placeholder
+            })
+        );
+    }
+
+    #[test]
+    fn ticket_entry_remains_on_chart_when_brackets_are_disabled() {
+        let mut draft = TradeDraft::new(Side::Buy);
+        draft.price_text = "100".to_owned();
+        draft.bracket = false;
+        draft.take_profit_text = "120".to_owned();
+        let projection = ChartWorkspace::paper_bracket_draft(
+            7,
+            Some(1),
+            PaperInstrument::chart("BTCUSDT", "BTC/USDT", DataSource::Binance),
+            &draft.key(),
+            &draft,
+            None,
+        )
+        .unwrap();
+        assert_eq!(projection.levels.len(), 1);
+        assert_eq!(projection.levels[0].field, Some(DraftField::Price));
     }
 
     #[test]
@@ -722,8 +1098,9 @@ mod tests {
         let before = host.snapshot().clone();
         let failures = ChartWorkspace::apply_paper_overlay_actions(
             &mut host,
-            vec![PaperOverlayAction::ModifyBracket(
-                crate::model::paper::PaperBracketEdit {
+            vec![PaperOverlayAction::ModifyBracket {
+                chart_id: 1,
+                edit: crate::model::paper::PaperBracketEdit {
                     account_id: 1,
                     instrument_key: "Binance:BTCUSDT".to_owned(),
                     oco_group_id: 3,
@@ -736,7 +1113,7 @@ mod tests {
                     take_profit_price: Some(120.0),
                     stop_loss_price: None,
                 },
-            )],
+            }],
             true,
         );
 
@@ -757,6 +1134,316 @@ mod tests {
             vec![crate::model::paper::PaperTradingError::InvalidTransition.text()]
         );
         assert_eq!(host.snapshot(), &before);
+    }
+
+    #[test]
+    fn applying_one_proposed_leg_persists_it_and_rebases_the_other() {
+        use crate::model::paper::{PaperOrderRequest, PaperOrderType, PaperTimeInForce};
+        let mut workspace = empty_workspace(7);
+        let store = workspace.store.clone();
+        let mut host = PaperHost::load(store.clone());
+        let account_id = host.ensure_default_account().unwrap().unwrap();
+        let ctx = egui::Context::default();
+        workspace.add_chart_for(&InstrumentId::new(DataSource::Binance, "BTCUSDT"), &ctx);
+        workspace.trade.panel_visible = true;
+        workspace.trade.venue = TradingVenue::Paper;
+        let chart_id = workspace.charts[0].id;
+        let instrument = ChartWorkspace::paper_instrument(&workspace.charts[0]);
+        host.process_quote(PaperQuote {
+            instrument_key: instrument.key.clone(),
+            bid: Some(99.5),
+            ask: Some(100.5),
+            last: Some(100.0),
+            timestamp: crate::clock::now_ms(),
+            is_market_open: true,
+        })
+        .unwrap();
+        host.submit(PaperOrderRequest {
+            account_id,
+            instrument,
+            side: PaperOrderSide::Buy,
+            kind: PaperOrderType::Market,
+            quantity: 1.0,
+            limit_price: None,
+            stop_price: None,
+            time_in_force: PaperTimeInForce::GoodTilCanceled,
+            take_profit: Some(120.0),
+            stop_loss: Some(50.0),
+        })
+        .unwrap();
+        let bracket = host.snapshot().working_brackets(account_id).remove(0);
+        let proposal = bracket.edit(Some(125.0), Some(45.0)).unwrap();
+        workspace.charts[0].chart.paper.bracket_edit_allowed = true;
+        workspace.charts[0].chart.paper.bracket_proposal = Some(proposal.clone());
+        workspace
+            .apply_paper_bracket_leg(
+                &mut host,
+                chart_id,
+                proposal.clone(),
+                PaperOrderRole::TakeProfit,
+            )
+            .unwrap();
+        let stored = store.lock().unwrap().paper_trading().unwrap();
+        let bracket = stored.working_brackets(account_id).remove(0);
+        assert_eq!(bracket.take_profit.as_ref().unwrap().price, 125.0);
+        assert_eq!(bracket.stop_loss.as_ref().unwrap().price, 50.0);
+        let remaining = workspace.charts[0]
+            .chart
+            .paper
+            .bracket_proposal
+            .clone()
+            .unwrap();
+        assert!(remaining.matches(&bracket));
+        assert_eq!(
+            (remaining.take_profit_price, remaining.stop_loss_price),
+            (None, Some(45.0))
+        );
+        assert!(
+            workspace
+                .apply_paper_bracket_leg(&mut host, chart_id, proposal, PaperOrderRole::StopLoss,)
+                .is_err(),
+            "a stale checkmark cannot apply an old fingerprint"
+        );
+        workspace
+            .apply_paper_bracket_leg(&mut host, chart_id, remaining, PaperOrderRole::StopLoss)
+            .unwrap();
+        let stored = store.lock().unwrap().paper_trading().unwrap();
+        let bracket = stored.working_brackets(account_id).remove(0);
+        assert_eq!(bracket.stop_loss.as_ref().unwrap().price, 45.0);
+        assert!(workspace.charts[0].chart.paper.bracket_proposal.is_none());
+
+        let pending = bracket.edit(Some(130.0), None).unwrap();
+        workspace.charts[0].chart.paper.bracket_proposal = Some(pending.clone());
+        workspace
+            .cancel_paper_bracket_leg(&mut host, chart_id, pending, PaperOrderRole::StopLoss)
+            .unwrap();
+        let stored = store.lock().unwrap().paper_trading().unwrap();
+        let bracket = stored.working_brackets(account_id).remove(0);
+        assert!(bracket.stop_loss.is_none());
+        assert_eq!(bracket.take_profit.as_ref().unwrap().price, 125.0);
+        let pending = workspace.charts[0]
+            .chart
+            .paper
+            .bracket_proposal
+            .clone()
+            .unwrap();
+        assert!(pending.matches(&bracket));
+        assert_eq!(pending.take_profit_price, Some(130.0));
+        workspace
+            .apply_paper_bracket_leg(&mut host, chart_id, pending, PaperOrderRole::TakeProfit)
+            .unwrap();
+
+        let bracket = host.snapshot().working_brackets(account_id).remove(0);
+        let invalid = bracket.edit(Some(90.0), None).unwrap();
+        workspace.charts[0].chart.paper.bracket_proposal = Some(invalid.clone());
+        let before = host.snapshot().clone();
+        assert!(
+            workspace
+                .apply_paper_bracket_leg(&mut host, chart_id, invalid, PaperOrderRole::TakeProfit,)
+                .is_err()
+        );
+        assert_eq!(host.snapshot(), &before);
+        assert!(workspace.charts[0].chart.paper.bracket_proposal.is_none());
+    }
+
+    #[test]
+    fn first_position_bracket_protects_the_whole_remaining_quantity_and_rebases() {
+        use crate::model::paper::{PaperOrderRequest, PaperOrderType, PaperTimeInForce};
+        let mut workspace = empty_workspace(7);
+        let store = workspace.store.clone();
+        let mut host = PaperHost::load(store.clone());
+        let account_id = host.ensure_default_account().unwrap().unwrap();
+        let ctx = egui::Context::default();
+        workspace.add_chart_for(&InstrumentId::new(DataSource::Binance, "BTCUSDT"), &ctx);
+        workspace.trade.panel_visible = true;
+        workspace.trade.venue = TradingVenue::Paper;
+        let chart_id = workspace.charts[0].id;
+        let instrument = ChartWorkspace::paper_instrument(&workspace.charts[0]);
+        host.process_quote(PaperQuote {
+            instrument_key: instrument.key.clone(),
+            bid: Some(99.5),
+            ask: Some(100.5),
+            last: Some(100.0),
+            timestamp: crate::clock::now_ms(),
+            is_market_open: true,
+        })
+        .unwrap();
+        host.submit(PaperOrderRequest {
+            account_id,
+            instrument: instrument.clone(),
+            side: PaperOrderSide::Buy,
+            kind: PaperOrderType::Market,
+            quantity: 2.0,
+            limit_price: None,
+            stop_price: None,
+            time_in_force: PaperTimeInForce::GoodTilCanceled,
+            take_profit: None,
+            stop_loss: None,
+        })
+        .unwrap();
+        host.submit(PaperOrderRequest {
+            account_id,
+            instrument,
+            side: PaperOrderSide::Sell,
+            kind: PaperOrderType::Market,
+            quantity: 0.75,
+            limit_price: None,
+            stop_price: None,
+            time_in_force: PaperTimeInForce::GoodTilCanceled,
+            take_profit: None,
+            stop_loss: None,
+        })
+        .unwrap();
+
+        workspace.configure_paper_cards(&host);
+        let unprotected = workspace.charts[0].chart.paper.brackets[0].clone();
+        assert!(unprotected.is_unprotected_position());
+        assert_eq!(unprotected.protected_quantity, 1.25);
+        let proposal = unprotected.edit(Some(125.0), Some(80.0)).unwrap();
+        workspace.charts[0].chart.paper.bracket_proposal = Some(proposal.clone());
+        workspace
+            .apply_paper_bracket_leg(&mut host, chart_id, proposal, PaperOrderRole::TakeProfit)
+            .unwrap();
+
+        let persisted = store.lock().unwrap().paper_trading().unwrap();
+        let group = persisted.working_brackets(account_id).remove(0);
+        assert_ne!(
+            group.oco_group_id,
+            crate::model::paper::UNPROTECTED_BRACKET_GROUP_ID
+        );
+        assert_eq!(group.take_profit.as_ref().unwrap().price, 125.0);
+        assert_eq!(group.take_profit.as_ref().unwrap().remaining_quantity, 1.25);
+        assert!(group.stop_loss.is_none());
+        let remaining = workspace.charts[0]
+            .chart
+            .paper
+            .bracket_proposal
+            .clone()
+            .unwrap();
+        assert!(remaining.matches(&group));
+        assert_eq!(
+            (remaining.take_profit_price, remaining.stop_loss_price),
+            (None, Some(80.0))
+        );
+        workspace
+            .apply_paper_bracket_review(&mut host, chart_id, remaining)
+            .unwrap();
+
+        let persisted = store.lock().unwrap().paper_trading().unwrap();
+        let group = persisted.working_brackets(account_id).remove(0);
+        assert_eq!(group.protected_quantity, 1.25);
+        assert_eq!(group.take_profit.as_ref().unwrap().price, 125.0);
+        assert_eq!(group.stop_loss.as_ref().unwrap().price, 80.0);
+        assert_eq!(group.stop_loss.as_ref().unwrap().remaining_quantity, 1.25);
+        assert!(persisted.unprotected_brackets(account_id).is_empty());
+        assert!(persisted.integrity_issues().is_empty());
+        assert!(workspace.charts[0].chart.paper.bracket_proposal.is_none());
+    }
+
+    #[test]
+    fn pending_chart_edits_persist_and_reject_stale_fingerprints() {
+        use crate::model::paper::{
+            PaperOrderRequest, PaperOrderType, PaperPendingBracketEdit, PaperTimeInForce,
+        };
+        let mut workspace = empty_workspace(7);
+        let store = workspace.store.clone();
+        let mut host = PaperHost::load(store.clone());
+        let account_id = host.ensure_default_account().unwrap().unwrap();
+        let ctx = egui::Context::default();
+        workspace.add_chart_for(&InstrumentId::new(DataSource::Binance, "BTCUSDT"), &ctx);
+        workspace.trade.panel_visible = true;
+        workspace.trade.venue = TradingVenue::Paper;
+        let chart_id = workspace.charts[0].id;
+        let instrument = ChartWorkspace::paper_instrument(&workspace.charts[0]);
+        host.submit(PaperOrderRequest {
+            account_id,
+            instrument,
+            side: PaperOrderSide::Buy,
+            kind: PaperOrderType::Limit,
+            quantity: 1.0,
+            limit_price: Some(100.0),
+            stop_price: None,
+            time_in_force: PaperTimeInForce::GoodTilCanceled,
+            take_profit: Some(120.0),
+            stop_loss: Some(80.0),
+        })
+        .unwrap();
+        workspace.configure_paper_cards(&host);
+        let expected = workspace.charts[0].chart.paper.pending_brackets[0].clone();
+        let edit = PaperPendingBracketEdit {
+            expected,
+            role: PaperOrderRole::TakeProfit,
+            price: Some(125.0),
+        };
+        workspace.charts[0].chart.paper.pending_bracket_proposal = Some(edit.clone());
+        workspace
+            .apply_pending_paper_bracket_edit(&mut host, chart_id, edit, true)
+            .unwrap();
+        let stored = store.lock().unwrap().paper_trading().unwrap();
+        let pending = stored.pending_brackets(account_id).remove(0);
+        assert_eq!(
+            pending
+                .take_profit
+                .as_ref()
+                .and_then(|order| order.limit_price),
+            Some(125.0)
+        );
+        assert_eq!(
+            pending
+                .stop_loss
+                .as_ref()
+                .and_then(|order| order.stop_price),
+            Some(80.0)
+        );
+        assert!(
+            workspace.charts[0]
+                .chart
+                .paper
+                .pending_bracket_proposal
+                .is_none()
+        );
+
+        workspace.configure_paper_cards(&host);
+        let expected = workspace.charts[0].chart.paper.pending_brackets[0].clone();
+        let remove = PaperPendingBracketEdit {
+            expected: expected.clone(),
+            role: PaperOrderRole::StopLoss,
+            price: None,
+        };
+        workspace
+            .apply_pending_paper_bracket_edit(&mut host, chart_id, remove, false)
+            .unwrap();
+        let after_remove = host.snapshot().pending_brackets(account_id).remove(0);
+        assert!(after_remove.stop_loss.is_none());
+        assert_eq!(
+            after_remove
+                .take_profit
+                .as_ref()
+                .and_then(|order| order.limit_price),
+            Some(125.0)
+        );
+
+        workspace.configure_paper_cards(&host);
+        let expected = workspace.charts[0].chart.paper.pending_brackets[0].clone();
+        let stale_edit = PaperPendingBracketEdit {
+            expected: expected.clone(),
+            role: PaperOrderRole::TakeProfit,
+            price: Some(130.0),
+        };
+        workspace.charts[0].chart.paper.pending_bracket_proposal = Some(stale_edit.clone());
+        host.modify_pending_bracket(PaperPendingBracketEdit {
+            expected,
+            role: PaperOrderRole::TakeProfit,
+            price: Some(126.0),
+        })
+        .unwrap();
+        let before_stale_apply = host.snapshot().clone();
+        assert!(
+            workspace
+                .apply_pending_paper_bracket_edit(&mut host, chart_id, stale_edit, true)
+                .is_err()
+        );
+        assert_eq!(host.snapshot(), &before_stale_apply);
     }
 
     #[test]

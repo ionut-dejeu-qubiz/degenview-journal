@@ -57,6 +57,11 @@ pub struct TradeDraft {
 }
 
 impl TradeDraft {
+    /// Reverses the draft's exit levels when the ticket changes direction.
+    pub fn swap_exits(&mut self) {
+        std::mem::swap(&mut self.take_profit_text, &mut self.stop_loss_text);
+    }
+
     pub fn new(side: Side) -> Self {
         Self {
             side,
@@ -341,5 +346,23 @@ mod tests {
         assert_eq!(before, draft.key());
         draft.size_text = "1".to_owned();
         assert_ne!(before, draft.key());
+    }
+
+    #[test]
+    fn reversing_direction_swaps_populated_and_blank_exit_fields() {
+        let mut draft = TradeDraft::new(Side::Buy);
+        draft.take_profit_text = "130".into();
+        draft.stop_loss_text = "90".into();
+        draft.swap_exits();
+        assert_eq!(
+            (&*draft.take_profit_text, &*draft.stop_loss_text),
+            ("90", "130")
+        );
+        draft.stop_loss_text.clear();
+        draft.swap_exits();
+        assert_eq!(
+            (&*draft.take_profit_text, &*draft.stop_loss_text),
+            ("", "ww")
+        );
     }
 }

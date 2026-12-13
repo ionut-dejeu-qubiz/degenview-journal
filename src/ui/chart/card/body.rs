@@ -232,10 +232,11 @@ impl ChartCard {
         let (bars, plot) = (data.bars, layout.plot);
         replay.picked_ms = None;
         replay.picked_range = None;
-        if self.paper.bracket_proposal.is_some()
+        if (self.paper.bracket_proposal.is_some() || self.paper.pending_bracket_proposal.is_some())
             && ui.input_mut(|input| input.consume_key(egui::Modifiers::NONE, egui::Key::Escape))
         {
             self.paper.bracket_proposal = None;
+            self.paper.pending_bracket_proposal = None;
             drawing.escape_consumed = true;
         }
         let view = self.view(
@@ -428,6 +429,9 @@ impl ChartCard {
             match action {
                 PaperOverlayAction::UpdateBracketProposal(proposal) => {
                     self.paper.bracket_proposal = proposal;
+                }
+                PaperOverlayAction::UpdatePendingBracketProposal(proposal) => {
+                    self.paper.pending_bracket_proposal = proposal;
                 }
                 action => self.paper.actions.push(action),
             }
@@ -655,6 +659,7 @@ impl ChartCard {
         self.axis_width = full_rect.max.x - plot.max.x;
         let pane_rects = &layout.pane_rects;
         let chart_hovered = ui.rect_contains_pointer(full_rect);
+        drawing.escape_consumed |= self.paper.cancel_ticket_draft_drag(ui, chart_id);
         let regions = self.handle_frame_input(ui, &response, &data, &layout, drawing, replay);
 
         let Some(view) = self.view(

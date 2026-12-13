@@ -80,6 +80,7 @@ fn side(side: PaperOrderSide) -> Side {
 fn status(status: PaperOrderStatus) -> RowStatus {
     let (label, tone) = match status {
         PaperOrderStatus::PendingSubmission => (tr_c!("order status", "Pending"), Tone::Neutral),
+        PaperOrderStatus::AwaitingParent => (tr_c!("order status", "Pending"), Tone::Neutral),
         PaperOrderStatus::Working => (tr_c!("order status", "Open"), Tone::Good),
         PaperOrderStatus::PartiallyFilled => (tr_c!("order status", "Partly filled"), Tone::Good),
         PaperOrderStatus::Filled => (tr_c!("order status", "Filled"), Tone::Good),

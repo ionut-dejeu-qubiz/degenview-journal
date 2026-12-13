@@ -70,6 +70,80 @@ fn grouped_bracket_edit_is_persisted_as_one_paper_snapshot() {
 }
 
 #[test]
+fn adding_a_missing_bracket_leg_is_persisted_and_invalid_edits_leave_it_unchanged() {
+    let store = store();
+    let mut host = PaperHost::load(store.clone());
+    let account_id = account(&mut host);
+    host.process_quote(PaperQuote {
+        instrument_key: "Binance:BTCUSDT".to_owned(),
+        bid: Some(99.5),
+        ask: Some(100.5),
+        last: Some(100.0),
+        timestamp: now_ms(),
+        is_market_open: true,
+    })
+    .unwrap();
+    let mut request = market_request(account_id);
+    request.take_profit = Some(120.0);
+    host.submit(request).unwrap();
+    let bracket = host.snapshot().working_brackets(account_id).remove(0);
+    host.modify_bracket(bracket.edit(None, Some(50.0)).unwrap())
+        .unwrap();
+    let stored = store.lock().unwrap().paper_trading().unwrap();
+    let bracket = stored.working_brackets(account_id).remove(0);
+    assert_eq!(bracket.stop_loss.as_ref().unwrap().price, 50.0);
+    let before = host.snapshot().clone();
+    assert!(
+        host.modify_bracket(bracket.edit(None, Some(130.0)).unwrap())
+            .is_err()
+    );
+    assert_eq!(host.snapshot(), &before);
+    assert_eq!(store.lock().unwrap().paper_trading().unwrap(), before);
+}
+
+#[test]
+fn pending_entry_protection_survives_restart_before_filling() {
+    let store = store();
+    let mut host = PaperHost::load(store.clone());
+    let account_id = account(&mut host);
+    let mut request = market_request(account_id);
+    request.kind = PaperOrderType::Limit;
+    request.limit_price = Some(100.0);
+    request.take_profit = Some(120.0);
+    request.stop_loss = Some(50.0);
+    let parent = host.submit(request).unwrap();
+    assert!(host.snapshot().orders.iter().any(|order| {
+        order.parent_order_id == Some(parent) && order.status == PaperOrderStatus::AwaitingParent
+    }));
+    let expected = host.snapshot().pending_brackets(account_id).remove(0);
+    let edit = crate::model::paper::PaperPendingBracketEdit {
+        expected,
+        role: crate::model::paper::PaperOrderRole::TakeProfit,
+        price: Some(125.0),
+    };
+    host.modify_pending_bracket(edit.clone()).unwrap();
+    let saved = host.snapshot().clone();
+    assert!(host.modify_pending_bracket(edit).is_err());
+    assert_eq!(host.snapshot(), &saved);
+    assert_eq!(store.lock().unwrap().paper_trading().unwrap(), saved);
+    drop(host);
+    let mut restored = PaperHost::load(store);
+    restored
+        .process_quote(PaperQuote {
+            instrument_key: "Binance:BTCUSDT".to_owned(),
+            bid: Some(94.5),
+            ask: Some(95.0),
+            last: Some(95.0),
+            timestamp: now_ms(),
+            is_market_open: true,
+        })
+        .unwrap();
+    let bracket = restored.snapshot().working_brackets(account_id).remove(0);
+    assert_eq!(bracket.take_profit.as_ref().unwrap().price, 125.0);
+    assert_eq!(bracket.stop_loss.as_ref().unwrap().price, 50.0);
+}
+
+#[test]
 fn a_tick_that_fills_nothing_changes_no_list_and_saves_nothing() {
     let store = store();
     let mut host = PaperHost::load(store.clone());

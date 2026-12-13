@@ -414,6 +414,11 @@ msgstr ""
 msgid "A fresh current price is required for percentage alerts."
 msgstr ""
 
+#: src/ui/paper/chart_trading.rs
+msgid ""
+"A fresh executable quote is required to edit protection for a market entry."
+msgstr ""
+
 #: src/ui/settings/api_keys.rs
 msgid "A key is optional"
 msgstr ""
@@ -1820,6 +1825,14 @@ msgstr ""
 msgid "Apply current settings to all charts…"
 msgstr ""
 
+#: src/ui/paper/chart_trading.rs
+msgid "Apply stop-loss change"
+msgstr ""
+
+#: src/ui/paper/chart_trading.rs
+msgid "Apply take-profit change"
+msgstr ""
+
 #: src/ui/drawing/properties/templates.rs
 msgid "Apply template {name}"
 msgstr ""
@@ -3014,6 +3027,21 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: src/ui/paper/chart_trading.rs
+msgid ""
+"Cancel this pending protection leg; the entry will have no attached "
+"protection."
+msgstr ""
+
+#: src/ui/paper/chart_trading.rs
+msgid ""
+"Cancel this pending protection leg; the other remains attached to the entry."
+msgstr ""
+
+#: src/ui/paper/chart_trading.rs
+msgid "Cancel this protection leg; no other protection remains."
+msgstr ""
+
+#: src/ui/paper/chart_trading.rs
 msgid "Cancel this protection leg; the other remains active."
 msgstr ""
 
@@ -3869,6 +3897,8 @@ msgstr ""
 msgid "Close the debugger panel"
 msgstr ""
 
+#: src/ui/broker/chart_trading.rs
+#: src/ui/paper/chart_trading.rs
 #: src/ui/trade/order_sheet/mod.rs
 msgid "Close the order sheet"
 msgstr ""
@@ -10457,7 +10487,6 @@ msgstr ""
 #: src/ui/market_flow/mod.rs
 #: src/ui/pine/scanner/mod.rs
 #: src/ui/trade/tables.rs
-#: src/workspace/trade/paper.rs
 msgid "Market"
 msgstr ""
 
@@ -10929,10 +10958,12 @@ msgid "Must be a multiple of {step}."
 msgstr ""
 
 #: src/model/paper/ticket.rs
+#: src/ui/paper/chart_trading.rs
 msgid "Must be above {price}."
 msgstr ""
 
 #: src/model/paper/ticket.rs
+#: src/ui/paper/chart_trading.rs
 msgid "Must be below {price}."
 msgstr ""
 
@@ -10943,6 +10974,7 @@ msgstr ""
 #: src/model/paper/ticket.rs
 #: src/model/portfolio/editor.rs
 #: src/ui/paper/account_sheet.rs
+#: src/ui/paper/chart_trading.rs
 msgid "Must be greater than zero."
 msgstr ""
 
@@ -13257,6 +13289,10 @@ msgstr ""
 msgid "Pending"
 msgstr ""
 
+#: src/ui/paper/chart_trading.rs
+msgid "Pending protection cannot be edited after a partial fill."
+msgstr ""
+
 #: src/ui/paper/account_sheet.rs
 msgid "Per contract"
 msgstr ""
@@ -14606,6 +14642,16 @@ msgstr ""
 msgid "Remove chart"
 msgstr ""
 
+#: src/ui/broker/chart_trading.rs
+#: src/ui/paper/chart_trading.rs
+msgid "Remove draft stop loss"
+msgstr ""
+
+#: src/ui/broker/chart_trading.rs
+#: src/ui/paper/chart_trading.rs
+msgid "Remove draft take profit"
+msgstr ""
+
 #: src/model/chart/context/mod.rs
 msgid "Remove drawings"
 msgstr ""
@@ -15320,6 +15366,7 @@ msgstr ""
 msgid "Reverting replaces the current lines with the saved ones."
 msgstr ""
 
+#: src/ui/broker/chart_trading.rs
 #: src/ui/broker/panel.rs
 msgid "Review change"
 msgstr ""
@@ -15327,6 +15374,10 @@ msgstr ""
 #: src/pine_studio/ai/panel.rs
 #: src/pine_studio/ai/review_view.rs
 msgid "Review changes"
+msgstr ""
+
+#: src/ui/broker/chart_trading.rs
+msgid "Review or discard the other bracket change first."
 msgstr ""
 
 #: src/ui/setup/words.rs
@@ -18669,6 +18720,7 @@ msgid "The order can no longer be changed."
 msgstr ""
 
 #: src/trading/edit/mod.rs
+#: src/workspace/trade/broker.rs
 #: src/workspace/trade/paper.rs
 msgid ""
 "The order changed while you were reviewing it. Nothing was sent. Review it "
@@ -18815,6 +18867,10 @@ msgstr ""
 
 #: src/ui/window/update_sheet/mod.rs
 msgid "The release notes could not be loaded."
+msgstr ""
+
+#: src/workspace/trade/paper.rs
+msgid "The remaining bracket change could not be kept. Review it again."
 msgstr ""
 
 #: src/pine_studio/ai/mod.rs
@@ -24861,6 +24917,7 @@ msgid "Partly filled"
 msgstr ""
 
 #: src/trading/paper/backend.rs
+#: src/ui/paper/chart_trading.rs
 msgctxt "order status"
 msgid "Pending"
 msgstr ""

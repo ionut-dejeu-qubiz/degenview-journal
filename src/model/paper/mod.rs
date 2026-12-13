@@ -100,6 +100,8 @@ pub enum PaperTimeInForce {
 pub enum PaperOrderStatus {
     #[default]
     PendingSubmission,
+    /// A protective child that must not execute until its entry fills.
+    AwaitingParent,
     Working,
     PartiallyFilled,
     Filled,
@@ -678,8 +680,46 @@ pub struct PaperBracketLeg {
     pub updated_at: i64,
 }
 
+/// A pending entry and its unarmed protective children, derived from one account snapshot.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PaperPendingBracket {
+    pub parent: PaperOrder,
+    pub take_profit: Option<PaperOrder>,
+    pub stop_loss: Option<PaperOrder>,
+    /// The entry's price, or its current executable quote for a waiting market order.
+    pub reference_price: Option<f64>,
+}
+
+impl PaperPendingBracket {
+    pub fn matches(&self, other: &Self) -> bool {
+        self.parent == other.parent
+            && self.take_profit == other.take_profit
+            && self.stop_loss == other.stop_loss
+    }
+
+    pub fn leg(&self, role: PaperOrderRole) -> Option<&PaperOrder> {
+        match role {
+            PaperOrderRole::TakeProfit => self.take_profit.as_ref(),
+            PaperOrderRole::StopLoss => self.stop_loss.as_ref(),
+            PaperOrderRole::Entry => None,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct PaperPendingBracketEdit {
+    pub expected: PaperPendingBracket,
+    pub role: PaperOrderRole,
+    /// `Some` adds or changes one level; `None` removes it.
+    pub price: Option<f64>,
+}
+
+/// Transient identity for an unprotected position before its first OCO group exists.
+pub const UNPROTECTED_BRACKET_GROUP_ID: u64 = 0;
+
 /// A protective OCO group for one open paper position. This is derived from the order and
-/// position snapshots; it is not persisted independently.
+/// position snapshots; it is not persisted independently. An unprotected-position view uses
+/// `UNPROTECTED_BRACKET_GROUP_ID` until the first protection leg is committed.
 #[derive(Clone, Debug, PartialEq)]
 pub struct PaperBracket {
     pub account_id: u64,
@@ -701,6 +741,12 @@ pub struct PaperBracket {
 }
 
 impl PaperBracket {
+    pub fn is_unprotected_position(&self) -> bool {
+        self.oco_group_id == UNPROTECTED_BRACKET_GROUP_ID
+            && self.take_profit.is_none()
+            && self.stop_loss.is_none()
+    }
+
     /// Estimated net result if this protected quantity exits at `price`. The limit/stop may fill
     /// differently in a real market; this estimate includes the paper account's modeled exit
     /// slippage and commission.
@@ -787,12 +833,21 @@ impl PaperBracketEdit {
     pub fn belongs_to(&self, bracket: &PaperBracket) -> bool {
         self.account_id == bracket.account_id
             && self.instrument_key == bracket.instrument_key
-            && self.oco_group_id == bracket.oco_group_id
             && self.parent_order_id == bracket.parent_order_id
+            // Committing the first leg mints the real group id; keep a staged sibling tied to
+            // the same position while rebasing that remaining edit.
+            && (self.oco_group_id == bracket.oco_group_id
+                || (self.oco_group_id == UNPROTECTED_BRACKET_GROUP_ID
+                    && self.take_profit.is_none()
+                    && self.stop_loss.is_none()
+                    && (bracket.take_profit.is_some() || bracket.stop_loss.is_some())))
     }
 
     pub fn matches(&self, bracket: &PaperBracket) -> bool {
         self.belongs_to(bracket)
+            && self.oco_group_id == bracket.oco_group_id
+            && (self.oco_group_id != UNPROTECTED_BRACKET_GROUP_ID
+                || bracket.is_unprotected_position())
             && self.signed_position_quantity == bracket.signed_position_quantity
             && self.position_updated_at == bracket.position_updated_at
             && self.average_entry_price == bracket.average_entry_price
@@ -802,14 +857,112 @@ impl PaperBracketEdit {
 }
 
 impl PaperTradingSnapshot {
+    /// Pending entry orders and their unarmed children, without inferring any relationships.
+    pub fn pending_brackets(&self, account_id: u64) -> Vec<PaperPendingBracket> {
+        let mut children: BTreeMap<u64, (Option<&PaperOrder>, Option<&PaperOrder>, bool)> =
+            BTreeMap::new();
+        for child in self.orders.iter().filter(|order| {
+            order.account_id == account_id && order.status == PaperOrderStatus::AwaitingParent
+        }) {
+            let Some(parent_id) = child.parent_order_id else {
+                continue;
+            };
+            let group = children.entry(parent_id).or_insert((None, None, false));
+            let slot = match child.role {
+                PaperOrderRole::TakeProfit => &mut group.0,
+                PaperOrderRole::StopLoss => &mut group.1,
+                PaperOrderRole::Entry => {
+                    group.2 = true;
+                    continue;
+                }
+            };
+            if slot.replace(child).is_some() {
+                group.2 = true;
+            }
+        }
+        self.orders
+            .iter()
+            .filter(|order| {
+                order.account_id == account_id
+                    && order.role == PaperOrderRole::Entry
+                    && order.status.is_working()
+            })
+            .filter_map(|parent| {
+                let (take_profit, stop_loss, invalid) =
+                    children.remove(&parent.id).unwrap_or((None, None, false));
+                if invalid {
+                    return None;
+                }
+                let valid_child = |child: &PaperOrder| {
+                    child.instrument == parent.instrument
+                        && child.account_id == parent.account_id
+                        && child.oco_group_id.is_some()
+                        && child.side != parent.side
+                        && child.original_quantity == parent.original_quantity
+                        && child.filled_quantity == 0.0
+                        && match child.role {
+                            PaperOrderRole::TakeProfit => {
+                                child.kind == PaperOrderType::Limit
+                                    && child
+                                        .limit_price
+                                        .is_some_and(|price| price.is_finite() && price > 0.0)
+                                    && child.stop_price.is_none()
+                            }
+                            PaperOrderRole::StopLoss => {
+                                child.kind == PaperOrderType::Stop
+                                    && child
+                                        .stop_price
+                                        .is_some_and(|price| price.is_finite() && price > 0.0)
+                                    && child.limit_price.is_none()
+                            }
+                            PaperOrderRole::Entry => false,
+                        }
+                };
+                if take_profit
+                    .into_iter()
+                    .chain(stop_loss)
+                    .any(|child| !valid_child(child))
+                    || take_profit
+                        .zip(stop_loss)
+                        .is_some_and(|(tp, sl)| tp.oco_group_id != sl.oco_group_id)
+                {
+                    return None;
+                }
+                let reference_price = match parent.kind {
+                    PaperOrderType::Market => self
+                        .quotes
+                        .get(&parent.instrument.key)
+                        .filter(|quote| {
+                            let now = crate::clock::now_ms();
+                            quote.is_market_open
+                                && quote.timestamp <= now
+                                && now.saturating_sub(quote.timestamp) <= engine::QUOTE_MAX_AGE_MS
+                        })
+                        .and_then(|quote| quote.executable_price(parent.side))
+                        .map(|(price, _)| price)
+                        .filter(|price| price.is_finite() && *price > 0.0),
+                    PaperOrderType::Limit | PaperOrderType::StopLimit => parent.limit_price,
+                    PaperOrderType::Stop => parent.stop_price,
+                }
+                .filter(|price| price.is_finite() && *price > 0.0);
+                Some(PaperPendingBracket {
+                    parent: parent.clone(),
+                    take_profit: take_profit.cloned(),
+                    stop_loss: stop_loss.cloned(),
+                    reference_price,
+                })
+            })
+            .collect()
+    }
+
     /// The unambiguous active OCO groups that protect positions on this paper account.
     pub fn working_brackets(&self, account_id: u64) -> Vec<PaperBracket> {
         let mut brackets = Vec::new();
-        for position in self
-            .positions
-            .iter()
-            .filter(|position| position.account_id == account_id && position.quantity() > 0.0)
-        {
+        for position in self.positions.iter().filter(|position| {
+            position.account_id == account_id
+                && position.quantity().is_finite()
+                && position.quantity() > 0.0
+        }) {
             let Some(account) = self
                 .accounts
                 .iter()
@@ -936,6 +1089,82 @@ impl PaperTradingSnapshot {
                 b.parent_order_id,
                 b.oco_group_id,
             ))
+        });
+        brackets
+    }
+
+    /// Open positions with no working protection group, represented as transient editable
+    /// bracket views. The first committed leg will protect the whole remaining quantity.
+    pub fn unprotected_brackets(&self, account_id: u64) -> Vec<PaperBracket> {
+        let account = self
+            .accounts
+            .iter()
+            .find(|account| account.id == account_id);
+        let Some(account) = account else {
+            return Vec::new();
+        };
+        let working = self.working_brackets(account_id);
+        let mut brackets = Vec::new();
+        for position in self
+            .positions
+            .iter()
+            .filter(|position| position.account_id == account_id && position.quantity() > 0.0)
+        {
+            if working
+                .iter()
+                .any(|bracket| bracket.instrument_key == position.instrument.key)
+                || self.orders.iter().any(|order| {
+                    order.account_id == account_id
+                        && order.instrument.key == position.instrument.key
+                        && order.status.is_working()
+                        && matches!(
+                            order.role,
+                            PaperOrderRole::TakeProfit | PaperOrderRole::StopLoss
+                        )
+                })
+            {
+                continue;
+            }
+            let entry_side = if position.signed_quantity > 0.0 {
+                PaperOrderSide::Buy
+            } else {
+                PaperOrderSide::Sell
+            };
+            let Some(parent) = self
+                .orders
+                .iter()
+                .filter(|order| {
+                    order.account_id == account_id
+                        && order.instrument.key == position.instrument.key
+                        && order.role == PaperOrderRole::Entry
+                        && order.side == entry_side
+                        && order.filled_quantity > 0.0
+                })
+                .max_by_key(|order| (order.updated_at, order.id))
+            else {
+                continue;
+            };
+            brackets.push(PaperBracket {
+                account_id,
+                instrument_key: position.instrument.key.clone(),
+                instrument: position.instrument.clone(),
+                currency: account.base_currency,
+                oco_group_id: UNPROTECTED_BRACKET_GROUP_ID,
+                parent_order_id: parent.id,
+                side: position.side(),
+                signed_position_quantity: position.signed_quantity,
+                position_updated_at: position.updated_at,
+                average_entry_price: position.average_entry_price,
+                position_commission: position.commissions,
+                protected_quantity: position.quantity(),
+                commission: account.settings.commission,
+                slippage_ticks: account.settings.slippage_ticks,
+                take_profit: None,
+                stop_loss: None,
+            });
+        }
+        brackets.sort_by(|a, b| {
+            (&a.instrument_key, a.parent_order_id).cmp(&(&b.instrument_key, b.parent_order_id))
         });
         brackets
     }

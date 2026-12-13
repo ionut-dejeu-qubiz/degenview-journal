@@ -214,6 +214,42 @@ fn limit_order(state: &mut SheetState, size: &str, price: &str) {
 }
 
 #[test]
+fn switching_the_ticket_side_swaps_its_exit_prices() {
+    let _restore = theme::RestoreDefaultTheme;
+    let rig = rig();
+    rig.enable_paper();
+    let venue = Some(TradingVenue::Paper);
+    let mut screen = Screen::new(Vec2::new(340.0, 900.0));
+    let mut state = SheetState::default();
+    limit_order(&mut state, "1", "100");
+    state.draft.bracket = true;
+    state.draft.take_profit_text = "130".into();
+    state.draft.stop_loss_text = "90".into();
+    let output = rig.frames(&mut screen, &mut state, venue, 3);
+    let sell = output
+        .shapes
+        .iter()
+        .find_map(|clipped| match &clipped.shape {
+            egui::Shape::Text(text) if text.galley.text() == "Sell" => {
+                Some(text.pos + text.galley.size() / 2.0)
+            }
+            _ => None,
+        })
+        .expect("sell side tab");
+    rig.press(&mut screen, &mut state, venue, sell);
+    assert_eq!(state.draft.side, Side::Sell);
+    assert_eq!(
+        (&*state.draft.take_profit_text, &*state.draft.stop_loss_text),
+        ("90", "130")
+    );
+    rig.press(&mut screen, &mut state, venue, sell);
+    assert_eq!(
+        (&*state.draft.take_profit_text, &*state.draft.stop_loss_text),
+        ("90", "130")
+    );
+}
+
+#[test]
 fn with_nothing_enabled_the_sheet_offers_every_venue_to_choose_from() {
     let _restore = theme::RestoreDefaultTheme;
     let rig = rig();

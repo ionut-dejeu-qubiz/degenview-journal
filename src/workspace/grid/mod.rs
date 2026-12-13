@@ -772,13 +772,78 @@ impl ChartWorkspace {
             match action {
                 crate::ui::paper::chart_trading::PaperOverlayAction::UpdateTicketDraftPrice {
                     chart_id,
+                    account_id,
                     draft_key,
                     field,
                     price,
                 } => {
                     if let Err(message) = self.update_paper_ticket_draft_price(
-                        paper_host, chart_id, &draft_key, field, price,
+                        paper_host, chart_id, account_id, &draft_key, field, price,
                     ) {
+                        self.say(message, true);
+                    }
+                }
+                crate::ui::paper::chart_trading::PaperOverlayAction::RemoveTicketDraft {
+                    chart_id,
+                    account_id,
+                    draft_key,
+                    field,
+                } => {
+                    if let Err(message) = self.remove_paper_ticket_draft(
+                        paper_host, chart_id, account_id, &draft_key, field,
+                    ) {
+                        self.say(message, true);
+                    }
+                }
+                crate::ui::paper::chart_trading::PaperOverlayAction::ApplyPendingBracket {
+                    chart_id,
+                    edit,
+                } => {
+                    if let Err(message) =
+                        self.apply_pending_paper_bracket_edit(paper_host, chart_id, edit, true)
+                    {
+                        self.say(message, true);
+                    }
+                }
+                crate::ui::paper::chart_trading::PaperOverlayAction::CancelPendingBracket {
+                    chart_id,
+                    edit,
+                } => {
+                    if let Err(message) =
+                        self.apply_pending_paper_bracket_edit(paper_host, chart_id, edit, false)
+                    {
+                        self.say(message, true);
+                    }
+                }
+                crate::ui::paper::chart_trading::PaperOverlayAction::ModifyBracket {
+                    chart_id,
+                    edit,
+                } => {
+                    if let Err(message) =
+                        self.apply_paper_bracket_review(paper_host, chart_id, edit)
+                    {
+                        self.say(message, true);
+                    }
+                }
+                crate::ui::paper::chart_trading::PaperOverlayAction::ApplyBracketLeg {
+                    chart_id,
+                    edit,
+                    role,
+                } => {
+                    if let Err(message) =
+                        self.apply_paper_bracket_leg(paper_host, chart_id, edit, role)
+                    {
+                        self.say(message, true);
+                    }
+                }
+                crate::ui::paper::chart_trading::PaperOverlayAction::CancelBracketLeg {
+                    chart_id,
+                    edit,
+                    role,
+                } => {
+                    if let Err(message) =
+                        self.cancel_paper_bracket_leg(paper_host, chart_id, edit, role)
+                    {
                         self.say(message, true);
                     }
                 }

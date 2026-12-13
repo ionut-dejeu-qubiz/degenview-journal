@@ -46,6 +46,12 @@ pub(super) struct LiveOverlays<'a> {
 const PINE_TOOLTIP_WIDTH: f32 = 320.0;
 
 impl Overlays for LiveOverlays<'_> {
+    fn background(&mut self, painter: &egui::Painter, layout: &FrameLayout, view: &View) {
+        self.card
+            .paper
+            .paint_live_zones(self.ui, painter, layout.plot, &view.scale, self.chart_id);
+    }
+
     fn after_drawings(
         &mut self,
         layer: &mut DrawingLayer,

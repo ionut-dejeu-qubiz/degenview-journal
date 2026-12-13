@@ -7,10 +7,11 @@
 //! older or imported account may legitimately differ and refusing to open it would cost the user
 //! the account.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use crate::model::paper::{
-    PaperAccount, PaperCommissionConfiguration, PaperInstrument, PaperTradingSnapshot,
+    PaperAccount, PaperCommissionConfiguration, PaperInstrument, PaperOrderRole, PaperOrderSide,
+    PaperOrderStatus, PaperOrderType, PaperTradingSnapshot,
 };
 
 /// Issues past this many add nothing a person can act on.
@@ -28,6 +29,10 @@ impl PaperTradingSnapshot {
 
         let accounts: HashSet<u64> = self.accounts.iter().map(|account| account.id).collect();
         let order_ids: HashSet<u64> = self.orders.iter().map(|order| order.id).collect();
+        let orders_by_id: HashMap<u64, _> =
+            self.orders.iter().map(|order| (order.id, order)).collect();
+        let mut awaiting_roles = HashSet::new();
+        let mut awaiting_groups = HashMap::new();
         duplicates("account", self.accounts.iter().map(|a| a.id), &mut note);
         duplicates("order", self.orders.iter().map(|o| o.id), &mut note);
         duplicates("fill", self.fills.iter().map(|f| f.id), &mut note);
@@ -62,6 +67,75 @@ impl PaperTradingSnapshot {
                 && !order_ids.contains(&parent)
             {
                 note(format!("order {} has a missing parent {parent}", order.id));
+            }
+            if order.status == PaperOrderStatus::AwaitingParent {
+                let parent = order.parent_order_id.and_then(|id| orders_by_id.get(&id));
+                let valid_parent = parent.is_some_and(|parent| {
+                    let reference = match parent.kind {
+                        PaperOrderType::Limit | PaperOrderType::StopLimit => parent.limit_price,
+                        PaperOrderType::Stop => parent.stop_price,
+                        PaperOrderType::Market => None,
+                    };
+                    let valid_side = match reference {
+                        Some(entry) => super::engine::validate_protection_sides(
+                            parent.side,
+                            entry,
+                            (order.role == PaperOrderRole::TakeProfit)
+                                .then_some(order.limit_price)
+                                .flatten(),
+                            (order.role == PaperOrderRole::StopLoss)
+                                .then_some(order.stop_price)
+                                .flatten(),
+                        )
+                        .is_ok(),
+                        None => parent.kind == PaperOrderType::Market,
+                    };
+                    parent.role == PaperOrderRole::Entry
+                        && parent.status.is_working()
+                        && parent.account_id == order.account_id
+                        && parent.instrument == order.instrument
+                        && parent.original_quantity == order.original_quantity
+                        && (parent.kind != PaperOrderType::StopLimit || parent.stop_price.is_some())
+                        && valid_side
+                        && order.side
+                            == match parent.side {
+                                PaperOrderSide::Buy => PaperOrderSide::Sell,
+                                PaperOrderSide::Sell => PaperOrderSide::Buy,
+                            }
+                });
+                let valid_role = matches!(
+                    (order.role, order.kind, order.limit_price, order.stop_price),
+                    (
+                        PaperOrderRole::TakeProfit,
+                        PaperOrderType::Limit,
+                        Some(_),
+                        None
+                    ) | (
+                        PaperOrderRole::StopLoss,
+                        PaperOrderType::Stop,
+                        None,
+                        Some(_)
+                    )
+                );
+                let valid_group =
+                    order
+                        .parent_order_id
+                        .zip(order.oco_group_id)
+                        .is_some_and(|(parent, group)| {
+                            awaiting_groups
+                                .insert(parent, group)
+                                .is_none_or(|old| old == group)
+                                && awaiting_roles.insert((parent, order.role as u8))
+                        });
+                if !valid_parent
+                    || !valid_role
+                    || !valid_group
+                    || order.original_quantity <= 0.0
+                    || order.filled_quantity != 0.0
+                    || order.reserved_margin != 0.0
+                {
+                    note(format!("order {} has invalid pending protection", order.id));
+                }
             }
             let quantities = [order.original_quantity, order.filled_quantity];
             if !quantities.iter().all(|q| q.is_finite() && *q >= 0.0) {
@@ -273,7 +347,11 @@ mod tests {
             stop_price: None,
             time_in_force: PaperTimeInForce::GoodTilCanceled,
             take_profit: Some(120.0),
-            stop_loss: Some(50.0),
+            stop_loss: Some(if kind == PaperOrderType::Limit {
+                5.0
+            } else {
+                50.0
+            }),
         };
         engine
             .submit(request(PaperOrderType::Market, None))

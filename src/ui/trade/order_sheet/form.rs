@@ -86,6 +86,7 @@ pub(super) fn show(ui: &mut egui::Ui, state: &mut SheetState, context: &FormCont
     let before_side = state.draft.side;
     fields::side_tabs(ui, &mut state.draft.side);
     if state.draft.side != before_side {
+        state.draft.swap_exits();
         state.stage = Stage::Editing;
     }
     ui.add_space(12.0);
@@ -499,47 +500,47 @@ fn options(ui: &mut egui::Ui, state: &mut SheetState, rules: &MarketRules, check
     {
         let unit = rules.quote_asset.as_str();
         ui.add_space(2.0);
-        ui.scope(|ui| {
-            ui.spacing_mut().item_spacing.x = 10.0;
-            ui.columns(2, |columns| {
-                fields::labelled_icon(&mut columns[0], Icon::Target, theme::UP, tr!("Take profit"));
-                number(
-                    &mut columns[0],
-                    &mut state.draft.take_profit_text,
-                    &NumberInput {
-                        scope: "take-profit",
-                        placeholder: if caps.bracket_requires_both_legs {
-                            tr!("Required")
-                        } else {
-                            tr!("Optional")
-                        },
-                        unit,
-                        step: None,
-                        start: None,
+        for (text, field, scope, icon, tint, label) in [
+            (
+                &mut state.draft.take_profit_text,
+                DraftField::TakeProfit,
+                "take-profit",
+                Icon::Target,
+                theme::UP,
+                tr!("Take profit"),
+            ),
+            (
+                &mut state.draft.stop_loss_text,
+                DraftField::StopLoss,
+                "stop-loss",
+                Icon::Shield,
+                theme::DOWN,
+                tr!("Stop loss"),
+            ),
+        ] {
+            fields::labelled_icon(ui, icon, tint, label);
+            number(
+                ui,
+                text,
+                &NumberInput {
+                    scope,
+                    placeholder: if caps.bracket_requires_both_legs {
+                        tr!("Required")
+                    } else {
+                        tr!("Optional")
                     },
-                    check,
-                    DraftField::TakeProfit,
-                );
-                fields::labelled_icon(&mut columns[1], Icon::Shield, theme::DOWN, tr!("Stop loss"));
-                number(
-                    &mut columns[1],
-                    &mut state.draft.stop_loss_text,
-                    &NumberInput {
-                        scope: "stop-loss",
-                        placeholder: if caps.bracket_requires_both_legs {
-                            tr!("Required")
-                        } else {
-                            tr!("Optional")
-                        },
-                        unit,
-                        step: None,
-                        start: None,
-                    },
-                    check,
-                    DraftField::StopLoss,
-                );
-            });
-        });
+                    unit,
+                    step: Some(rules.price_increment),
+                    start: check
+                        .estimate
+                        .reference
+                        .map(|price| figures::snap_price(price, rules.price_increment)),
+                },
+                check,
+                field,
+            );
+            ui.add_space(8.0);
+        }
         ui.add_space(8.0);
     }
 }

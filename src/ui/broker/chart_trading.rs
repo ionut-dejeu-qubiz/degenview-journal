@@ -8,11 +8,11 @@
 //! * A line is the order **as the broker has it**. Dragging one shows where it would land, and on
 //!   release it proposes a change; the line stays at its price until the broker confirms the edit.
 //!   Escape while dragging drops the proposal.
-//! * ✕ asks to cancel; the line stays, marked "cancel requested", until the broker confirms.
+//! * − asks to cancel; the line stays, marked "cancel requested", until the broker confirms.
 //! * Nothing here places or changes anything: the card returns actions and the workspace opens the
 //!   ticket, the edit sheet or the cancel question, each of which shows what will be sent.
 //! * Linked attached brackets show the fixed filled-entry price and the broker-managed TP/SL pair.
-//!   Either level opens a paired edit review; its close control cancels the full OCO group.
+//!   A staged level's checkmark opens paired edit review; its minus cancels the full OCO group.
 //! * An open bracket ticket may also project distinct `DRAFT` levels. Dragging edits only that
 //!   ticket's field; it never submits the ticket.
 //! * Live orders are never drawn into a shared snapshot of the chart.
@@ -29,7 +29,9 @@ use crate::trading::model::{Binding, BracketLeg, ChartBracket, ChartTicketBracke
 use crate::ui::accessibility;
 use crate::ui::broker::badge::LIVE;
 use crate::ui::chart::card::PriceScale;
-use crate::ui::paper::chart_trading::{Drag, MarkerLevel, PILL_HEIGHT, Pill, marker_level};
+use crate::ui::paper::chart_trading::{
+    Drag, MarkerLevel, PILL_HEIGHT, Pill, marker_action, marker_level, paint_rule_at,
+};
 use crate::ui::theme;
 use std::collections::BTreeSet;
 
@@ -57,9 +59,9 @@ pub struct OrderLine {
 /// What the user did to the lines this frame.
 #[derive(Clone, Debug, PartialEq)]
 pub enum BrokerOverlayAction {
-    /// ✕: ask to cancel the order.
+    /// Ask to cancel the order.
     Cancel(String),
-    /// ✕ on either attached level: cancel the broker-managed TP/SL group.
+    /// Cancel the broker-managed TP/SL group.
     CancelBracket {
         id: String,
         venue: TradingVenue,
@@ -67,7 +69,7 @@ pub enum BrokerOverlayAction {
     },
     /// A line was dropped on a new price: propose the change (nothing is sent yet).
     ProposeEdit { id: String, price: Decimal },
-    /// A bracket level was dropped on a new price; the normal edit review follows.
+    /// A staged bracket level was confirmed; the normal edit review follows.
     ProposeBracketEdit {
         id: String,
         leg: BracketLeg,
@@ -91,6 +93,13 @@ pub enum BrokerOverlayAction {
         draft_key: String,
         field: DraftField,
         price: Decimal,
+    },
+    RemoveDraft {
+        market: MarketRef,
+        venue: TradingVenue,
+        binding: Binding,
+        draft_key: String,
+        field: Option<DraftField>,
     },
 }
 
@@ -188,6 +197,7 @@ impl BrokerCardState {
                         draw_rule: true,
                         draggable: line.can_edit,
                         closeable: line.can_cancel,
+                        action_space: false,
                         accessible_label: tr!(
                             "Live {tag} order at {price}",
                             tag = line.tag,
@@ -283,6 +293,7 @@ impl BrokerCardState {
         let entry_pill = Pill {
             tag: tr!("LIVE ENTRY").to_owned(),
             tint: theme::text_secondary(),
+            protection: false,
             text: tr!(
                 "{side} {size} @ {price}",
                 side = side_tag(bracket.entry_side),
@@ -293,6 +304,49 @@ impl BrokerCardState {
             close_label: String::new(),
         };
         let broker_id = bracket.venue.broker().map_or("", |id| id.as_str());
+        let viewport = ui.ctx().viewport_id();
+        let scope_id = ui.scope_id();
+        let proposal_id = scope_id.with((
+            "broker-bracket-proposal",
+            viewport,
+            broker_id,
+            bracket.binding.account.as_str(),
+            bracket.binding.generation,
+            self.bracket_revision,
+            bracket.order_id.as_str(),
+        ));
+        let leg_id = |leg| {
+            scope_id.with((
+                "broker-bracket",
+                viewport,
+                broker_id,
+                bracket.binding.account.as_str(),
+                bracket.binding.generation,
+                self.bracket_revision,
+                bracket.order_id.as_str(),
+                leg,
+            ))
+        };
+        let dragging_any = [BracketLeg::TakeProfit, BracketLeg::StopLoss]
+            .into_iter()
+            .any(|leg| {
+                ui.ctx()
+                    .data(|data| data.get_temp::<f32>(leg_id(leg).with("y")))
+                    .is_some()
+            });
+        let mut proposal = ui
+            .ctx()
+            .data(|data| data.get_temp::<(BracketLeg, Decimal)>(proposal_id));
+        if proposal.is_some()
+            && !dragging_any
+            && escape
+            && crate::ui::kit::focus::take_escape(ui.ctx())
+        {
+            ui.ctx()
+                .data_mut(|data| data.remove::<(BracketLeg, Decimal)>(proposal_id));
+            ui.ctx().request_repaint();
+            proposal = None;
+        }
         let entry_label_y = separated_label_y(plot, entry_y, occupied_labels);
         let _ = marker_level(
             ui,
@@ -312,6 +366,7 @@ impl BrokerCardState {
                 draw_rule: true,
                 draggable: false,
                 closeable: false,
+                action_space: false,
                 accessible_label: tr!("Broker bracket entry price, fixed").to_owned(),
                 unavailable_reason: None,
             },
@@ -333,15 +388,7 @@ impl BrokerCardState {
             ),
         ];
         for (leg, decimal_price, price, tint) in prices {
-            let id = egui::Id::unique((
-                "broker-bracket",
-                broker_id,
-                bracket.binding.account.as_str(),
-                bracket.binding.generation,
-                self.bracket_revision,
-                bracket.order_id.as_str(),
-                leg,
-            ));
+            let id = leg_id(leg);
             let dropped_flag = id.with("dropped-by-escape");
             let dragging = ui.ctx().data(|data| data.get_temp::<f32>(id.with("y")));
             if dragging.is_some() && escape && crate::ui::kit::focus::take_escape(ui.ctx()) {
@@ -351,12 +398,20 @@ impl BrokerCardState {
                     data.remove::<f32>(id.with("y"));
                     data.insert_temp(dropped_flag, true);
                 });
+                ui.ctx().request_repaint();
             }
             let dragging = ui.ctx().data(|data| data.get_temp::<f32>(id.with("y")));
             let landing = dragging.and_then(|y| self.landing_price(scale, y));
-            let shown_price = landing.unwrap_or(decimal_price);
+            let proposed = proposal
+                .filter(|(proposed_leg, _)| *proposed_leg == leg)
+                .map(|(_, price)| price);
+            let shown_price = landing.or(proposed).unwrap_or(decimal_price);
             let shown = self.price_text(shown_price);
-            let actual_y = dragging.unwrap_or_else(|| scale.y(price));
+            let actual_y = shown_price
+                .to_string()
+                .parse::<f64>()
+                .ok()
+                .map_or_else(|| scale.y(price), |price| scale.y(price));
             let other_y = match leg {
                 BracketLeg::TakeProfit => scale.y(stop_loss),
                 BracketLeg::StopLoss => scale.y(take_profit),
@@ -369,6 +424,25 @@ impl BrokerCardState {
             let label_y = separated_label_y(plot, desired_label_y, occupied_labels);
             let pnl = bracket_pnl(bracket, leg, shown_price);
             let pill = bracket_pill(bracket, leg, &shown, &quantity, tint, pnl);
+            if dragging.is_some() || proposed.is_some() {
+                let mut confirmed = bracket_pill(
+                    bracket,
+                    leg,
+                    &self.price_text(decimal_price),
+                    &quantity,
+                    tint,
+                    bracket_pnl(bracket, leg, decimal_price),
+                );
+                confirmed.tint = confirmed.tint.gamma_multiply(0.35);
+                paint_rule_at(
+                    &ui.painter().with_clip_rect(plot),
+                    plot,
+                    scale.y(price),
+                    plot.right(),
+                    &confirmed,
+                );
+            }
+            let blocked_by_other = proposal.is_some_and(|(other, _)| other != leg);
             let result = marker_level(
                 ui,
                 plot,
@@ -378,8 +452,9 @@ impl BrokerCardState {
                     pill: &pill,
                     id,
                     draw_rule: true,
-                    draggable: bracket.can_edit,
-                    closeable: bracket.can_cancel,
+                    draggable: bracket.can_edit && !blocked_by_other,
+                    closeable: false,
+                    action_space: proposed.is_some() || bracket.can_cancel,
                     accessible_label: match leg {
                         BracketLeg::TakeProfit => tr!(
                             "Live take-profit level at {price}, quantity {size}",
@@ -392,21 +467,51 @@ impl BrokerCardState {
                             size = quantity
                         ),
                     },
-                    unavailable_reason: (!bracket.can_edit)
-                        .then(|| bracket.edit_hint.clone())
-                        .flatten(),
+                    unavailable_reason: if blocked_by_other {
+                        Some(tr!("Review or discard the other bracket change first.").to_owned())
+                    } else {
+                        (!bracket.can_edit)
+                            .then(|| bracket.edit_hint.clone())
+                            .flatten()
+                    },
                 },
             );
-            if result.closed && bracket.can_cancel {
+            let action_label = if proposed.is_some() {
+                tr!("Review change")
+            } else {
+                &pill.close_label
+            };
+            if (proposed.is_some() || bracket.can_cancel)
+                && marker_action(
+                    ui,
+                    plot,
+                    label_y,
+                    &pill,
+                    id,
+                    action_label,
+                    proposed.is_some(),
+                )
+            {
                 ui.ctx().data_mut(|data| {
                     data.remove::<f32>(id.with("y"));
                     data.remove::<bool>(dropped_flag);
+                    data.remove::<(BracketLeg, Decimal)>(proposal_id);
                 });
-                actions.push(BrokerOverlayAction::CancelBracket {
-                    id: bracket.order_id.clone(),
-                    venue: bracket.venue,
-                    binding: bracket.binding.clone(),
-                });
+                if let Some(price) = proposed {
+                    actions.push(BrokerOverlayAction::ProposeBracketEdit {
+                        id: bracket.order_id.clone(),
+                        leg,
+                        price,
+                        venue: bracket.venue,
+                        binding: bracket.binding.clone(),
+                    });
+                } else {
+                    actions.push(BrokerOverlayAction::CancelBracket {
+                        id: bracket.order_id.clone(),
+                        venue: bracket.venue,
+                        binding: bracket.binding.clone(),
+                    });
+                }
                 continue;
             }
             match result.drag {
@@ -426,22 +531,21 @@ impl BrokerCardState {
                         data.remove::<bool>(dropped_flag);
                         flag
                     });
-                    if !cancelled
-                        && let Some(price) = self.landing_price(scale, y)
-                        && price != decimal_price
-                    {
-                        actions.push(BrokerOverlayAction::ProposeBracketEdit {
-                            id: bracket.order_id.clone(),
-                            leg,
-                            price,
-                            venue: bracket.venue,
-                            binding: bracket.binding.clone(),
+                    if !cancelled && let Some(price) = self.landing_price(scale, y) {
+                        proposal = (price != decimal_price).then_some((leg, price));
+                        ui.ctx().data_mut(|data| {
+                            if let Some(proposal) = proposal {
+                                data.insert_temp(proposal_id, proposal);
+                            } else {
+                                data.remove::<(BracketLeg, Decimal)>(proposal_id);
+                            }
                         });
+                        ui.ctx().request_repaint();
                     }
                 }
                 Drag::None => {}
             }
-            if result.clicked && bracket.can_edit && dragging.is_none() {
+            if result.clicked && bracket.can_edit && dragging.is_none() && proposal.is_none() {
                 actions.push(BrokerOverlayAction::OpenBracket {
                     id: bracket.order_id.clone(),
                     venue: bracket.venue,
@@ -463,15 +567,15 @@ impl BrokerCardState {
     ) -> Vec<BrokerOverlayAction> {
         let to_plot = |price: Decimal| price.to_string().parse::<f64>().ok();
         let positive_price = |price: Option<Decimal>| price.filter(|price| *price > Decimal::ZERO);
-        let entry = positive_price(draft.entry).and_then(to_plot);
         let target_reference =
             positive_price(draft.entry).or_else(|| positive_price(draft.reference_price));
+        let entry = target_reference.and_then(to_plot);
         let take_profit = draft.take_profit.or(target_reference).and_then(to_plot);
         let stop_loss = draft.stop_loss.or(target_reference).and_then(to_plot);
         let levels = [
             (
                 DraftField::Price,
-                draft.entry,
+                target_reference,
                 entry,
                 tr!("DRAFT ENTRY"),
                 false,
@@ -569,8 +673,9 @@ impl BrokerCardState {
                     pill: &pill,
                     id,
                     draw_rule: !placeholder,
-                    draggable: true,
+                    draggable: field != DraftField::Price || draft.entry.is_some(),
                     closeable: false,
+                    action_space: !placeholder,
                     accessible_label: tr!(
                         "{side} {tag}: {details}",
                         side = side_tag(draft.side),
@@ -580,6 +685,28 @@ impl BrokerCardState {
                     unavailable_reason: None,
                 },
             );
+            if !placeholder {
+                let (removed_field, label) = match field {
+                    DraftField::Price => (None, tr!("Close the order sheet")),
+                    DraftField::TakeProfit => (Some(field), tr!("Remove draft take profit")),
+                    DraftField::StopLoss => (Some(field), tr!("Remove draft stop loss")),
+                    _ => unreachable!(),
+                };
+                if marker_action(ui, plot, label_y, &pill, id, label, false) {
+                    ui.ctx().data_mut(|data| {
+                        data.remove::<f32>(id.with("y"));
+                        data.remove::<bool>(dropped_flag);
+                    });
+                    actions.push(BrokerOverlayAction::RemoveDraft {
+                        market: draft.market.clone(),
+                        venue: draft.venue,
+                        binding: draft.binding.clone(),
+                        draft_key: draft.draft_key.clone(),
+                        field: removed_field,
+                    });
+                    continue;
+                }
+            }
             match result.drag {
                 Drag::Moving(y) => {
                     let cancelled = ui
@@ -726,6 +853,7 @@ fn bracket_pill(
             BracketLeg::StopLoss => tr!("LIVE SL").to_owned(),
         },
         tint,
+        protection: true,
         text: tr!(
             "{size} @ {price}{note}",
             size = quantity,
@@ -775,6 +903,7 @@ fn ticket_bracket_pill(
         .flatten();
     Pill {
         tag: tag.to_owned(),
+        protection: matches!(field, DraftField::TakeProfit | DraftField::StopLoss),
         tint: if placeholder {
             match field {
                 DraftField::TakeProfit => theme::UP,
@@ -852,6 +981,7 @@ pub fn line_pill(line: &OrderLine, price_text: &str) -> Pill {
     Pill {
         tag: tr!("LIVE {tag}", tag = line.tag),
         tint: line.tint,
+        protection: false,
         text,
         pnl: None,
         close_label,
@@ -1247,9 +1377,23 @@ mod tests {
     }
 
     #[test]
-    fn the_x_asks_to_cancel_and_a_line_already_being_cancelled_cannot_be_asked_again() {
-        // The close mark is at the pill's right end, inside the plot's right margin.
-        let x_at = Pos2::new(800.0 - 8.0 - 11.0, 200.0);
+    fn the_minus_asks_to_cancel_and_a_line_already_being_cancelled_cannot_be_asked_again() {
+        let mut screen = Screen::new(Vec2::new(800.0, 400.0));
+        let plot = Rect::from_min_size(Pos2::ZERO, Vec2::new(800.0, 400.0));
+        let scale = PriceScale::linear(0.0, 200.0, 0.0, 400.0);
+        let output = screen.run(vec![], |ui| {
+            let _ = state().show_markers(ui, plot, &scale);
+        });
+        let x_at = output
+            .shapes
+            .iter()
+            .find_map(|clipped| match &clipped.shape {
+                egui::Shape::Text(text) if text.galley.text() == "−" => {
+                    Some(text.pos + text.galley.size() / 2.0)
+                }
+                _ => None,
+            })
+            .expect("working order minus");
         let click = vec![
             vec![egui::Event::PointerMoved(x_at)],
             vec![button(x_at, true)],
@@ -1267,7 +1411,7 @@ mod tests {
     }
 
     #[test]
-    fn dragging_a_bracket_leg_proposes_only_that_level_and_the_x_cancels_the_oco_group() {
+    fn dragging_a_bracket_leg_requires_checkmark_before_the_broker_review() {
         let bracket_state = BrokerCardState {
             show_lines: true,
             brackets: vec![bracket()],
@@ -1277,19 +1421,46 @@ mod tests {
         let live_bracket = bracket_state.brackets[0].clone();
         // The take-profit level is close to entry, so its label is displaced above the entry.
         let at = Pos2::new(760.0, 158.0);
-        let proposed = drive(
-            &bracket_state,
-            vec![
-                vec![egui::Event::PointerMoved(at)],
-                vec![button(at, true)],
-                vec![egui::Event::PointerMoved(Pos2::new(760.0, 140.0))],
-                vec![egui::Event::PointerMoved(Pos2::new(760.0, 140.0))],
-                vec![button(Pos2::new(760.0, 140.0), false)],
-                vec![],
-            ],
-        );
+        let mut screen = Screen::new(Vec2::new(800.0, 400.0));
+        let plot = Rect::from_min_size(Pos2::ZERO, Vec2::new(800.0, 400.0));
+        let scale = PriceScale::linear(0.0, 200.0, 0.0, 400.0);
+        let mut asked = Vec::new();
+        let mut last = None;
+        for events in [
+            vec![egui::Event::PointerMoved(at)],
+            vec![button(at, true)],
+            vec![egui::Event::PointerMoved(Pos2::new(760.0, 140.0))],
+            vec![egui::Event::PointerMoved(Pos2::new(760.0, 140.0))],
+            vec![button(Pos2::new(760.0, 140.0), false)],
+            vec![],
+        ] {
+            last = Some(screen.run(events, |ui| {
+                asked.extend(bracket_state.show_markers(ui, plot, &scale));
+            }));
+        }
+        assert!(asked.is_empty(), "dropping only stages the live change");
+        let output = last.unwrap();
+        let check = output
+            .shapes
+            .iter()
+            .find_map(|clipped| match &clipped.shape {
+                egui::Shape::Text(text) if text.galley.text() == "✓" => {
+                    Some(text.pos + text.galley.size() / 2.0)
+                }
+                _ => None,
+            })
+            .expect("staged leg checkmark");
+        for events in [
+            vec![egui::Event::PointerMoved(check)],
+            vec![button(check, true)],
+            vec![button(check, false)],
+        ] {
+            screen.run(events, |ui| {
+                asked.extend(bracket_state.show_markers(ui, plot, &scale));
+            });
+        }
         assert_eq!(
-            proposed,
+            asked,
             vec![BrokerOverlayAction::ProposeBracketEdit {
                 id: "attached-1".to_owned(),
                 leg: BracketLeg::TakeProfit,
@@ -1299,7 +1470,21 @@ mod tests {
             }]
         );
 
-        let close = Pos2::new(789.0, 158.0);
+        let mut fresh = Screen::new(Vec2::new(800.0, 400.0));
+        let output = fresh.run(vec![], |ui| {
+            let _ = bracket_state.show_markers(ui, plot, &scale);
+        });
+        let close = output
+            .shapes
+            .iter()
+            .find_map(|clipped| match &clipped.shape {
+                egui::Shape::Text(text) if text.galley.text() == "−" => {
+                    let center = text.pos + text.galley.size() / 2.0;
+                    ((center.y - 158.0).abs() < 3.0).then_some(center)
+                }
+                _ => None,
+            })
+            .expect("working take-profit minus");
         assert_eq!(
             drive(
                 &bracket_state,
@@ -1332,6 +1517,70 @@ mod tests {
             .close_label,
             tr!("Cancel the full broker bracket (take profit and stop loss)").to_owned()
         );
+    }
+
+    #[test]
+    fn a_staged_broker_bracket_change_is_discarded_on_escape_or_snapshot_change() {
+        let mut state = BrokerCardState {
+            show_lines: true,
+            brackets: vec![bracket()],
+            price_increment: Some(d("0.5")),
+            ..BrokerCardState::default()
+        };
+        let mut screen = Screen::new(Vec2::new(800.0, 400.0));
+        let plot = Rect::from_min_size(Pos2::ZERO, Vec2::new(800.0, 400.0));
+        let scale = PriceScale::linear(0.0, 200.0, 0.0, 400.0);
+        let mut frame = |state: &BrokerCardState, events| {
+            let mut actions = Vec::new();
+            let output = screen.run(events, |ui| {
+                actions.extend(state.show_markers(ui, plot, &scale));
+            });
+            (output, actions)
+        };
+        let at = Pos2::new(760.0, 158.0);
+        let destination = Pos2::new(760.0, 140.0);
+        for reason in 0..2 {
+            for events in [
+                vec![egui::Event::PointerMoved(at)],
+                vec![button(at, true)],
+                vec![egui::Event::PointerMoved(destination)],
+                vec![button(destination, false)],
+            ] {
+                assert!(frame(&state, events).1.is_empty());
+            }
+            let (staged, _) = frame(&state, vec![]);
+            assert!(staged.shapes.iter().any(|shape| matches!(
+                &shape.shape, egui::Shape::Text(text) if text.galley.text() == "✓"
+            )));
+            if reason == 0 {
+                let other = Pos2::new(760.0, 242.0);
+                for events in [
+                    vec![egui::Event::PointerMoved(other)],
+                    vec![button(other, true)],
+                    vec![egui::Event::PointerMoved(Pos2::new(760.0, 270.0))],
+                    vec![button(Pos2::new(760.0, 270.0), false)],
+                ] {
+                    assert!(frame(&state, events).1.is_empty());
+                }
+                let key = egui::Event::Key {
+                    key: egui::Key::Escape,
+                    physical_key: Some(egui::Key::Escape),
+                    pressed: true,
+                    repeat: false,
+                    modifiers: egui::Modifiers::NONE,
+                };
+                assert!(frame(&state, vec![key]).1.is_empty());
+            } else {
+                let mut changed = bracket();
+                changed.take_profit = d("115");
+                state.set_brackets(vec![changed]);
+            }
+            let (after, actions) = frame(&state, vec![]);
+            assert!(actions.is_empty());
+            assert!(!after.shapes.iter().any(|shape| matches!(
+                &shape.shape, egui::Shape::Text(text) if text.galley.text() == "✓"
+            )));
+        }
     }
 
     #[test]
@@ -1368,6 +1617,83 @@ mod tests {
     }
 
     #[test]
+    fn draft_minus_requests_only_the_selected_ticket_change() {
+        for field in [
+            DraftField::Price,
+            DraftField::TakeProfit,
+            DraftField::StopLoss,
+        ] {
+            let mut draft = ticket_bracket_draft();
+            if field == DraftField::Price {
+                draft.entry = None;
+            }
+            let state = BrokerCardState {
+                ticket_bracket_draft: Some(draft.clone()),
+                price_increment: Some(d("0.5")),
+                ..BrokerCardState::default()
+            };
+            let mut screen = Screen::new(Vec2::new(800.0, 400.0));
+            let plot = Rect::from_min_size(Pos2::ZERO, Vec2::new(800.0, 400.0));
+            let scale = PriceScale::linear(0.0, 200.0, 0.0, 400.0);
+            let output = screen.run(vec![], |ui| {
+                let _ = state.show_markers(ui, plot, &scale);
+            });
+            let tag = match field {
+                DraftField::Price => "DRAFT ENTRY",
+                DraftField::TakeProfit => "DRAFT TP",
+                DraftField::StopLoss => "DRAFT SL",
+                _ => unreachable!(),
+            };
+            let tag_y = output
+                .shapes
+                .iter()
+                .find_map(|clipped| match &clipped.shape {
+                    egui::Shape::Text(text) if text.galley.text() == tag => {
+                        Some(text.pos.y + text.galley.size().y / 2.0)
+                    }
+                    _ => None,
+                })
+                .expect("draft marker");
+            let at = output
+                .shapes
+                .iter()
+                .find_map(|clipped| match &clipped.shape {
+                    egui::Shape::Text(text) if text.galley.text() == "−" => {
+                        let center = text.pos + text.galley.size() / 2.0;
+                        ((center.y - tag_y).abs() < 3.0).then_some(center)
+                    }
+                    _ => None,
+                })
+                .expect("draft minus");
+            let mut actions = Vec::new();
+            for events in [
+                vec![egui::Event::PointerMoved(at)],
+                vec![button(at, true)],
+                vec![button(at, false)],
+            ] {
+                screen.run(events, |ui| {
+                    actions.extend(state.show_markers(ui, plot, &scale));
+                });
+            }
+            let expected = if field == DraftField::Price {
+                None
+            } else {
+                Some(field)
+            };
+            assert_eq!(
+                actions,
+                vec![BrokerOverlayAction::RemoveDraft {
+                    market: draft.market,
+                    venue: draft.venue,
+                    binding: draft.binding,
+                    draft_key: draft.draft_key,
+                    field: expected,
+                }]
+            );
+        }
+    }
+
+    #[test]
     fn dragging_a_blank_ticket_exit_handle_adds_only_that_draft_level() {
         let mut draft = ticket_bracket_draft();
         draft.entry = None;
@@ -1380,7 +1706,7 @@ mod tests {
             price_increment: Some(d("0.5")),
             ..BrokerCardState::default()
         };
-        let origin = Pos2::new(760.0, 200.0);
+        let origin = Pos2::new(760.0, 178.0);
         let destination = Pos2::new(760.0, 120.0);
 
         assert_eq!(

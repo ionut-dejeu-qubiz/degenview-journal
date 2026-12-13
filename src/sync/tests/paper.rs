@@ -144,6 +144,49 @@ fn only_the_owner_fills_a_working_order() {
 }
 
 #[test]
+fn pending_protection_syncs_with_its_parent_and_only_the_owner_activates_it() {
+    let (_cloud, mut a, mut b) = pair();
+    let mut on_a = host(&a);
+    let id = open(&mut on_a, "Main");
+    on_a.process_quote(quote(110.0)).unwrap();
+    let mut order = limit_buy(id, 100.0);
+    order.take_profit = Some(120.0);
+    order.stop_loss = Some(50.0);
+    let parent = on_a.submit(order).unwrap();
+    settle(&mut a, &mut b);
+    let space = a.store.lock().unwrap().id_space();
+    let shared_parent = space.to_global(parent);
+    let shared_account = space.to_global(id);
+    let mirrored = snapshot(&b);
+    assert_eq!(
+        mirrored
+            .orders
+            .iter()
+            .filter(|order| {
+                order.parent_order_id == Some(shared_parent)
+                    && order.status == PaperOrderStatus::AwaitingParent
+            })
+            .count(),
+        2
+    );
+    let mut on_b = host(&b);
+    on_b.process_quote(quote(99.0)).unwrap();
+    assert!(snapshot(&b).fills.is_empty());
+    on_a.process_quote(quote(99.0)).unwrap();
+    settle(&mut a, &mut b);
+    let mirrored = snapshot(&b);
+    let bracket = mirrored.working_brackets(shared_account).remove(0);
+    assert_eq!(bracket.take_profit.as_ref().unwrap().price, 120.0);
+    assert_eq!(bracket.stop_loss.as_ref().unwrap().price, 50.0);
+    assert!(
+        !mirrored
+            .orders
+            .iter()
+            .any(|order| order.status == PaperOrderStatus::AwaitingParent)
+    );
+}
+
+#[test]
 fn placing_an_order_on_the_mirror_takes_the_account_over() {
     let (_cloud, mut a, mut b) = pair();
     let mut on_a = host(&a);

@@ -6,13 +6,13 @@
 //! exactly at its price when the chart zooms or the axis is dragged. Pure views returning actions;
 //! the host applies them to the store.
 
-use crate::i18n::tr;
+use crate::i18n::{tr, tr_c};
 use crate::model::chart::context::Target;
 use crate::model::paper::format::{self as fmt, pnl_tone};
 use crate::model::paper::ticket::rounded_to_tick;
 use crate::model::paper::{
     PaperBracket, PaperBracketEdit, PaperCurrency, PaperOrder, PaperOrderRole, PaperOrderSide,
-    PaperOrderType, PaperPosition,
+    PaperOrderStatus, PaperOrderType, PaperPendingBracket, PaperPendingBracketEdit, PaperPosition,
 };
 use crate::trading::draft::DraftField;
 use crate::ui::accessibility;
@@ -152,6 +152,7 @@ pub fn quick_trade_buttons_with_state(
 pub struct Pill {
     pub tag: String,
     pub tint: Color32,
+    pub protection: bool,
     pub text: String,
     pub pnl: Option<(String, Color32)>,
     pub close_label: String,
@@ -164,6 +165,7 @@ pub fn position_pill(position: &PaperPosition, pnl: f64, currency: PaperCurrency
     Pill {
         tag: side.badge_text().to_owned(),
         tint: position_tint(side),
+        protection: false,
         text: format!("{size} @ {entry}"),
         pnl: Some((
             fmt::signed_money(pnl, currency),
@@ -200,8 +202,14 @@ pub fn order_pill(order: &PaperOrder, displayed_price: f64) -> Pill {
             order.role.badge_text().to_owned()
         },
         tint: order_tint(order),
+        protection: order.role != PaperOrderRole::Entry,
         text: format!("{} {quantity} @ {price}", order.side.badge_text()),
-        pnl: None,
+        pnl: (order.status == PaperOrderStatus::AwaitingParent).then(|| {
+            (
+                tr_c!("order status", "Pending").to_owned(),
+                theme::text_secondary(),
+            )
+        }),
         close_label: cancel_label(order.side, order.kind, &price),
     }
 }
@@ -269,13 +277,42 @@ pub enum PaperOverlayAction {
         order_id: u64,
         price: f64,
     },
-    ModifyBracket(PaperBracketEdit),
+    ModifyBracket {
+        chart_id: u64,
+        edit: PaperBracketEdit,
+    },
+    ApplyPendingBracket {
+        chart_id: u64,
+        edit: PaperPendingBracketEdit,
+    },
+    CancelPendingBracket {
+        chart_id: u64,
+        edit: PaperPendingBracketEdit,
+    },
+    ApplyBracketLeg {
+        chart_id: u64,
+        edit: PaperBracketEdit,
+        role: PaperOrderRole,
+    },
+    CancelBracketLeg {
+        chart_id: u64,
+        edit: PaperBracketEdit,
+        role: PaperOrderRole,
+    },
     UpdateBracketProposal(Option<PaperBracketEdit>),
+    UpdatePendingBracketProposal(Option<PaperPendingBracketEdit>),
     UpdateTicketDraftPrice {
         chart_id: u64,
+        account_id: u64,
         draft_key: String,
         field: DraftField,
         price: f64,
+    },
+    RemoveTicketDraft {
+        chart_id: u64,
+        account_id: u64,
+        draft_key: String,
+        field: Option<DraftField>,
     },
     CancelOrder(u64),
 }
@@ -292,11 +329,71 @@ pub struct PaperBracketDraftLevel {
 #[derive(Clone, Debug, PartialEq)]
 pub struct PaperBracketDraft {
     pub chart_id: u64,
+    pub account_id: Option<u64>,
     pub draft_key: String,
     pub side: PaperOrderSide,
     pub instrument: crate::model::paper::PaperInstrument,
     pub quantity: Option<f64>,
+    pub entry_reference: Option<f64>,
     pub levels: Vec<PaperBracketDraftLevel>,
+}
+
+impl PaperBracketDraft {
+    pub fn exit_issue(&self, field: DraftField, price: f64) -> Option<String> {
+        let above = exit_above(self.side, field)?;
+        let entry = self.entry_reference?;
+        if above && price <= entry {
+            let shown = fmt::price(entry, &self.instrument);
+            Some(tr!("Must be above {price}.", price = shown))
+        } else if !above && price >= entry {
+            let shown = fmt::price(entry, &self.instrument);
+            Some(tr!("Must be below {price}.", price = shown))
+        } else {
+            None
+        }
+    }
+}
+
+fn exit_above(side: PaperOrderSide, field: DraftField) -> Option<bool> {
+    match (side, field) {
+        (PaperOrderSide::Buy, DraftField::TakeProfit)
+        | (PaperOrderSide::Sell, DraftField::StopLoss) => Some(true),
+        (PaperOrderSide::Buy, DraftField::StopLoss)
+        | (PaperOrderSide::Sell, DraftField::TakeProfit) => Some(false),
+        _ => None,
+    }
+}
+
+fn valid_exit(side: PaperOrderSide, field: DraftField, entry: f64, price: f64) -> bool {
+    entry.is_finite()
+        && entry > 0.0
+        && price.is_finite()
+        && price > 0.0
+        && exit_above(side, field).is_some_and(
+            |above| {
+                if above { price > entry } else { price < entry }
+            },
+        )
+}
+
+#[derive(Clone)]
+struct TicketDraftDrag {
+    revision: u64,
+    field: DraftField,
+    y: f32,
+    cancelled: bool,
+}
+
+#[derive(Clone)]
+struct TicketDraftWarning {
+    revision: u64,
+    field: DraftField,
+    message: String,
+}
+
+fn ticket_draft_drag_id(ui: &egui::Ui, chart_id: u64) -> egui::Id {
+    ui.scope_id()
+        .with(("paper-ticket-draft-drag", ui.ctx().viewport_id(), chart_id))
 }
 
 pub struct PaperOverlayInput<'a> {
@@ -304,6 +401,8 @@ pub struct PaperOverlayInput<'a> {
     pub positions: &'a [OverlayPosition<'a>],
     pub brackets: &'a [PaperBracket],
     pub proposal: Option<&'a PaperBracketEdit>,
+    pub pending_brackets: &'a [PaperPendingBracket],
+    pub pending_proposal: Option<&'a PaperPendingBracketEdit>,
     pub bracket_edit_allowed: bool,
     pub order_edit_allowed: bool,
     pub orders: &'a [PaperOrder],
@@ -327,18 +426,6 @@ pub(in crate::ui) fn show(
 ) -> (Vec<PaperOverlayAction>, Option<MarkerMenu>) {
     let mut actions = Vec::new();
     let mut menu = None;
-    for bracket in input.brackets {
-        let proposal = input
-            .proposal
-            .filter(|edit| bracket_proposal_matches(edit, bracket));
-        paint_bracket_zones(
-            &ui.painter().with_clip_rect(plot),
-            plot,
-            scale,
-            bracket,
-            proposal,
-        );
-    }
     for entry in input.positions {
         let pill = position_pill(entry.position, entry.unrealized_pnl, input.currency);
         let y = scale.y(entry.position.average_entry_price);
@@ -385,8 +472,25 @@ pub(in crate::ui) fn show(
             menu = bracket_menu;
         }
     }
+    let mut pending_order_ids = HashSet::new();
+    for bracket in input.pending_brackets {
+        for role in [PaperOrderRole::TakeProfit, PaperOrderRole::StopLoss] {
+            if let Some(leg) = bracket.leg(role) {
+                pending_order_ids.insert(leg.id);
+            }
+        }
+        actions.extend(show_pending_bracket(
+            ui,
+            plot,
+            scale,
+            bracket,
+            input.chart_id,
+            input.pending_proposal,
+            input.bracket_edit_allowed,
+        ));
+    }
     for order in input.orders {
-        if bracket_order_ids.contains(&order.id) {
+        if bracket_order_ids.contains(&order.id) || pending_order_ids.contains(&order.id) {
             continue;
         }
         let Some(price) = marker_price(order) else {
@@ -394,6 +498,22 @@ pub(in crate::ui) fn show(
         };
         let id = egui::Id::unique(("paper-order", order.id));
         let base_y = scale.y(price);
+        if order.status == PaperOrderStatus::AwaitingParent {
+            let pill = order_pill(order, price);
+            let _ = marker_with_close(
+                ui,
+                plot,
+                base_y,
+                &pill,
+                id,
+                false,
+                false,
+                true,
+                None,
+                Some(tr_c!("order status", "Pending").to_owned()),
+            );
+            continue;
+        }
         // While dragging, the pill follows the pointer and shows the price it would land on.
         let dragging_y = ui.ctx().data(|data| data.get_temp::<f32>(id.with("y")));
         let shown_price = dragging_y
@@ -484,22 +604,14 @@ fn layout_pill(
         .as_ref()
         .map(|(text, color)| painter.layout_no_wrap(text.clone(), FontId::monospace(10.5), *color));
     let tag_width = tag.size().x + 12.0;
-    let body_width = text.size().x
-        + pnl.as_ref().map_or(0.0, |pnl| pnl.size().x + 6.0)
-        + 6.0
-        + 10.0
-        + if closeable { 14.0 } else { 0.0 };
+    let body_width =
+        text.size().x + pnl.as_ref().map_or(0.0, |pnl| pnl.size().x + 6.0) + 6.0 + 10.0;
     let width = tag_width + body_width;
     let rect = Rect::from_min_size(
         Pos2::new(plot.right() - PILL_MARGIN - width, y - PILL_HEIGHT / 2.0),
         Vec2::new(width, PILL_HEIGHT),
     );
-    let close_rect = closeable.then(|| {
-        Rect::from_center_size(
-            Pos2::new(rect.right() - 11.0, rect.center().y),
-            Vec2::splat(PILL_HEIGHT - 2.0),
-        )
-    });
+    let close_rect = closeable.then(|| external_action_rect(plot, rect));
     PillLayout {
         y,
         rect,
@@ -513,11 +625,26 @@ fn layout_pill(
 
 /// The dashed rule, left edge of the plot to the pill.
 fn paint_rule(painter: &egui::Painter, plot: Rect, layout: &PillLayout, pill: &Pill) {
-    paint_rule_at(painter, plot, layout.y, layout.rect.left(), pill);
+    paint_rule_at(
+        painter,
+        plot,
+        layout.y,
+        layout
+            .close_rect
+            .map_or(layout.rect.left(), |rect| rect.left() - 3.0),
+        pill,
+    );
 }
 
-fn paint_rule_at(painter: &egui::Painter, plot: Rect, y: f32, right: f32, pill: &Pill) {
+pub(in crate::ui) fn paint_rule_at(
+    painter: &egui::Painter,
+    plot: Rect,
+    y: f32,
+    right: f32,
+    pill: &Pill,
+) {
     let rule = Stroke::new(1.0, pill.tint.gamma_multiply(0.7));
+    let right = right.clamp(plot.left(), plot.right());
     for dash in egui::Shape::dashed_line(
         &[Pos2::new(plot.left(), y), Pos2::new(right, y)],
         rule,
@@ -545,13 +672,13 @@ fn bracket_label_y(
         return clamped_marker_y(plot, y);
     }
     let direction = if near_entry {
-        match (bracket.side, role) {
+        (match (bracket.side, role) {
             (crate::model::paper::PaperPositionSide::Long, PaperOrderRole::TakeProfit)
             | (crate::model::paper::PaperPositionSide::Short, PaperOrderRole::StopLoss) => -1.0,
             (crate::model::paper::PaperPositionSide::Long, PaperOrderRole::StopLoss)
             | (crate::model::paper::PaperPositionSide::Short, PaperOrderRole::TakeProfit) => 1.0,
             (_, PaperOrderRole::Entry) => 0.0,
-        }
+        }) * if scale.inverted { -1.0 } else { 1.0 }
     } else if other_y.is_some_and(|other| y < other) {
         -1.0
     } else {
@@ -568,10 +695,17 @@ fn paint_bracket_rule(
     label_y: f32,
     pill: &Pill,
     text_color: Color32,
+    action_space: bool,
 ) -> PillLayout {
     let layout = layout_pill(painter, plot, label_y, pill, text_color, false);
     let level_y = scale.y(price);
-    paint_rule_at(painter, plot, level_y, layout.rect.left(), pill);
+    paint_rule_at(
+        painter,
+        plot,
+        level_y,
+        layout.rect.left() - if action_space { 28.0 } else { 0.0 },
+        pill,
+    );
     if (layout.y - level_y).abs() > 1.0 {
         painter.line_segment(
             [
@@ -593,11 +727,13 @@ fn paint_bracket_level(
     pill: &Pill,
     text_color: Color32,
 ) {
-    let layout = paint_bracket_rule(painter, plot, scale, price, label_y, pill, text_color);
+    let layout = paint_bracket_rule(
+        painter, plot, scale, price, label_y, pill, text_color, false,
+    );
     paint_pill(painter, layout, pill, false);
 }
 
-/// The pill itself; `hot` lights its close mark.
+/// The pill itself; `hot` highlights its close control.
 fn paint_pill(painter: &egui::Painter, layout: PillLayout, pill: &Pill, hot: bool) {
     let PillLayout {
         rect,
@@ -638,15 +774,75 @@ fn paint_pill(painter: &egui::Painter, layout: PillLayout, pill: &Pill, hot: boo
         );
     }
     if let Some(close_rect) = close_rect {
-        let alpha = if hot { 1.0 } else { 0.55 };
-        painter.text(
-            close_rect.center(),
-            Align2::CENTER_CENTER,
-            "✕",
-            FontId::proportional(9.0),
-            Color32::from_gray(170).gamma_multiply(alpha),
-        );
+        paint_marker_action(painter, close_rect, pill, false, hot);
     }
+}
+
+fn paint_marker_action(painter: &egui::Painter, rect: Rect, pill: &Pill, apply: bool, hot: bool) {
+    let center = rect.center();
+    let radius = 8.5;
+    let fill = if pill.protection && !apply {
+        pill.tint.gamma_multiply(0.18)
+    } else if hot {
+        theme::card_fill(true)
+    } else {
+        Color32::TRANSPARENT
+    };
+    let color = pill.tint.gamma_multiply(0.8);
+    painter.circle(center, radius, fill, Stroke::new(1.0, color));
+    painter.text(
+        center,
+        Align2::CENTER_CENTER,
+        if apply { "✓" } else { "−" },
+        FontId::proportional(16.0),
+        color,
+    );
+}
+
+fn external_action_rect(plot: Rect, pill: Rect) -> Rect {
+    let center_x = crate::ui::kit::fit::keep_within(
+        pill.left() - 15.0,
+        plot.left() + 10.0,
+        plot.right() - 10.0,
+    );
+    Rect::from_center_size(Pos2::new(center_x, pill.center().y), Vec2::splat(20.0))
+}
+
+fn marker_action_rect(ui: &egui::Ui, plot: Rect, y: f32, pill: &Pill) -> Rect {
+    let layout = layout_pill(
+        ui.painter(),
+        plot,
+        y,
+        pill,
+        ui.visuals().text_color(),
+        false,
+    );
+    external_action_rect(plot, layout.rect)
+}
+
+pub(in crate::ui) fn marker_action(
+    ui: &mut egui::Ui,
+    plot: Rect,
+    y: f32,
+    pill: &Pill,
+    id: egui::Id,
+    label: &str,
+    apply: bool,
+) -> bool {
+    if plot.width() < 20.0 {
+        return false;
+    }
+    let rect = marker_action_rect(ui, plot, y, pill);
+    let response =
+        accessibility::label(ui.interact(rect, id.with("action"), Sense::click()), label)
+            .on_hover_text(label)
+            .on_hover_cursor(egui::CursorIcon::PointingHand);
+    let painter = ui.painter().with_clip_rect(plot);
+    paint_marker_action(&painter, rect, pill, apply, response.hovered());
+    if response.has_focus() {
+        crate::ui::kit::focus::paint_ring(&painter, rect.shrink(2.0), 8.0);
+    }
+    response.clicked()
 }
 
 /// A dashed rule across the plot at `y`, ending in the pill against the right edge.
@@ -671,6 +867,7 @@ pub(in crate::ui) struct MarkerLevel<'a> {
     pub draw_rule: bool,
     pub draggable: bool,
     pub closeable: bool,
+    pub action_space: bool,
     pub accessible_label: String,
     pub unavailable_reason: Option<String>,
 }
@@ -691,7 +888,18 @@ pub(in crate::ui) fn marker_level(
     );
     let level_y = clamped_marker_y(plot, marker.level_y);
     if marker.draw_rule {
-        paint_rule_at(&painter, plot, level_y, layout.rect.left(), marker.pill);
+        paint_rule_at(
+            &painter,
+            plot,
+            level_y,
+            layout.rect.left()
+                - if marker.action_space || marker.closeable {
+                    28.0
+                } else {
+                    0.0
+                },
+            marker.pill,
+        );
     }
     if (layout.y - level_y).abs() > 1.0 {
         painter.line_segment(
@@ -765,10 +973,14 @@ fn marker_with_close(
         paint_rule(&painter, plot, &layout, pill);
     }
 
-    // Close first, so it takes the click over the draggable body.
+    // At narrow widths the external action can overlap the body.
     let close_response = close_rect.map(|close_rect| {
-        ui.interact(close_rect, id.with("close"), Sense::click())
-            .on_hover_text(&pill.close_label)
+        accessibility::label(
+            ui.interact(close_rect, id.with("close"), Sense::click()),
+            &pill.close_label,
+        )
+        .on_hover_text(&pill.close_label)
+        .on_hover_cursor(egui::CursorIcon::PointingHand)
     });
     let close_clicked = close_response.as_ref().is_some_and(egui::Response::clicked);
     let mut body = ui.interact(
@@ -790,10 +1002,16 @@ fn marker_with_close(
         body = body.on_hover_text(unavailable_reason);
     }
     let hot_close = close_response.as_ref().is_some_and(egui::Response::hovered);
-    paint_pill(&painter, layout, pill, body.hovered() || hot_close);
+    paint_pill(&painter, layout, pill, hot_close);
+    if close_response
+        .as_ref()
+        .is_some_and(egui::Response::has_focus)
+        && let Some(rect) = close_rect
+    {
+        crate::ui::kit::focus::paint_ring(&painter, rect.shrink(2.0), 8.0);
+    }
 
-    // The body is registered after the close mark and so lies over it: a click on the mark may be
-    // reported to either, so both are read.
+    // The body is registered after the action, so read both if their hit targets overlap.
     let on_mark = close_rect.is_some_and(|close_rect| {
         body.interact_pointer_pos()
             .is_some_and(|at| close_rect.contains(at))
@@ -844,36 +1062,80 @@ fn paint_bracket_zones(
     scale: &PriceScale,
     bracket: &PaperBracket,
     proposal: Option<&PaperBracketEdit>,
+    drag_prices: [Option<f64>; 2],
 ) {
-    let entry_y = scale.y(bracket.average_entry_price);
-    for (role, leg, color) in [
+    let side = if bracket.side.is_long() {
+        PaperOrderSide::Buy
+    } else {
+        PaperOrderSide::Sell
+    };
+    for (index, (role, field, leg, color)) in [
         (
             PaperOrderRole::TakeProfit,
+            DraftField::TakeProfit,
             bracket.take_profit.as_ref(),
             theme::UP,
         ),
         (
             PaperOrderRole::StopLoss,
+            DraftField::StopLoss,
             bracket.stop_loss.as_ref(),
             theme::DOWN,
         ),
-    ] {
-        let Some(leg) = leg else {
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let Some(price) = drag_prices[index]
+            .or_else(|| proposal.and_then(|edit| proposed_price(edit, role)))
+            .or_else(|| leg.map(|leg| leg.price))
+        else {
             continue;
         };
-        let price = proposal
-            .and_then(|edit| proposed_price(edit, role))
-            .unwrap_or(leg.price);
-        let level_y = scale.y(price);
-        let zone = Rect::from_min_max(
-            Pos2::new(plot.left(), entry_y.min(level_y)),
-            Pos2::new(plot.right(), entry_y.max(level_y)),
-        )
-        .intersect(plot);
-        if zone.height() > 0.0 {
-            painter.rect_filled(zone, 0.0, color.gamma_multiply(0.08));
+        if valid_exit(side, field, bracket.average_entry_price, price) {
+            paint_zone(
+                painter,
+                plot,
+                scale,
+                bracket.average_entry_price,
+                price,
+                color,
+            );
         }
     }
+}
+
+fn paint_zone(
+    painter: &egui::Painter,
+    plot: Rect,
+    scale: &PriceScale,
+    entry: f64,
+    price: f64,
+    color: Color32,
+) {
+    let (entry_y, level_y) = (scale.y(entry), scale.y(price));
+    if !entry_y.is_finite() || !level_y.is_finite() {
+        return;
+    }
+    let zone = Rect::from_min_max(
+        Pos2::new(plot.left(), entry_y.min(level_y)),
+        Pos2::new(plot.right(), entry_y.max(level_y)),
+    )
+    .intersect(plot);
+    if zone.is_positive() {
+        painter.rect_filled(zone, 0.0, theme::with_alpha(color, 0.08));
+    }
+}
+
+fn bracket_leg_id(proposal_id: egui::Id, bracket: &PaperBracket, role: PaperOrderRole) -> egui::Id {
+    proposal_id.with((
+        "leg",
+        bracket.account_id,
+        bracket.instrument_key.as_str(),
+        bracket.parent_order_id,
+        bracket.oco_group_id,
+        role as u8,
+    ))
 }
 
 fn bracket_pill(bracket: &PaperBracket, role: PaperOrderRole, price: f64) -> Pill {
@@ -894,13 +1156,22 @@ fn bracket_pill(bracket: &PaperBracket, role: PaperOrderRole, price: f64) -> Pil
     Pill {
         tag: role.badge_text().to_owned(),
         tint,
+        protection: true,
         text: format!(
             "{} @ {}",
             fmt::quantity(bracket.protected_quantity, &bracket.instrument),
             fmt::price(price, &bracket.instrument)
         ),
         pnl,
-        close_label: tr!("Cancel this protection leg; the other remains active.").to_owned(),
+        close_label: if match role {
+            PaperOrderRole::TakeProfit => bracket.stop_loss.is_some(),
+            PaperOrderRole::StopLoss => bracket.take_profit.is_some(),
+            PaperOrderRole::Entry => false,
+        } {
+            tr!("Cancel this protection leg; the other remains active.").to_owned()
+        } else {
+            tr!("Cancel this protection leg; no other protection remains.").to_owned()
+        },
     }
 }
 
@@ -919,6 +1190,31 @@ fn bracket_proposal_matches(edit: &PaperBracketEdit, bracket: &PaperBracket) -> 
 fn bracket_price_at(scale: &PriceScale, y: f32, bracket: &PaperBracket) -> Option<f64> {
     let price = rounded_to_tick(scale.price(y), &bracket.instrument);
     (price.is_finite() && price > 0.0).then_some(price)
+}
+
+fn bracket_price_issue(bracket: &PaperBracket, role: PaperOrderRole, price: f64) -> Option<String> {
+    if !price.is_finite() || price <= 0.0 {
+        return Some(tr!("Must be greater than zero.").to_owned());
+    }
+    let side = if bracket.side.is_long() {
+        PaperOrderSide::Buy
+    } else {
+        PaperOrderSide::Sell
+    };
+    let field = match role {
+        PaperOrderRole::TakeProfit => DraftField::TakeProfit,
+        PaperOrderRole::StopLoss => DraftField::StopLoss,
+        PaperOrderRole::Entry => return None,
+    };
+    if valid_exit(side, field, bracket.average_entry_price, price) {
+        return None;
+    }
+    let entry = fmt::price(bracket.average_entry_price, &bracket.instrument);
+    if exit_above(side, field) == Some(true) {
+        Some(tr!("Must be above {price}.", price = entry))
+    } else {
+        Some(tr!("Must be below {price}.", price = entry))
+    }
 }
 
 fn proposed_price(edit: &PaperBracketEdit, role: PaperOrderRole) -> Option<f64> {
@@ -944,7 +1240,7 @@ fn propose_bracket_price(
         bracket
             .take_profit
             .as_ref()
-            .is_some_and(|leg| leg.price != *price)
+            .is_none_or(|leg| leg.price != *price)
     });
     let stop_loss = if role == PaperOrderRole::StopLoss {
         Some(price)
@@ -955,9 +1251,14 @@ fn propose_bracket_price(
         bracket
             .stop_loss
             .as_ref()
-            .is_some_and(|leg| leg.price != *price)
+            .is_none_or(|leg| leg.price != *price)
     });
     bracket.edit(take_profit, stop_loss)
+}
+
+enum BracketLegAction {
+    Cancel,
+    Apply,
 }
 
 fn show_bracket_leg(
@@ -966,24 +1267,29 @@ fn show_bracket_leg(
     scale: &PriceScale,
     bracket: &PaperBracket,
     role: PaperOrderRole,
-    leg: &crate::model::paper::PaperBracketLeg,
+    leg: Option<&crate::model::paper::PaperBracketLeg>,
     proposal_id: egui::Id,
     proposal: Option<&PaperBracketEdit>,
     editable: bool,
     unavailable_reason: Option<String>,
-) -> (Option<MarkerMenu>, Option<Option<PaperBracketEdit>>, bool) {
-    let id = proposal_id.with((
-        "leg",
-        bracket.account_id,
-        bracket.instrument_key.as_str(),
-        bracket.parent_order_id,
-        bracket.oco_group_id,
-        role as u8,
-    ));
+) -> (
+    Option<MarkerMenu>,
+    Option<Option<PaperBracketEdit>>,
+    Option<BracketLegAction>,
+) {
+    let id = bracket_leg_id(proposal_id, bracket, role);
     let drag_id = id.with("y");
+    let warning_id = id.with((
+        "warning",
+        bracket.position_updated_at,
+        bracket.average_entry_price.to_bits(),
+        leg.map(|leg| (leg.order_id, leg.updated_at, leg.price.to_bits())),
+    ));
     let proposed = proposal.and_then(|edit| proposed_price(edit, role));
     let dragging_y = ui.ctx().data(|data| data.get_temp::<f32>(drag_id));
-    let base_price = proposed.unwrap_or(leg.price);
+    let base_price = proposed
+        .or_else(|| leg.map(|leg| leg.price))
+        .unwrap_or(bracket.average_entry_price);
     let shown_price = dragging_y
         .and_then(|y| bracket_price_at(scale, y, bracket))
         .unwrap_or(base_price);
@@ -998,7 +1304,9 @@ fn show_bracket_leg(
     };
     let label_y = bracket_label_y(plot, scale, bracket, role, shown_price, other_price);
     let painter = ui.painter().with_clip_rect(plot);
-    if dragging_y.is_some() || proposed.is_some() {
+    if let Some(leg) = leg
+        && (dragging_y.is_some() || proposed.is_some())
+    {
         let mut confirmed = bracket_pill(bracket, role, leg.price);
         confirmed.tint = confirmed.tint.gamma_multiply(0.35);
         paint_rule_at(
@@ -1009,16 +1317,33 @@ fn show_bracket_leg(
             &confirmed,
         );
     }
-    let pill = bracket_pill(bracket, role, shown_price);
-    paint_bracket_rule(
-        &painter,
-        plot,
-        scale,
-        shown_price,
-        label_y,
-        &pill,
-        ui.visuals().text_color(),
-    );
+    let placeholder = leg.is_none() && proposed.is_none() && dragging_y.is_none();
+    let mut pill = bracket_pill(bracket, role, shown_price);
+    if placeholder {
+        pill.text = tr!("Drag to set").to_owned();
+        pill.pnl = None;
+    } else {
+        paint_bracket_rule(
+            &painter,
+            plot,
+            scale,
+            shown_price,
+            label_y,
+            &pill,
+            ui.visuals().text_color(),
+            true,
+        );
+    }
+    let warning = if dragging_y.is_some() {
+        bracket_price_issue(bracket, role, shown_price)
+    } else {
+        ui.ctx().data(|data| data.get_temp::<String>(warning_id))
+    };
+    if let Some(warning) = warning {
+        pill.text = warning;
+        pill.pnl = None;
+        pill.tint = theme::DOWN;
+    }
     let accessible_label = tr!(
         "{side} {tag}: {details}",
         side = bracket.side.badge_text(),
@@ -1032,17 +1357,44 @@ fn show_bracket_leg(
         &pill,
         id,
         editable,
-        true,
+        false,
         false,
         Some(accessible_label),
         unavailable_reason,
     );
-    if result.closed {
+    let action_label = if proposed.is_some() {
+        match role {
+            PaperOrderRole::TakeProfit => tr!("Apply take-profit change"),
+            PaperOrderRole::StopLoss => tr!("Apply stop-loss change"),
+            PaperOrderRole::Entry => unreachable!(),
+        }
+    } else {
+        &pill.close_label
+    };
+    if (leg.is_some() || proposed.is_some())
+        && marker_action(
+            ui,
+            plot,
+            label_y,
+            &pill,
+            id,
+            action_label,
+            proposed.is_some(),
+        )
+    {
         ui.ctx().data_mut(|data| data.remove::<f32>(drag_id));
-        return (None, None, true);
+        return (
+            None,
+            None,
+            Some(if proposed.is_some() {
+                BracketLegAction::Apply
+            } else {
+                BracketLegAction::Cancel
+            }),
+        );
     }
     let menu = if editable {
-        result.secondary.map(|at| MarkerMenu {
+        result.secondary.zip(leg).map(|(at, leg)| MarkerMenu {
             target: Target::Order { id: leg.order_id },
             at,
         })
@@ -1053,13 +1405,28 @@ fn show_bracket_leg(
     let mut next_proposal = proposal.cloned();
     match result.drag {
         Drag::Moving(y) => {
-            ui.ctx().data_mut(|data| data.insert_temp(drag_id, y));
+            ui.ctx().data_mut(|data| {
+                data.remove::<String>(warning_id);
+                data.insert_temp(drag_id, y);
+            });
         }
         Drag::Dropped(y) => {
             ui.ctx().data_mut(|data| data.remove::<f32>(drag_id));
             if let Some(price) = bracket_price_at(scale, y, bracket) {
-                next_proposal = propose_bracket_price(bracket, proposal, role, price);
-                proposal_update = Some(next_proposal.clone());
+                if let Some(warning) = bracket_price_issue(bracket, role, price) {
+                    ui.ctx()
+                        .data_mut(|data| data.insert_temp(warning_id, warning));
+                    ui.ctx().request_repaint();
+                } else {
+                    ui.ctx().data_mut(|data| data.remove::<String>(warning_id));
+                    next_proposal = propose_bracket_price(bracket, proposal, role, price);
+                    proposal_update = Some(next_proposal.clone());
+                }
+            } else {
+                ui.ctx().data_mut(|data| {
+                    data.insert_temp(warning_id, tr!("Must be greater than zero.").to_owned());
+                });
+                ui.ctx().request_repaint();
             }
         }
         Drag::None => {}
@@ -1079,18 +1446,24 @@ fn show_bracket_leg(
                 .as_ref()
                 .and_then(|edit| proposed_price(edit, role))
                 .or(proposed)
-                .unwrap_or(leg.price);
+                .unwrap_or(base_price);
+            let direction = if scale.inverted { -1.0 } else { 1.0 };
             let price = rounded_to_tick(
-                current + delta * bracket.instrument.tick_size,
+                current + delta * direction * bracket.instrument.tick_size,
                 &bracket.instrument,
             );
-            if price.is_finite() && price > 0.0 {
+            if let Some(warning) = bracket_price_issue(bracket, role, price) {
+                ui.ctx()
+                    .data_mut(|data| data.insert_temp(warning_id, warning));
+                ui.ctx().request_repaint();
+            } else {
+                ui.ctx().data_mut(|data| data.remove::<String>(warning_id));
                 next_proposal = propose_bracket_price(bracket, next_proposal.as_ref(), role, price);
                 proposal_update = Some(next_proposal.clone());
             }
         }
     }
-    (menu, proposal_update, false)
+    (menu, proposal_update, None)
 }
 
 fn bracket_review(
@@ -1265,6 +1638,7 @@ fn show_bracket(
     };
     let mut proposal_updates = Vec::new();
     let mut canceled_legs = Vec::new();
+    let mut actions_for_leg = Vec::new();
     if !editing_allowed && current_proposal.is_some() {
         proposal_updates.push(None);
     }
@@ -1276,48 +1650,88 @@ fn show_bracket(
         proposal_updates.push(None);
     }
     let mut menu = None;
-    if let Some(leg) = &bracket.take_profit {
-        let (leg_menu, update, canceled) = show_bracket_leg(
+    if bracket.take_profit.is_some() || editing_allowed {
+        let (leg_menu, update, action) = show_bracket_leg(
             ui,
             plot,
             scale,
             bracket,
             PaperOrderRole::TakeProfit,
-            leg,
+            bracket.take_profit.as_ref(),
             proposal_id,
             proposal.as_ref(),
             editing_allowed && !other_proposal_open,
             unavailable_reason.clone(),
         );
         menu = leg_menu.or(menu);
-        if canceled {
-            proposal = None;
-            canceled_legs.push(leg.order_id);
-            proposal_updates.push(None);
+        match action {
+            Some(BracketLegAction::Cancel) => {
+                if let Some(edit) = proposal.clone() {
+                    actions_for_leg.push(PaperOverlayAction::CancelBracketLeg {
+                        chart_id,
+                        edit,
+                        role: PaperOrderRole::TakeProfit,
+                    });
+                } else {
+                    if let Some(leg) = &bracket.take_profit {
+                        canceled_legs.push(leg.order_id);
+                    }
+                }
+            }
+            Some(BracketLegAction::Apply) => {
+                if let Some(edit) = proposal.clone() {
+                    actions_for_leg.push(PaperOverlayAction::ApplyBracketLeg {
+                        chart_id,
+                        edit,
+                        role: PaperOrderRole::TakeProfit,
+                    });
+                }
+            }
+            None => {}
         }
         if let Some(update) = update {
             proposal = update.clone();
             proposal_updates.push(update);
         }
     }
-    if let Some(leg) = &bracket.stop_loss {
-        let (leg_menu, update, canceled) = show_bracket_leg(
+    if bracket.stop_loss.is_some() || editing_allowed {
+        let (leg_menu, update, action) = show_bracket_leg(
             ui,
             plot,
             scale,
             bracket,
             PaperOrderRole::StopLoss,
-            leg,
+            bracket.stop_loss.as_ref(),
             proposal_id,
             proposal.as_ref(),
             editing_allowed && !other_proposal_open,
             unavailable_reason,
         );
         menu = leg_menu.or(menu);
-        if canceled {
-            proposal = None;
-            canceled_legs.push(leg.order_id);
-            proposal_updates.push(None);
+        match action {
+            Some(BracketLegAction::Cancel) => {
+                if let Some(edit) = proposal.clone() {
+                    actions_for_leg.push(PaperOverlayAction::CancelBracketLeg {
+                        chart_id,
+                        edit,
+                        role: PaperOrderRole::StopLoss,
+                    });
+                } else {
+                    if let Some(leg) = &bracket.stop_loss {
+                        canceled_legs.push(leg.order_id);
+                    }
+                }
+            }
+            Some(BracketLegAction::Apply) => {
+                if let Some(edit) = proposal.clone() {
+                    actions_for_leg.push(PaperOverlayAction::ApplyBracketLeg {
+                        chart_id,
+                        edit,
+                        role: PaperOrderRole::StopLoss,
+                    });
+                }
+            }
+            None => {}
         }
         if let Some(update) = update {
             proposal = update.clone();
@@ -1333,16 +1747,444 @@ fn show_bracket(
             .into_iter()
             .map(PaperOverlayAction::CancelOrder),
     );
+    actions.extend(actions_for_leg);
     if editing_allowed
         && let Some(edit) = proposal.as_ref()
         && let Some(apply) = bracket_review(ui, plot, bracket, proposal_id, edit)
     {
-        actions.push(PaperOverlayAction::UpdateBracketProposal(None));
         if apply {
-            actions.push(PaperOverlayAction::ModifyBracket(edit.clone()));
+            actions.push(PaperOverlayAction::ModifyBracket {
+                chart_id,
+                edit: edit.clone(),
+            });
+        } else {
+            actions.push(PaperOverlayAction::UpdateBracketProposal(None));
         }
     }
     (actions, menu)
+}
+
+fn pending_bracket_id(ui: &egui::Ui, bracket: &PaperPendingBracket, chart_id: u64) -> egui::Id {
+    ui.scope_id().with((
+        "paper-pending-bracket",
+        chart_id,
+        bracket.parent.account_id,
+        bracket.parent.id,
+    ))
+}
+
+fn pending_bracket_price_issue(
+    bracket: &PaperPendingBracket,
+    role: PaperOrderRole,
+    price: f64,
+) -> Option<String> {
+    if !price.is_finite() || price <= 0.0 {
+        return Some(tr!("Must be greater than zero.").to_owned());
+    }
+    let field = match role {
+        PaperOrderRole::TakeProfit => DraftField::TakeProfit,
+        PaperOrderRole::StopLoss => DraftField::StopLoss,
+        PaperOrderRole::Entry => return None,
+    };
+    let Some(reference) = bracket.reference_price else {
+        return None;
+    };
+    if valid_exit(bracket.parent.side, field, reference, price) {
+        return None;
+    }
+    let reference = fmt::price(reference, &bracket.parent.instrument);
+    if exit_above(bracket.parent.side, field) == Some(true) {
+        Some(tr!("Must be above {price}.", price = reference))
+    } else {
+        Some(tr!("Must be below {price}.", price = reference))
+    }
+}
+
+fn pending_bracket_label_y(
+    plot: Rect,
+    scale: &PriceScale,
+    bracket: &PaperPendingBracket,
+    role: PaperOrderRole,
+    price: f64,
+    other_price: Option<f64>,
+) -> f32 {
+    let y = scale.y(price);
+    let Some(reference) = bracket.reference_price else {
+        return clamped_marker_y(plot, y);
+    };
+    let reference_y = scale.y(reference);
+    let other_y = other_price.map(|other| scale.y(other));
+    let near_reference = (y - reference_y).abs() < PILL_HEIGHT + 2.0;
+    let near_other = other_y.is_some_and(|other| (y - other).abs() < PILL_HEIGHT + 2.0);
+    if !near_reference && !near_other {
+        return clamped_marker_y(plot, y);
+    }
+    let direction = if near_reference {
+        let field = match role {
+            PaperOrderRole::TakeProfit => DraftField::TakeProfit,
+            PaperOrderRole::StopLoss => DraftField::StopLoss,
+            PaperOrderRole::Entry => return clamped_marker_y(plot, y),
+        };
+        let above = exit_above(bracket.parent.side, field).unwrap_or(false);
+        if above != scale.inverted { -1.0 } else { 1.0 }
+    } else if other_y.is_some_and(|other| y < other) {
+        -1.0
+    } else {
+        1.0
+    };
+    clamped_marker_y(plot, y + direction * (PILL_HEIGHT + 2.0))
+}
+
+fn pending_bracket_pill(
+    bracket: &PaperPendingBracket,
+    role: PaperOrderRole,
+    price: f64,
+    placeholder: bool,
+) -> Pill {
+    let leg = bracket.leg(role);
+    let tint = match role {
+        PaperOrderRole::TakeProfit => theme::UP,
+        PaperOrderRole::StopLoss => theme::DOWN,
+        PaperOrderRole::Entry => theme::text_secondary(),
+    };
+    let side = leg.map_or(
+        match bracket.parent.side {
+            PaperOrderSide::Buy => PaperOrderSide::Sell,
+            PaperOrderSide::Sell => PaperOrderSide::Buy,
+        },
+        |order| order.side,
+    );
+    let quantity = leg.map_or(bracket.parent.original_quantity, |order| {
+        order.remaining_quantity()
+    });
+    let price_text = fmt::price(price, &bracket.parent.instrument);
+    Pill {
+        tag: role.badge_text().to_owned(),
+        tint,
+        protection: true,
+        text: if placeholder {
+            tr!("Drag to set").to_owned()
+        } else {
+            format!(
+                "{} {} @ {}",
+                side.badge_text(),
+                fmt::quantity(quantity, &bracket.parent.instrument),
+                price_text
+            )
+        },
+        pnl: (!placeholder).then(|| {
+            (
+                tr_c!("order status", "Pending").to_owned(),
+                theme::text_secondary(),
+            )
+        }),
+        close_label: if match role {
+            PaperOrderRole::TakeProfit => bracket.stop_loss.is_some(),
+            PaperOrderRole::StopLoss => bracket.take_profit.is_some(),
+            PaperOrderRole::Entry => false,
+        } {
+            tr!("Cancel this pending protection leg; the other remains attached to the entry.")
+                .to_owned()
+        } else {
+            tr!("Cancel this pending protection leg; the entry will have no attached protection.")
+                .to_owned()
+        },
+    }
+}
+
+fn pending_leg_price(bracket: &PaperPendingBracket, role: PaperOrderRole) -> Option<f64> {
+    bracket.leg(role).and_then(marker_price)
+}
+
+fn pending_proposal_matches(edit: &PaperPendingBracketEdit, bracket: &PaperPendingBracket) -> bool {
+    edit.expected.matches(bracket)
+}
+
+fn pending_proposed_price(
+    edit: &PaperPendingBracketEdit,
+    bracket: &PaperPendingBracket,
+    role: PaperOrderRole,
+) -> Option<f64> {
+    (edit.role == role && pending_proposal_matches(edit, bracket))
+        .then_some(edit.price)
+        .flatten()
+}
+
+fn propose_pending_price(
+    bracket: &PaperPendingBracket,
+    role: PaperOrderRole,
+    price: f64,
+) -> Option<PaperPendingBracketEdit> {
+    (pending_leg_price(bracket, role) != Some(price)).then(|| PaperPendingBracketEdit {
+        expected: bracket.clone(),
+        role,
+        price: Some(price),
+    })
+}
+
+enum PendingBracketAction {
+    Cancel(PaperPendingBracketEdit),
+    Apply(PaperPendingBracketEdit),
+}
+
+fn show_pending_bracket_leg(
+    ui: &mut egui::Ui,
+    plot: Rect,
+    scale: &PriceScale,
+    bracket: &PaperPendingBracket,
+    role: PaperOrderRole,
+    proposal_id: egui::Id,
+    proposal: Option<&PaperPendingBracketEdit>,
+    editable: bool,
+    cancel_allowed: bool,
+    unavailable_reason: Option<String>,
+) -> (
+    Option<Option<PaperPendingBracketEdit>>,
+    Option<PendingBracketAction>,
+) {
+    let id = proposal_id.with(("leg", role as u8));
+    let drag_id = id.with("y");
+    let warning_id = id.with((
+        "warning",
+        bracket.parent.updated_at,
+        bracket.parent.filled_quantity.to_bits(),
+        bracket.leg(role).map(|leg| (leg.id, leg.updated_at)),
+    ));
+    let proposed = proposal.and_then(|edit| pending_proposed_price(edit, bracket, role));
+    let dragging_y = ui.ctx().data(|data| data.get_temp::<f32>(drag_id));
+    let base_price = proposed
+        .or_else(|| pending_leg_price(bracket, role))
+        .or(bracket.reference_price)
+        .unwrap_or_else(|| scale.price(plot.center().y));
+    let shown_price = dragging_y
+        .and_then(|y| {
+            rounded_to_tick(scale.price(y), &bracket.parent.instrument)
+                .is_finite()
+                .then_some(rounded_to_tick(scale.price(y), &bracket.parent.instrument))
+        })
+        .filter(|price| *price > 0.0)
+        .unwrap_or(base_price);
+    let other_role = match role {
+        PaperOrderRole::TakeProfit => PaperOrderRole::StopLoss,
+        PaperOrderRole::StopLoss => PaperOrderRole::TakeProfit,
+        PaperOrderRole::Entry => unreachable!(),
+    };
+    let other_price = proposal
+        .filter(|edit| edit.role == other_role)
+        .and_then(|edit| edit.price)
+        .or_else(|| pending_leg_price(bracket, other_role));
+    let label_y = pending_bracket_label_y(plot, scale, bracket, role, shown_price, other_price);
+    let placeholder = bracket.leg(role).is_none() && proposed.is_none() && dragging_y.is_none();
+    let mut pill = pending_bracket_pill(bracket, role, shown_price, placeholder);
+    if !placeholder {
+        paint_bracket_rule(
+            &ui.painter().with_clip_rect(plot),
+            plot,
+            scale,
+            shown_price,
+            label_y,
+            &pill,
+            ui.visuals().text_color(),
+            true,
+        );
+    }
+    let warning = if dragging_y.is_some() {
+        pending_bracket_price_issue(bracket, role, shown_price)
+    } else {
+        ui.ctx().data(|data| data.get_temp::<String>(warning_id))
+    };
+    if let Some(warning) = warning {
+        pill.text = warning;
+        pill.pnl = None;
+        pill.tint = theme::DOWN;
+    }
+    let accessible_label = tr!(
+        "{side} {tag}: {details}",
+        side = bracket.parent.side.badge_text(),
+        tag = &pill.tag,
+        details = &pill.text
+    );
+    let result = marker_with_close(
+        ui,
+        plot,
+        label_y,
+        &pill,
+        id,
+        editable,
+        false,
+        false,
+        Some(accessible_label),
+        unavailable_reason,
+    );
+    if ((bracket.leg(role).is_some() && proposed.is_none() && cancel_allowed)
+        || (proposed.is_some() && editable))
+        && marker_action(
+            ui,
+            plot,
+            label_y,
+            &pill,
+            id,
+            if proposed.is_some() {
+                match role {
+                    PaperOrderRole::TakeProfit => tr!("Apply take-profit change"),
+                    PaperOrderRole::StopLoss => tr!("Apply stop-loss change"),
+                    PaperOrderRole::Entry => unreachable!(),
+                }
+            } else {
+                &pill.close_label
+            },
+            proposed.is_some(),
+        )
+    {
+        ui.ctx().data_mut(|data| data.remove::<f32>(drag_id));
+        if let Some(edit) = proposal.cloned() {
+            if proposed.is_some() {
+                return (None, Some(PendingBracketAction::Apply(edit)));
+            }
+        }
+        return (
+            None,
+            Some(PendingBracketAction::Cancel(PaperPendingBracketEdit {
+                expected: bracket.clone(),
+                role,
+                price: None,
+            })),
+        );
+    }
+    let mut proposal_update = None;
+    match result.drag {
+        Drag::Moving(y) => {
+            ui.ctx().data_mut(|data| {
+                data.remove::<String>(warning_id);
+                data.insert_temp(drag_id, y);
+            });
+        }
+        Drag::Dropped(y) => {
+            ui.ctx().data_mut(|data| data.remove::<f32>(drag_id));
+            let price = rounded_to_tick(scale.price(y), &bracket.parent.instrument);
+            if let Some(warning) = pending_bracket_price_issue(bracket, role, price) {
+                ui.ctx()
+                    .data_mut(|data| data.insert_temp(warning_id, warning));
+                ui.ctx().request_repaint();
+            } else if bracket.reference_price.is_none() {
+                ui.ctx().data_mut(|data| {
+                    data.insert_temp(
+                        warning_id,
+                        tr!("A fresh executable quote is required to edit protection for a market entry.")
+                            .to_owned(),
+                    );
+                });
+                ui.ctx().request_repaint();
+            } else {
+                ui.ctx().data_mut(|data| data.remove::<String>(warning_id));
+                proposal_update = Some(propose_pending_price(bracket, role, price));
+            }
+        }
+        Drag::None => {}
+    }
+    if editable && result.focused {
+        let tick_delta = ui.input_mut(|input| {
+            if input.consume_key(egui::Modifiers::NONE, egui::Key::ArrowUp) {
+                Some(1.0)
+            } else if input.consume_key(egui::Modifiers::NONE, egui::Key::ArrowDown) {
+                Some(-1.0)
+            } else {
+                None
+            }
+        });
+        if let Some(delta) = tick_delta {
+            let current = proposed.unwrap_or(base_price);
+            let direction = if scale.inverted { -1.0 } else { 1.0 };
+            let price = rounded_to_tick(
+                current + delta * direction * bracket.parent.instrument.tick_size,
+                &bracket.parent.instrument,
+            );
+            if let Some(warning) = pending_bracket_price_issue(bracket, role, price) {
+                ui.ctx()
+                    .data_mut(|data| data.insert_temp(warning_id, warning));
+                ui.ctx().request_repaint();
+            } else {
+                ui.ctx().data_mut(|data| data.remove::<String>(warning_id));
+                proposal_update = Some(propose_pending_price(bracket, role, price));
+            }
+        }
+    }
+    (proposal_update, None)
+}
+
+fn show_pending_bracket(
+    ui: &mut egui::Ui,
+    plot: Rect,
+    scale: &PriceScale,
+    bracket: &PaperPendingBracket,
+    chart_id: u64,
+    current_proposal: Option<&PaperPendingBracketEdit>,
+    editing_allowed: bool,
+) -> Vec<PaperOverlayAction> {
+    let proposal_id = pending_bracket_id(ui, bracket, chart_id);
+    let proposal_matches =
+        current_proposal.is_some_and(|edit| pending_proposal_matches(edit, bracket));
+    let other_proposal_open = current_proposal.is_some() && !proposal_matches;
+    let mut proposal = current_proposal.filter(|_| proposal_matches).cloned();
+    let mut actions = Vec::new();
+    if current_proposal.is_some() && !proposal_matches {
+        actions.push(PaperOverlayAction::UpdatePendingBracketProposal(None));
+    }
+    let reference_unavailable = bracket.reference_price.is_none();
+    if proposal.is_some()
+        && (!editing_allowed || bracket.parent.filled_quantity > 0.0 || reference_unavailable)
+    {
+        proposal = None;
+        actions.push(PaperOverlayAction::UpdatePendingBracketProposal(None));
+    }
+    let reason = if bracket.parent.filled_quantity > 0.0 {
+        Some(tr!("Pending protection cannot be edited after a partial fill.").to_owned())
+    } else if bracket.reference_price.is_none() && bracket.parent.kind == PaperOrderType::Market {
+        Some(
+            tr!("A fresh executable quote is required to edit protection for a market entry.")
+                .to_owned(),
+        )
+    } else if !editing_allowed {
+        Some(tr!("Paper orders are not available during replay.").to_owned())
+    } else {
+        None
+    };
+    let can_edit = editing_allowed
+        && bracket.parent.filled_quantity == 0.0
+        && bracket.reference_price.is_some()
+        && !other_proposal_open;
+    for role in [PaperOrderRole::TakeProfit, PaperOrderRole::StopLoss] {
+        let role_editable = can_edit && proposal.as_ref().is_none_or(|edit| edit.role == role);
+        let (update, action) = show_pending_bracket_leg(
+            ui,
+            plot,
+            scale,
+            bracket,
+            role,
+            proposal_id,
+            proposal.as_ref(),
+            role_editable,
+            editing_allowed
+                && bracket.parent.filled_quantity == 0.0
+                && proposal.is_none()
+                && !other_proposal_open,
+            reason.clone(),
+        );
+        if let Some(update) = update {
+            proposal = update.clone();
+            actions.push(PaperOverlayAction::UpdatePendingBracketProposal(update));
+        }
+        match action {
+            Some(PendingBracketAction::Cancel(edit)) => {
+                actions.push(PaperOverlayAction::CancelPendingBracket { chart_id, edit })
+            }
+            Some(PendingBracketAction::Apply(edit)) => {
+                actions.push(PaperOverlayAction::ApplyPendingBracket { chart_id, edit })
+            }
+            None => {}
+        }
+    }
+    actions
 }
 
 fn ticket_draft_price_at(
@@ -1386,6 +2228,10 @@ fn ticket_draft_pill(
                 _ => tr!("Preview").to_owned(),
             },
             tint: ticket_draft_tint(level.field),
+            protection: matches!(
+                level.field,
+                Some(DraftField::TakeProfit | DraftField::StopLoss)
+            ),
             text: if dragging {
                 details
             } else {
@@ -1398,6 +2244,10 @@ fn ticket_draft_pill(
     Pill {
         tag: tr!("Preview").to_owned(),
         tint: ticket_draft_tint(level.field),
+        protection: matches!(
+            level.field,
+            Some(DraftField::TakeProfit | DraftField::StopLoss)
+        ),
         text: details,
         pnl: None,
         close_label: String::new(),
@@ -1421,8 +2271,19 @@ fn ticket_draft_label_y(
     if !crowded {
         return clamped_marker_y(plot, y);
     }
-    let centered_index = index as f32 - (draft.levels.len().saturating_sub(1) as f32 / 2.0);
-    clamped_marker_y(plot, y + centered_index * (PILL_HEIGHT + 2.0))
+    let direction = match (draft.side, draft.levels[index].field) {
+        (PaperOrderSide::Buy, Some(DraftField::TakeProfit))
+        | (PaperOrderSide::Sell, Some(DraftField::StopLoss)) => -1.0,
+        (PaperOrderSide::Buy, Some(DraftField::StopLoss))
+        | (PaperOrderSide::Sell, Some(DraftField::TakeProfit)) => 1.0,
+        _ => 0.0,
+    };
+    let direction = if scale.inverted {
+        -direction
+    } else {
+        direction
+    };
+    clamped_marker_y(plot, y + direction * (PILL_HEIGHT + 2.0))
 }
 
 fn show_ticket_bracket_draft(
@@ -1431,9 +2292,46 @@ fn show_ticket_bracket_draft(
     scale: &PriceScale,
     draft: &PaperBracketDraft,
     editing_allowed: bool,
+    revision: u64,
 ) -> Vec<PaperOverlayAction> {
     let painter = ui.painter().with_clip_rect(plot);
     let mut actions = Vec::new();
+    let drag_id = ticket_draft_drag_id(ui, draft.chart_id);
+    let warning_id = drag_id.with("warning");
+    let pointer_down = ui.input(|input| input.pointer.primary_down());
+    let pointer_released = ui.input(|input| input.pointer.primary_released());
+    let entry_field = if draft
+        .levels
+        .iter()
+        .any(|level| level.field == Some(DraftField::Price))
+    {
+        Some(DraftField::Price)
+    } else if draft
+        .levels
+        .iter()
+        .any(|level| level.field == Some(DraftField::StopPrice))
+    {
+        Some(DraftField::StopPrice)
+    } else {
+        None
+    };
+    if ui.input(|input| {
+        input
+            .events
+            .iter()
+            .any(|event| matches!(event, egui::Event::PointerGone))
+    }) {
+        ui.ctx().data_mut(|data| {
+            if let Some(mut drag) = data.get_temp::<TicketDraftDrag>(drag_id) {
+                drag.cancelled = true;
+                data.insert_temp(drag_id, drag);
+            }
+        });
+    }
+    if !pointer_down && !pointer_released {
+        ui.ctx()
+            .data_mut(|data| data.remove::<TicketDraftDrag>(drag_id));
+    }
     for (index, level) in draft.levels.iter().enumerate() {
         if !level.price.is_finite() || level.price <= 0.0 {
             continue;
@@ -1441,11 +2339,18 @@ fn show_ticket_bracket_draft(
         let id = ui.id().with((
             "paper-ticket-bracket-draft",
             draft.chart_id,
+            revision,
             index,
             level.field,
         ));
-        let drag_id = id.with("y");
-        let dragging_y = ui.ctx().data(|data| data.get_temp::<f32>(drag_id));
+        let drag = ui
+            .ctx()
+            .data(|data| data.get_temp::<TicketDraftDrag>(drag_id))
+            .filter(|drag| drag.revision == revision && Some(drag.field) == level.field);
+        let dragging_y = drag
+            .as_ref()
+            .filter(|drag| !drag.cancelled)
+            .map(|drag| drag.y);
         let shown_price = dragging_y
             .and_then(|y| ticket_draft_price_at(scale, y, &draft.instrument))
             .unwrap_or(level.price);
@@ -1462,8 +2367,32 @@ fn show_ticket_bracket_draft(
             );
         }
         let dragging = dragging_y.is_some();
-        let pill = ticket_draft_pill(draft, level, shown_price, dragging);
-        if level.placeholder {
+        let is_entry = level.field == entry_field;
+        let has_action = editing_allowed
+            && draft.account_id.is_some()
+            && !level.placeholder
+            && (is_entry
+                || matches!(
+                    level.field,
+                    Some(DraftField::TakeProfit | DraftField::StopLoss)
+                ));
+        let mut pill = ticket_draft_pill(draft, level, shown_price, dragging);
+        let warning = ui
+            .ctx()
+            .data(|data| data.get_temp::<TicketDraftWarning>(warning_id))
+            .filter(|warning| warning.revision == revision && Some(warning.field) == level.field);
+        let issue = if dragging {
+            level
+                .field
+                .and_then(|field| draft.exit_issue(field, shown_price))
+        } else {
+            warning.map(|warning| warning.message)
+        };
+        if let Some(issue) = issue {
+            pill.text = issue;
+            pill.tint = theme::DOWN;
+        }
+        if level.placeholder && !dragging {
             let layout = layout_pill(
                 &painter,
                 plot,
@@ -1473,7 +2402,7 @@ fn show_ticket_bracket_draft(
                 false,
             );
             let level_y = scale.y(level.price);
-            if !dragging && (layout.y - level_y).abs() > 1.0 {
+            if (layout.y - level_y).abs() > 1.0 {
                 painter.line_segment(
                     [
                         Pos2::new(layout.rect.left(), level_y),
@@ -1491,6 +2420,7 @@ fn show_ticket_bracket_draft(
                 label_y,
                 &pill,
                 ui.visuals().text_color(),
+                has_action,
             );
         }
         let accessible_label = tr!(
@@ -1511,21 +2441,71 @@ fn show_ticket_bracket_draft(
             Some(accessible_label),
             None,
         );
+        if editing_allowed
+            && !level.placeholder
+            && let Some(account_id) = draft.account_id
+        {
+            let action = if is_entry {
+                Some((None, tr!("Close the order sheet")))
+            } else {
+                match level.field {
+                    Some(DraftField::TakeProfit) => {
+                        Some((level.field, tr!("Remove draft take profit")))
+                    }
+                    Some(DraftField::StopLoss) => {
+                        Some((level.field, tr!("Remove draft stop loss")))
+                    }
+                    _ => None,
+                }
+            };
+            if let Some((field, label)) = action
+                && marker_action(ui, plot, label_y, &pill, id, label, false)
+            {
+                ui.ctx()
+                    .data_mut(|data| data.remove::<TicketDraftDrag>(drag_id));
+                actions.push(PaperOverlayAction::RemoveTicketDraft {
+                    chart_id: draft.chart_id,
+                    account_id,
+                    draft_key: draft.draft_key.clone(),
+                    field,
+                });
+                continue;
+            }
+        }
         let Some(field) = level.field else {
             continue;
         };
         match result.drag {
             Drag::Moving(y) => {
-                ui.ctx().data_mut(|data| data.insert_temp(drag_id, y));
+                if editing_allowed && !drag.as_ref().is_some_and(|drag| drag.cancelled) {
+                    ui.ctx().data_mut(|data| {
+                        data.remove::<TicketDraftWarning>(warning_id);
+                        data.insert_temp(
+                            drag_id,
+                            TicketDraftDrag {
+                                revision,
+                                field,
+                                y,
+                                cancelled: false,
+                            },
+                        );
+                    });
+                }
             }
             Drag::Dropped(y) => {
-                ui.ctx().data_mut(|data| data.remove::<f32>(drag_id));
+                ui.ctx()
+                    .data_mut(|data| data.remove::<TicketDraftDrag>(drag_id));
                 if editing_allowed
+                    && pointer_released
+                    && drag.as_ref().is_some_and(|drag| !drag.cancelled)
+                    && let Some(account_id) = draft.account_id
                     && let Some(price) = ticket_draft_price_at(scale, y, &draft.instrument)
+                    && draft.exit_issue(field, price).is_none()
                     && (price - level.price).abs() > f64::EPSILON
                 {
                     actions.push(PaperOverlayAction::UpdateTicketDraftPrice {
                         chart_id: draft.chart_id,
+                        account_id,
                         draft_key: draft.draft_key.clone(),
                         field,
                         price,
@@ -1545,13 +2525,34 @@ fn show_ticket_bracket_draft(
                 }
             });
             if let Some(delta) = tick_delta {
+                let direction = if scale.inverted { -1.0 } else { 1.0 };
                 let price = rounded_to_tick(
-                    shown_price + delta * draft.instrument.tick_size,
+                    shown_price + delta * direction * draft.instrument.tick_size,
                     &draft.instrument,
                 );
-                if price.is_finite() && price > 0.0 && (price - level.price).abs() > f64::EPSILON {
+                let issue = draft.exit_issue(field, price);
+                if let Some(message) = issue {
+                    ui.ctx().data_mut(|data| {
+                        data.insert_temp(
+                            warning_id,
+                            TicketDraftWarning {
+                                revision,
+                                field,
+                                message,
+                            },
+                        );
+                    });
+                    ui.ctx().request_repaint();
+                } else if price.is_finite()
+                    && price > 0.0
+                    && let Some(account_id) = draft.account_id
+                    && (price - level.price).abs() > f64::EPSILON
+                {
+                    ui.ctx()
+                        .data_mut(|data| data.remove::<TicketDraftWarning>(warning_id));
                     actions.push(PaperOverlayAction::UpdateTicketDraftPrice {
                         chart_id: draft.chart_id,
+                        account_id,
                         draft_key: draft.draft_key.clone(),
                         field,
                         price,
@@ -1588,6 +2589,31 @@ fn paint_bracket(
     }
 }
 
+fn paint_pending_bracket(
+    painter: &egui::Painter,
+    plot: Rect,
+    scale: &PriceScale,
+    bracket: &PaperPendingBracket,
+    text_color: Color32,
+) {
+    for role in [PaperOrderRole::TakeProfit, PaperOrderRole::StopLoss] {
+        let Some(price) = pending_leg_price(bracket, role) else {
+            continue;
+        };
+        let other_price = pending_leg_price(
+            bracket,
+            match role {
+                PaperOrderRole::TakeProfit => PaperOrderRole::StopLoss,
+                PaperOrderRole::StopLoss => PaperOrderRole::TakeProfit,
+                PaperOrderRole::Entry => unreachable!(),
+            },
+        );
+        let label_y = pending_bracket_label_y(plot, scale, bracket, role, price, other_price);
+        let pill = pending_bracket_pill(bracket, role, price, false);
+        paint_bracket_level(painter, plot, scale, price, label_y, &pill, text_color);
+    }
+}
+
 /// Draws the markers as they rest, with nothing to point at: what a snapshot shows.
 pub(in crate::ui) fn paint_markers(
     painter: &egui::Painter,
@@ -1596,9 +2622,6 @@ pub(in crate::ui) fn paint_markers(
     input: &PaperOverlayInput,
     text_color: Color32,
 ) {
-    for bracket in input.brackets {
-        paint_bracket_zones(painter, plot, scale, bracket, None);
-    }
     for entry in input.positions {
         let pill = position_pill(entry.position, entry.unrealized_pnl, input.currency);
         let y = scale.y(entry.position.average_entry_price);
@@ -1616,15 +2639,31 @@ pub(in crate::ui) fn paint_markers(
         }
         paint_bracket(painter, plot, scale, bracket, text_color);
     }
+    let mut pending_order_ids = HashSet::new();
+    for bracket in input.pending_brackets {
+        for role in [PaperOrderRole::TakeProfit, PaperOrderRole::StopLoss] {
+            if let Some(leg) = bracket.leg(role) {
+                pending_order_ids.insert(leg.id);
+            }
+        }
+        paint_pending_bracket(painter, plot, scale, bracket, text_color);
+    }
     for order in input.orders {
-        if bracket_order_ids.contains(&order.id) {
+        if bracket_order_ids.contains(&order.id) || pending_order_ids.contains(&order.id) {
             continue;
         }
         let Some(price) = marker_price(order) else {
             continue;
         };
         let pill = order_pill(order, price);
-        let layout = layout_pill(painter, plot, scale.y(price), &pill, text_color, true);
+        let layout = layout_pill(
+            painter,
+            plot,
+            scale.y(price),
+            &pill,
+            text_color,
+            order.status != PaperOrderStatus::AwaitingParent,
+        );
         paint_rule(painter, plot, &layout, &pill);
         paint_pill(painter, layout, &pill, false);
     }
@@ -1654,14 +2693,19 @@ pub struct PaperCardState {
     pub positions: Vec<(PaperPosition, f64)>,
     /// In: this card's active, unambiguous protective OCO groups.
     pub brackets: Vec<PaperBracket>,
+    /// In: pending entries with their unarmed protective children.
+    pub pending_brackets: Vec<PaperPendingBracket>,
     /// Transient proposal for one bracket edit on this chart; never persisted.
     pub bracket_proposal: Option<PaperBracketEdit>,
+    /// Transient proposal for one pending-entry level edit; never persisted.
+    pub pending_bracket_proposal: Option<PaperPendingBracketEdit>,
     /// In: bracket editing is disabled during replay.
     pub bracket_edit_allowed: bool,
     /// In: working paper orders cannot be edited from replay prices.
     pub order_edit_allowed: bool,
     /// In: the open paper ticket's transient bracket preview for this chart.
     pub ticket_bracket_draft: Option<PaperBracketDraft>,
+    ticket_draft_revision: u64,
     /// In: chart edits are forwarded to the ticket only while it is still editable.
     pub ticket_draft_edit_allowed: bool,
     /// In: this card's working orders.
@@ -1674,6 +2718,140 @@ pub struct PaperCardState {
 }
 
 impl PaperCardState {
+    pub(in crate::ui) fn paint_live_zones(
+        &self,
+        ui: &egui::Ui,
+        painter: &egui::Painter,
+        plot: Rect,
+        scale: &PriceScale,
+        chart_id: u64,
+    ) {
+        if self.show_markers {
+            let proposal_id = bracket_proposal_id(ui).with(chart_id);
+            for bracket in &self.brackets {
+                let proposal = self
+                    .bracket_proposal
+                    .as_ref()
+                    .filter(|edit| bracket_proposal_matches(edit, bracket));
+                let can_drag = self.bracket_edit_allowed
+                    && self
+                        .bracket_proposal
+                        .as_ref()
+                        .is_none_or(|edit| bracket_proposal_belongs(edit, bracket));
+                let drag_prices =
+                    [PaperOrderRole::TakeProfit, PaperOrderRole::StopLoss].map(|role| {
+                        if !can_drag {
+                            return None;
+                        }
+                        let id = bracket_leg_id(proposal_id, bracket, role).with("y");
+                        ui.ctx()
+                            .data(|data| data.get_temp::<f32>(id))
+                            .and_then(|y| bracket_price_at(scale, y, bracket))
+                    });
+                paint_bracket_zones(painter, plot, scale, bracket, proposal, drag_prices);
+            }
+        }
+        let Some(draft) = &self.ticket_bracket_draft else {
+            return;
+        };
+        let drag = self
+            .ticket_draft_edit_allowed
+            .then(|| {
+                let id = ticket_draft_drag_id(ui, chart_id);
+                ui.ctx().data(|data| data.get_temp::<TicketDraftDrag>(id))
+            })
+            .flatten()
+            .filter(|drag| drag.revision == self.ticket_draft_revision && !drag.cancelled);
+        let moving = drag.and_then(|drag| {
+            ticket_draft_price_at(scale, drag.y, &draft.instrument).map(|price| (drag.field, price))
+        });
+        let moving_entry = moving.filter(|(field, _)| {
+            *field == DraftField::Price
+                || (*field == DraftField::StopPrice
+                    && !draft
+                        .levels
+                        .iter()
+                        .any(|level| level.field == Some(DraftField::Price)))
+        });
+        let Some(entry) = moving_entry
+            .map(|(_, price)| price)
+            .or(draft.entry_reference)
+        else {
+            return;
+        };
+        for level in &draft.levels {
+            let Some(field @ (DraftField::TakeProfit | DraftField::StopLoss)) = level.field else {
+                continue;
+            };
+            let dragged = moving.filter(|(moving_field, _)| *moving_field == field);
+            if level.placeholder && dragged.is_none() {
+                continue;
+            }
+            let price = dragged.map_or(level.price, |(_, price)| price);
+            if valid_exit(draft.side, field, entry, price) {
+                let color = if field == DraftField::TakeProfit {
+                    theme::UP
+                } else {
+                    theme::DOWN
+                };
+                paint_zone(painter, plot, scale, entry, price, color);
+            }
+        }
+    }
+
+    pub(in crate::ui) fn paint_confirmed_zones(
+        &self,
+        painter: &egui::Painter,
+        plot: Rect,
+        scale: &PriceScale,
+    ) {
+        if self.show_markers {
+            for bracket in &self.brackets {
+                paint_bracket_zones(painter, plot, scale, bracket, None, [None; 2]);
+            }
+        }
+    }
+
+    pub fn set_ticket_bracket_draft(&mut self, draft: Option<PaperBracketDraft>) {
+        fn identity(draft: &PaperBracketDraft) -> (Option<u64>, &str, &str) {
+            (
+                draft.account_id,
+                draft.draft_key.as_str(),
+                draft.instrument.key.as_str(),
+            )
+        }
+        if self.ticket_bracket_draft.as_ref().map(identity) != draft.as_ref().map(identity) {
+            self.ticket_draft_revision = self.ticket_draft_revision.wrapping_add(1);
+        }
+        self.ticket_bracket_draft = draft;
+    }
+
+    pub(in crate::ui) fn cancel_ticket_draft_drag(&self, ui: &egui::Ui, chart_id: u64) -> bool {
+        let ctx = ui.ctx();
+        let id = ticket_draft_drag_id(ui, chart_id);
+        let drag = ctx.data(|data| data.get_temp::<TicketDraftDrag>(id));
+        if !self.ticket_draft_edit_allowed
+            || !drag
+                .as_ref()
+                .is_some_and(|drag| drag.revision == self.ticket_draft_revision && !drag.cancelled)
+            || !ctx.input(|input| input.key_pressed(egui::Key::Escape))
+        {
+            return false;
+        }
+        let below_popups = crate::ui::kit::focus::escape_below_popups(ctx);
+        ctx.data_mut(|data| {
+            if let Some(mut drag) = data.get_temp::<TicketDraftDrag>(id) {
+                drag.cancelled = true;
+                data.insert_temp(id, drag);
+            }
+        });
+        if below_popups {
+            crate::ui::kit::focus::take_escape(ctx)
+        } else {
+            false
+        }
+    }
+
     /// Draws the markers when they are on and there is something to mark, and returns what the
     /// user did to them and the marker they right-clicked, if any.
     pub(in crate::ui) fn show_markers(
@@ -1684,7 +2862,10 @@ impl PaperCardState {
         chart_id: u64,
     ) -> (Vec<PaperOverlayAction>, Option<MarkerMenu>) {
         let show_existing = self.show_markers
-            && (!self.positions.is_empty() || !self.orders.is_empty() || !self.brackets.is_empty());
+            && (!self.positions.is_empty()
+                || !self.orders.is_empty()
+                || !self.brackets.is_empty()
+                || !self.pending_brackets.is_empty());
         if !show_existing && self.ticket_bracket_draft.is_none() {
             return (Vec::new(), None);
         }
@@ -1704,6 +2885,8 @@ impl PaperCardState {
                 positions: &positions,
                 brackets: &self.brackets,
                 proposal: self.bracket_proposal.as_ref(),
+                pending_brackets: &self.pending_brackets,
+                pending_proposal: self.pending_bracket_proposal.as_ref(),
                 bracket_edit_allowed: self.bracket_edit_allowed,
                 order_edit_allowed: self.order_edit_allowed,
                 orders: &self.orders,
@@ -1720,6 +2903,7 @@ impl PaperCardState {
                 scale,
                 draft,
                 self.ticket_draft_edit_allowed,
+                self.ticket_draft_revision,
             ));
         }
         (actions, menu)
@@ -1734,7 +2918,10 @@ impl PaperCardState {
         text_color: Color32,
     ) {
         if !self.show_markers
-            || (self.positions.is_empty() && self.orders.is_empty() && self.brackets.is_empty())
+            || (self.positions.is_empty()
+                && self.orders.is_empty()
+                && self.brackets.is_empty()
+                && self.pending_brackets.is_empty())
         {
             return;
         }
@@ -1751,6 +2938,8 @@ impl PaperCardState {
             positions: &positions,
             brackets: &self.brackets,
             proposal: None,
+            pending_brackets: &self.pending_brackets,
+            pending_proposal: None,
             bracket_edit_allowed: false,
             order_edit_allowed: false,
             orders: &self.orders,
@@ -1798,8 +2987,110 @@ mod tests {
         }
     }
 
+    fn pending_bracket() -> PaperPendingBracket {
+        let mut parent = order(PaperOrderType::Limit, PaperOrderRole::Entry);
+        parent.id = 10;
+        parent.side = PaperOrderSide::Buy;
+        parent.original_quantity = 1.0;
+        parent.filled_quantity = 0.0;
+        parent.limit_price = Some(100.0);
+        parent.stop_price = None;
+        parent.status = PaperOrderStatus::Working;
+        parent.updated_at = 2;
+
+        let mut take_profit = order(PaperOrderType::Limit, PaperOrderRole::TakeProfit);
+        take_profit.id = 11;
+        take_profit.side = PaperOrderSide::Sell;
+        take_profit.original_quantity = 1.0;
+        take_profit.filled_quantity = 0.0;
+        take_profit.limit_price = Some(120.0);
+        take_profit.stop_price = None;
+        take_profit.status = PaperOrderStatus::AwaitingParent;
+        take_profit.parent_order_id = Some(parent.id);
+        take_profit.oco_group_id = Some(20);
+
+        let mut stop_loss = order(PaperOrderType::Stop, PaperOrderRole::StopLoss);
+        stop_loss.id = 12;
+        stop_loss.side = PaperOrderSide::Sell;
+        stop_loss.original_quantity = 1.0;
+        stop_loss.filled_quantity = 0.0;
+        stop_loss.limit_price = None;
+        stop_loss.stop_price = Some(80.0);
+        stop_loss.status = PaperOrderStatus::AwaitingParent;
+        stop_loss.parent_order_id = Some(parent.id);
+        stop_loss.oco_group_id = Some(20);
+
+        PaperPendingBracket {
+            parent,
+            take_profit: Some(take_profit),
+            stop_loss: Some(stop_loss),
+            reference_price: Some(100.0),
+        }
+    }
+
     fn scale() -> PriceScale {
         PriceScale::linear(0.0, 200.0, 0.0, 200.0)
+    }
+
+    #[test]
+    fn chart_actions_use_the_pill_border_color_for_the_circle_and_glyph() {
+        for tint in [theme::UP, theme::DOWN, theme::REPLAY] {
+            for apply in [false, true] {
+                let mut screen = crate::ui::render_tests::Screen::new(Vec2::new(300.0, 100.0));
+                let plot = Rect::from_min_size(Pos2::ZERO, Vec2::new(300.0, 100.0));
+                let pill = Pill {
+                    tag: "TP".to_owned(),
+                    tint,
+                    protection: true,
+                    text: "1 @ 100".to_owned(),
+                    pnl: None,
+                    close_label: "Remove".to_owned(),
+                };
+                let output = screen.run(vec![], |ui| {
+                    let _ = marker_action(
+                        ui,
+                        plot,
+                        50.0,
+                        &pill,
+                        egui::Id::unique("action-test"),
+                        "Action",
+                        apply,
+                    );
+                });
+                let color = tint.gamma_multiply(0.8);
+                assert!(output.shapes.iter().any(|clipped| matches!(
+                    &clipped.shape, egui::Shape::Circle(circle)
+                        if circle.stroke.color == color
+                            && circle.radius == 8.5
+                            && circle.fill == if apply {
+                                Color32::TRANSPARENT
+                            } else {
+                                tint.gamma_multiply(0.18)
+                            }
+                )));
+                assert!(output.shapes.iter().any(|clipped| matches!(
+                    &clipped.shape, egui::Shape::Text(text)
+                        if text.galley.text() == if apply { "✓" } else { "−" }
+                            && text.galley.job.sections[0].format.color == color
+                )));
+            }
+        }
+    }
+
+    #[test]
+    fn working_order_remove_action_has_a_matching_circular_border() {
+        let mut screen = crate::ui::render_tests::Screen::new(Vec2::new(300.0, 100.0));
+        let plot = Rect::from_min_size(Pos2::ZERO, Vec2::new(300.0, 100.0));
+        let pill = order_pill(&order(PaperOrderType::Stop, PaperOrderRole::StopLoss), 90.0);
+        let output = screen.run(vec![], |ui| {
+            let _ = marker(ui, plot, 50.0, &pill, egui::Id::unique("order-test"), true);
+        });
+        assert!(output.shapes.iter().any(|clipped| matches!(
+            &clipped.shape, egui::Shape::Circle(circle)
+                if circle.stroke.color == pill.tint.gamma_multiply(0.8)
+                    && circle.radius == 8.5
+                    && circle.fill == pill.tint.gamma_multiply(0.18)
+        )));
     }
 
     #[test]
@@ -2021,6 +3312,32 @@ mod tests {
     }
 
     #[test]
+    fn protection_remove_labels_explain_whether_a_sibling_remains() {
+        let active = bracket();
+        assert_eq!(
+            bracket_pill(&active, PaperOrderRole::TakeProfit, 120.0).close_label,
+            "Cancel this protection leg; the other remains active."
+        );
+        let mut active_solo = active;
+        active_solo.stop_loss = None;
+        assert_eq!(
+            bracket_pill(&active_solo, PaperOrderRole::TakeProfit, 120.0).close_label,
+            "Cancel this protection leg; no other protection remains."
+        );
+
+        let mut pending = pending_bracket();
+        assert_eq!(
+            pending_bracket_pill(&pending, PaperOrderRole::TakeProfit, 120.0, false).close_label,
+            "Cancel this pending protection leg; the other remains attached to the entry."
+        );
+        pending.stop_loss = None;
+        assert_eq!(
+            pending_bracket_pill(&pending, PaperOrderRole::TakeProfit, 120.0, false).close_label,
+            "Cancel this pending protection leg; the entry will have no attached protection."
+        );
+    }
+
+    #[test]
     #[ignore = "writes chart pictures for visual review"]
     fn gallery_of_paper_bracket_editor() {
         let mut screen = crate::ui::render_tests::Screen::new(Vec2::new(900.0, 600.0));
@@ -2047,6 +3364,7 @@ mod tests {
             crate::ui::theme::sync(ui.ctx());
             ui.painter()
                 .rect_filled(ui.max_rect(), 0.0, theme::background());
+            card.paint_confirmed_zones(ui.painter(), plot, &scale);
             card.paint_markers(ui.painter(), plot, &scale, theme::text_primary());
         });
         screen.save("paper-bracket-editor", live);
@@ -2066,15 +3384,197 @@ mod tests {
                     positions: &positions,
                     brackets: std::slice::from_ref(&bracket),
                     proposal: Some(proposal),
+                    pending_brackets: &[],
+                    pending_proposal: None,
                     bracket_edit_allowed: true,
                     order_edit_allowed: true,
                     orders: &[],
                     currency: PaperCurrency::Usd,
                 };
+                paint_bracket_zones(
+                    ui.painter(),
+                    plot,
+                    &scale,
+                    &bracket,
+                    Some(proposal),
+                    [None; 2],
+                );
                 let _ = show(ui, plot, &scale, &input);
             }
         });
         screen.save("paper-bracket-preview", preview);
+    }
+
+    #[test]
+    #[ignore = "writes chart pictures for visual review"]
+    fn gallery_of_first_protection_for_an_unprotected_position() {
+        let _restore = theme::RestoreDefaultTheme;
+        let plot = Rect::from_min_size(Pos2::ZERO, Vec2::new(700.0, 300.0));
+        let scale = PriceScale::linear(0.0, 200.0, plot.top(), plot.height());
+        for light in [false, true] {
+            let mut screen = crate::ui::render_tests::Screen::new(plot.size());
+            screen.ctx.set_theme(if light {
+                egui::ThemePreference::Light
+            } else {
+                egui::ThemePreference::Dark
+            });
+            let mut unprotected = bracket();
+            unprotected.oco_group_id = crate::model::paper::UNPROTECTED_BRACKET_GROUP_ID;
+            unprotected.take_profit = None;
+            unprotected.stop_loss = None;
+            let position = PaperPosition {
+                account_id: unprotected.account_id,
+                instrument: unprotected.instrument.clone(),
+                signed_quantity: unprotected.signed_position_quantity,
+                average_entry_price: unprotected.average_entry_price,
+                realized_gross_pnl: 0.0,
+                commissions: unprotected.position_commission,
+                opened_at: 0,
+                updated_at: unprotected.position_updated_at,
+            };
+            let card = PaperCardState {
+                show_markers: true,
+                positions: vec![(position, 12.5)],
+                brackets: vec![unprotected],
+                bracket_edit_allowed: true,
+                ..PaperCardState::default()
+            };
+            let output = screen.run(vec![], |ui| {
+                theme::sync(ui.ctx());
+                ui.painter()
+                    .rect_filled(ui.max_rect(), 0.0, theme::background());
+                let _ = card.show_markers(ui, plot, &scale, 1);
+            });
+            screen.save(
+                &format!(
+                    "first-protection-unprotected-position-{}",
+                    if light { "light" } else { "dark" }
+                ),
+                output,
+            );
+        }
+    }
+
+    #[test]
+    #[ignore = "writes chart pictures for visual review"]
+    fn gallery_of_pending_paper_bracket_editor() {
+        let _restore = theme::RestoreDefaultTheme;
+        let plot = Rect::from_min_size(Pos2::ZERO, Vec2::new(700.0, 300.0));
+        let scale = PriceScale::linear(0.0, 200.0, plot.top(), plot.height());
+        for light in [false, true] {
+            let theme_name = if light { "light" } else { "dark" };
+            let mut screen = crate::ui::render_tests::Screen::new(plot.size());
+            screen.ctx.set_theme(if light {
+                egui::ThemePreference::Light
+            } else {
+                egui::ThemePreference::Dark
+            });
+            let bracket = pending_bracket();
+            let card = PaperCardState {
+                show_markers: true,
+                pending_brackets: vec![bracket.clone()],
+                bracket_edit_allowed: true,
+                order_edit_allowed: true,
+                orders: vec![bracket.parent.clone()],
+                ..PaperCardState::default()
+            };
+            let live = screen.run(vec![], |ui| {
+                theme::sync(ui.ctx());
+                ui.painter()
+                    .rect_filled(ui.max_rect(), 0.0, theme::background());
+                let _ = card.show_markers(ui, plot, &scale, 7);
+            });
+            screen.save(&format!("pending-paper-brackets-{theme_name}"), live);
+
+            let mut incomplete = bracket;
+            incomplete.stop_loss = None;
+            let card = PaperCardState {
+                show_markers: true,
+                pending_brackets: vec![incomplete.clone()],
+                pending_bracket_proposal: Some(PaperPendingBracketEdit {
+                    expected: incomplete.clone(),
+                    role: PaperOrderRole::TakeProfit,
+                    price: Some(130.0),
+                }),
+                bracket_edit_allowed: true,
+                order_edit_allowed: true,
+                orders: vec![incomplete.parent.clone()],
+                ..PaperCardState::default()
+            };
+            let staged = screen.run(vec![], |ui| {
+                theme::sync(ui.ctx());
+                ui.painter()
+                    .rect_filled(ui.max_rect(), 0.0, theme::background());
+                let _ = card.show_markers(ui, plot, &scale, 7);
+            });
+            screen.save(
+                &format!("pending-paper-bracket-staged-{theme_name}"),
+                staged,
+            );
+        }
+    }
+
+    #[test]
+    #[ignore = "writes pictures for visual review"]
+    fn gallery_of_bracket_action_circles() {
+        let _restore = theme::RestoreDefaultTheme;
+        let bracket = bracket();
+        let plot = Rect::from_min_size(Pos2::ZERO, Vec2::new(700.0, 300.0));
+        let scale = PriceScale::linear(50.0, 150.0, 0.0, 300.0);
+        for light in [false, true] {
+            let mut screen = crate::ui::render_tests::Screen::new(plot.size());
+            screen.ctx.set_theme(if light {
+                egui::ThemePreference::Light
+            } else {
+                egui::ThemePreference::Dark
+            });
+            let card = PaperCardState {
+                show_markers: true,
+                brackets: vec![bracket.clone()],
+                bracket_proposal: bracket.edit(Some(130.0), None),
+                bracket_edit_allowed: true,
+                ..PaperCardState::default()
+            };
+            let mut output = None;
+            for _ in 0..3 {
+                output = Some(screen.run(vec![], |ui| {
+                    theme::sync(ui.ctx());
+                    ui.painter()
+                        .rect_filled(ui.max_rect(), 0.0, theme::background());
+                    card.paint_live_zones(ui, ui.painter(), plot, &scale, 1);
+                    let _ = card.show_markers(ui, plot, &scale, 1);
+                }));
+            }
+            screen.save(
+                &format!(
+                    "bracket-action-circles-{}",
+                    if light { "light" } else { "dark" }
+                ),
+                output.unwrap(),
+            );
+            let mut incomplete = bracket.clone();
+            incomplete.stop_loss = None;
+            let card = PaperCardState {
+                show_markers: true,
+                brackets: vec![incomplete],
+                bracket_edit_allowed: true,
+                ..PaperCardState::default()
+            };
+            let output = screen.run(vec![], |ui| {
+                theme::sync(ui.ctx());
+                ui.painter()
+                    .rect_filled(ui.max_rect(), 0.0, theme::background());
+                card.paint_live_zones(ui, ui.painter(), plot, &scale, 1);
+                let _ = card.show_markers(ui, plot, &scale, 1);
+            });
+            screen.save(
+                &format!(
+                    "bracket-missing-stop-{}",
+                    if light { "light" } else { "dark" }
+                ),
+                output,
+            );
+        }
     }
 
     #[test]
@@ -2084,10 +3584,12 @@ mod tests {
         let instrument = instrument();
         let draft = PaperBracketDraft {
             chart_id: 7,
+            account_id: Some(1),
             draft_key: "paper-ticket-draft".to_owned(),
             side: PaperOrderSide::Buy,
             instrument,
             quantity: Some(1.0),
+            entry_reference: Some(100.0),
             levels: vec![
                 PaperBracketDraftLevel {
                     field: Some(DraftField::TakeProfit),
@@ -2133,6 +3635,42 @@ mod tests {
                 ),
                 output.unwrap(),
             );
+
+            let mut narrow = crate::ui::render_tests::Screen::new(Vec2::new(280.0, 200.0));
+            narrow.ctx.set_theme(if light {
+                egui::ThemePreference::Light
+            } else {
+                egui::ThemePreference::Dark
+            });
+            let plot = Rect::from_min_size(Pos2::ZERO, Vec2::new(280.0, 200.0));
+            let scale = PriceScale::linear(0.0, 200.0, 0.0, 200.0);
+            let mut output = None;
+            for _ in 0..3 {
+                output = Some(narrow.run(vec![], |ui| {
+                    theme::sync(ui.ctx());
+                    ui.painter()
+                        .rect_filled(ui.max_rect(), 0.0, theme::background());
+                    let id = ticket_draft_drag_id(ui, 7).with("warning");
+                    ui.ctx().data_mut(|data| {
+                        data.insert_temp(
+                            id,
+                            TicketDraftWarning {
+                                revision: 0,
+                                field: DraftField::TakeProfit,
+                                message: tr!("Must be above {price}.", price = "100"),
+                            },
+                        );
+                    });
+                    let _ = card.show_markers(ui, plot, &scale, 7);
+                }));
+            }
+            narrow.save(
+                &format!(
+                    "paper-ticket-bracket-warning-{}",
+                    if light { "light" } else { "dark" }
+                ),
+                output.unwrap(),
+            );
         }
     }
 
@@ -2148,13 +3686,17 @@ mod tests {
             crate::ui::theme::sync(ui.ctx());
             let plot = Rect::from_min_size(Pos2::ZERO, Vec2::new(600.0, 300.0));
             let scale = scale();
-            let pill = bracket_pill(bracket, PaperOrderRole::TakeProfit, 120.0);
+            let price = proposal
+                .as_ref()
+                .and_then(|edit| edit.take_profit_price)
+                .unwrap_or(120.0);
+            let pill = bracket_pill(bracket, PaperOrderRole::TakeProfit, price);
             let label_y = bracket_label_y(
                 plot,
                 &scale,
                 bracket,
                 PaperOrderRole::TakeProfit,
-                120.0,
+                price,
                 bracket.stop_loss.as_ref().map(|leg| leg.price),
             );
             target_rect = layout_pill(
@@ -2163,7 +3705,7 @@ mod tests {
                 label_y,
                 &pill,
                 ui.visuals().text_color(),
-                true,
+                false,
             )
             .rect;
             let input = PaperOverlayInput {
@@ -2171,6 +3713,8 @@ mod tests {
                 positions: &[],
                 brackets: std::slice::from_ref(bracket),
                 proposal: proposal.as_ref(),
+                pending_brackets: &[],
+                pending_proposal: None,
                 bracket_edit_allowed: true,
                 order_edit_allowed: true,
                 orders: &[],
@@ -2186,13 +3730,413 @@ mod tests {
         (actions, target_rect)
     }
 
+    fn draw_pending(
+        screen: &mut crate::ui::render_tests::Screen,
+        bracket: &PaperPendingBracket,
+        proposal: &mut Option<PaperPendingBracketEdit>,
+        role: PaperOrderRole,
+        events: Vec<egui::Event>,
+    ) -> (Vec<PaperOverlayAction>, Rect) {
+        let mut actions = Vec::new();
+        let mut target_rect = Rect::NOTHING;
+        screen.run(events, |ui| {
+            crate::ui::theme::sync(ui.ctx());
+            let plot = Rect::from_min_size(Pos2::ZERO, Vec2::new(600.0, 300.0));
+            let scale = scale();
+            let proposed = proposal
+                .as_ref()
+                .filter(|edit| edit.role == role)
+                .and_then(|edit| edit.price);
+            let price = proposed
+                .or_else(|| pending_leg_price(bracket, role))
+                .or(bracket.reference_price)
+                .unwrap_or_else(|| scale.price(plot.center().y));
+            let placeholder = bracket.leg(role).is_none() && proposed.is_none();
+            let pill = pending_bracket_pill(bracket, role, price, placeholder);
+            let other = pending_leg_price(
+                bracket,
+                match role {
+                    PaperOrderRole::TakeProfit => PaperOrderRole::StopLoss,
+                    PaperOrderRole::StopLoss => PaperOrderRole::TakeProfit,
+                    PaperOrderRole::Entry => unreachable!(),
+                },
+            );
+            let label_y = pending_bracket_label_y(plot, &scale, bracket, role, price, other);
+            target_rect = layout_pill(
+                ui.painter(),
+                plot,
+                label_y,
+                &pill,
+                ui.visuals().text_color(),
+                false,
+            )
+            .rect;
+            let input = PaperOverlayInput {
+                chart_id: 7,
+                positions: &[],
+                brackets: &[],
+                proposal: None,
+                pending_brackets: std::slice::from_ref(bracket),
+                pending_proposal: proposal.as_ref(),
+                bracket_edit_allowed: true,
+                order_edit_allowed: true,
+                orders: &[],
+                currency: PaperCurrency::Usd,
+            };
+            actions = show(ui, plot, &scale, &input).0;
+        });
+        for action in &actions {
+            if let PaperOverlayAction::UpdatePendingBracketProposal(updated) = action {
+                *proposal = updated.clone();
+            }
+        }
+        (actions, target_rect)
+    }
+
+    #[test]
+    fn pending_missing_leg_drag_requires_apply_and_uses_the_pending_fingerprint() {
+        let mut screen = crate::ui::render_tests::Screen::new(Vec2::new(600.0, 300.0));
+        let mut bracket = pending_bracket();
+        bracket.stop_loss = None;
+        let mut proposal = None;
+        let (_, target) = draw_pending(
+            &mut screen,
+            &bracket,
+            &mut proposal,
+            PaperOrderRole::StopLoss,
+            vec![],
+        );
+        let origin = target.center();
+        let destination = Pos2::new(origin.x, scale().y(50.0));
+        draw_pending(
+            &mut screen,
+            &bracket,
+            &mut proposal,
+            PaperOrderRole::StopLoss,
+            vec![egui::Event::PointerMoved(origin)],
+        );
+        draw_pending(
+            &mut screen,
+            &bracket,
+            &mut proposal,
+            PaperOrderRole::StopLoss,
+            vec![press(origin, true)],
+        );
+        draw_pending(
+            &mut screen,
+            &bracket,
+            &mut proposal,
+            PaperOrderRole::StopLoss,
+            vec![egui::Event::PointerMoved(destination)],
+        );
+        let (actions, _) = draw_pending(
+            &mut screen,
+            &bracket,
+            &mut proposal,
+            PaperOrderRole::StopLoss,
+            vec![
+                egui::Event::PointerMoved(destination),
+                press(destination, false),
+            ],
+        );
+        let staged = proposal.as_ref().unwrap();
+        assert_eq!(staged.expected, bracket);
+        assert_eq!(staged.role, PaperOrderRole::StopLoss);
+        assert_eq!(staged.price, Some(50.0));
+        assert!(actions.iter().any(|action| matches!(
+            action,
+            PaperOverlayAction::UpdatePendingBracketProposal(Some(edit))
+                if edit == staged
+        )));
+        assert!(
+            !actions
+                .iter()
+                .any(|action| matches!(action, PaperOverlayAction::ApplyPendingBracket { .. }))
+        );
+
+        let (_, target) = draw_pending(
+            &mut screen,
+            &bracket,
+            &mut proposal,
+            PaperOrderRole::StopLoss,
+            vec![],
+        );
+        let check = Pos2::new(target.left() - 15.0, target.center().y);
+        draw_pending(
+            &mut screen,
+            &bracket,
+            &mut proposal,
+            PaperOrderRole::StopLoss,
+            vec![egui::Event::PointerMoved(check)],
+        );
+        draw_pending(
+            &mut screen,
+            &bracket,
+            &mut proposal,
+            PaperOrderRole::StopLoss,
+            vec![press(check, true)],
+        );
+        let (actions, _) = draw_pending(
+            &mut screen,
+            &bracket,
+            &mut proposal,
+            PaperOrderRole::StopLoss,
+            vec![press(check, false)],
+        );
+        assert!(actions.iter().any(|action| matches!(
+            action,
+            PaperOverlayAction::ApplyPendingBracket { chart_id: 7, edit }
+                if edit.expected == bracket
+                    && edit.role == PaperOrderRole::StopLoss
+                    && edit.price == Some(50.0)
+        )));
+    }
+
+    #[test]
+    fn pending_leg_remove_keeps_sibling_identity_and_unavailable_market_quote_disables_edits() {
+        let mut screen = crate::ui::render_tests::Screen::new(Vec2::new(600.0, 300.0));
+        let bracket = pending_bracket();
+        let mut proposal = None;
+        let (_, target) = draw_pending(
+            &mut screen,
+            &bracket,
+            &mut proposal,
+            PaperOrderRole::TakeProfit,
+            vec![],
+        );
+        let remove = Pos2::new(target.left() - 15.0, target.center().y);
+        draw_pending(
+            &mut screen,
+            &bracket,
+            &mut proposal,
+            PaperOrderRole::TakeProfit,
+            vec![egui::Event::PointerMoved(remove)],
+        );
+        draw_pending(
+            &mut screen,
+            &bracket,
+            &mut proposal,
+            PaperOrderRole::TakeProfit,
+            vec![press(remove, true)],
+        );
+        let (actions, _) = draw_pending(
+            &mut screen,
+            &bracket,
+            &mut proposal,
+            PaperOrderRole::TakeProfit,
+            vec![press(remove, false)],
+        );
+        assert!(actions.iter().any(|action| matches!(
+            action,
+            PaperOverlayAction::CancelPendingBracket { chart_id: 7, edit }
+                if edit.expected == bracket
+                    && edit.role == PaperOrderRole::TakeProfit
+                    && edit.price.is_none()
+        )));
+
+        let mut market = bracket.clone();
+        market.parent.kind = PaperOrderType::Market;
+        market.parent.limit_price = None;
+        market.reference_price = None;
+        let mut proposal = None;
+        let (_, target) = draw_pending(
+            &mut screen,
+            &market,
+            &mut proposal,
+            PaperOrderRole::TakeProfit,
+            vec![],
+        );
+        let origin = target.center();
+        let destination = Pos2::new(origin.x, scale().y(170.0));
+        draw_pending(
+            &mut screen,
+            &market,
+            &mut proposal,
+            PaperOrderRole::TakeProfit,
+            vec![egui::Event::PointerMoved(origin)],
+        );
+        draw_pending(
+            &mut screen,
+            &market,
+            &mut proposal,
+            PaperOrderRole::TakeProfit,
+            vec![press(origin, true)],
+        );
+        draw_pending(
+            &mut screen,
+            &market,
+            &mut proposal,
+            PaperOrderRole::TakeProfit,
+            vec![egui::Event::PointerMoved(destination)],
+        );
+        let (actions, _) = draw_pending(
+            &mut screen,
+            &market,
+            &mut proposal,
+            PaperOrderRole::TakeProfit,
+            vec![press(destination, false)],
+        );
+        assert!(proposal.is_none());
+        assert!(!actions.iter().any(|action| matches!(
+            action,
+            PaperOverlayAction::UpdatePendingBracketProposal(Some(_))
+                | PaperOverlayAction::ApplyPendingBracket { .. }
+        )));
+    }
+
+    #[test]
+    fn a_missing_stop_handle_stages_then_applies_only_that_leg() {
+        let mut screen = crate::ui::render_tests::Screen::new(Vec2::new(600.0, 300.0));
+        let mut bracket = bracket();
+        bracket.stop_loss = None;
+        let mut proposal: Option<PaperBracketEdit> = None;
+        let mut frame = |proposal: &mut Option<PaperBracketEdit>, events| {
+            let mut actions = Vec::new();
+            let mut target = Rect::NOTHING;
+            screen.run(events, |ui| {
+                let plot = Rect::from_min_size(Pos2::ZERO, Vec2::new(600.0, 300.0));
+                let scale = scale();
+                let price = proposal
+                    .as_ref()
+                    .and_then(|edit| edit.stop_loss_price)
+                    .unwrap_or(bracket.average_entry_price);
+                let y = bracket_label_y(
+                    plot,
+                    &scale,
+                    &bracket,
+                    PaperOrderRole::StopLoss,
+                    price,
+                    bracket.take_profit.as_ref().map(|leg| leg.price),
+                );
+                let mut pill = bracket_pill(&bracket, PaperOrderRole::StopLoss, price);
+                if proposal.is_none() {
+                    pill.text = tr!("Drag to set").to_owned();
+                    pill.pnl = None;
+                }
+                target = layout_pill(
+                    ui.painter(),
+                    plot,
+                    y,
+                    &pill,
+                    ui.visuals().text_color(),
+                    false,
+                )
+                .rect;
+                let input = PaperOverlayInput {
+                    chart_id: 1,
+                    positions: &[],
+                    brackets: std::slice::from_ref(&bracket),
+                    proposal: proposal.as_ref(),
+                    pending_brackets: &[],
+                    pending_proposal: None,
+                    bracket_edit_allowed: true,
+                    order_edit_allowed: true,
+                    orders: &[],
+                    currency: PaperCurrency::Usd,
+                };
+                actions = show(ui, plot, &scale, &input).0;
+            });
+            for action in &actions {
+                if let PaperOverlayAction::UpdateBracketProposal(updated) = action {
+                    *proposal = updated.clone();
+                }
+            }
+            (actions, target)
+        };
+        let (_, target) = frame(&mut proposal, vec![]);
+        let origin = target.center();
+        let destination = Pos2::new(origin.x, scale().y(50.0));
+        frame(&mut proposal, vec![egui::Event::PointerMoved(origin)]);
+        frame(&mut proposal, vec![press(origin, true)]);
+        frame(&mut proposal, vec![egui::Event::PointerMoved(destination)]);
+        let (actions, _) = frame(
+            &mut proposal,
+            vec![
+                egui::Event::PointerMoved(destination),
+                press(destination, false),
+            ],
+        );
+        assert!(
+            !actions
+                .iter()
+                .any(|action| matches!(action, PaperOverlayAction::ApplyBracketLeg { .. }))
+        );
+        assert_eq!(proposal.as_ref().unwrap().stop_loss_price, Some(50.0));
+        let (_, target) = frame(&mut proposal, vec![]);
+        let check = Pos2::new(target.left() - 15.0, target.center().y);
+        frame(&mut proposal, vec![egui::Event::PointerMoved(check)]);
+        frame(&mut proposal, vec![press(check, true)]);
+        let (actions, _) = frame(&mut proposal, vec![press(check, false)]);
+        assert!(actions.iter().any(|action| matches!(
+            action, PaperOverlayAction::ApplyBracketLeg {
+                role: PaperOrderRole::StopLoss, edit, ..
+            } if edit.stop_loss_price == Some(50.0)
+        )));
+    }
+
+    #[test]
+    fn invalid_working_bracket_drop_explains_why_it_was_not_staged() {
+        let mut screen = crate::ui::render_tests::Screen::new(Vec2::new(600.0, 300.0));
+        let bracket = bracket();
+        let mut proposal = None;
+        let (_, target) = draw_bracket(&mut screen, &bracket, &mut proposal, vec![]);
+        let origin = target.center();
+        let invalid = Pos2::new(origin.x, scale().y(80.0));
+        draw_bracket(
+            &mut screen,
+            &bracket,
+            &mut proposal,
+            vec![egui::Event::PointerMoved(origin)],
+        );
+        draw_bracket(
+            &mut screen,
+            &bracket,
+            &mut proposal,
+            vec![press(origin, true)],
+        );
+        draw_bracket(
+            &mut screen,
+            &bracket,
+            &mut proposal,
+            vec![egui::Event::PointerMoved(invalid)],
+        );
+        draw_bracket(
+            &mut screen,
+            &bracket,
+            &mut proposal,
+            vec![press(invalid, false)],
+        );
+        assert!(proposal.is_none());
+        let output = screen.run(vec![], |ui| {
+            let plot = Rect::from_min_size(Pos2::ZERO, Vec2::new(600.0, 300.0));
+            let input = PaperOverlayInput {
+                chart_id: 1,
+                positions: &[],
+                brackets: std::slice::from_ref(&bracket),
+                proposal: None,
+                pending_brackets: &[],
+                pending_proposal: None,
+                bracket_edit_allowed: true,
+                order_edit_allowed: true,
+                orders: &[],
+                currency: PaperCurrency::Usd,
+            };
+            let _ = show(ui, plot, &scale(), &input);
+        });
+        assert!(output.shapes.iter().any(|shape| matches!(
+            &shape.shape, egui::Shape::Text(text) if text.galley.text() == "Must be above 100."
+        )));
+    }
+
     fn ticket_bracket_draft() -> PaperBracketDraft {
         PaperBracketDraft {
             chart_id: 7,
+            account_id: Some(1),
             draft_key: "paper-ticket-draft".to_owned(),
             side: PaperOrderSide::Buy,
             instrument: instrument(),
             quantity: Some(1.0),
+            entry_reference: Some(100.0),
             levels: vec![
                 PaperBracketDraftLevel {
                     field: Some(DraftField::Price),
@@ -2214,6 +4158,234 @@ mod tests {
                 },
             ],
         }
+    }
+
+    fn draft_zones(
+        draft: PaperBracketDraft,
+        scale: &PriceScale,
+        drag: Option<TicketDraftDrag>,
+    ) -> Vec<(Rect, Color32)> {
+        let mut screen = crate::ui::render_tests::Screen::new(Vec2::splat(200.0));
+        let plot = Rect::from_min_size(Pos2::ZERO, Vec2::splat(200.0));
+        let card = PaperCardState {
+            ticket_bracket_draft: Some(draft),
+            ticket_draft_edit_allowed: true,
+            ..PaperCardState::default()
+        };
+        let output = screen.run(vec![], |ui| {
+            if let Some(drag) = &drag {
+                let id = ticket_draft_drag_id(ui, 7);
+                ui.ctx().data_mut(|data| data.insert_temp(id, drag.clone()));
+            }
+            card.paint_live_zones(ui, ui.painter(), plot, scale, 7);
+        });
+        output
+            .shapes
+            .into_iter()
+            .filter_map(|clipped| {
+                if let egui::Shape::Rect(rect) = clipped.shape
+                    && (rect.fill == theme::with_alpha(theme::UP, 0.08)
+                        || rect.fill == theme::with_alpha(theme::DOWN, 0.08))
+                {
+                    Some((rect.rect, rect.fill))
+                } else {
+                    None
+                }
+            })
+            .collect()
+    }
+
+    #[test]
+    fn draft_zones_follow_prices_sides_and_inverted_scale() {
+        for inverted in [false, true] {
+            for side in [PaperOrderSide::Buy, PaperOrderSide::Sell] {
+                let mut draft = ticket_bracket_draft();
+                draft.side = side;
+                if side == PaperOrderSide::Sell {
+                    draft.levels[1].price = 50.0;
+                    draft.levels[2].price = 150.0;
+                }
+                let mut scale = scale();
+                scale.inverted = inverted;
+                let zones = draft_zones(draft, &scale, None);
+                assert_eq!(zones.len(), 2);
+                let upper = Rect::from_min_max(Pos2::new(0.0, 50.0), Pos2::new(200.0, 100.0));
+                let lower = Rect::from_min_max(Pos2::new(0.0, 100.0), Pos2::new(200.0, 150.0));
+                let tp_above = (side == PaperOrderSide::Buy) != inverted;
+                assert_eq!(
+                    zones[0],
+                    (
+                        if tp_above { upper } else { lower },
+                        theme::with_alpha(theme::UP, 0.08)
+                    )
+                );
+                assert_eq!(
+                    zones[1],
+                    (
+                        if tp_above { lower } else { upper },
+                        theme::with_alpha(theme::DOWN, 0.08)
+                    )
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn draft_zones_follow_valid_drags_and_exclude_blank_invalid_or_cancelled_levels() {
+        let mut draft = ticket_bracket_draft();
+        draft.levels[1].placeholder = true;
+        assert_eq!(draft_zones(draft.clone(), &scale(), None).len(), 1);
+        let drag = |field, price, cancelled| {
+            Some(TicketDraftDrag {
+                revision: 0,
+                field,
+                y: scale().y(price),
+                cancelled,
+            })
+        };
+        let zones = draft_zones(
+            draft.clone(),
+            &scale(),
+            drag(DraftField::TakeProfit, 180.0, false),
+        );
+        assert_eq!(zones.len(), 2);
+        assert!((zones[0].0.top() - 20.0).abs() < 0.001);
+        assert!((zones[0].0.bottom() - 100.0).abs() < 0.001);
+        assert_eq!(
+            draft_zones(
+                draft.clone(),
+                &scale(),
+                drag(DraftField::TakeProfit, 90.0, false)
+            )
+            .len(),
+            1
+        );
+        assert_eq!(
+            draft_zones(
+                draft.clone(),
+                &scale(),
+                drag(DraftField::TakeProfit, 180.0, true)
+            )
+            .len(),
+            1
+        );
+        draft.levels[1].placeholder = false;
+        let zones = draft_zones(draft, &scale(), drag(DraftField::Price, 130.0, false));
+        assert!((zones[0].0.top() - 50.0).abs() < 0.001);
+        assert!((zones[0].0.bottom() - 70.0).abs() < 0.001);
+
+        let mut offscreen = ticket_bracket_draft();
+        offscreen.levels[1].price = 300.0;
+        offscreen.levels[2].price = 110.0;
+        let zones = draft_zones(offscreen, &scale(), None);
+        assert_eq!(zones.len(), 1, "an invalid stop has no loss band");
+        assert_eq!(zones[0].0.top(), 0.0, "an offscreen level is clipped");
+    }
+
+    #[test]
+    fn working_bracket_zones_follow_the_staged_and_dragged_price() {
+        let bracket = bracket();
+        let card = PaperCardState {
+            show_markers: true,
+            bracket_edit_allowed: true,
+            bracket_proposal: bracket.edit(Some(130.0), Some(70.0)),
+            brackets: vec![bracket.clone()],
+            ..PaperCardState::default()
+        };
+        let plot = Rect::from_min_size(Pos2::ZERO, Vec2::splat(200.0));
+        let mut screen = crate::ui::render_tests::Screen::new(Vec2::splat(200.0));
+        let mut draw = |drag_price: Option<f64>| {
+            let output = screen.run(vec![], |ui| {
+                let id = bracket_leg_id(
+                    bracket_proposal_id(ui).with(1),
+                    &bracket,
+                    PaperOrderRole::TakeProfit,
+                )
+                .with("y");
+                ui.ctx().data_mut(|data| {
+                    if let Some(price) = drag_price {
+                        data.insert_temp(id, scale().y(price));
+                    } else {
+                        data.remove::<f32>(id);
+                    }
+                });
+                card.paint_live_zones(ui, ui.painter(), plot, &scale(), 1);
+            });
+            output
+                .shapes
+                .into_iter()
+                .filter_map(|clipped| {
+                    if let egui::Shape::Rect(rect) = clipped.shape
+                        && rect.fill == theme::with_alpha(theme::UP, 0.08)
+                    {
+                        Some(rect.rect)
+                    } else {
+                        None
+                    }
+                })
+                .collect::<Vec<_>>()
+        };
+        let staged = draw(None);
+        assert_eq!(staged.len(), 1);
+        assert!((staged[0].top() - 70.0).abs() < 0.001);
+        let moving = draw(Some(140.0));
+        assert_eq!(moving.len(), 1, "the previous band is replaced");
+        assert!((moving[0].top() - 60.0).abs() < 0.001);
+        assert!(
+            draw(Some(90.0)).is_empty(),
+            "invalid placement has no profit band"
+        );
+    }
+
+    #[test]
+    fn docked_draft_exits_follow_side_and_scale_direction() {
+        let plot = Rect::from_min_size(Pos2::ZERO, Vec2::new(600.0, 200.0));
+        let mut draft = ticket_bracket_draft();
+        for level in &mut draft.levels {
+            level.price = 100.0;
+        }
+        for inverted in [false, true] {
+            let mut scale = scale();
+            scale.inverted = inverted;
+            for side in [PaperOrderSide::Buy, PaperOrderSide::Sell] {
+                draft.side = side;
+                let entry = ticket_draft_label_y(plot, &scale, &draft, 0, 100.0);
+                let tp = ticket_draft_label_y(plot, &scale, &draft, 1, 100.0);
+                let sl = ticket_draft_label_y(plot, &scale, &draft, 2, 100.0);
+                let tp_above = (side == PaperOrderSide::Buy) != inverted;
+                assert_eq!(tp < entry, tp_above);
+                assert_eq!(sl > entry, tp_above);
+            }
+        }
+    }
+
+    #[test]
+    fn protection_label_collision_follows_an_inverted_scale() {
+        let plot = Rect::from_min_size(Pos2::ZERO, Vec2::new(600.0, 200.0));
+        let bracket = bracket();
+        let mut scale = scale();
+        scale.inverted = true;
+        let entry = scale.y(bracket.average_entry_price);
+        assert!(
+            bracket_label_y(
+                plot,
+                &scale,
+                &bracket,
+                PaperOrderRole::TakeProfit,
+                100.0,
+                None,
+            ) > entry
+        );
+        assert!(
+            bracket_label_y(
+                plot,
+                &scale,
+                &bracket,
+                PaperOrderRole::StopLoss,
+                100.0,
+                None,
+            ) < entry
+        );
     }
 
     fn draw_ticket_bracket_draft(
@@ -2253,9 +4425,66 @@ mod tests {
                 false,
             )
             .rect;
-            actions = show_ticket_bracket_draft(ui, plot, &scale, draft, true);
+            let card = PaperCardState {
+                ticket_draft_edit_allowed: true,
+                ..PaperCardState::default()
+            };
+            card.cancel_ticket_draft_drag(ui, draft.chart_id);
+            actions = show_ticket_bracket_draft(ui, plot, &scale, draft, true, 0);
         });
         (actions, target_rect)
+    }
+
+    #[test]
+    fn arrow_up_moves_a_focused_draft_handle_up_on_an_inverted_scale() {
+        let mut screen = crate::ui::render_tests::Screen::new(Vec2::new(600.0, 300.0));
+        let draft = ticket_bracket_draft();
+        let mut scale = scale();
+        scale.inverted = true;
+        let plot = Rect::from_min_size(Pos2::ZERO, Vec2::new(600.0, 300.0));
+        let target = std::cell::Cell::new(Rect::NOTHING);
+        let actions = std::cell::RefCell::new(Vec::new());
+        let mut frame = |events| {
+            screen.run(events, |ui| {
+                crate::ui::theme::sync(ui.ctx());
+                let level = &draft.levels[1];
+                let pill = ticket_draft_pill(&draft, level, level.price, false);
+                let y = ticket_draft_label_y(plot, &scale, &draft, 1, level.price);
+                target.set(
+                    layout_pill(
+                        ui.painter(),
+                        plot,
+                        y,
+                        &pill,
+                        ui.visuals().text_color(),
+                        false,
+                    )
+                    .rect,
+                );
+                *actions.borrow_mut() =
+                    show_ticket_bracket_draft(ui, plot, &scale, &draft, true, 0);
+            });
+        };
+        frame(vec![]);
+        let origin = target.get().center();
+        frame(vec![egui::Event::PointerMoved(origin)]);
+        frame(vec![press(origin, true)]);
+        frame(vec![press(origin, false)]);
+        frame(vec![egui::Event::Key {
+            key: egui::Key::ArrowUp,
+            physical_key: Some(egui::Key::ArrowUp),
+            pressed: true,
+            repeat: false,
+            modifiers: egui::Modifiers::NONE,
+        }]);
+        assert!(actions.borrow().iter().any(|action| matches!(
+            action,
+            PaperOverlayAction::UpdateTicketDraftPrice {
+                field: DraftField::TakeProfit,
+                price,
+                ..
+            } if (*price - 149.99).abs() < 1e-9
+        )));
     }
 
     #[test]
@@ -2290,6 +4519,7 @@ mod tests {
             action,
             PaperOverlayAction::UpdateTicketDraftPrice {
                 chart_id: 7,
+                account_id: 1,
                 draft_key,
                 field: DraftField::TakeProfit,
                 price,
@@ -2298,8 +4528,243 @@ mod tests {
         assert!(
             !actions
                 .iter()
-                .any(|action| matches!(action, PaperOverlayAction::ModifyBracket(_))),
+                .any(|action| matches!(action, PaperOverlayAction::ModifyBracket { .. })),
             "draft preview never edits an accepted paper order"
+        );
+    }
+
+    #[test]
+    fn escape_cancels_a_draft_drag_and_release_does_not_change_the_ticket() {
+        let mut screen = crate::ui::render_tests::Screen::new(Vec2::new(600.0, 300.0));
+        let draft = ticket_bracket_draft();
+        let (_, target) = draw_ticket_bracket_draft(&mut screen, &draft, vec![]);
+        let origin = target.center();
+        let destination = Pos2::new(origin.x, scale().y(140.0));
+        draw_ticket_bracket_draft(&mut screen, &draft, vec![egui::Event::PointerMoved(origin)]);
+        draw_ticket_bracket_draft(&mut screen, &draft, vec![press(origin, true)]);
+        draw_ticket_bracket_draft(
+            &mut screen,
+            &draft,
+            vec![egui::Event::PointerMoved(destination)],
+        );
+        let (actions, _) = draw_ticket_bracket_draft(
+            &mut screen,
+            &draft,
+            vec![egui::Event::Key {
+                key: egui::Key::Escape,
+                physical_key: Some(egui::Key::Escape),
+                pressed: true,
+                repeat: false,
+                modifiers: egui::Modifiers::NONE,
+            }],
+        );
+        assert!(actions.is_empty());
+        let (actions, _) =
+            draw_ticket_bracket_draft(&mut screen, &draft, vec![press(destination, false)]);
+        assert!(
+            actions.is_empty(),
+            "releasing a canceled drag changes nothing"
+        );
+    }
+
+    #[test]
+    fn invalid_exit_drops_leave_the_draft_unchanged() {
+        let mut screen = crate::ui::render_tests::Screen::new(Vec2::new(600.0, 300.0));
+        let draft = ticket_bracket_draft();
+        let (_, target) = draw_ticket_bracket_draft(&mut screen, &draft, vec![]);
+        let origin = target.center();
+        let invalid = Pos2::new(origin.x, scale().y(80.0));
+        draw_ticket_bracket_draft(&mut screen, &draft, vec![egui::Event::PointerMoved(origin)]);
+        draw_ticket_bracket_draft(&mut screen, &draft, vec![press(origin, true)]);
+        draw_ticket_bracket_draft(
+            &mut screen,
+            &draft,
+            vec![egui::Event::PointerMoved(invalid)],
+        );
+        let (actions, _) = draw_ticket_bracket_draft(
+            &mut screen,
+            &draft,
+            vec![egui::Event::PointerMoved(invalid), press(invalid, false)],
+        );
+        assert!(actions.is_empty(), "a buy take profit must be above entry");
+        for side in [PaperOrderSide::Buy, PaperOrderSide::Sell] {
+            let mut draft = draft.clone();
+            draft.side = side;
+            let tp = if side == PaperOrderSide::Buy {
+                110.0
+            } else {
+                90.0
+            };
+            let sl = if side == PaperOrderSide::Buy {
+                90.0
+            } else {
+                110.0
+            };
+            assert!(draft.exit_issue(DraftField::TakeProfit, tp).is_none());
+            assert!(draft.exit_issue(DraftField::StopLoss, sl).is_none());
+            assert!(draft.exit_issue(DraftField::TakeProfit, sl).is_some());
+            assert!(draft.exit_issue(DraftField::StopLoss, tp).is_some());
+            assert!(draft.exit_issue(DraftField::TakeProfit, 100.0).is_some());
+            assert!(draft.exit_issue(DraftField::StopLoss, 100.0).is_some());
+        }
+    }
+
+    #[test]
+    fn invalid_keyboard_adjustment_explains_the_boundary() {
+        let mut screen = crate::ui::render_tests::Screen::new(Vec2::new(600.0, 300.0));
+        let mut draft = ticket_bracket_draft();
+        draft.levels[1].price = 100.0;
+        draft.levels[1].placeholder = true;
+        let (_, target) = draw_ticket_bracket_draft(&mut screen, &draft, vec![]);
+        let origin = target.center();
+        draw_ticket_bracket_draft(&mut screen, &draft, vec![egui::Event::PointerMoved(origin)]);
+        draw_ticket_bracket_draft(&mut screen, &draft, vec![press(origin, true)]);
+        draw_ticket_bracket_draft(&mut screen, &draft, vec![press(origin, false)]);
+        let (actions, _) = draw_ticket_bracket_draft(
+            &mut screen,
+            &draft,
+            vec![egui::Event::Key {
+                key: egui::Key::ArrowDown,
+                physical_key: Some(egui::Key::ArrowDown),
+                pressed: true,
+                repeat: false,
+                modifiers: egui::Modifiers::NONE,
+            }],
+        );
+        assert!(actions.is_empty());
+        let mut warning = None;
+        screen.run(vec![], |ui| {
+            let id = ticket_draft_drag_id(ui, draft.chart_id).with("warning");
+            warning = ui
+                .ctx()
+                .data(|data| data.get_temp::<TicketDraftWarning>(id));
+        });
+        assert_eq!(warning.unwrap().message, "Must be above 100.");
+    }
+
+    #[test]
+    fn losing_the_pointer_does_not_commit_a_draft_drag() {
+        let mut screen = crate::ui::render_tests::Screen::new(Vec2::new(600.0, 300.0));
+        let draft = ticket_bracket_draft();
+        let (_, target) = draw_ticket_bracket_draft(&mut screen, &draft, vec![]);
+        let origin = target.center();
+        let destination = Pos2::new(origin.x, scale().y(140.0));
+        draw_ticket_bracket_draft(&mut screen, &draft, vec![egui::Event::PointerMoved(origin)]);
+        draw_ticket_bracket_draft(&mut screen, &draft, vec![press(origin, true)]);
+        draw_ticket_bracket_draft(
+            &mut screen,
+            &draft,
+            vec![egui::Event::PointerMoved(destination)],
+        );
+        let (actions, _) =
+            draw_ticket_bracket_draft(&mut screen, &draft, vec![egui::Event::PointerGone]);
+        assert!(actions.is_empty());
+        let (actions, _) = draw_ticket_bracket_draft(
+            &mut screen,
+            &draft,
+            vec![
+                egui::Event::PointerMoved(destination),
+                press(destination, false),
+            ],
+        );
+        assert!(
+            actions.is_empty(),
+            "a lost pointer cannot later commit the drag"
+        );
+    }
+
+    #[test]
+    fn escape_cancels_only_the_drag_in_its_chart_scope() {
+        let mut screen = crate::ui::render_tests::Screen::new(Vec2::new(600.0, 300.0));
+        let card = PaperCardState {
+            ticket_draft_edit_allowed: true,
+            ..PaperCardState::default()
+        };
+        screen.run(vec![], |ui| {
+            ui.push_id("first-chart", |ui| {
+                let id = ticket_draft_drag_id(ui, 7);
+                ui.ctx().data_mut(|data| {
+                    data.insert_temp(
+                        id,
+                        TicketDraftDrag {
+                            revision: 0,
+                            field: DraftField::TakeProfit,
+                            y: 80.0,
+                            cancelled: false,
+                        },
+                    );
+                });
+            });
+        });
+        let mut first = false;
+        let mut second = false;
+        screen.run(
+            vec![egui::Event::Key {
+                key: egui::Key::Escape,
+                physical_key: Some(egui::Key::Escape),
+                pressed: true,
+                repeat: false,
+                modifiers: egui::Modifiers::NONE,
+            }],
+            |ui| {
+                ui.push_id("second-chart", |ui| {
+                    second = card.cancel_ticket_draft_drag(ui, 7);
+                });
+                ui.push_id("first-chart", |ui| {
+                    first = card.cancel_ticket_draft_drag(ui, 7);
+                });
+            },
+        );
+        assert!(!second);
+        assert!(first);
+    }
+
+    #[test]
+    fn closing_and_reopening_the_ticket_drops_an_in_progress_drag() {
+        let mut screen = crate::ui::render_tests::Screen::new(Vec2::new(600.0, 300.0));
+        let draft = ticket_bracket_draft();
+        let mut card = PaperCardState {
+            ticket_draft_edit_allowed: true,
+            ..PaperCardState::default()
+        };
+        card.set_ticket_bracket_draft(Some(draft.clone()));
+        let plot = Rect::from_min_size(Pos2::ZERO, Vec2::new(600.0, 300.0));
+        let scale = scale();
+        let target = std::cell::Cell::new(Rect::NOTHING);
+        let mut frame = |card: &PaperCardState, events| {
+            let mut actions = Vec::new();
+            screen.run(events, |ui| {
+                let level = &draft.levels[1];
+                let pill = ticket_draft_pill(&draft, level, level.price, false);
+                let y = ticket_draft_label_y(plot, &scale, &draft, 1, level.price);
+                target.set(
+                    layout_pill(
+                        ui.painter(),
+                        plot,
+                        y,
+                        &pill,
+                        ui.visuals().text_color(),
+                        false,
+                    )
+                    .rect,
+                );
+                actions = card.show_markers(ui, plot, &scale, draft.chart_id).0;
+            });
+            actions
+        };
+        frame(&card, vec![]);
+        let origin = target.get().center();
+        let destination = Pos2::new(origin.x, scale.y(140.0));
+        frame(&card, vec![egui::Event::PointerMoved(origin)]);
+        frame(&card, vec![press(origin, true)]);
+        frame(&card, vec![egui::Event::PointerMoved(destination)]);
+        card.set_ticket_bracket_draft(None);
+        frame(&card, vec![]);
+        card.set_ticket_bracket_draft(Some(draft.clone()));
+        let actions = frame(&card, vec![press(destination, false)]);
+        assert!(
+            actions.is_empty(),
+            "the old gesture cannot reach a reopened ticket"
         );
     }
 
@@ -2349,6 +4814,7 @@ mod tests {
             action,
             PaperOverlayAction::UpdateTicketDraftPrice {
                 chart_id: 7,
+                account_id: 1,
                 draft_key,
                 field: DraftField::TakeProfit,
                 price,
@@ -2357,8 +4823,41 @@ mod tests {
         assert!(
             !actions
                 .iter()
-                .any(|action| matches!(action, PaperOverlayAction::ModifyBracket(_))),
+                .any(|action| matches!(action, PaperOverlayAction::ModifyBracket { .. })),
             "placing a blank draft handle never edits an accepted order"
+        );
+    }
+
+    #[test]
+    fn dragging_a_blank_exit_draws_its_preview_line_and_keeps_its_draft_label() {
+        let mut screen = crate::ui::render_tests::Screen::new(Vec2::new(600.0, 300.0));
+        let mut draft = ticket_bracket_draft();
+        draft.levels[1].price = 100.0;
+        draft.levels[1].placeholder = true;
+        let (_, target) = draw_ticket_bracket_draft(&mut screen, &draft, vec![]);
+        let origin = target.center();
+        let destination = Pos2::new(origin.x, scale().y(140.0));
+        draw_ticket_bracket_draft(&mut screen, &draft, vec![egui::Event::PointerMoved(origin)]);
+        draw_ticket_bracket_draft(&mut screen, &draft, vec![press(origin, true)]);
+        draw_ticket_bracket_draft(
+            &mut screen,
+            &draft,
+            vec![egui::Event::PointerMoved(destination)],
+        );
+        let output = screen.run(vec![], |ui| {
+            let plot = Rect::from_min_size(Pos2::ZERO, Vec2::new(600.0, 300.0));
+            let _ = show_ticket_bracket_draft(ui, plot, &scale(), &draft, true, 0);
+        });
+        assert!(output.shapes.iter().any(|clipped| {
+            matches!(&clipped.shape, egui::Shape::Text(text) if text.galley.text() == "DRAFT TP")
+        }));
+        assert!(
+            output.shapes.iter().any(|clipped| {
+                matches!(&clipped.shape, egui::Shape::LineSegment { points, .. }
+                    if (points[0].y - scale().y(140.0)).abs() < 0.01
+                        && (points[1].y - scale().y(140.0)).abs() < 0.01)
+            }),
+            "the dragged level has a dashed rule at the proposed price"
         );
     }
 
@@ -2383,7 +4882,7 @@ mod tests {
         let (_, target) =
             draw_ticket_bracket_draft_for_field(&mut screen, &draft, DraftField::StopLoss, vec![]);
         let origin = target.center();
-        let destination = Pos2::new(origin.x, scale().y(80.0));
+        let destination = Pos2::new(origin.x, scale().y(70.0));
 
         draw_ticket_bracket_draft_for_field(
             &mut screen,
@@ -2417,10 +4916,11 @@ mod tests {
             action,
             PaperOverlayAction::UpdateTicketDraftPrice {
                 chart_id: 7,
+                account_id: 1,
                 draft_key,
                 field: DraftField::StopLoss,
                 price,
-            } if draft_key == "paper-ticket-draft" && (*price - 80.0).abs() < 1e-9
+            } if draft_key == "paper-ticket-draft" && (*price - 70.0).abs() < 1e-9
         )));
     }
 
@@ -2430,7 +4930,7 @@ mod tests {
         let bracket = bracket();
         let mut proposal = None;
         let (_, target) = draw_bracket(&mut screen, &bracket, &mut proposal, vec![]);
-        let close = Pos2::new(target.right() - 11.0, target.center().y);
+        let close = Pos2::new(target.left() - 15.0, target.center().y);
         draw_bracket(
             &mut screen,
             &bracket,
@@ -2456,6 +4956,109 @@ mod tests {
         assert!(!actions.contains(&PaperOverlayAction::CancelOrder(
             bracket.stop_loss.as_ref().unwrap().order_id
         )));
+    }
+
+    #[test]
+    fn a_changed_bracket_leg_replaces_remove_with_apply_for_that_leg() {
+        let mut screen = crate::ui::render_tests::Screen::new(Vec2::new(600.0, 300.0));
+        let bracket = bracket();
+        let mut proposal = bracket.edit(Some(130.0), Some(70.0));
+        let (_, target) = draw_bracket(&mut screen, &bracket, &mut proposal, vec![]);
+        let at = Pos2::new(target.left() - 15.0, target.center().y);
+        draw_bracket(
+            &mut screen,
+            &bracket,
+            &mut proposal,
+            vec![egui::Event::PointerMoved(at)],
+        );
+        draw_bracket(&mut screen, &bracket, &mut proposal, vec![press(at, true)]);
+        let (actions, _) =
+            draw_bracket(&mut screen, &bracket, &mut proposal, vec![press(at, false)]);
+        assert!(actions.iter().any(|action| matches!(
+            action,
+            PaperOverlayAction::ApplyBracketLeg {
+                chart_id: 1,
+                role: PaperOrderRole::TakeProfit,
+                edit,
+            } if edit.take_profit_price == Some(130.0) && edit.stop_loss_price == Some(70.0)
+        )));
+        assert!(
+            !actions
+                .iter()
+                .any(|action| matches!(action, PaperOverlayAction::CancelOrder(_)))
+        );
+    }
+
+    #[test]
+    fn removing_an_unchanged_leg_keeps_the_other_leg_proposal_for_rebasing() {
+        let mut screen = crate::ui::render_tests::Screen::new(Vec2::new(600.0, 300.0));
+        let bracket = bracket();
+        let mut proposal = bracket.edit(None, Some(70.0));
+        let (_, target) = draw_bracket(&mut screen, &bracket, &mut proposal, vec![]);
+        let at = Pos2::new(target.left() - 15.0, target.center().y);
+        draw_bracket(
+            &mut screen,
+            &bracket,
+            &mut proposal,
+            vec![egui::Event::PointerMoved(at)],
+        );
+        draw_bracket(&mut screen, &bracket, &mut proposal, vec![press(at, true)]);
+        let (actions, _) =
+            draw_bracket(&mut screen, &bracket, &mut proposal, vec![press(at, false)]);
+        assert!(actions.iter().any(|action| matches!(
+            action,
+            PaperOverlayAction::CancelBracketLeg {
+                chart_id: 1,
+                role: PaperOrderRole::TakeProfit,
+                edit,
+            } if edit.stop_loss_price == Some(70.0)
+        )));
+        assert!(proposal.is_some());
+    }
+
+    #[test]
+    fn draft_minus_removes_only_the_selected_exit_or_dismisses_the_ticket() {
+        for field in [
+            DraftField::TakeProfit,
+            DraftField::StopLoss,
+            DraftField::Price,
+        ] {
+            let mut screen = crate::ui::render_tests::Screen::new(Vec2::new(600.0, 300.0));
+            let draft = ticket_bracket_draft();
+            let (_, target) =
+                draw_ticket_bracket_draft_for_field(&mut screen, &draft, field, vec![]);
+            let at = Pos2::new(target.left() - 15.0, target.center().y);
+            draw_ticket_bracket_draft_for_field(
+                &mut screen,
+                &draft,
+                field,
+                vec![egui::Event::PointerMoved(at)],
+            );
+            draw_ticket_bracket_draft_for_field(&mut screen, &draft, field, vec![press(at, true)]);
+            let (actions, _) = draw_ticket_bracket_draft_for_field(
+                &mut screen,
+                &draft,
+                field,
+                vec![press(at, false)],
+            );
+            let expected = if field == DraftField::Price {
+                None
+            } else {
+                Some(field)
+            };
+            assert!(
+                actions.iter().any(|action| matches!(
+                    action,
+                    PaperOverlayAction::RemoveTicketDraft {
+                        chart_id: 7,
+                        account_id: 1,
+                        field,
+                        ..
+                    } if *field == expected
+                )),
+                "{field:?}: {actions:?}"
+            );
+        }
     }
 
     fn draw_order_markers(
@@ -2486,6 +5089,8 @@ mod tests {
                 positions: &[],
                 brackets: &[],
                 proposal: None,
+                pending_brackets: &[],
+                pending_proposal: None,
                 bracket_edit_allowed: false,
                 order_edit_allowed,
                 orders: std::slice::from_ref(order),
@@ -2540,6 +5145,40 @@ mod tests {
     }
 
     #[test]
+    fn pending_protection_is_labeled_and_cannot_be_edited_as_a_working_order() {
+        let mut screen = crate::ui::render_tests::Screen::new(Vec2::new(600.0, 300.0));
+        let mut order = order(PaperOrderType::Limit, PaperOrderRole::TakeProfit);
+        order.status = PaperOrderStatus::AwaitingParent;
+        assert_eq!(order_pill(&order, 95.0).pnl.as_ref().unwrap().0, "Pending");
+        let (_, target) = draw_order_markers(&mut screen, &order, true, vec![]);
+        let origin = target.center();
+        let destination = Pos2::new(origin.x, scale().y(120.0));
+        draw_order_markers(
+            &mut screen,
+            &order,
+            true,
+            vec![egui::Event::PointerMoved(origin)],
+        );
+        draw_order_markers(&mut screen, &order, true, vec![press(origin, true)]);
+        draw_order_markers(
+            &mut screen,
+            &order,
+            true,
+            vec![egui::Event::PointerMoved(destination)],
+        );
+        let (actions, _) = draw_order_markers(
+            &mut screen,
+            &order,
+            true,
+            vec![
+                egui::Event::PointerMoved(destination),
+                press(destination, false),
+            ],
+        );
+        assert!(actions.is_empty());
+    }
+
+    #[test]
     fn dragging_a_protection_leg_requires_apply_before_it_changes_the_order() {
         let mut screen = crate::ui::render_tests::Screen::new(Vec2::new(600.0, 300.0));
         let bracket = bracket();
@@ -2588,7 +5227,7 @@ mod tests {
         assert!(
             !actions
                 .iter()
-                .any(|action| matches!(action, PaperOverlayAction::ModifyBracket(_))),
+                .any(|action| matches!(action, PaperOverlayAction::ModifyBracket { .. })),
             "release creates a proposal, not an order change"
         );
         let pending = proposal.as_ref().expect("a proposed take-profit");
@@ -2617,12 +5256,15 @@ mod tests {
         assert!(
             actions.iter().any(|action| matches!(
                 action,
-                PaperOverlayAction::ModifyBracket(edit)
+                PaperOverlayAction::ModifyBracket { edit, chart_id: 1 }
                     if edit.take_profit_price == Some(130.0)
             )),
             "Apply emits the validated grouped edit action"
         );
-        assert!(proposal.is_none());
+        assert!(
+            proposal.is_some(),
+            "workspace clears the proposal after applying the chart action"
+        );
     }
 
     #[test]

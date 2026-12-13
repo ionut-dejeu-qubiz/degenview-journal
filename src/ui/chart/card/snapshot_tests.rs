@@ -634,6 +634,227 @@ fn alerts_and_the_account_snapshot_as_the_chart_shows_them() {
 }
 
 #[test]
+fn draft_zones_are_behind_candles_and_never_appear_in_snapshots() {
+    use crate::model::paper::{PaperInstrument, PaperOrderSide};
+    use crate::trading::draft::DraftField;
+    use crate::ui::paper::chart_trading::{PaperBracketDraft, PaperBracketDraftLevel};
+
+    let mut harness = Harness::new(ChartCanvas::default());
+    let candle = Color32::from_rgb(21, 76, 151);
+    harness.card.appearance_mut().bullish = [21, 76, 151];
+    let (_, rect) = settled(&mut harness);
+    let before = dumped(&snapshot_shapes(&harness, rect, true));
+    harness
+        .card
+        .paper
+        .set_ticket_bracket_draft(Some(PaperBracketDraft {
+            chart_id: 1,
+            account_id: Some(1),
+            draft_key: "draft".to_owned(),
+            side: PaperOrderSide::Buy,
+            instrument: PaperInstrument::chart("BTCUSDT", "BTC/USDT", DataSource::Binance),
+            quantity: Some(1.0),
+            entry_reference: Some(230.0),
+            levels: vec![
+                PaperBracketDraftLevel {
+                    field: Some(DraftField::TakeProfit),
+                    label: "Take profit".to_owned(),
+                    price: 250.0,
+                    placeholder: false,
+                },
+                PaperBracketDraftLevel {
+                    field: Some(DraftField::StopLoss),
+                    label: "Stop loss".to_owned(),
+                    price: 210.0,
+                    placeholder: false,
+                },
+            ],
+        }));
+    let (live, rect) = settled(&mut harness);
+    let zone = live
+        .iter()
+        .position(|clipped| {
+            matches!(&clipped.shape, Shape::Rect(shape)
+            if shape.fill == crate::ui::theme::with_alpha(crate::ui::theme::UP, 0.08))
+        })
+        .expect("the draft's profit zone is visible");
+    let bar = live
+        .iter()
+        .position(|clipped| matches!(&clipped.shape, Shape::Rect(shape) if shape.fill == candle))
+        .expect("a candle body is visible");
+    assert!(zone < bar, "the zone must be behind the candles");
+    assert_eq!(before, dumped(&snapshot_shapes(&harness, rect, true)));
+}
+
+#[test]
+fn confirmed_paper_zones_follow_the_snapshot_trading_preference() {
+    use crate::model::paper::{
+        PaperBracket, PaperBracketLeg, PaperCommissionConfiguration, PaperCurrency,
+        PaperPositionSide,
+    };
+    let mut harness = Harness::new(ChartCanvas::default());
+    with_account(&mut harness);
+    let instrument = harness.card.paper.positions[0].0.instrument.clone();
+    harness.card.paper.brackets.push(PaperBracket {
+        account_id: 1,
+        instrument_key: instrument.key.clone(),
+        instrument,
+        currency: PaperCurrency::Usd,
+        oco_group_id: 20,
+        parent_order_id: 10,
+        side: PaperPositionSide::Long,
+        signed_position_quantity: 1.0,
+        position_updated_at: 4,
+        average_entry_price: 240.0,
+        position_commission: 0.0,
+        protected_quantity: 1.0,
+        commission: PaperCommissionConfiguration::None,
+        slippage_ticks: 0.0,
+        take_profit: Some(PaperBracketLeg {
+            order_id: 11,
+            price: 260.0,
+            remaining_quantity: 1.0,
+            updated_at: 5,
+        }),
+        stop_loss: Some(PaperBracketLeg {
+            order_id: 12,
+            price: 220.0,
+            remaining_quantity: 1.0,
+            updated_at: 5,
+        }),
+    });
+    let (live, rect) = settled(&mut harness);
+    let has_zone = |shapes: &[ClippedShape]| {
+        shapes.iter().any(|clipped| {
+            matches!(&clipped.shape, Shape::Rect(shape)
+            if shape.fill == crate::ui::theme::with_alpha(crate::ui::theme::UP, 0.08))
+        })
+    };
+    let pictured = snapshot_shapes(&harness, rect, true);
+    assert!(has_zone(&pictured));
+    assert!(!has_zone(&snapshot_shapes(&harness, rect, false)));
+    let zones = |shapes: &[ClippedShape]| {
+        shapes
+            .iter()
+            .filter_map(|clipped| {
+                if let Shape::Rect(shape) = &clipped.shape
+                    && [crate::ui::theme::UP, crate::ui::theme::DOWN]
+                        .into_iter()
+                        .any(|color| shape.fill == crate::ui::theme::with_alpha(color, 0.08))
+                {
+                    Some((clipped.clip_rect, shape.rect, shape.fill))
+                } else {
+                    None
+                }
+            })
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(zones(&live), zones(&pictured));
+}
+
+#[test]
+#[ignore = "writes pictures for visual review"]
+fn gallery_of_paper_draft_zones() {
+    use crate::model::paper::{PaperInstrument, PaperOrderSide};
+    use crate::trading::draft::DraftField;
+    use crate::ui::paper::chart_trading::{PaperBracketDraft, PaperBracketDraftLevel};
+    use crate::ui::render_tests::Screen;
+
+    let _restore = crate::ui::theme::RestoreDefaultTheme;
+    let candles = super::canvas_tests::series(300);
+    for light in [false, true] {
+        for side in [PaperOrderSide::Buy, PaperOrderSide::Sell] {
+            let mut screen = Screen::new(egui::vec2(720.0, 420.0));
+            screen.ctx.set_theme(if light {
+                egui::ThemePreference::Light
+            } else {
+                egui::ThemePreference::Dark
+            });
+            let mut card = ChartCard::default();
+            card.set_timeframe(Timeframe::HOUR_1);
+            card.paper.ticket_draft_edit_allowed = true;
+            card.paper.set_ticket_bracket_draft(Some(PaperBracketDraft {
+                chart_id: 1,
+                account_id: Some(1),
+                draft_key: "draft".to_owned(),
+                side,
+                instrument: PaperInstrument::chart("BTCUSDT", "BTC/USDT", DataSource::Binance),
+                quantity: Some(1.0),
+                entry_reference: Some(235.0),
+                levels: vec![
+                    PaperBracketDraftLevel {
+                        field: Some(DraftField::Price),
+                        label: "Limit price".to_owned(),
+                        price: 235.0,
+                        placeholder: false,
+                    },
+                    PaperBracketDraftLevel {
+                        field: Some(DraftField::TakeProfit),
+                        label: "Take profit".to_owned(),
+                        price: if side == PaperOrderSide::Buy {
+                            255.0
+                        } else {
+                            215.0
+                        },
+                        placeholder: false,
+                    },
+                    PaperBracketDraftLevel {
+                        field: Some(DraftField::StopLoss),
+                        label: "Stop loss".to_owned(),
+                        price: if side == PaperOrderSide::Buy {
+                            215.0
+                        } else {
+                            255.0
+                        },
+                        placeholder: false,
+                    },
+                ],
+            }));
+            let mut output = None;
+            for _ in 0..5 {
+                output = Some(screen.run(vec![], |ui| {
+                    crate::ui::theme::sync(ui.ctx());
+                    let mut drawing = DrawingFrame::new(&[], crate::model::Tool::Cursor, None, 1)
+                        .with_view(Timeframe::HOUR_1, false);
+                    let mut replay = ReplayChartFrame {
+                        selecting: false,
+                        active: false,
+                        picked_ms: None,
+                        picked_range: None,
+                    };
+                    card.body(
+                        ui,
+                        "BTCUSDT",
+                        &candles,
+                        false,
+                        None,
+                        PriceScaleMode::Regular,
+                        DataSource::Binance,
+                        &IndicatorConfig::default(),
+                        None,
+                        1,
+                        &mut drawing,
+                        &mut replay,
+                    );
+                }));
+            }
+            screen.save(
+                &format!(
+                    "paper-draft-zones-{}-{}",
+                    if light { "light" } else { "dark" },
+                    if side == PaperOrderSide::Buy {
+                        "buy"
+                    } else {
+                        "sell"
+                    }
+                ),
+                output.unwrap(),
+            );
+        }
+    }
+}
+
+#[test]
 fn rectangle_alert_zones_appear_the_same_in_live_charts_and_snapshots() {
     let mut harness = Harness::new(ChartCanvas::default());
     let now_ms = std::time::SystemTime::now()

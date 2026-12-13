@@ -13226,6 +13226,24 @@ msgstr "रिमोट कनेक्शन"
 msgid "Remove"
 msgstr "हटाएँ"
 
+msgid "Apply take-profit change"
+msgstr "टेक प्रॉफ़िट का बदलाव लागू करें"
+
+msgid "Apply stop-loss change"
+msgstr "स्टॉप लॉस का बदलाव लागू करें"
+
+msgid "Remove draft take profit"
+msgstr "ड्राफ़्ट से टेक प्रॉफ़िट हटाएँ"
+
+msgid "Remove draft stop loss"
+msgstr "ड्राफ़्ट से स्टॉप लॉस हटाएँ"
+
+msgid "The remaining bracket change could not be kept. Review it again."
+msgstr "सुरक्षा ऑर्डर का बाकी बदलाव नहीं रखा जा सका। इसकी दोबारा समीक्षा करें।"
+
+msgid "Review or discard the other bracket change first."
+msgstr "पहले दूसरे सुरक्षा ऑर्डर के बदलाव की समीक्षा करें या उसे छोड़ें।"
+
 #: src/ui/kit/dialog/tests.rs src/workspace/chart/context/mod.rs
 #: src/workspace/drawing/mod.rs
 msgid "Remove All"
@@ -23413,6 +23431,21 @@ msgstr "???? ?????? ??????? ???? ???? (???-??????? ?? ?????-???)"
 
 msgid "Cancel this protection leg; the other remains active."
 msgstr "??????? ?? ?? ??? ???? ????; ????? ?????? ??????"
+
+msgid "Cancel this protection leg; no other protection remains."
+msgstr "इस सुरक्षा ऑर्डर को रद्द करने पर कोई अन्य सुरक्षा नहीं बचेगी।"
+
+msgid "Cancel this pending protection leg; the other remains attached to the entry."
+msgstr "इस लंबित सुरक्षा ऑर्डर को रद्द करें; दूसरा एंट्री ऑर्डर से जुड़ा रहेगा।"
+
+msgid "Cancel this pending protection leg; the entry will have no attached protection."
+msgstr "इस लंबित सुरक्षा ऑर्डर को रद्द करने पर एंट्री ऑर्डर असुरक्षित रहेगा।"
+
+msgid "Pending protection cannot be edited after a partial fill."
+msgstr "आंशिक निष्पादन के बाद लंबित सुरक्षा को संपादित नहीं किया जा सकता।"
+
+msgid "A fresh executable quote is required to edit protection for a market entry."
+msgstr "मार्केट एंट्री की सुरक्षा संपादित करने के लिए ताज़ा निष्पादन योग्य कोट की आवश्यकता है।"
 
 msgid "Columns that use this profile will also be removed."
 msgstr "?? ????????? ?? ????? ???? ???? ???? ?? ??? ??? ???????"

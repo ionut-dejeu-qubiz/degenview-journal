@@ -151,6 +151,14 @@ struct SnapshotOverlays<'a> {
 }
 
 impl Overlays for SnapshotOverlays<'_> {
+    fn background(&mut self, painter: &egui::Painter, layout: &FrameLayout, view: &View) {
+        if self.include_trading {
+            self.card
+                .paper
+                .paint_confirmed_zones(painter, layout.plot, &view.scale);
+        }
+    }
+
     fn after_drawings(
         &mut self,
         _layer: &mut DrawingLayer,

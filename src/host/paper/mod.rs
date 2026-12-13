@@ -379,6 +379,16 @@ impl PaperHost {
         self.apply_for(Some(account_id), move |engine| engine.modify_bracket(edit))
     }
 
+    pub fn modify_pending_bracket(
+        &mut self,
+        edit: crate::model::paper::PaperPendingBracketEdit,
+    ) -> Result<(), PaperHostError> {
+        let account_id = edit.expected.parent.account_id;
+        self.apply_for(Some(account_id), move |engine| {
+            engine.modify_pending_bracket(edit)
+        })
+    }
+
     pub fn move_order(&mut self, order_id: u64, price: f64) -> Result<(), PaperHostError> {
         let order = self
             .snapshot()

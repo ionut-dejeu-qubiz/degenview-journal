@@ -112,6 +112,7 @@ fn kind(kind: PaperOrderType) -> &'static str {
 fn status(status: PaperOrderStatus) -> &'static str {
     match status {
         PaperOrderStatus::PendingSubmission => "pending_submission",
+        PaperOrderStatus::AwaitingParent => "awaiting_parent",
         PaperOrderStatus::Working => "working",
         PaperOrderStatus::PartiallyFilled => "partially_filled",
         PaperOrderStatus::Filled => "filled",
