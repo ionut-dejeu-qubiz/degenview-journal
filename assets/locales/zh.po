@@ -23333,3 +23333,18 @@ msgstr "提醒价位必须大于零。"
 #: src/model/alert/draft/mod.rs
 msgid "A percentage alert needs a price above zero."
 msgstr "百分比提醒需要大于零的价格。"
+
+msgid "Picture in Picture"
+msgstr "画中画"
+
+msgid "{symbol} · {timeframe}"
+msgstr "{symbol} · {timeframe}"
+
+msgid "Loading chart data"
+msgstr "正在加载图表数据"
+
+msgid "No chart data"
+msgstr "无图表数据"
+
+msgid "Waiting for chart data"
+msgstr "正在等待图表数据"

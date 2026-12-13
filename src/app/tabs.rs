@@ -131,6 +131,15 @@ pub(super) fn show_tab(
                     WorkspaceAction::OpenFinancials(instrument, place) => {
                         AppAction::OpenFinancials(instrument, place)
                     }
+                    #[cfg(target_os = "windows")]
+                    WorkspaceAction::OpenPictureInPicture {
+                        chart_id,
+                        chart_generation,
+                    } => AppAction::OpenPictureInPicture {
+                        tab_id: id,
+                        chart_id,
+                        chart_generation,
+                    },
                     WorkspaceAction::SavePriceAlert { alert, baseline } => {
                         AppAction::SavePriceAlert { alert, baseline }
                     }

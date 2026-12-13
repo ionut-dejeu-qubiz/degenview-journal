@@ -287,6 +287,10 @@ Read [chart overlays](../chart-overlays.md) first.
 - Keep `paint_snapshot` read-only, with cloneable or `Arc` state. Use `SnapshotInput.frame`
   for overrides (bars, frozen outputs, indicators or canvas). `view()` and `frame_layout()`
   use `Framing` for viewport and script extent. Capturing never moves the live viewport.
+- **Picture in Picture (Windows).** `SnapshotFrame::picture_in_picture` reuses this painter for
+  a live, read-only viewport. The workspace prepares the source chart's existing `ChartRuns`;
+  the frame routes pane-based Pine outputs into the price plot, preserving each script's own
+  scale and value formatting without changing the saved script or source pane layout.
 - `ui/snapshot_studio/compose/` adds backdrop, shadow, title, mark and layout around
   `paint_snapshot`. Preview and export share `compose::paint` at different scales. Persist the
   look in `snapshot.prefs.studio` and keep area, framing and selection in the capture.

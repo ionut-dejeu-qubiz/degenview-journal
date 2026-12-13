@@ -23599,3 +23599,18 @@ msgstr "{size} @ {price}"
 
 msgid "{size} @ {price}{note}"
 msgstr "{size} @ {price}{note}"
+
+msgid "Picture in Picture"
+msgstr "पिक्चर इन पिक्चर"
+
+msgid "{symbol} · {timeframe}"
+msgstr "{symbol} · {timeframe}"
+
+msgid "Loading chart data"
+msgstr "चार्ट डेटा लोड हो रहा है"
+
+msgid "No chart data"
+msgstr "चार्ट डेटा उपलब्ध नहीं है"
+
+msgid "Waiting for chart data"
+msgstr "चार्ट डेटा की प्रतीक्षा है"

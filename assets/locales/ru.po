@@ -25279,3 +25279,18 @@ msgstr "Уровень оповещения должен быть больше �
 #: src/model/alert/draft/mod.rs
 msgid "A percentage alert needs a price above zero."
 msgstr "Процентному оповещению нужна цена больше нуля."
+
+msgid "Picture in Picture"
+msgstr "Картинка в картинке"
+
+msgid "{symbol} · {timeframe}"
+msgstr "{symbol} · {timeframe}"
+
+msgid "Loading chart data"
+msgstr "Загрузка данных графика"
+
+msgid "No chart data"
+msgstr "Нет данных графика"
+
+msgid "Waiting for chart data"
+msgstr "Ожидание данных графика"

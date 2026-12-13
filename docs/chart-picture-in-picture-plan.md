@@ -5,8 +5,10 @@
 This is a plan, not a description of a shipped feature.
 
 Add a **Windows-first**, live, floating picture-in-picture (PiP) window for one market chart.
-It shows that chart together with its visible built-in indicators and Pine scripts, including
-indicator panes. It stays above ordinary windows from other applications.
+It shows that chart together with its visible built-in indicators and Pine scripts. All Pine
+script visuals are presented over the price plot in PiP, including scripts the source displays in
+separate panes; built-in indicators keep their normal pane placement. It stays above ordinary
+windows from other applications.
 
 PiP is another view of the existing chart, not a new chart, independent copy, screenshot stream,
 or separate market-data consumer. The source remains in its tab and is the authority for the
@@ -81,8 +83,24 @@ The relevant existing guides are [Charts](agent-guides/charts.md),
 ### What appears
 
 - Draw the source's price or line series, compared markets, visible drawings, price and time
-  scales, built-in indicators, and visible Pine outputs with their normal visual ordering.
-  Indicator panes and their legends follow the source, including hidden/collapsed state.
+  scales, built-in indicators, and visible Pine outputs. Preserve source visual ordering and
+  visibility. Built-in indicators and their panes follow the source, including hidden/collapsed
+  state.
+- **Every Pine script whose own visibility is enabled is drawn within the PiP price plot**,
+  regardless of whether that script is declared as an overlay or normally occupies a separate
+  pane in the source chart. A collapsed source Pine pane does not hide the PiP overlay; the
+  script's own visibility setting controls whether it appears.
+  This applies to script plots, shapes, candles/bars, fills, labels, lines and tables, plus
+  read-only script title/value legend elements. PiP does not create separate Pine-only panes.
+  It does not change the script, its declaration, visibility, style, source pane arrangement or
+  saved layout.
+- A pane-based script's values are **not prices**. Retain its own vertical scale and map that
+  scale to the price plot for drawing; report its values in its own script legend, distinct from
+  the market's price axis. Never map those values to the instrument's price scale or silently
+  discard them. Keep script names/values distinguishable from price labels and other scripts
+  when outputs overlap. If the existing renderer cannot represent those scales legibly in the
+  available plot, resolve that in the PiP presentation design rather than misleadingly
+  relabeling or converting script values.
 - Preserve source chart type, time zone, price scale mode, inversion, theme, market-delay
   indication, and countdown when applicable. Update these when the source changes.
 - Show an unambiguous market and interval in the native title or compact chart header. Preserve
@@ -90,9 +108,10 @@ The relevant existing guides are [Charts](agent-guides/charts.md),
   leaving an apparently current blank or stale plot. Clearly distinguish retained data from a
   successful current update, following the source's existing semantics.
 - Keep the plot and each visible indicator pane usable at small sizes: allow vertical scrolling
-  when the source's panes cannot fit at their practical minimum heights. Do not silently drop an
-  indicator because the window is short. Scrolling changes only the PiP presentation, not the
-  source's pane sizes, folding, or saved layout.
+  when the source's built-in indicator panes cannot fit at their practical minimum heights. Do
+  not silently drop an indicator because the window is short. Pine outputs remain over the price
+  plot rather than becoming scrollable panes. Scrolling changes only the PiP presentation, not
+  the source's pane sizes, folding, or saved layout.
 - Omit transient interaction layers: crosshair, hover, selection handles, interactive input
   prompts, drawing drafts, menus, tooltips, and pane controls. Never allow a PiP click to edit
   the source. Leave orders, positions, trading controls and account details out of PiP in the
@@ -110,7 +129,9 @@ never changes the source. Do not store a second independently editable `ChartVie
 The source's resolved visible range is also the range used for Pine
 `chart.left_visible_bar_time` / `chart.right_visible_bar_time`. PiP's different dimensions or
 pane scrolling must not launch a competing range-dependent script run or change the values in
-the source. Test scrolled-back charts as new bars arrive, not only follow-latest.
+the source. Script output from a pane-based script is still drawn in the price plot with its own
+identified value scale; it is not placed on the market's price axis. Test scrolled-back charts
+as new bars arrive, not only follow-latest.
 
 ## Implementation design
 
@@ -174,13 +195,25 @@ the source. Test scrolled-back charts as new bars arrive, not only follow-latest
   runs and use their normal generation/revision checks, especially after symbol, timeframe,
   script, theme, or replay changes. A hidden source must receive the same prepared outputs a
   visible source would; PiP must not display an old run as though it belongs to a new series.
+- Add a PiP-only rendering/layout override that routes the visuals of **all** Pine scripts into
+  the price plot, including those declared for a separate pane. Keep built-in indicator pane
+  layout unchanged. Preserve script draw order, visibility, style, plot semantics and
+  value-formatting; do not mutate `PineInstance`, its declaration, the source's pane layout or
+  the script's execution inputs to achieve the PiP composition.
+- Preserve the semantic separation between market price and pane-script values after combining
+  their visuals in one plot rectangle. Retain each pane-based script's own vertical scale for
+  positioning its plots over the price plot; show its title and values in a read-only script
+  legend, never as price-axis labels. Handle overlapping script scales/labels and narrow-window
+  collisions explicitly; never silently normalize script values onto the price scale.
 - Paint into the PiP viewport with the existing `frame_layout` / `paint_frame` machinery and a
-  read-only presentation adapter. Use the same price mapping and pane layout rules. The
-  snapshot renderer is useful prior art, but its last-output-only behavior, snapshot-specific
-  overlays, missing header and frozen countdown are not a complete PiP implementation.
-- Pass the PiP geometry and scroll position as ephemeral presentation inputs. Prepare and
-  paint a coherent frame from one source revision; do not mutate source navigation, chart
-  focus, pane layout, drawing selection, undo history, or layout dirty state while painting.
+  read-only presentation adapter. Use the source's price mapping for market price data and
+  each script's own mapping for its plots. The snapshot renderer is useful prior art, but its
+  last-output-only behavior, snapshot-specific overlays, missing header and frozen countdown
+  are not a complete PiP implementation.
+- Pass the PiP geometry, built-in-pane scroll position and script overlay layout as ephemeral
+  presentation inputs. Prepare and paint a coherent frame from one source revision; do not
+  mutate source navigation, chart focus, pane layout, drawing selection, undo history, or layout
+  dirty state while painting.
 - Reuse already decoded drawing images and existing cache/worker mechanisms. No per-frame
   database access, blocking network call, PNG encoding, GPU readback, or independently
   calculated indicator is allowed.
@@ -198,7 +231,8 @@ the source. Test scrolled-back charts as new bars arrive, not only follow-latest
 | A source fetch fails or the network disconnects | Preserve the source's error/staleness semantics in PiP; recover through the existing retry path. |
 | Replay plays with the source hidden | PiP advances in step with the one replay engine; no live candle beyond the replay cut is shown. |
 | Script alert is armed and both views are visible | Only the existing alert path evaluates and dispatches; PiP adds no alert subscription. |
-| Source has many or tall indicator panes | Every visible pane remains reachable via PiP scrolling; source pane sizes and collapse state are unchanged. |
+| Source has many or tall built-in indicator panes | Every visible built-in pane remains reachable via PiP scrolling; custom script visuals remain in the price plot; source pane sizes and collapse state are unchanged. |
+| A pane-based Pine script is shown in PiP | Its plots and read-only script legend appear over the price plot using its own scale; price labels remain price-only and the source still shows its original separate pane. A collapsed source pane does not hide a script whose visibility is enabled. |
 | Window is moved between differently scaled displays | Re-layout at the new DPI without blurry screenshot scaling, lost controls, or source viewport mutation. |
 | Main app quits or closes its last tab window | Normal quit/save policy applies and PiP closes with it; PiP does not become an orphan app window. |
 
@@ -214,9 +248,12 @@ tests. Use fake data, a controllable clock/notifications, and existing work-queu
 2. **Activity:** visible-source/PiP/alert combinations; hidden source updates; minimize,
    restore, close and retarget release only the PiP demand. Assert no duplicate fetch/stream
    ownership when both views or a script alert need the source.
-3. **Rendering parity:** compare source and PiP frame inputs/output geometry for built-in
-   overlays, a Pine overlay, a separate Pine pane, drawings, compare, price scale modes and
-   replay. Check pane overflow without modifying source viewport, pane state, selection,
+3. **Rendering and PiP composition:** compare source and PiP frame inputs/output geometry for
+   built-in indicators/panes, a Pine overlay, and a pane-based Pine script. Assert both scripts'
+   visuals render in the PiP price plot, that a pane-based script does not add a PiP-only pane,
+   that a collapsed source pane does not hide a visible script in PiP, and that its value scale
+   is distinguishable from market price. Cover drawings, compare, price-scale modes and replay.
+   Check built-in-pane overflow without modifying source viewport, pane state, selection,
    layout fingerprint or undo history.
 4. **Pine freshness:** update bars and indicator settings while the source tab is hidden; check
    that a new run is scheduled/accepted and displayed. Cover stale completions after market or
@@ -237,9 +274,12 @@ also build/check the platform-gated code on macOS and Linux in CI.
 - Open from a non-focused chart in a multi-chart grid; switch tabs, minimize the source window,
   switch to another application, and confirm the PiP stays on top and candles and indicators
   continue to change.
-- Verify a built-in indicator, a Pine overlay, multiple indicator panes, compared markets,
-  drawings and an indicator using the visible-range variables. Change each in the source and
-  confirm the same chart updates in PiP.
+- Verify a built-in indicator and its pane, a Pine overlay, and a non-overlay Pine script whose
+  outputs and title/value UI appear over the price plot in PiP on a distinguishable scale.
+  Collapse that script's source pane and confirm its PiP overlay remains visible; hide the script
+  and confirm PiP respects that choice. Verify there is no separate Pine pane in PiP and that the
+  source keeps its original layout. Also test compared markets, drawings and a script using
+  visible-range variables; change each in the source and confirm PiP updates.
 - Check replay play/pause/seek, provider failure and recovery, removal of the source chart,
   source-tab closure, PiP minimize/restore, retarget, and last-window quit.
 - Resize to minimum and a large size, scroll a many-pane chart, move between monitors at
@@ -257,8 +297,9 @@ also build/check the platform-gated code on macOS and Linux in CI.
    invalidation and focused lifecycle tests.
 3. **Live frame preparation:** refactor source updates and Pine preparation for a hidden source,
    with one activity/replay owner and tests for data, stale runs and side effects.
-4. **Read-only presentation:** integrate the shared renderer, framing, pane overflow and
-   loading/error/replay states; test parity and non-mutation.
+4. **Read-only presentation:** integrate the shared renderer, framing, built-in-pane overflow,
+   all-script price-plot composition with distinguishable script scales, and loading/error/replay
+   states; test parity and non-mutation.
 5. **Polish and ship:** localize every new message, visually verify Windows, run targeted and
    contributor checks, and review the full diff. Add one translated `changes/` fragment for the
    user-visible feature, update the developer guides, and submit a user-documentation PR to

@@ -140,6 +140,7 @@ impl ChartWorkspace {
         let current = Some(chart.chart.appearance());
         let context = ChartContext {
             chart_id,
+            chart_generation: chart.generation,
             symbol: chart.symbol.clone(),
             title: chart.display_title(),
             source: chart.source,
@@ -374,6 +375,10 @@ impl ChartWorkspace {
                 .is_some();
         let mut facts = Facts {
             financials: has_financials,
+            can_picture_in_picture: chart.is_market()
+                && chart
+                    .chart
+                    .supports_picture_in_picture(&chart.symbol, chart.source),
             price_format: chart.chart.price_format(),
             last_price,
             tick: instrument.tick_size,
@@ -455,6 +460,7 @@ impl ChartWorkspace {
             .find(|chart| chart.id == context.chart_id);
         Live {
             chart: chart.map(|chart| (chart.symbol.clone(), chart.source)),
+            chart_generation: chart.map(|chart| chart.generation),
             instances: chart
                 .map(|chart| chart.chart.pine_instances().iter().map(|i| i.id).collect())
                 .unwrap_or_default(),
@@ -625,6 +631,13 @@ impl ChartWorkspace {
             }
             Command::Paste => self.paste(ctx, &context),
             Command::DuplicateChart => self.duplicate_chart(chart_id, ctx),
+            Command::PictureInPicture => {
+                #[cfg(target_os = "windows")]
+                actions.push(WorkspaceAction::OpenPictureInPicture {
+                    chart_id,
+                    chart_generation: self.charts[index].generation,
+                });
+            }
             Command::RemoveChart => self.removing_chart = Some(chart_id),
             Command::AddAlert => self.start_alert(&context, host),
             Command::QuickOrder(order) => {

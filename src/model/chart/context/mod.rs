@@ -56,6 +56,8 @@ pub enum Target {
 #[derive(Clone, Debug, PartialEq)]
 pub struct ChartContext {
     pub chart_id: u64,
+    /// The chart object's lifetime, so a restored chart reusing `chart_id` cannot inherit a menu.
+    pub chart_generation: u64,
     /// The market the chart shows, as its provider spells it.
     pub symbol: String,
     /// The name the chart shows for that market: what a row says.
@@ -213,6 +215,8 @@ pub struct Facts {
     pub can_remove: bool,
     /// A tab may hold a second one of this chart (not of a card or a CoinMarketCap gauge).
     pub can_duplicate: bool,
+    /// The chart is a plot that can be shown in a picture-in-picture window.
+    pub can_picture_in_picture: bool,
 }
 
 impl Default for Facts {
@@ -249,6 +253,7 @@ impl Default for Facts {
             order: None,
             can_remove: false,
             can_duplicate: true,
+            can_picture_in_picture: false,
         }
     }
 }
@@ -268,6 +273,7 @@ pub enum Command {
     CopyPrice,
     Paste,
     DuplicateChart,
+    PictureInPicture,
     RemoveChart,
     AddAlert,
     QuickOrder(QuickOrder),
@@ -956,6 +962,12 @@ fn background(context: &ChartContext, facts: &Facts) -> Vec<Entry> {
     if facts.can_duplicate {
         utilities.push(Item::new(Command::DuplicateChart, tr!("Duplicate chart")));
     }
+    if cfg!(target_os = "windows") && facts.can_picture_in_picture {
+        utilities.push(Item::new(
+            Command::PictureInPicture,
+            tr!("Picture in Picture"),
+        ));
+    }
     if facts.can_remove {
         utilities.push(Item::new(Command::RemoveChart, tr!("Remove chart")));
     }
@@ -1202,6 +1214,8 @@ fn position(key: &str) -> Vec<Entry> {
 pub struct Live {
     /// The clicked chart's symbol and source, `None` when it has been closed.
     pub chart: Option<(String, DataSource)>,
+    /// The live object's generation, including when its numeric chart id has been reused.
+    pub chart_generation: Option<u64>,
     pub instances: Vec<u64>,
     /// The built-in indicators applied to it.
     pub built_ins: Vec<BuiltIn>,
@@ -1236,6 +1250,9 @@ pub fn check(context: &ChartContext, live: &Live) -> Result<(), Stale> {
         return Err(Stale::ChartClosed);
     };
     if *symbol != context.symbol || *source != context.source {
+        return Err(Stale::ChartChanged);
+    }
+    if live.chart_generation != Some(context.chart_generation) {
         return Err(Stale::ChartChanged);
     }
     let present = match &context.target {

@@ -3,6 +3,7 @@ use super::*;
 fn context(price: Option<f64>) -> ChartContext {
     ChartContext {
         chart_id: 3,
+        chart_generation: 1,
         symbol: "BTCUSD".to_owned(),
         title: "BTCUSD".to_owned(),
         source: DataSource::Binance,
@@ -127,6 +128,19 @@ fn the_background_menu_carries_the_clicked_price_and_symbol() {
     assert!(labels.contains(&"Remove 17 drawings".to_owned()));
     assert!(labels.contains(&"Remove 5 indicators".to_owned()));
     assert_eq!(labels.last().unwrap(), "Settings…");
+}
+
+#[test]
+fn picture_in_picture_is_offered_only_for_eligible_windows_charts() {
+    let mut facts = facts();
+    facts.can_picture_in_picture = true;
+    let entries = menu(&context(None), &facts);
+    let item = find(&entries, &Command::PictureInPicture);
+    assert_eq!(item.is_some(), cfg!(target_os = "windows"));
+
+    facts.can_picture_in_picture = false;
+    let entries = menu(&context(None), &facts);
+    assert!(find(&entries, &Command::PictureInPicture).is_none());
 }
 
 #[test]
@@ -571,6 +585,7 @@ fn a_position_menu_closes_that_position() {
 fn live() -> Live {
     Live {
         chart: Some(("BTCUSD".to_owned(), DataSource::Binance)),
+        chart_generation: Some(1),
         instances: vec![4],
         built_ins: Vec::new(),
         alerts: vec![9],
@@ -602,6 +617,13 @@ fn a_chart_that_switched_market_is_stale() {
     other.chart = Some(("ETHUSD".to_owned(), DataSource::Binance));
     assert_eq!(check(&context(Some(1.0)), &other), Err(Stale::ChartChanged));
     other.chart = Some(("BTCUSD".to_owned(), DataSource::Coinbase));
+    assert_eq!(check(&context(Some(1.0)), &other), Err(Stale::ChartChanged));
+}
+
+#[test]
+fn a_replaced_chart_with_the_same_id_and_market_is_stale() {
+    let mut other = live();
+    other.chart_generation = Some(2);
     assert_eq!(check(&context(Some(1.0)), &other), Err(Stale::ChartChanged));
 }
 

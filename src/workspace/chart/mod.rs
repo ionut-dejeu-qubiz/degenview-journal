@@ -45,6 +45,7 @@ pub(super) const REFRESH_INTERVAL: Duration = Duration::from_secs(5);
 /// it is left alone after an error rather than spending the limiter on retries.
 const SLOW_REFRESH_INTERVAL: Duration = Duration::from_secs(15);
 const SLOW_RETRY_INTERVAL: Duration = Duration::from_secs(45);
+static NEXT_CHART_GENERATION: AtomicU64 = AtomicU64::new(1);
 
 /// Whether a market costs requests its provider gives few of, so that a failure is not asked
 /// again at once.
@@ -78,6 +79,8 @@ const REPLAY_CONTEXT: usize = 200;
 /// One chart's runtime state: market data, fetch result, and view.
 pub(super) struct Chart {
     pub(super) id: u64,
+    /// Ephemeral identity for a chart lifetime; unlike `id`, never reused by a layout restore.
+    pub(super) generation: u64,
     pub(super) symbol: String,
     pub(super) source: DataSource,
     /// A timeframe of its own while the layout's are unlinked (see `workspace::timeframe`).
@@ -196,6 +199,7 @@ impl Chart {
     fn blank(id: u64, symbol: impl Into<String>, source: DataSource) -> Self {
         Self {
             id,
+            generation: NEXT_CHART_GENERATION.fetch_add(1, Ordering::Relaxed).max(1),
             symbol: symbol.into(),
             source,
             own_timeframe: None,
@@ -791,6 +795,13 @@ mod tests {
     use crate::pine::compiler::NoLibraries;
     use crate::pine::runtime::execution::ExecutionController;
     use crate::workspace::test_support::candle;
+
+    #[test]
+    fn recreated_chart_lifetimes_have_distinct_generations_when_ids_repeat() {
+        let first = Chart::blank(1, "BTCUSDT", DataSource::Binance);
+        let restored = Chart::blank(1, "BTCUSDT", DataSource::Binance);
+        assert_ne!(first.generation, restored.generation);
+    }
 
     /// A chart holding `times`, with a request for older candles outstanding that answers `page`.
     fn chart_awaiting_older(times: &[i64], page: Result<Vec<Kline>, ProviderError>) -> Chart {

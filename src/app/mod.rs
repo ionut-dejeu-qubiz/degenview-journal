@@ -6,6 +6,8 @@ mod background;
 mod commands;
 mod financials;
 mod mcp;
+#[cfg(target_os = "windows")]
+mod picture_in_picture;
 mod pine;
 mod scanner;
 mod session;
@@ -14,6 +16,8 @@ mod window;
 
 use crate::app::alert::AlertCoordinator;
 use crate::app::mcp::McpState;
+#[cfg(target_os = "windows")]
+use crate::app::picture_in_picture::{PictureInPictureState, shared_state};
 use crate::app::scanner::ScannerTab;
 use crate::app::session::PersistedScannerTabKind;
 use crate::app::session::PersistedSpecialTab;
@@ -108,6 +112,13 @@ enum AppAction {
         degenview_market_core::InstrumentId,
         Option<crate::ui::fundamentals::financials::Place>,
     ),
+    /// Open the clicked chart in the app's picture-in-picture window.
+    #[cfg(target_os = "windows")]
+    OpenPictureInPicture {
+        tab_id: u64,
+        chart_id: u64,
+        chart_generation: u64,
+    },
     /// The price-alert sheet in a chart window saved an alert.
     SavePriceAlert {
         alert: Box<crate::model::alert::PriceAlert>,
@@ -170,6 +181,9 @@ pub struct DegenViewApp {
     settings_host: Arc<Mutex<SettingsHost>>,
     /// What the user chose about chart snapshots, shared by every window and Settings.
     snapshots: SnapshotHost,
+    /// The one temporary, live chart picture-in-picture target.
+    #[cfg(target_os = "windows")]
+    picture_in_picture: Arc<Mutex<PictureInPictureState>>,
     /// The forced-liquidation feed every window's panel reads.
     liquidations: crate::host::liquidation::LiquidationHost,
     /// The Financials window.
@@ -493,6 +507,8 @@ impl DegenViewApp {
             trading_hub,
             settings_host,
             snapshots,
+            #[cfg(target_os = "windows")]
+            picture_in_picture: shared_state(),
             liquidations: crate::host::liquidation::LiquidationHost::default(),
             fundamentals,
             financials: Default::default(),

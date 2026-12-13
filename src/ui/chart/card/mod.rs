@@ -646,6 +646,17 @@ impl Default for ChartCard {
 }
 
 impl ChartCard {
+    /// Paints the existing refresh warning in the PiP presentation.
+    pub fn paint_picture_in_picture_warning(
+        &self,
+        ui: &egui::Ui,
+        rect: Rect,
+        error: &ProviderError,
+        source: DataSource,
+    ) {
+        refresh_warning(ui, rect, error, source);
+    }
+
     pub fn appearance(&self) -> ChartAppearance {
         self.appearance
     }

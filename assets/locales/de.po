@@ -23607,3 +23607,18 @@ msgstr "Eine Alarmmarke muss über null liegen."
 #: src/model/alert/draft/mod.rs
 msgid "A percentage alert needs a price above zero."
 msgstr "Ein Prozentalarm braucht einen Kurs über null."
+
+msgid "Picture in Picture"
+msgstr "Bild im Bild"
+
+msgid "{symbol} · {timeframe}"
+msgstr "{symbol} · {timeframe}"
+
+msgid "Loading chart data"
+msgstr "Chartdaten werden geladen"
+
+msgid "No chart data"
+msgstr "Keine Chartdaten"
+
+msgid "Waiting for chart data"
+msgstr "Warten auf Chartdaten"

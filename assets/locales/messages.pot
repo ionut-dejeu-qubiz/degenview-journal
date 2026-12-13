@@ -10128,6 +10128,10 @@ msgstr ""
 msgid "Loading"
 msgstr ""
 
+#: src/workspace/chart/snapshot/mod.rs
+msgid "Loading chart data"
+msgstr ""
+
 #: src/ui/fundamentals/financials/mod.rs
 #: src/ui/fundamentals/summary/mod.rs
 msgid "Loading filings…"
@@ -11457,6 +11461,10 @@ msgstr ""
 
 #: src/ui/window/update_sheet/mod.rs
 msgid "No changes you would notice."
+msgstr ""
+
+#: src/workspace/chart/snapshot/mod.rs
+msgid "No chart data"
 msgstr ""
 
 #: src/ui/chart/symbol_picker/detail/chart.rs
@@ -13383,6 +13391,10 @@ msgstr ""
 
 #: src/ui/drawing/properties/content.rs
 msgid "Picture"
+msgstr ""
+
+#: src/model/chart/context/mod.rs
+msgid "Picture in Picture"
 msgstr ""
 
 #: src/model/drawings/tool.rs
@@ -20959,6 +20971,10 @@ msgstr ""
 msgid "Waiting for bars"
 msgstr ""
 
+#: src/workspace/chart/snapshot/mod.rs
+msgid "Waiting for chart data"
+msgstr ""
+
 #: src/ui/alert/center.rs
 msgid "Waiting for current market data."
 msgstr ""
@@ -24163,6 +24179,10 @@ msgstr ""
 
 #: src/ui/fundamentals/financials/mod.rs
 msgid "{symbol} · {industry}"
+msgstr ""
+
+#: src/workspace/chart/snapshot/mod.rs
+msgid "{symbol} · {timeframe}"
 msgstr ""
 
 #: src/ui/market_flow/book/mod.rs

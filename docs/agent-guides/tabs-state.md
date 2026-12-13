@@ -74,6 +74,13 @@
 ## Windows and tabs
 
 - Every tab kind's top bar is the shared `ui::kit::bar` (44 pt, `theme::chrome()`); see [Workspace toolbar](../workspace-toolbar.md). macOS's View menu (between Edit and Window) opens the Pine Studio and Portfolio tabs.
+- **Picture in Picture (Windows)** is one temporary app-owned viewport, not a tab or a second
+  `ChartWorkspace`. Its target is a tab id plus chart id and chart-lifetime generation; it closes
+  when the source disappears or is replaced and is never restored or synced. While the source tab
+  is hidden, the PiP target adds a market data activity demand and advances its existing replay
+  clock; minimizing or closing PiP releases only that demand. Rendering uses the source card's snapshot painter in
+  `SnapshotFrame::picture_in_picture`, with pane-based Pine outputs over the price plot on their
+  own scale and the source chart's pane layout unchanged.
 - Tabs are app-owned on every OS; native automatic tabbing off. Each deferred viewport renders one
   `TabWindow` with `ui::window::tab_bar` as title bar. The coordinator window stays hidden: the
   root is built hidden and the `degenview-eframe` crate (eframe plus window fixes, see its README)

@@ -100,12 +100,37 @@ impl DegenViewApp {
                     .collect()
             },
         );
+        #[cfg(target_os = "windows")]
+        let mut watched = watched;
+        #[cfg(target_os = "windows")]
+        let pip_target = {
+            let picture_in_picture = lock(&self.picture_in_picture);
+            picture_in_picture
+                .target()
+                .filter(|_| picture_in_picture.active_tab().is_some())
+                .filter(|target| !self.tabs.windows().is_tab_visible(target.tab_id))
+        };
+        #[cfg(target_os = "windows")]
+        if let Some(target) = pip_target {
+            watched.insert(target.tab_id);
+        }
         self.alerts.set_chart_datasets(datasets);
         let mut feeds = Vec::new();
         for tab in self.tabs.slots() {
             if let Ok(mut content) = tab.content.lock()
                 && let TabContent::Chart(workspace) = &mut *content
             {
+                #[cfg(target_os = "windows")]
+                if let Some(target) = pip_target.filter(|target| target.tab_id == workspace.id()) {
+                    workspace.update_picture_in_picture(
+                        ctx,
+                        target.chart_id,
+                        target.chart_generation,
+                    );
+                } else if watched.contains(&workspace.id()) {
+                    workspace.update_market_data(ctx);
+                }
+                #[cfg(not(target_os = "windows"))]
                 if watched.contains(&workspace.id()) {
                     workspace.update_market_data(ctx);
                 }

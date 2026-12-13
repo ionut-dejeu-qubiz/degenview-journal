@@ -68,7 +68,19 @@ impl ChartCard {
         rows.extend(
             scripts
                 .filter(|instance| !in_pane(instance.id))
-                .map(|instance| self.script_row(data, instance, index, false)),
+                .map(|instance| {
+                    let declared = data
+                        .frozen_declared
+                        .and_then(|frozen| frozen.get(&instance.id))
+                        .map_or_else(|| self.declaration(instance), Arc::clone);
+                    self.script_row(
+                        data,
+                        instance,
+                        index,
+                        data.pane_scripts_in_price.contains(&instance.id)
+                            || (!data.line && !declared.overlay && !in_pane(instance.id)),
+                    )
+                }),
         );
         rows.extend(
             pending
@@ -162,9 +174,16 @@ impl ChartCard {
         let output = data
             .outputs
             .iter()
-            .filter(|(_, _, id)| *id == instance.id)
-            .min_by_key(|(output, _, _)| output.overlay)
-            .map(|(output, _, _)| output);
+            .enumerate()
+            .filter(|(_, (_, _, id))| *id == instance.id)
+            .min_by_key(|(index, (output, _, _))| {
+                if data.pane_scripts_in_price.contains(&instance.id) {
+                    !data.pane_scale_overlays.contains(index)
+                } else {
+                    output.overlay
+                }
+            })
+            .map(|(_, (output, _, _))| output);
         let inherited = if in_pane {
             PriceFormat::AUTO
         } else {

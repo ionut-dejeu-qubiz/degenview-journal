@@ -56,6 +56,10 @@ pub(super) struct FrameData<'a> {
     pub bars: &'a [Kline],
     pub constructed: Option<&'a ConstructedSeries>,
     pub outputs: &'a [Placed],
+    /// Script outputs placed over the price plot but still using their script-pane scale.
+    pub pane_scale_overlays: std::collections::HashSet<usize>,
+    /// Script ids whose own-pane values are displayed in the price-plot legend.
+    pub pane_scripts_in_price: std::collections::HashSet<u64>,
     pub indicators: &'a IndicatorConfig,
     /// The scripts the legend names when not the card's own: a picture's, frozen or left out.
     /// A picture has none still being set up.
@@ -93,7 +97,7 @@ pub(super) struct FrameLayout<'a> {
     pub pane_specs: Vec<PaneSpec>,
     pub pane_rects: Vec<Rect>,
     pub pane_outputs: Vec<(u64, &'a Arc<VisualOutput>)>,
-    pub overlay_outputs: Vec<(&'a Arc<VisualOutput>, VisualOrder)>,
+    pub overlay_outputs: Vec<(&'a Arc<VisualOutput>, VisualOrder, u64, bool)>,
     pub bar_color_outputs: Vec<&'a Arc<VisualOutput>>,
     /// The pane that fills the chart, if it still exists.
     pub maximized: Option<u64>,
@@ -222,11 +226,19 @@ impl ChartCard {
             .filter(|(output, _, _)| !output.overlay && !line)
             .map(|(output, _, id)| (*id, output))
             .collect();
-        let overlay_outputs: Vec<(&Arc<VisualOutput>, VisualOrder)> = data
+        let overlay_outputs: Vec<(&Arc<VisualOutput>, VisualOrder, u64, bool)> = data
             .outputs
             .iter()
-            .filter(|(output, _, _)| output.overlay || line)
-            .map(|(output, order, _)| (output, *order))
+            .enumerate()
+            .filter(|(_, (output, _, _))| output.overlay || line)
+            .map(|(index, (output, order, id))| {
+                (
+                    output,
+                    *order,
+                    *id,
+                    data.pane_scale_overlays.contains(&index),
+                )
+            })
             .collect();
         // `barcolor()` colours the main chart's bars from wherever the script runs, in its own
         // pane too; the first script (in the order they were applied) that colours a bar wins.
@@ -428,23 +440,33 @@ impl ChartCard {
         let own_scales: Vec<Option<PriceScale>> = layout
             .overlay_outputs
             .iter()
-            .map(|(pine, _)| {
-                pine.scale_none.then(|| {
-                    own_scale(
+            .map(|(pine, _, _, pane_scale)| {
+                if *pane_scale {
+                    Some(super::scripts::pane_scale(
                         pine,
                         view.visible,
-                        self.appearance.canvas.margins,
-                        scale,
+                        shown,
+                        plot,
                         view.slot_width,
-                    )
-                })
+                    ))
+                } else {
+                    pine.scale_none.then(|| {
+                        own_scale(
+                            pine,
+                            view.visible,
+                            self.appearance.canvas.margins,
+                            scale,
+                            view.slot_width,
+                        )
+                    })
+                }
             })
             .collect();
-        let y_fors: Vec<_> = own_scales
+        let y_fors: Vec<Box<dyn Fn(f64) -> f32 + '_>> = own_scales
             .iter()
             .map(|own| {
                 let scale = own.as_ref().unwrap_or(scale);
-                move |price: f64| scale.y(price)
+                Box::new(move |price: f64| scale.y(price)) as Box<dyn Fn(f64) -> f32>
             })
             .collect();
         let price_y = |price: f64| scale.y(price);
@@ -454,25 +476,46 @@ impl ChartCard {
             scale.top + of_scale(margins.top),
             scale.top + scale.height - of_scale(margins.bottom),
         );
+        let price_y_fors: Vec<&dyn Fn(f64) -> f32> = layout
+            .overlay_outputs
+            .iter()
+            .zip(&y_fors)
+            .map(|((_, _, _, pane_scale), y_for)| {
+                if *pane_scale {
+                    y_for.as_ref()
+                } else {
+                    &price_y as &dyn Fn(f64) -> f32
+                }
+            })
+            .collect();
         let pine_layers: Vec<(PineLayer, bool)> = layout
             .overlay_outputs
             .iter()
             .zip(&y_fors)
-            .map(|((pine, order), y_for)| {
+            .zip(&price_y_fors)
+            .map(|(((pine, order, _, pane_scale), y_for), price_y_for)| {
+                let pane_scale = *pane_scale;
+                let pine_margins = if pane_scale {
+                    let (low, high) =
+                        crate::ui::pine::geometry::pane_domain(pine, view.visible, shown, 0.0);
+                    egui::Rangef::new(y_for(high), y_for(low))
+                } else {
+                    margin_lines
+                };
                 (
                     PineLayer {
                         pine,
                         candles: shown,
                         tail,
-                        in_pane: false,
+                        in_pane: pane_scale,
                         plot,
-                        margins: margin_lines,
+                        margins: pine_margins,
                         slot_width,
                         x_for_index: &x_for_index,
                         width_for: &width_for_index,
                         y_for,
-                        price_y: &price_y,
-                        inverted: scale.inverted,
+                        price_y: *price_y_for,
+                        inverted: !pane_scale && scale.inverted,
                     },
                     order.behind(pine.behind_chart),
                 )

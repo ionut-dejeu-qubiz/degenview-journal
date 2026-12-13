@@ -94,6 +94,12 @@ pub enum WorkspaceAction {
         InstrumentId,
         Option<crate::ui::fundamentals::financials::Place>,
     ),
+    /// Open the clicked chart in the app's picture-in-picture window.
+    #[cfg(target_os = "windows")]
+    OpenPictureInPicture {
+        chart_id: u64,
+        chart_generation: u64,
+    },
     /// The price-alert sheet's Save: queue the alert for the runtime. `baseline` is the price
     /// the sheet last showed.
     SavePriceAlert {

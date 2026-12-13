@@ -23544,3 +23544,18 @@ msgstr "El nivel de una alerta debe ser mayor que cero."
 #: src/model/alert/draft/mod.rs
 msgid "A percentage alert needs a price above zero."
 msgstr "Una alerta porcentual necesita un precio mayor que cero."
+
+msgid "Picture in Picture"
+msgstr "Imagen en imagen"
+
+msgid "{symbol} · {timeframe}"
+msgstr "{symbol} · {timeframe}"
+
+msgid "Loading chart data"
+msgstr "Cargando datos del gráfico"
+
+msgid "No chart data"
+msgstr "No hay datos del gráfico"
+
+msgid "Waiting for chart data"
+msgstr "Esperando los datos del gráfico"

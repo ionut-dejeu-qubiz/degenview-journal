@@ -131,6 +131,125 @@ impl ChartWorkspace {
         }
     }
 
+    /// The title of a market chart that can be shown in PiP.
+    pub fn picture_in_picture_title(&self, chart_id: u64, chart_generation: u64) -> Option<String> {
+        let chart = self
+            .charts
+            .iter()
+            .find(|chart| chart.id == chart_id && chart.generation == chart_generation)?;
+        if !chart.is_market()
+            || !chart
+                .chart
+                .supports_picture_in_picture(&chart.symbol, chart.source)
+        {
+            return None;
+        }
+        Some(tr!(
+            "{symbol} · {timeframe}",
+            symbol = chart.display_title(),
+            timeframe = chart.timeframe_in(self.shared_timeframe).label()
+        ))
+    }
+
+    /// Keeps the hidden source current while PiP is visible, including its single replay clock.
+    pub fn update_picture_in_picture(
+        &mut self,
+        ctx: &Context,
+        chart_id: u64,
+        chart_generation: u64,
+    ) {
+        if self
+            .picture_in_picture_title(chart_id, chart_generation)
+            .is_none()
+        {
+            return;
+        }
+        self.update_market_data(ctx);
+        self.tick_replay();
+    }
+
+    /// Paints the bound chart as a read-only PiP frame. Chart data and script runs remain owned
+    /// by this workspace and its existing chart card.
+    pub fn picture_in_picture_ui(
+        &mut self,
+        ui: &mut egui::Ui,
+        chart_id: u64,
+        chart_generation: u64,
+    ) -> bool {
+        let Some(index) = self.chart_index(chart_id) else {
+            return false;
+        };
+        if self.charts[index].generation != chart_generation {
+            return false;
+        }
+        let Some(title) = self.picture_in_picture_title(chart_id, chart_generation) else {
+            return false;
+        };
+
+        let (loading, error, source) = {
+            let chart = &mut self.charts[index];
+            let timeframe = chart.timeframe_in(self.shared_timeframe);
+            let replay_ms = self.replay.cut_for(chart, self.shared_timeframe);
+            chart.chart.set_series_cutoff(replay_ms);
+            chart.chart.set_replay_end(self.replay.end_ms());
+            chart
+                .chart
+                .set_replay_gap(chart.replay_gap(timeframe, replay_ms));
+            chart.chart.set_timeframe(timeframe);
+            let candles = displayed_candles(&chart.candles, replay_ms);
+            chart.chart.prepare_picture_in_picture(
+                ui.ctx(),
+                &chart.symbol,
+                chart.source,
+                timeframe,
+                candles,
+            );
+            (chart.loading, chart.error.clone(), chart.source)
+        };
+
+        let rect = ui.available_rect_before_wrap();
+        let response = ui.allocate_rect(rect, egui::Sense::hover());
+        let _response = crate::ui::accessibility::label_as(response, egui::Role::Pane, title);
+        let parts = self.chart_parts(ui.ctx(), index, false, now_ms());
+        let input = parts.input(SnapshotFrame::picture_in_picture());
+        let painter = ui.painter_at(rect);
+        if parts.candles.is_empty() {
+            if let Some(error) = error {
+                painter.text(
+                    rect.center(),
+                    egui::Align2::CENTER_CENTER,
+                    crate::service::provider_message::message(&error),
+                    egui::FontId::proportional(13.0),
+                    crate::ui::theme::DOWN,
+                );
+            } else if loading {
+                kit::loading::message(ui, rect, tr!("Loading chart data"));
+            } else {
+                kit::empty_state(
+                    ui,
+                    rect,
+                    Icon::ChartLine,
+                    tr!("No chart data"),
+                    tr!("Waiting for chart data"),
+                );
+            }
+        } else {
+            let card = &self.charts[index].chart;
+            if let Err(error) = card.paint_snapshot(&painter, rect, &input) {
+                painter.text(
+                    rect.center(),
+                    egui::Align2::CENTER_CENTER,
+                    error.message(),
+                    egui::FontId::proportional(13.0),
+                    crate::ui::theme::text_secondary(),
+                );
+            } else if let Some(error) = error {
+                card.paint_picture_in_picture_warning(ui, rect, &error, source);
+            }
+        }
+        true
+    }
+
     fn snapshot_prefs(&self) -> crate::model::chart::snapshot::SnapshotPrefs {
         self.snapshots
             .as_ref()

@@ -166,6 +166,12 @@ impl DegenViewApp {
                 AppAction::OpenFinancials(instrument, place) => {
                     self.financials.open(ctx, instrument, place);
                 }
+                #[cfg(target_os = "windows")]
+                AppAction::OpenPictureInPicture {
+                    tab_id,
+                    chart_id,
+                    chart_generation,
+                } => self.open_picture_in_picture(ctx, tab_id, chart_id, chart_generation),
                 AppAction::SavePriceAlert { alert, baseline } => {
                     if let Ok(store) = self.store.lock() {
                         self.alerts

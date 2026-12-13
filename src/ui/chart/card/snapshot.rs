@@ -58,6 +58,8 @@ pub struct SnapshotFrame<'a> {
     pub reserved: Option<usize>,
     /// The scripts' outputs as they were frozen, instead of their last runs now.
     pub outputs: Option<&'a FrozenOutputs>,
+    /// Put scripts declared for their own pane over the price plot, each on its own scale.
+    pub scripts_in_price_plot: bool,
     /// Draw the built-in indicators and the scripts' outputs, panes included. Off, the price
     /// chart takes the whole height.
     pub include_indicators: bool,
@@ -75,6 +77,15 @@ impl SnapshotFrame<'_> {
             ..Self::default()
         }
     }
+
+    /// A read-only PiP composition: script visuals use the price plot while pane scripts keep
+    /// their own vertical scale and value formatting.
+    pub fn picture_in_picture() -> Self {
+        Self {
+            scripts_in_price_plot: true,
+            ..Self::default()
+        }
+    }
 }
 
 impl Default for SnapshotFrame<'_> {
@@ -83,6 +94,7 @@ impl Default for SnapshotFrame<'_> {
             viewport: None,
             reserved: None,
             outputs: None,
+            scripts_in_price_plot: false,
             include_indicators: true,
             restyle: Restyle::default(),
         }
@@ -308,6 +320,15 @@ impl ChartCard {
             (true, Some(frozen)) => split_forced_overlays(frozen.outputs.clone(), line),
             (true, None) => split_forced_overlays(self.last_pine_outputs(input, bars), line),
         };
+        let (outputs, pane_scale_overlays, pane_scripts_in_price) = if frame.scripts_in_price_plot {
+            scripts_in_price_plot(outputs, line)
+        } else {
+            (
+                outputs,
+                std::collections::HashSet::new(),
+                std::collections::HashSet::new(),
+            )
+        };
         let indicators = if frame.include_indicators {
             *input.indicators
         } else {
@@ -334,12 +355,15 @@ impl ChartCard {
             bars,
             constructed: constructed.as_deref(),
             outputs: &outputs,
+            pane_scale_overlays,
+            pane_scripts_in_price,
             indicators: &indicators,
-            scripts: Some(match (frame.include_indicators, frame.outputs) {
-                (false, _) => &[],
-                (true, Some(frozen)) => &frozen.instances,
-                (true, None) => &self.instances,
-            }),
+            scripts: match (frame.include_indicators, frame.outputs) {
+                (false, _) => Some(&[]),
+                (true, Some(frozen)) => Some(&frozen.instances),
+                (true, None) if frame.scripts_in_price_plot => None,
+                (true, None) => Some(&self.instances),
+            },
             frozen_declared: frame.outputs.map(|frozen| &frozen.declared),
             countdown: input.countdown,
             extended: input.extended,
@@ -443,4 +467,32 @@ impl ChartCard {
             |painter, rect| self.paint_snapshot(painter, rect, input),
         )
     }
+}
+
+fn scripts_in_price_plot(
+    outputs: Vec<super::frame::Placed>,
+    line: bool,
+) -> (
+    Vec<super::frame::Placed>,
+    std::collections::HashSet<usize>,
+    std::collections::HashSet<u64>,
+) {
+    let mut pane_scale_overlays = std::collections::HashSet::new();
+    let mut pane_scripts_in_price = std::collections::HashSet::new();
+    let outputs = outputs
+        .into_iter()
+        .enumerate()
+        .map(|(index, (output, order, id))| {
+            if line || output.overlay {
+                return (output, order, id);
+            }
+            pane_scale_overlays.insert(index);
+            pane_scripts_in_price.insert(id);
+            let mut output = (*output).clone();
+            output.overlay = true;
+            output.scale_none = true;
+            (Arc::new(output), order, id)
+        })
+        .collect();
+    (outputs, pane_scale_overlays, pane_scripts_in_price)
 }

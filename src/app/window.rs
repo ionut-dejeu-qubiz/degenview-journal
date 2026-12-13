@@ -4,6 +4,8 @@ use super::alert::SharedFxRates;
 use super::mcp::McpQuestions;
 use super::now_ms;
 use super::open_system_settings;
+#[cfg(target_os = "windows")]
+use super::picture_in_picture::{PictureInPictureState, close_window};
 use super::session::SessionSaveError;
 use super::tabs::SharedTabs;
 use super::tabs::TabContent;
@@ -83,6 +85,9 @@ pub(super) struct WindowEnv {
     pub(super) mcp_questions: McpQuestions,
     /// The shared quotes the tab strip reads its prices from.
     pub(super) quote_book: WatchlistQuoteBook,
+    /// The one temporary chart PiP target.
+    #[cfg(target_os = "windows")]
+    pub(super) picture_in_picture: Arc<Mutex<PictureInPictureState>>,
 }
 
 /// One window: the tab strip, then the tab showing.
@@ -388,6 +393,8 @@ impl DegenViewApp {
             depth: self.depth.clone(),
             mcp_questions: self.mcp.questions().clone(),
             quote_book: self.quote_book.clone(),
+            #[cfg(target_os = "windows")]
+            picture_in_picture: Arc::clone(&self.picture_in_picture),
         };
         for (window, placement) in self.tabs.windows().snapshot() {
             let (title, is_scripts) = env
@@ -424,6 +431,8 @@ impl DegenViewApp {
                 },
             );
         }
+        #[cfg(target_os = "windows")]
+        sync_picture_in_picture_viewport(ctx, &env);
         // With a Pine Studio open, ⌘Q is answered by the app (see `request_quit`).
         native_bridge::intercept_quit(self.tabs.slots().iter().any(|tab| {
             tab.content
@@ -673,4 +682,88 @@ impl DegenViewApp {
             }
         }
     }
+}
+
+#[cfg(target_os = "windows")]
+pub(super) fn picture_in_picture_viewport_id() -> egui::ViewportId {
+    egui::ViewportId::from_hash_of("degenview-picture-in-picture")
+}
+
+#[cfg(target_os = "windows")]
+fn sync_picture_in_picture_viewport(ctx: &egui::Context, env: &WindowEnv) {
+    let Some(target) = lock(&env.picture_in_picture).target() else {
+        return;
+    };
+    let title = env.tabs.content(target.tab_id).and_then(|content| {
+        let content = lock(&content);
+        match &*content {
+            TabContent::Chart(workspace) => {
+                workspace.picture_in_picture_title(target.chart_id, target.chart_generation)
+            }
+            _ => None,
+        }
+    });
+    let Some(title) = title else {
+        close_window(ctx, &env.picture_in_picture, target);
+        ctx.send_viewport_cmd_to(
+            picture_in_picture_viewport_id(),
+            egui::ViewportCommand::Close,
+        );
+        return;
+    };
+
+    let env = env.clone();
+    let builder = egui::ViewportBuilder::default()
+        .with_title(title.clone())
+        .with_inner_size([480.0, 320.0])
+        .with_min_inner_size([320.0, 220.0])
+        .with_always_on_top();
+    ctx.show_viewport_deferred(
+        picture_in_picture_viewport_id(),
+        builder,
+        move |ui, _class| {
+            let ctx = ui.ctx().clone();
+            let (close_requested, minimized) = ui.input(|input| {
+                let viewport = input.viewport();
+                (viewport.close_requested(), viewport.minimized)
+            });
+            if close_requested {
+                close_window(&ctx, &env.picture_in_picture, target);
+                return;
+            }
+            if !lock(&env.picture_in_picture).is_current(target) {
+                return;
+            }
+            if let Some(minimized) = minimized {
+                lock(&env.picture_in_picture).set_minimized(target, minimized);
+            }
+            if lock(&env.picture_in_picture).take_focus(target) {
+                ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
+                ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
+            }
+            if lock(&env.picture_in_picture).is_minimized(target) {
+                return;
+            }
+
+            set_window_title(&ctx, title.clone());
+            let Some(content) = env.tabs.content(target.tab_id) else {
+                close_window(&ctx, &env.picture_in_picture, target);
+                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                return;
+            };
+            let mut content = lock(&content);
+            let alive = match &mut *content {
+                TabContent::Chart(workspace) => {
+                    workspace.picture_in_picture_ui(ui, target.chart_id, target.chart_generation)
+                }
+                _ => false,
+            };
+            if !alive {
+                close_window(&ctx, &env.picture_in_picture, target);
+                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                return;
+            }
+            ctx.request_repaint_after(std::time::Duration::from_millis(250));
+        },
+    );
 }

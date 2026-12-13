@@ -404,6 +404,23 @@ impl TabWindowHost {
             .collect()
     }
 
+    /// Whether `tab` is the active content of a window that is not minimized.
+    pub fn is_tab_visible(&self, tab: TabId) -> bool {
+        let state = self.lock();
+        let Some(window) = state
+            .windows
+            .windows()
+            .iter()
+            .find(|window| window.active == tab)
+        else {
+            return false;
+        };
+        state
+            .views
+            .get(&window.id)
+            .is_none_or(|view| view.state != WindowState::Minimized)
+    }
+
     pub fn window(&self, id: WindowId) -> Option<TabWindow> {
         self.lock().windows.window(id).cloned()
     }
@@ -1428,6 +1445,21 @@ mod tests {
         let (_, placement) = host.snapshot().remove(0);
         assert_eq!(placement, first);
     }
+
+    #[test]
+    fn tab_visibility_excludes_inactive_and_minimized_windows() {
+        let host = TabWindowHost::restore([1, 2], Placement::default());
+        let window = host.focused_window().expect("a restored window");
+        assert!(host.is_tab_visible(1));
+        assert!(!host.is_tab_visible(2));
+
+        host.publish_view(window, None, vec2(800.0, 600.0), WindowState::Minimized);
+        assert!(!host.is_tab_visible(1));
+
+        host.publish_view(window, None, vec2(800.0, 600.0), WindowState::Normal);
+        assert!(host.is_tab_visible(1));
+    }
+
     fn show(host: &TabWindowHost, window: WindowId, outer_x: f32, state: WindowState) {
         let strip = Rect::from_min_size(pos2(0.0, 0.0), vec2(800.0, tab_bar::HEIGHT));
         let inner = Rect::from_min_size(pos2(outer_x, 128.0), vec2(800.0, 600.0));

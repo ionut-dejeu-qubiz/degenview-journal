@@ -16,6 +16,8 @@ use crate::ui::chart::canvas::Restyle;
 use eframe::egui::epaint::ClippedShape;
 
 const PANE_SCRIPT: &str = "//@version=6\nindicator(\"Pane\")\nplot(close)\n";
+const PIP_PANE_SCRIPT: &str =
+    "//@version=6\nindicator(\"PiP oscillator\")\nplot(50 + 40 * math.sin(bar_index / 5.0))\n";
 const REACHING_SCRIPT: &str = "//@version=6
 indicator(\"Reaching\", overlay = true)
 if barstate.islast
@@ -261,6 +263,51 @@ fn scripts_scrolled_back_fit_the_prices_on_screen_not_the_newest_bars() {
         None,
     ));
     assert!(geometry(&harness, &input).view.maximum > 1_000.0);
+}
+
+#[test]
+fn pip_puts_pane_scripts_over_the_price_plot_without_changing_the_source_pane() {
+    let mut harness = Harness::new(ChartCanvas::default());
+    let id = harness
+        .card
+        .add_pine_instance(None, "PiP oscillator", PIP_PANE_SCRIPT);
+    wait_for_run(&mut harness, id);
+    settled(&mut harness);
+    assert_eq!(harness.card.pane_count(), 1);
+    let source_pane = harness.card.pine_instances()[0].pane;
+
+    let source = input(&harness, false);
+    let source_geometry = geometry(&harness, &source);
+    let mut pip = input(&harness, false);
+    pip.frame = SnapshotFrame::picture_in_picture();
+    let pip_geometry = geometry(&harness, &pip);
+
+    assert!(pip_geometry.view.plot.height() > source_geometry.view.plot.height());
+    assert!(
+        (pip_geometry.view.maximum - pip_geometry.view.minimum)
+            < (source_geometry.view.maximum - source_geometry.view.minimum) * 1.2
+    );
+    assert!(
+        pip_geometry.view.minimum > 0.0 && pip_geometry.view.maximum > 100.0,
+        "the market's price range remains on the price scale: {:?}",
+        pip_geometry.view
+    );
+    let drawn = gather(&painted(&harness, &pip));
+    let plot = longest_path(&drawn);
+    assert!(
+        plot.iter().all(|point| {
+            point.y >= pip_geometry.view.plot.top() && point.y <= pip_geometry.view.plot.bottom()
+        }),
+        "pane-script output is painted over the price plot"
+    );
+    assert!(
+        drawn
+            .texts
+            .iter()
+            .any(|(_, text, _)| text.contains("PiP oscillator"))
+    );
+    assert_eq!(harness.card.pine_instances()[0].pane, source_pane);
+    assert_eq!(harness.card.pane_count(), 1);
 }
 
 #[test]
@@ -791,6 +838,7 @@ fn drawing_with_overrides_changes_nothing_in_the_card() {
         )),
         reserved: Some(30),
         outputs: Some(&frozen),
+        scripts_in_price_plot: false,
         include_indicators: false,
         restyle: Restyle {
             hide_grid: true,

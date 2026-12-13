@@ -92,6 +92,32 @@ pub(super) fn draws_gauge(symbol: &str, source: DataSource) -> bool {
 }
 
 impl ChartCard {
+    /// Updates the existing script-run cache for a PiP view without handling pointer input or
+    /// changing the chart's presentation geometry.
+    pub fn prepare_picture_in_picture(
+        &mut self,
+        ctx: &egui::Context,
+        symbol: &str,
+        source: DataSource,
+        timeframe: Timeframe,
+        candles: &[Kline],
+    ) {
+        let chart_type = self.plotted_type(source);
+        let constructed = self.constructed_series(candles, chart_type, (symbol, source));
+        let bars = constructed
+            .as_ref()
+            .map_or(candles, |built| built.klines.as_slice());
+        self.keep_view_on_its_bars(bars);
+        let series = self.pine_series(symbol, source, Some(timeframe), candles);
+        let outputs = self.pine_outputs(ctx, series, bars);
+        self.refresh_script_extent(&outputs, source.is_line_chart(), (bars, chart_type));
+    }
+
+    /// A PiP plot supports every market chart except the non-plot CMC gauge.
+    pub fn supports_picture_in_picture(&self, symbol: &str, source: DataSource) -> bool {
+        !draws_gauge(symbol, source)
+    }
+
     /// The gauge of a "Latest" card, in what the header leaves of the plot. Returns its
     /// accessibility description.
     pub(super) fn paint_gauge(
@@ -638,6 +664,8 @@ impl ChartCard {
             bars,
             constructed: constructed.as_deref(),
             outputs: &outputs,
+            pane_scale_overlays: std::collections::HashSet::new(),
+            pane_scripts_in_price: std::collections::HashSet::new(),
             indicators,
             scripts: None,
             frozen_declared: None,
