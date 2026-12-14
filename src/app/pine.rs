@@ -77,9 +77,7 @@ impl DegenViewApp {
     /// Runs the script alerts. A tab holding an armed one keeps its data current from here, on
     /// screen or not; other tabs fetch only while they are drawn.
     pub(super) fn tick_pine(&mut self, ctx: &egui::Context) {
-        let store = lock(&self.store);
         let now = now_ms();
-        let mut fired = Vec::new();
         let mut datasets = std::collections::HashMap::new();
         for tab in self.tabs.slots() {
             if let Ok(content) = tab.content.lock()
@@ -127,6 +125,12 @@ impl DegenViewApp {
                         target.chart_id,
                         target.chart_generation,
                     );
+                    let mut paper = lock(&self.paper);
+                    workspace.sync_picture_in_picture_paper_quotes(
+                        &mut paper,
+                        target.chart_id,
+                        target.chart_generation,
+                    );
                 } else if watched.contains(&workspace.id()) {
                     workspace.update_market_data(ctx);
                 }
@@ -137,6 +141,9 @@ impl DegenViewApp {
                 feeds.extend(workspace.charts_candles());
             }
         }
+        // Paper quote sync above can persist through this same store.
+        let store = lock(&self.store);
+        let mut fired = Vec::new();
         if let Ok(mut host) = self.pine_host.lock() {
             host.reconcile(&feeds, &store);
             for feed in &feeds {

@@ -753,9 +753,13 @@ fn sync_picture_in_picture_viewport(ctx: &egui::Context, env: &WindowEnv) {
             };
             let mut content = lock(&content);
             let alive = match &mut *content {
-                TabContent::Chart(workspace) => {
-                    workspace.picture_in_picture_ui(ui, target.chart_id, target.chart_generation)
-                }
+                TabContent::Chart(workspace) => workspace.picture_in_picture_ui(
+                    ui,
+                    target.chart_id,
+                    target.chart_generation,
+                    &env.paper_host,
+                    &env.trading_hub,
+                ),
                 _ => false,
             };
             if !alive {
@@ -763,6 +767,7 @@ fn sync_picture_in_picture_viewport(ctx: &egui::Context, env: &WindowEnv) {
                 ctx.send_viewport_cmd(egui::ViewportCommand::Close);
                 return;
             }
+            ctx.request_repaint_of(egui::ViewportId::ROOT);
             ctx.request_repaint_after(std::time::Duration::from_millis(250));
         },
     );

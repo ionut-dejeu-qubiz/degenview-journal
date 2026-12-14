@@ -27,12 +27,35 @@ impl ChartWorkspace {
     /// is on screen. With the panel closed only instruments the host holds an order or a position
     /// on are sent. Nothing runs while the app is quit, asleep or showing no such chart.
     pub(in crate::workspace) fn sync_paper_quotes(&mut self, host: &mut PaperHost) {
+        self.sync_paper_quotes_for_chart(host, None);
+    }
+
+    /// Keeps the PiP source's Paper orders and bracket legs evaluated when its tab is hidden.
+    pub fn sync_picture_in_picture_paper_quotes(
+        &mut self,
+        host: &mut PaperHost,
+        chart_id: u64,
+        chart_generation: u64,
+    ) {
+        if self
+            .charts
+            .iter()
+            .any(|chart| chart.id == chart_id && chart.generation == chart_generation)
+        {
+            self.sync_paper_quotes_for_chart(host, Some(chart_id));
+        }
+    }
+
+    fn sync_paper_quotes_for_chart(&mut self, host: &mut PaperHost, only: Option<u64>) {
         let now = Instant::now();
         let wall_clock = crate::clock::now_ms();
         let shared_timeframe = self.shared_timeframe;
         let mut snapshot_demand = Vec::new();
         for chart in &mut self.charts {
-            if !chart.is_market() || !Self::supports_paper_trading(chart.source) {
+            if only.is_some_and(|chart_id| chart.id != chart_id)
+                || !chart.is_market()
+                || !Self::supports_paper_trading(chart.source)
+            {
                 continue;
             }
             let timeframe = chart.timeframe_in(shared_timeframe);
@@ -966,6 +989,83 @@ mod tests {
             Some(200.0),
             "the persistent Paper engine is still priced from the current market feed"
         );
+    }
+
+    #[test]
+    fn pip_source_quotes_continue_evaluating_paper_stop_loss_legs() {
+        use crate::model::paper::{PaperOrderRequest, PaperOrderType, PaperTimeInForce};
+
+        let mut workspace = empty_workspace(7);
+        workspace.shared_timeframe = Timeframe::MINUTE_1;
+        let added = workspace.add_chart_for(
+            &InstrumentId::new(DataSource::Binance, "BTCUSDT"),
+            &egui::Context::default(),
+        );
+        let chart_id = added.chart_id;
+        let now = crate::clock::now_ms().saturating_sub(5_000);
+        let index = workspace.chart_index(chart_id).unwrap();
+        {
+            let chart = &mut workspace.charts[index];
+            chart.candles = vec![candle(now - 60_000, 100.0)];
+            chart.last_data_ms = Some(now);
+        }
+
+        let mut host = PaperHost::load(workspace.store.clone());
+        let account_id = host.ensure_default_account().unwrap().unwrap();
+        workspace.trade.panel_visible = true;
+        workspace.sync_paper_quotes_for_chart(&mut host, Some(chart_id));
+        let instrument = ChartWorkspace::paper_instrument(&workspace.charts[index]);
+        host.submit(PaperOrderRequest {
+            account_id,
+            instrument,
+            side: PaperOrderSide::Buy,
+            kind: PaperOrderType::Market,
+            quantity: 1.0,
+            limit_price: None,
+            stop_price: None,
+            time_in_force: PaperTimeInForce::GoodTilCanceled,
+            take_profit: Some(120.0),
+            stop_loss: Some(90.0),
+        })
+        .unwrap();
+        assert_eq!(host.snapshot().positions.len(), 1);
+        assert_eq!(host.snapshot().working_brackets(account_id).len(), 1);
+
+        let chart = &mut workspace.charts[index];
+        chart.candles = vec![candle(now + 60_000, 80.0)];
+        chart.last_data_ms = Some(now + 1_000);
+        chart.last_paper_quote = None;
+        workspace.sync_paper_quotes_for_chart(&mut host, Some(chart_id));
+
+        assert!(host.snapshot().positions.is_empty());
+        assert!(host.snapshot().working_brackets(account_id).is_empty());
+        assert_eq!(host.snapshot().closed_trades.len(), 1);
+
+        let instrument = ChartWorkspace::paper_instrument(&workspace.charts[index]);
+        host.submit(PaperOrderRequest {
+            account_id,
+            instrument,
+            side: PaperOrderSide::Buy,
+            kind: PaperOrderType::Market,
+            quantity: 1.0,
+            limit_price: None,
+            stop_price: None,
+            time_in_force: PaperTimeInForce::GoodTilCanceled,
+            take_profit: Some(100.0),
+            stop_loss: Some(70.0),
+        })
+        .unwrap();
+        assert_eq!(host.snapshot().positions.len(), 1);
+        assert_eq!(host.snapshot().working_brackets(account_id).len(), 1);
+        let chart = &mut workspace.charts[index];
+        chart.candles = vec![candle(now + 120_000, 110.0)];
+        chart.last_data_ms = Some(crate::clock::now_ms());
+        chart.last_paper_quote = None;
+        workspace.sync_paper_quotes_for_chart(&mut host, Some(chart_id));
+
+        assert!(host.snapshot().positions.is_empty());
+        assert!(host.snapshot().working_brackets(account_id).is_empty());
+        assert_eq!(host.snapshot().closed_trades.len(), 2);
     }
 
     #[test]

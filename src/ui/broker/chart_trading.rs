@@ -30,7 +30,8 @@ use crate::ui::accessibility;
 use crate::ui::broker::badge::LIVE;
 use crate::ui::chart::card::PriceScale;
 use crate::ui::paper::chart_trading::{
-    Drag, MarkerLevel, PILL_HEIGHT, Pill, marker_action, marker_level, paint_rule_at,
+    Drag, MarkerLevel, PILL_HEIGHT, Pill, marker_action, marker_level, paint_read_only_level,
+    paint_rule_at, paint_zone,
 };
 use crate::ui::theme;
 use std::collections::BTreeSet;
@@ -141,6 +142,143 @@ impl BrokerCardState {
         if self.ticket_bracket_draft != draft {
             self.ticket_bracket_draft_revision = self.ticket_bracket_draft_revision.wrapping_add(1);
             self.ticket_bracket_draft = draft;
+        }
+    }
+
+    pub(in crate::ui) fn paint_read_only_zones(
+        &self,
+        painter: &egui::Painter,
+        plot: Rect,
+        scale: &PriceScale,
+    ) {
+        if !self.show_lines {
+            return;
+        }
+        for bracket in &self.brackets {
+            let price = |value: Decimal| {
+                value
+                    .to_string()
+                    .parse::<f64>()
+                    .ok()
+                    .filter(|price| price.is_finite())
+            };
+            let (Some(entry), Some(take_profit), Some(stop_loss)) = (
+                price(bracket.entry_price),
+                price(bracket.take_profit),
+                price(bracket.stop_loss),
+            ) else {
+                continue;
+            };
+            paint_zone(painter, plot, scale, entry, take_profit, theme::UP);
+            paint_zone(painter, plot, scale, entry, stop_loss, theme::DOWN);
+        }
+    }
+
+    pub(in crate::ui) fn paint_read_only_markers(
+        &self,
+        painter: &egui::Painter,
+        plot: Rect,
+        scale: &PriceScale,
+        text_color: Color32,
+    ) {
+        if !self.show_lines {
+            return;
+        }
+        let mut occupied = BTreeSet::new();
+        for line in &self.lines {
+            if !line.price.is_finite() {
+                continue;
+            }
+            let label_y = separated_label_y(plot, scale.y(line.price), &mut occupied);
+            let pill = line_pill(line, &line.price_text);
+            paint_read_only_level(painter, plot, scale, line.price, label_y, &pill, text_color);
+        }
+        for bracket in &self.brackets {
+            self.paint_read_only_bracket(painter, plot, scale, bracket, text_color, &mut occupied);
+        }
+    }
+
+    fn paint_read_only_bracket(
+        &self,
+        painter: &egui::Painter,
+        plot: Rect,
+        scale: &PriceScale,
+        bracket: &ChartBracket,
+        text_color: Color32,
+        occupied: &mut BTreeSet<i32>,
+    ) {
+        let price = |value: Decimal| {
+            value
+                .to_string()
+                .parse::<f64>()
+                .ok()
+                .filter(|price| price.is_finite())
+        };
+        let (Some(entry), Some(take_profit), Some(stop_loss)) = (
+            price(bracket.entry_price),
+            price(bracket.take_profit),
+            price(bracket.stop_loss),
+        ) else {
+            return;
+        };
+        let quantity = display(bracket.protected_size);
+        let entry_text = self.price_text(bracket.entry_price);
+        let entry_pill = Pill {
+            tag: tr!("LIVE ENTRY").to_owned(),
+            tint: theme::text_secondary(),
+            protection: false,
+            text: tr!(
+                "{side} {size} @ {price}",
+                side = side_tag(bracket.entry_side),
+                size = quantity,
+                price = entry_text
+            ),
+            pnl: None,
+            close_label: String::new(),
+        };
+        let entry_y = scale.y(entry);
+        let entry_label = separated_label_y(plot, entry_y, occupied);
+        paint_read_only_level(
+            painter,
+            plot,
+            scale,
+            entry,
+            entry_label,
+            &entry_pill,
+            text_color,
+        );
+
+        for (leg, decimal_price, level, other, tint) in [
+            (
+                BracketLeg::TakeProfit,
+                bracket.take_profit,
+                take_profit,
+                stop_loss,
+                theme::UP,
+            ),
+            (
+                BracketLeg::StopLoss,
+                bracket.stop_loss,
+                stop_loss,
+                take_profit,
+                theme::DOWN,
+            ),
+        ] {
+            let level_y = scale.y(level);
+            let other_y = scale.y(other);
+            let desired_y =
+                bracket_label_y(plot, level_y, entry_y, other_y, bracket.entry_side, leg);
+            let label_y = separated_label_y(plot, desired_y, occupied);
+            let shown = self.price_text(decimal_price);
+            let pill = bracket_pill(
+                bracket,
+                leg,
+                &shown,
+                &quantity,
+                tint,
+                bracket_pnl(bracket, leg, decimal_price),
+            );
+            paint_read_only_level(painter, plot, scale, level, label_y, &pill, text_color);
         }
     }
 

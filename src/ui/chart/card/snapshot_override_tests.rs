@@ -7,13 +7,18 @@ use super::snapshot::{SnapshotFrame, SnapshotGeometry};
 use super::snapshot_tests::{dumped, everything_on, input, settled};
 use super::*;
 use crate::model::ChartCanvas;
+use crate::model::broker::venue::TradingVenue;
 use crate::model::chart::canvas::visible_window;
 use crate::model::chart::snapshot::framing::Base;
 use crate::model::chart::snapshot::{SnapshotDimensions, SnapshotScale};
 use crate::model::chart::viewport::zoom::Selection;
 use crate::model::chart::viewport::{HorizontalViewport, VerticalViewport};
+use crate::trading::model::{Binding, ChartBracket};
 use crate::ui::chart::canvas::Restyle;
+use crate::ui::theme;
+use degenview_brokers::{BrokerId, Decimal, Side};
 use eframe::egui::epaint::ClippedShape;
+use std::str::FromStr;
 
 const PANE_SCRIPT: &str = "//@version=6\nindicator(\"Pane\")\nplot(close)\n";
 const PIP_PANE_SCRIPT: &str =
@@ -308,6 +313,63 @@ fn pip_puts_pane_scripts_over_the_price_plot_without_changing_the_source_pane() 
     );
     assert_eq!(harness.card.pine_instances()[0].pane, source_pane);
     assert_eq!(harness.card.pane_count(), 1);
+}
+
+#[test]
+fn pip_shows_confirmed_live_brackets_and_zones_without_edit_controls() {
+    let mut harness = settled_harness();
+    harness.card.live.show_lines = true;
+    harness.card.live.brackets = vec![ChartBracket {
+        order_id: "attached-1".to_owned(),
+        parent_order_id: "entry-1".to_owned(),
+        venue: TradingVenue::Broker(BrokerId::new("coinbase")),
+        binding: Binding {
+            account: "account".to_owned(),
+            generation: 1,
+        },
+        entry_side: Side::Buy,
+        entry_price: Decimal::from_str("200").unwrap(),
+        protected_size: Decimal::from_str("1").unwrap(),
+        take_profit: Decimal::from_str("260").unwrap(),
+        stop_loss: Decimal::from_str("140").unwrap(),
+        quote_asset: "USD".to_owned(),
+        note: None,
+        can_edit: true,
+        edit_hint: None,
+        can_cancel: true,
+    }];
+
+    let standard = gather(&painted(&harness, &input(&harness, false)));
+    assert!(
+        standard
+            .texts
+            .iter()
+            .all(|(_, text, _)| !text.contains("LIVE TP") && !text.contains("LIVE SL"))
+    );
+
+    let mut pip = input(&harness, false);
+    pip.frame = SnapshotFrame::picture_in_picture();
+    let drawn = gather(&painted(&harness, &pip));
+    let texts: Vec<_> = drawn
+        .texts
+        .iter()
+        .map(|(_, text, _)| text.as_str())
+        .collect();
+    assert!(texts.contains(&"LIVE ENTRY"));
+    assert!(texts.contains(&"LIVE TP"));
+    assert!(texts.contains(&"LIVE SL"));
+    assert!(!texts.contains(&"−"));
+    assert!(!texts.contains(&"✓"));
+
+    let fills: Vec<_> = painted(&harness, &pip)
+        .iter()
+        .filter_map(|shape| match &shape.shape {
+            egui::Shape::Rect(rect) => Some(rect.fill),
+            _ => None,
+        })
+        .collect();
+    assert!(fills.contains(&theme::with_alpha(theme::UP, 0.08)));
+    assert!(fills.contains(&theme::with_alpha(theme::DOWN, 0.08)));
 }
 
 #[test]
@@ -839,6 +901,7 @@ fn drawing_with_overrides_changes_nothing_in_the_card() {
         reserved: Some(30),
         outputs: Some(&frozen),
         scripts_in_price_plot: false,
+        include_live_trading: false,
         include_indicators: false,
         restyle: Restyle {
             hide_grid: true,

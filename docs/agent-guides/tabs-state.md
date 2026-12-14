@@ -78,9 +78,12 @@
   `ChartWorkspace`. Its target is a tab id plus chart id and chart-lifetime generation; it closes
   when the source disappears or is replaced and is never restored or synced. While the source tab
   is hidden, the PiP target adds a market data activity demand and advances its existing replay
-  clock; minimizing or closing PiP releases only that demand. Rendering uses the source card's snapshot painter in
-  `SnapshotFrame::picture_in_picture`, with pane-based Pine outputs over the price plot on their
-  own scale and the source chart's pane layout unchanged.
+  clock, and routes the bound chart's Paper quote through the existing `PaperHost` path so
+  working orders and TP/SL brackets continue to be evaluated. The ordinary workspace remains the
+  quote-sync caller when its tab is visible; minimizing or closing PiP releases only the PiP
+  demand. Rendering uses the source card's snapshot painter in `SnapshotFrame::picture_in_picture`,
+  with pane-based Pine outputs over the price plot on their own scale and confirmed Paper or
+  selected-broker trade markers as read-only overlays; the source chart's pane layout is unchanged.
 - Tabs are app-owned on every OS; native automatic tabbing off. Each deferred viewport renders one
   `TabWindow` with `ui::window::tab_bar` as title bar. The coordinator window stays hidden: the
   root is built hidden and the `degenview-eframe` crate (eframe plus window fixes, see its README)

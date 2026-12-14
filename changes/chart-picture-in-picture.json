@@ -3,12 +3,12 @@
     "kind": "new",
     "rank": 6,
     "text": {
-      "en": "On Windows, open a chart in a floating window that stays on top, with custom indicators shown over the price chart.",
-      "de": "Unter Windows lassen sich Charts in einem schwebenden Fenster öffnen, das im Vordergrund bleibt und benutzerdefinierte Indikatoren über dem Kurschart anzeigt.",
-      "es": "En Windows, abre un gráfico en una ventana flotante que permanece encima, con los indicadores personalizados sobre el gráfico de precios.",
-      "hi": "Windows पर चार्ट को हमेशा ऊपर रहने वाली फ़्लोटिंग विंडो में खोलें; कस्टम इंडिकेटर मूल्य चार्ट पर दिखेंगे।",
-      "ru": "В Windows можно открыть график в плавающем окне поверх остальных окон; пользовательские индикаторы отображаются поверх ценового графика.",
-      "zh": "在 Windows 上，可将图表打开为置顶浮动窗口，并在价格图表上显示自定义指标。"
+      "en": "On Windows, open a chart in a floating window that stays on top, with custom indicators and read-only open trades, including colored take-profit and stop-loss zones.",
+      "de": "Unter Windows lassen sich Charts in einem schwebenden Fenster im Vordergrund öffnen – mit benutzerdefinierten Indikatoren und schreibgeschützten offenen Trades samt farbigen Take-Profit- und Stop-Loss-Zonen.",
+      "es": "En Windows, abre un gráfico en una ventana flotante siempre visible, con indicadores personalizados y operaciones abiertas de solo lectura, incluidas las zonas de take profit y stop loss en color.",
+      "hi": "Windows पर चार्ट को हमेशा ऊपर रहने वाली फ़्लोटिंग विंडो में खोलें। इसमें कस्टम इंडिकेटर और केवल-पढ़ने योग्य खुले ट्रेड, टेक प्रॉफ़िट तथा स्टॉप लॉस क्षेत्र सहित, दिखेंगे।",
+      "ru": "В Windows график можно открыть в плавающем окне поверх остальных окон: с пользовательскими индикаторами и открытыми сделками только для просмотра, включая цветные зоны тейк-профита и стоп-лосса.",
+      "zh": "在 Windows 上，可将图表打开为置顶浮动窗口，显示自定义指标和只读的未平仓交易，以及彩色止盈和止损区域。"
     }
   }
 ]

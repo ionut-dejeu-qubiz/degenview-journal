@@ -290,7 +290,9 @@ Read [chart overlays](../chart-overlays.md) first.
 - **Picture in Picture (Windows).** `SnapshotFrame::picture_in_picture` reuses this painter for
   a live, read-only viewport. The workspace prepares the source chart's existing `ChartRuns`;
   the frame routes pane-based Pine outputs into the price plot, preserving each script's own
-  scale and value formatting without changing the saved script or source pane layout.
+  scale and value formatting without changing the saved script or source pane layout. Its
+  separate PiP-only frame option may also paint confirmed trade markers and bracket zones from
+  the selected venue; the shared snapshot/export path continues to omit live broker trades.
 - `ui/snapshot_studio/compose/` adds backdrop, shadow, title, mark and layout around
   `paint_snapshot`. Preview and export share `compose::paint` at different scales. Persist the
   look in `snapshot.prefs.studio` and keep area, framing and selection in the capture.

@@ -733,6 +733,30 @@ fn paint_bracket_level(
     paint_pill(painter, layout, pill, false);
 }
 
+pub(in crate::ui) fn paint_read_only_level(
+    painter: &egui::Painter,
+    plot: Rect,
+    scale: &PriceScale,
+    price: f64,
+    label_y: f32,
+    pill: &Pill,
+    text_color: Color32,
+) {
+    let level_y = scale.y(price);
+    let layout = layout_pill(painter, plot, label_y, pill, text_color, false);
+    paint_rule_at(painter, plot, level_y, layout.rect.left(), pill);
+    if (layout.y - level_y).abs() > 1.0 {
+        painter.line_segment(
+            [
+                Pos2::new(layout.rect.left(), level_y),
+                Pos2::new(layout.rect.left(), layout.y),
+            ],
+            Stroke::new(1.0, pill.tint.gamma_multiply(0.7)),
+        );
+    }
+    paint_pill(painter, layout, pill, false);
+}
+
 /// The pill itself; `hot` highlights its close control.
 fn paint_pill(painter: &egui::Painter, layout: PillLayout, pill: &Pill, hot: bool) {
     let PillLayout {
@@ -1105,7 +1129,7 @@ fn paint_bracket_zones(
     }
 }
 
-fn paint_zone(
+pub(in crate::ui) fn paint_zone(
     painter: &egui::Painter,
     plot: Rect,
     scale: &PriceScale,

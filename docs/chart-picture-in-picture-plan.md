@@ -112,10 +112,16 @@ The relevant existing guides are [Charts](agent-guides/charts.md),
   not silently drop an indicator because the window is short. Pine outputs remain over the price
   plot rather than becoming scrollable panes. Scrolling changes only the PiP presentation, not
   the source's pane sizes, folding, or saved layout.
+- **Confirmed trades are visible but read-only.** When the source's selected venue and existing
+  chart visibility preferences allow it, show its open positions, working orders and confirmed
+  bracket levels. Show the fixed entry and status/size labels, plus a translucent green area from
+  entry to take profit and a translucent red area from entry to stop loss. Paper data comes only
+  from the selected Paper account; live data comes only from the selected broker's authoritative
+  chart snapshot. Never mix venues or show an unconfirmed proposal as a confirmed level.
 - Omit transient interaction layers: crosshair, hover, selection handles, interactive input
   prompts, drawing drafts, menus, tooltips, and pane controls. Never allow a PiP click to edit
-  the source. Leave orders, positions, trading controls and account details out of PiP in the
-  first release; this does not change their visibility in the source.
+  the source. Trade markers, price lines and shaded zones are painter-only: no drag, cancel,
+  modify, order-entry or ticket actions. Do not expose account balances or account identifiers.
 - Replay shows the source's revealed bars and a visible replay indication. If replay is playing
   when the source tab is hidden, it continues while PiP is visible; pausing, seeking, or leaving
   replay in the source changes PiP. It must not be presented as a live market price.
@@ -172,6 +178,10 @@ as new bars arrive, not only follow-latest.
 - Ensure a PiP-only source processes fetch completions, live candles, compared-market data,
   any required quote/market-state information, countdowns and existing provider errors. Reuse
   provider pacing, freshness, retry and stale-result rules.
+- When a hidden PiP source is a tracked Paper instrument, send that chart's current quote through
+  the workspace's existing `PaperHost` synchronization path. This keeps working Paper orders and
+  TP/SL brackets evaluated without starting a second engine or syncing unrelated charts. The
+  ordinary workspace UI remains the sole quote-sync caller while the source tab is visible.
 - Repaint the PiP viewport when data, script results, source presentation, locale or theme
   changes, and when its countdown needs it. Route worker notifications to the correct
   viewport or coordinator; do not rely on repainting only the hidden root. Avoid issuing an
@@ -230,7 +240,9 @@ as new bars arrive, not only follow-latest.
 | Layout switch removes/replaces the chart | PiP closes when its bound chart ceases to exist; it cannot bind to a reused id. |
 | A source fetch fails or the network disconnects | Preserve the source's error/staleness semantics in PiP; recover through the existing retry path. |
 | Replay plays with the source hidden | PiP advances in step with the one replay engine; no live candle beyond the replay cut is shown. |
+| A Paper order or TP/SL bracket is active while its source is hidden | The PiP activity path sends the bound chart's eligible quote through `PaperHost`, so existing order and bracket rules continue; no duplicate quote sync runs while the source tab is visible. |
 | Script alert is armed and both views are visible | Only the existing alert path evaluates and dispatches; PiP adds no alert subscription. |
+| Confirmed Paper or broker trades are visible | Show entry, status, TP/SL markers and the green/red bracket zones only from the selected venue and its existing chart-visibility settings; clicks and drags cannot edit or cancel them. |
 | Source has many or tall built-in indicator panes | Every visible built-in pane remains reachable via PiP scrolling; custom script visuals remain in the price plot; source pane sizes and collapse state are unchanged. |
 | A pane-based Pine script is shown in PiP | Its plots and read-only script legend appear over the price plot using its own scale; price labels remain price-only and the source still shows its original separate pane. A collapsed source pane does not hide a script whose visibility is enabled. |
 | Window is moved between differently scaled displays | Re-layout at the new DPI without blurry screenshot scaling, lost controls, or source viewport mutation. |
@@ -255,13 +267,17 @@ tests. Use fake data, a controllable clock/notifications, and existing work-queu
    is distinguishable from market price. Cover drawings, compare, price-scale modes and replay.
    Check built-in-pane overflow without modifying source viewport, pane state, selection,
    layout fingerprint or undo history.
-4. **Pine freshness:** update bars and indicator settings while the source tab is hidden; check
+4. **Read-only trade overlays:** paint confirmed Paper and broker entries/orders/brackets and
+   green take-profit / red stop-loss zones in PiP. Assert the ordinary snapshot path still omits
+   broker trades, PiP uses only its selected venue, and no marker action is emitted by clicks or
+   drags.
+5. **Pine freshness:** update bars and indicator settings while the source tab is hidden; check
    that a new run is scheduled/accepted and displayed. Cover stale completions after market or
    timeframe changes, a visible-range-dependent script, and no competing PiP-specific run.
-5. **Replay and side effects:** one replay advance per tick; replay-cut bars in PiP; no extra
+6. **Replay and side effects:** one replay advance per tick; replay-cut bars in PiP; no extra
    paper fills, broker actions, notifications or webhook dispatch. Source removal and quit
    leave no PiP-owned work.
-6. **Errors and recovery:** loading, empty data, unsupported interval, transient provider failure,
+7. **Errors and recovery:** loading, empty data, unsupported interval, transient provider failure,
    script failure and recovery; use the same source error classifications and messages.
 
 Run the smallest relevant `cargo test --locked -p degenview --lib <filter>` commands while
@@ -280,6 +296,9 @@ also build/check the platform-gated code on macOS and Linux in CI.
   and confirm PiP respects that choice. Verify there is no separate Pine pane in PiP and that the
   source keeps its original layout. Also test compared markets, drawings and a script using
   visible-range variables; change each in the source and confirm PiP updates.
+- With Paper selected, verify open positions/orders and green TP/red SL zones appear as allowed
+  by the chart preferences and remain non-interactive. Repeat with a selected broker's confirmed
+  bracket; verify PiP shows broker status without exposing cancel/edit controls.
 - Check replay play/pause/seek, provider failure and recovery, removal of the source chart,
   source-tab closure, PiP minimize/restore, retarget, and last-window quit.
 - Resize to minimum and a large size, scroll a many-pane chart, move between monitors at

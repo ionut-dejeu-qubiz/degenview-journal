@@ -175,6 +175,8 @@ impl ChartWorkspace {
         ui: &mut egui::Ui,
         chart_id: u64,
         chart_generation: u64,
+        paper_host: &std::sync::Arc<std::sync::Mutex<crate::host::paper::PaperHost>>,
+        trading_hub: &std::sync::Arc<crate::host::trading::TradingHub>,
     ) -> bool {
         let Some(index) = self.chart_index(chart_id) else {
             return false;
@@ -185,6 +187,13 @@ impl ChartWorkspace {
         let Some(title) = self.picture_in_picture_title(chart_id, chart_generation) else {
             return false;
         };
+
+        self.set_trading_hub(trading_hub);
+        {
+            let paper_host = degenview_market_core::lock::lock(paper_host);
+            self.configure_paper_cards(&paper_host);
+        }
+        self.configure_broker_cards();
 
         let (loading, error, source) = {
             let chart = &mut self.charts[index];
@@ -210,7 +219,7 @@ impl ChartWorkspace {
         let rect = ui.available_rect_before_wrap();
         let response = ui.allocate_rect(rect, egui::Sense::hover());
         let _response = crate::ui::accessibility::label_as(response, egui::Role::Pane, title);
-        let parts = self.chart_parts(ui.ctx(), index, false, now_ms());
+        let parts = self.chart_parts(ui.ctx(), index, true, now_ms());
         let input = parts.input(SnapshotFrame::picture_in_picture());
         let painter = ui.painter_at(rect);
         if parts.candles.is_empty() {

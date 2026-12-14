@@ -60,6 +60,8 @@ pub struct SnapshotFrame<'a> {
     pub outputs: Option<&'a FrozenOutputs>,
     /// Put scripts declared for their own pane over the price plot, each on its own scale.
     pub scripts_in_price_plot: bool,
+    /// Include the chart's confirmed live-broker orders and brackets in this read-only frame.
+    pub include_live_trading: bool,
     /// Draw the built-in indicators and the scripts' outputs, panes included. Off, the price
     /// chart takes the whole height.
     pub include_indicators: bool,
@@ -83,6 +85,7 @@ impl SnapshotFrame<'_> {
     pub fn picture_in_picture() -> Self {
         Self {
             scripts_in_price_plot: true,
+            include_live_trading: true,
             ..Self::default()
         }
     }
@@ -95,6 +98,7 @@ impl Default for SnapshotFrame<'_> {
             reserved: None,
             outputs: None,
             scripts_in_price_plot: false,
+            include_live_trading: false,
             include_indicators: true,
             restyle: Restyle::default(),
         }
@@ -160,6 +164,7 @@ struct SnapshotOverlays<'a> {
     card: &'a ChartCard,
     painter: egui::Painter,
     include_trading: bool,
+    include_live_trading: bool,
 }
 
 impl Overlays for SnapshotOverlays<'_> {
@@ -168,6 +173,11 @@ impl Overlays for SnapshotOverlays<'_> {
             self.card
                 .paper
                 .paint_confirmed_zones(painter, layout.plot, &view.scale);
+        }
+        if self.include_live_trading {
+            self.card
+                .live
+                .paint_read_only_zones(painter, layout.plot, &view.scale);
         }
     }
 
@@ -208,6 +218,18 @@ impl Overlays for SnapshotOverlays<'_> {
         );
         if self.include_trading {
             self.card.paper.paint_markers(
+                &painter,
+                layout.plot,
+                &view.scale,
+                painter
+                    .ctx()
+                    .style_of(painter.ctx().theme())
+                    .visuals
+                    .text_color(),
+            );
+        }
+        if self.include_live_trading {
+            self.card.live.paint_read_only_markers(
                 &painter,
                 layout.plot,
                 &view.scale,
@@ -401,6 +423,7 @@ impl ChartCard {
                 card: self,
                 painter: painter.clone(),
                 include_trading: input.include_trading,
+                include_live_trading: input.frame.include_live_trading,
             };
             self.paint_frame(
                 painter,
