@@ -173,6 +173,7 @@ pub struct DegenViewApp {
     card_env: PortfolioCardEnv,
     portfolio: Arc<Mutex<PortfolioHost>>,
     paper: Arc<Mutex<PaperHost>>,
+    paper_prices: crate::host::paper::background::BackgroundPrices,
     /// Live broker connections, shared by every window (never reachable from MCP or scripts).
     broker_host: Arc<crate::host::broker::BrokerHost>,
     /// The venues the user trades on (paper and each connected broker), shared by every window and
@@ -503,6 +504,7 @@ impl DegenViewApp {
             portfolio_quotes,
             portfolio,
             paper,
+            paper_prices: Default::default(),
             broker_host,
             trading_hub,
             settings_host,
@@ -563,6 +565,12 @@ impl eframe::App for DegenViewApp {
         self.tick_alerts();
         // Runs once per frame (not in `ui`, which also fires for the root viewport).
         self.tick_pine(ctx);
+        self.paper_prices.tick(
+            &mut lock(&self.paper),
+            &self.quote_book,
+            &self.quote_coordinator,
+            now_ms(),
+        );
         self.tick_scanners(ctx);
         self.tick_mcp(ctx);
         self.updates.tick(ctx);

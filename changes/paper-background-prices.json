@@ -1,0 +1,14 @@
+[
+  {
+    "kind": "fixed",
+    "rank": 8,
+    "text": {
+      "en": "Paper orders and positions keep receiving prices when their charts are hidden or closed, including while the app is minimized.",
+      "de": "Paper-Orders und Positionen erhalten weiter Kurse, wenn ihre Charts ausgeblendet oder geschlossen sind, auch bei minimierter App.",
+      "es": "Las órdenes y posiciones simuladas siguen recibiendo precios cuando sus gráficos están ocultos o cerrados, incluso con la aplicación minimizada.",
+      "ru": "Бумажные ордера и позиции продолжают получать цены, когда их графики скрыты или закрыты, даже если приложение свёрнуто.",
+      "zh": "模拟订单和持仓在图表隐藏或关闭时仍会接收价格，应用最小化时也不例外。",
+      "hi": "चार्ट छिपे या बंद होने पर भी पेपर ऑर्डर और पोज़िशन को कीमतें मिलती रहती हैं, ऐप मिनिमाइज़ होने पर भी।"
+    }
+  }
+]

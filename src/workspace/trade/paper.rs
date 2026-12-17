@@ -1,13 +1,13 @@
 //! Paper trading on charts: quotes handed to the paper host, portfolio cards and chart orders.
 
-use crate::host::paper::PaperHost;
+use crate::host::paper::{PaperHost, background::snapshot_quote};
 use crate::i18n::tr;
 use crate::model::broker::venue::TradingVenue;
 use crate::model::paper::{
     PaperBracketEdit, PaperCurrency, PaperInstrument, PaperOrderRole, PaperOrderSide,
     PaperPendingBracketEdit, PaperQuote,
 };
-use crate::model::watchlist::quote::{Freshness, WatchlistQuote, evaluate_freshness};
+use crate::model::watchlist::quote::{Freshness, evaluate_freshness};
 use crate::trading::draft::{DraftField, TradeDraft};
 use crate::trading::model::OrderClass;
 use crate::ui::paper::chart_trading::{
@@ -25,7 +25,7 @@ impl ChartWorkspace {
     /// Hands each market chart's latest price to the paper host. Runs whether or not the Paper
     /// Trading panel is open, so a working order keeps filling while any chart for its instrument
     /// is on screen. With the panel closed only instruments the host holds an order or a position
-    /// on are sent. Nothing runs while the app is quit, asleep or showing no such chart.
+    /// on are sent. The background paper feed also follows open positions and working orders.
     pub(in crate::workspace) fn sync_paper_quotes(&mut self, host: &mut PaperHost) {
         self.sync_paper_quotes_for_chart(host, None);
     }
@@ -858,40 +858,6 @@ pub(in crate::workspace) fn paper_quote_owner(workspace_id: u64) -> u64 {
     (1 << 60) + workspace_id
 }
 
-/// A paper quote from a real-time snapshot of the market (the watchlist quote book), for charts
-/// whose own bars may be late. Withheld unless the snapshot is current; the book ages an
-/// unrefreshed one into `Stale` itself. Where a price is only as new as its tick
-/// ([`DataSource::prices_age_from_their_tick`]) it is stamped with the tick's time, so the engine's
-/// age limit sees how old it is.
-fn snapshot_quote(
-    instrument_key: String,
-    source: DataSource,
-    snapshot: Option<&WatchlistQuote>,
-    now_ms: i64,
-) -> Option<PaperQuote> {
-    let snapshot = snapshot?;
-    let last = snapshot
-        .last
-        .filter(|price| price.is_finite() && *price > 0.0)?;
-    let is_market_open = match snapshot.freshness {
-        Freshness::Live => true,
-        Freshness::MarketClosed => false,
-        _ => return None,
-    };
-    let timestamp = snapshot
-        .timestamp_ms
-        .filter(|_| source.prices_age_from_their_tick())
-        .map_or(now_ms, |tick_ms| tick_ms.min(now_ms));
-    Some(PaperQuote {
-        instrument_key,
-        bid: None,
-        ask: None,
-        last: Some(last),
-        timestamp,
-        is_market_open,
-    })
-}
-
 fn paper_quote(
     instrument_key: String,
     (symbol, source): (&str, DataSource),
@@ -921,6 +887,7 @@ fn paper_quote(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::model::watchlist::quote::WatchlistQuote;
     use crate::workspace::chart::displayed_candles;
     use crate::workspace::test_support::{candle, empty_workspace};
     use degenview_market_core::Timeframe;

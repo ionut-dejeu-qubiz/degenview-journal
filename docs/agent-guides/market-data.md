@@ -1100,9 +1100,14 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
 
 ## Paper-trading quotes
 
-- Paper orders fill from chart prices, no own feed. `sync_paper_quotes` hands each rendered market
-  chart's last close to `PaperHost`, panel open or not (closed: only instruments with a working order
-  or position). Nothing fills while the app is quit/asleep or no chart for the instrument renders.
+- `host::paper::background::BackgroundPrices` maintains an app-wide quote demand for instruments
+  with working orders or positions on locally managed accounts. The root tick feeds current quotes
+  to `PaperHost` even when their charts are hidden or closed and windows are minimized. Demand ends
+  when the last order and position are gone. Nothing fills while the app is quit or the computer is
+  asleep. The shared quote feed batches streaming updates and polls where streaming is unavailable;
+  a brief crossing between observed prices can be missed.
+- `sync_paper_quotes` also hands each rendered market chart's last close to `PaperHost`, panel open
+  or not (closed: only instruments with a working order or position).
 - A chart whose bars may be late (`DataSource::bars_are_real_time`: Alpaca on SIP, 1D and longer)
   never prices an order with its close. `sync_paper_quotes` takes the real-time IEX snapshot from
   the watchlist quote book instead (demand owner `paper_quote_owner`), and withholds the price

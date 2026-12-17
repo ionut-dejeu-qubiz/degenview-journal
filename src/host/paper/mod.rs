@@ -18,6 +18,8 @@ use crate::store::sync::Elsewhere;
 use crate::store::{SharedStore, Store};
 use std::collections::{HashMap, HashSet};
 
+pub mod background;
+
 #[derive(Clone, Debug, PartialEq, thiserror::Error)]
 pub enum PaperHostError {
     #[error("Could not load paper trading: {0}")]
@@ -214,6 +216,25 @@ impl PaperHost {
             position.instrument.key == instrument_key
                 && !self.elsewhere.contains_key(&position.account_id)
         })
+    }
+
+    /// Markets with exposure or a working order on an account this device runs.
+    pub fn tracked_instruments(&self) -> Vec<crate::model::paper::PaperInstrument> {
+        let snapshot = self.snapshot();
+        let mut instruments = HashMap::new();
+        for order in &snapshot.orders {
+            if order.status.is_working() && !self.elsewhere.contains_key(&order.account_id) {
+                instruments.insert(order.instrument.key.clone(), order.instrument.clone());
+            }
+        }
+        for position in &snapshot.positions {
+            if !self.elsewhere.contains_key(&position.account_id) {
+                instruments.insert(position.instrument.key.clone(), position.instrument.clone());
+            }
+        }
+        let mut instruments: Vec<_> = instruments.into_values().collect();
+        instruments.sort_by(|a, b| a.key.cmp(&b.key));
+        instruments
     }
 
     /// Who runs the account when it is not this Mac.
