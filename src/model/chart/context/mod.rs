@@ -13,7 +13,6 @@ use crate::model::alert::{AlertId, AlertState};
 use crate::model::broker::chart::Unavailable as LiveUnavailable;
 use crate::model::chart::canvas::{ChartCanvas, StatusItem};
 use crate::model::chart::price_scale::PriceScaleMode;
-use crate::model::chart::session_choice;
 use crate::model::labels;
 use crate::model::paper::{PaperOrderSide, PaperOrderType};
 use crate::model::pine::instance::VisualOrder;
@@ -193,6 +192,8 @@ pub struct Facts {
     /// The chart's price-scale mode, which the price-axis menu marks.
     pub scale_mode: PriceScaleMode,
     pub scale_inverted: bool,
+    /// Whether the price axis fits the data to the screen (no pinned or stretched range).
+    pub scale_auto: bool,
     /// The hours the chart shows.
     pub session: SessionMode,
     /// The hours its market offers at its timeframe, empty where there is no choice.
@@ -240,6 +241,7 @@ impl Default for Facts {
             stats_open: false,
             scale_mode: PriceScaleMode::Regular,
             scale_inverted: false,
+            scale_auto: true,
             session: SessionMode::Regular,
             sessions: &[],
             own_sessions: &[],
@@ -291,7 +293,10 @@ pub enum Command {
     RemoveDrawings,
     RemoveIndicators,
     OpenSettings,
-    ResetPriceScale,
+    /// Turn the price scale's autoscale off, pinning the range shown, or back on.
+    ToggleAutoScale,
+    /// Fit the automatic price range to the main series alone, or to every indicator too.
+    ToggleScaleChartOnly,
     SetScaleMode(PriceScaleMode),
     /// Turn the price scale over (prices grow downward), or back.
     ToggleInvertedScale,
@@ -317,6 +322,8 @@ pub enum Command {
     EmaPeriod(usize),
     /// Open the Pine logs pane on this script.
     PineLogs(u64),
+    /// Create an independent alert from this applied script.
+    AddPineAlert(u64),
     EditAlert(AlertId),
     ToggleAlert(AlertId),
     DeleteAlert(AlertId),
@@ -709,6 +716,10 @@ fn indicator(key: IndicatorKey, facts: &Facts) -> Vec<Entry> {
                 tr!("Reset points…"),
             ));
         }
+        script.push(Item::new(
+            Command::AddPineAlert(instance),
+            tr!("Create Alert"),
+        ));
         script.push(Item::new(Command::PineLogs(instance), tr!("Pine logs")));
     }
     let shown = Item::new(
@@ -1050,11 +1061,17 @@ fn template_submenu(facts: &Facts) -> Item {
 }
 
 fn price_axis(facts: &Facts) -> Vec<Entry> {
+    // TradingView's order: what the range fits, then the modes.
     grouped(vec![
-        vec![Item::new(
-            Command::ResetPriceScale,
-            tr!("Reset price scale"),
-        )],
+        vec![
+            Item::new(Command::ToggleAutoScale, tr!("Auto (fits data to screen)"))
+                .checked(facts.scale_auto),
+            Item::new(Command::ToggleScaleChartOnly, tr!("Scale price chart only"))
+                .checked(facts.status.scale_chart_only),
+            Item::new(Command::ToggleInvertedScale, tr!("Invert scale"))
+                .hint(Hint::InvertScale)
+                .checked(facts.scale_inverted),
+        ],
         PriceScaleMode::ALL
             .into_iter()
             .map(|mode| {
@@ -1062,11 +1079,6 @@ fn price_axis(facts: &Facts) -> Vec<Entry> {
                     .checked(facts.scale_mode == mode)
             })
             .collect(),
-        vec![
-            Item::new(Command::ToggleInvertedScale, tr!("Invert scale"))
-                .hint(Hint::InvertScale)
-                .checked(facts.scale_inverted),
-        ],
         vec![
             Item::new(Command::ToggleBarCountdown, tr!("Countdown to bar close"))
                 .checked(facts.bar_countdown)
@@ -1095,7 +1107,7 @@ fn session_submenu(facts: &Facts) -> Option<Item> {
         .sessions
         .iter()
         .map(|&session| {
-            let label = session_choice::label(session);
+            let label = labels::session_name(session);
             let label = if facts.own_sessions.contains(&session) {
                 label.to_owned()
             } else {
@@ -1143,6 +1155,7 @@ fn pane(instance: u64, facts: &Facts) -> Vec<Entry> {
             ],
         )
         .glyph(Glyph::Layers),
+        Item::new(Command::AddPineAlert(instance), tr!("Create Alert")),
         Item::new(Command::PineLogs(instance), tr!("Pine logs")),
         Item::new(Command::OpenPineStudio, tr!("Open Pine Studio")),
     ];

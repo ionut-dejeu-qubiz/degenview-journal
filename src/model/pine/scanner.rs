@@ -14,16 +14,7 @@ pub struct ProfileId(pub u64);
 #[serde(transparent)]
 pub struct ColumnId(pub u64);
 
-/// Which Pine output family a scanner column reads.
-#[derive(Clone, Copy, Debug, Deserialize, Eq, Hash, PartialEq, Serialize)]
-#[serde(rename_all = "snake_case")]
-pub enum SourceKind {
-    Plot,
-    Marker,
-    Arrow,
-    AlertCondition,
-    Alert,
-}
+pub use degenview_pine::runtime::scanner::SourceKind;
 
 /// A source's call-site identity in one saved source revision.
 ///

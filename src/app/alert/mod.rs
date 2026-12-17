@@ -15,15 +15,15 @@ use super::now_ms;
 use super::tabs::TabContent;
 use crate::host::alert::AlertHost;
 use crate::host::alert::runtime::{AlertRuntimeEvents, AlertRuntimeRunner, GuiRuntimeDecision};
-use crate::model::alert::pine::{ChartKey, PineAlertSubscription};
 use crate::model::alert::{AlertCurrency, AlertRuntimeOwner, AlertServiceState, AlertState};
-use crate::pine::runtime::state::AlertEvent;
+
 use crate::service::alert::background_service::BackgroundAlertService;
 use crate::service::alert::macos_notifications::Notifier;
 use crate::service::fx::FxRateService;
+use crate::service::sound::SystemSounder;
 use crate::service::watchlist_quotes::{WatchlistQuoteBook, WatchlistQuoteCoordinator};
-use crate::store::{SharedStore, Store};
-use crate::ui::alert::banner::{self, AlertBannerState};
+use crate::store::SharedStore;
+use crate::ui::alert::banner::{self, SharedAlertBanner};
 use degenview_market_core::lock::lock;
 use eframe::egui;
 use fx::AlertFxFeed;
@@ -40,24 +40,27 @@ pub(super) struct AlertCoordinator {
     registration: AlertRegistration,
     fx: AlertFxFeed,
     window: AlertsWindow,
-    banner: AlertBannerState,
+    banner: SharedAlertBanner,
     rectangle_banner_started_at_ms: i64,
     rectangle_bannered_ids: HashSet<u64>,
+    script_cursor: Option<(i64, i64)>,
+    last_script_poll: i64,
 }
 
 impl AlertCoordinator {
-    /// Registers the background service now if any price alert exists (else only asks how it
+    /// Registers the background service now if any alert exists (else only asks how it
     /// stands), so the login-item agent can run alerts while the app is closed.
     pub(super) fn new(
         host: AlertHost,
         notifier: Arc<dyn Notifier>,
         fx_rates: Arc<FxRateService>,
         has_rectangle_alerts: bool,
+        has_script_alerts: bool,
     ) -> Self {
         let runtime_started_at = now_ms();
         let has_alerts = !host.snapshot().alerts.is_empty() || has_rectangle_alerts;
         let mut service = BackgroundAlertService::default();
-        let service_state = if has_alerts {
+        let service_state = if has_alerts || has_script_alerts {
             service.ensure_registered()
         } else {
             service.status()
@@ -69,9 +72,11 @@ impl AlertCoordinator {
             registration: AlertRegistration::new(notifier, service, control),
             fx: AlertFxFeed::new(fx_rates),
             window: AlertsWindow::default(),
-            banner: AlertBannerState::default(),
+            banner: SharedAlertBanner::default(),
             rectangle_banner_started_at_ms: runtime_started_at,
             rectangle_bannered_ids: HashSet::new(),
+            script_cursor: None,
+            last_script_poll: i64::MIN / 2,
         }
     }
 
@@ -97,28 +102,17 @@ impl AlertCoordinator {
         self.window.open(ctx);
     }
 
-    /// What each open chart shows, for the Alerts window's script alerts.
-    pub(super) fn set_chart_datasets(&self, datasets: HashMap<ChartKey, (String, String)>) {
-        self.window.set_chart_datasets(datasets);
+    pub(super) fn show_save_error(&self, ctx: &egui::Context, error: rusqlite::Error) {
+        self.window.set_error(crate::i18n::tr!(
+            "Could not save alert. {error}",
+            error = error.to_string()
+        ));
+        self.window.open(ctx);
     }
 
-    /// Delivers the script alerts that fired (webhooks and a notification).
-    pub(super) fn dispatch_pine(
-        &self,
-        fired: &[(PineAlertSubscription, AlertEvent)],
-        store: &Store,
-        handle: &SharedStore,
-        now: i64,
-    ) {
-        if let Ok(host) = self.host.lock() {
-            host.dispatch_pine(fired, store, handle, &**self.registration.notifier(), now);
-        }
-    }
-
-    /// Takes the banner's expired messages away and draws the rest.
-    pub(super) fn show_banner(&mut self, ctx: &egui::Context, now: i64) {
-        self.banner.expire(now);
-        banner::show(ctx, &mut self.banner, now);
+    /// The banner slot every workspace window paints.
+    pub(super) fn banner(&self) -> &SharedAlertBanner {
+        &self.banner
     }
 
     /// An active alert is converted from its market's quote.
@@ -171,6 +165,7 @@ impl AlertCoordinator {
                 quote_book,
                 quote_coordinator,
                 Arc::clone(self.registration.notifier()),
+                &SystemSounder,
                 self.fx.rates(),
                 runtime_state,
                 now,
@@ -199,6 +194,34 @@ impl AlertCoordinator {
         self.rectangle_bannered_ids
             .retain(|event_id| recent_ids.contains(event_id));
 
+        // The login item can have delivered events while the GUI was away. Only recent
+        // deliveries get a banner; older unseen events still contribute to the bell.
+        if now.saturating_sub(self.last_script_poll) >= 500 {
+            self.last_script_poll = now;
+            let db = lock(store);
+            let (at, rowid) = *self
+                .script_cursor
+                .get_or_insert_with(|| (db.last_seen_at().unwrap_or(now), i64::MAX));
+            if let Ok(rows) = db.pine_since(at, rowid)
+                && !rows.is_empty()
+            {
+                let mut host = lock(&self.host);
+                for (id, event) in rows {
+                    self.script_cursor = Some((event.timestamp_ms, id));
+                    host.receive_script(&db, event.id, event.timestamp_ms);
+                    if now.saturating_sub(event.timestamp_ms) < banner::AUTO_DISMISS_MS
+                        && crate::model::alert::notification::banners_enabled(host.settings())
+                    {
+                        self.banner.show_script(
+                            event.id,
+                            &event.name,
+                            &event.message,
+                            event.timestamp_ms,
+                        );
+                    }
+                }
+            }
+        }
         if (!events.price.is_empty()
             || !events.rectangles.is_empty()
             || !recent_rectangles.is_empty())
@@ -222,7 +245,7 @@ impl AlertCoordinator {
 }
 
 impl DegenViewApp {
-    pub(super) fn tick_alerts(&mut self) {
+    pub(super) fn tick_alerts(&mut self, ctx: &egui::Context) {
         let tabs = &self.tabs;
         self.alerts.tick(
             &self.store,
@@ -236,6 +259,11 @@ impl DegenViewApp {
                 })
             },
         );
+        // The banner is painted by the tab windows, which have nothing else to wake them: keep
+        // them drawing while it is up, so it appears, expires and is dismissed in all of them.
+        if !self.alerts.banner().is_empty() {
+            self.tabs.repaint_windows(ctx);
+        }
     }
 
     /// Shows the Alerts window while it is open.
@@ -248,6 +276,13 @@ impl DegenViewApp {
             ctx,
             AlertsWindowEnv {
                 window: alerts.window.clone(),
+                market: self.focused_pine_target().map(|target| {
+                    crate::ui::alert::pine_editor::PineAlertMarket {
+                        symbol_key: target.symbol_key,
+                        timeframe: target.timeframe.interval().to_owned(),
+                        construction: target.construction,
+                    }
+                }),
                 alert_host: Arc::clone(&alerts.host),
                 registration: alerts.registration.clone(),
                 fx: alerts.fx.shared().clone(),

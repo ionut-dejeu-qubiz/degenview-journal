@@ -5,14 +5,14 @@ use crate::host::pine::scanner::{ArrowDirection, ScannerCell, ScannerHost};
 use crate::i18n::tr;
 use crate::model::pine::instance::StoredInput;
 use crate::model::pine::scanner::{Column, ConfigIssue, ProfileId};
-use crate::pine::compiler::program::InputValue;
-use crate::pine::inputs::values::{InputValues, apply_edit};
-use crate::pine::runtime::scanner::PineSource;
 use crate::ui::chart::symbol_picker::{Env as PickerEnv, Output as PickerOutput, SymbolPicker};
 use crate::ui::icons::Icon;
 use crate::ui::kit::{self, bar};
 use crate::ui::theme as ui_theme;
 use degenview_market_core::{InstrumentId, Timeframe};
+use degenview_pine::compiler::program::InputValue;
+use degenview_pine::inputs::values::{InputValues, apply_edit};
+use degenview_pine::runtime::scanner::PineSource;
 use eframe::egui::{self, Align, Id, Layout, Ui, vec2};
 
 const INSTRUMENT_WIDTH: f32 = 190.0;

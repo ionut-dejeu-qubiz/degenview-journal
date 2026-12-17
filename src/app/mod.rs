@@ -45,7 +45,7 @@ use crate::host::tab::title::TabTitleHost;
 use crate::host::tab::window::Placement;
 use crate::host::update::UpdateHost;
 use crate::model::alert::AlertState;
-use crate::model::alert::pine::ChartKey;
+
 use crate::model::tab::saved_window::{self, SavedWindow};
 use crate::model::watchlist::WatchlistInstrument;
 use crate::native_bridge;
@@ -147,18 +147,10 @@ enum AppAction {
         name: String,
         source: String,
     },
-    /// Create a Pine alert subscription on the focused chart (the Pine Studio's "Create Alert").
-    CreatePineAlert {
-        on: ChartKey,
-        instance_id: u64,
-        script_id: Option<String>,
-        script_name: String,
-        source: String,
-        inputs: std::collections::HashMap<String, crate::model::pine::instance::StoredInput>,
+    SavePineAlert(Box<crate::model::alert::pine::PineAlertSubscription>),
+    OpenPineAlertChart {
         symbol_key: String,
         timeframe: String,
-        note: String,
-        webhook_endpoint_ids: Vec<u64>,
     },
 }
 
@@ -203,6 +195,8 @@ pub struct DegenViewApp {
     /// Price and script alerts: the host, the runtime, FX rates, the Alerts window, the banner.
     alerts: AlertCoordinator,
     pine_host: Arc<Mutex<PineSubscriptionHost>>,
+    _pine_worker: crate::host::alert::pine_worker::PineWorker,
+    check_legacy_alerts: bool,
     /// Looks for a newer release on a schedule; the tab bar and Settings ▸ About draw it.
     updates: UpdateHost,
     /// The Setup Assistant: asks about keys and accounts the first time, and when a step is new.
@@ -383,6 +377,12 @@ impl DegenViewApp {
             Arc::clone(&notifier),
             Arc::clone(&fx_rates),
             has_rectangle_alerts,
+            !lock(&pine_host).subscriptions().is_empty(),
+        );
+        let pine_worker = crate::host::alert::pine_worker::PineWorker::start(
+            store.clone(),
+            notifier.clone(),
+            Some(pine_host.clone()),
         );
 
         let (saved_tabs, saved_next_id) = {
@@ -522,6 +522,8 @@ impl DegenViewApp {
             mcp,
             alerts,
             pine_host,
+            _pine_worker: pine_worker,
+            check_legacy_alerts: true,
             updates,
             setup,
             reopen_on_exit: false,
@@ -562,9 +564,10 @@ impl eframe::App for DegenViewApp {
                     coordinator: self.quote_coordinator.clone(),
                 }),
         );
-        self.tick_alerts();
+        self.tick_alerts(ctx);
         // Runs once per frame (not in `ui`, which also fires for the root viewport).
-        self.tick_pine(ctx);
+        #[cfg(target_os = "windows")]
+        self.tick_picture_in_picture(ctx);
         self.paper_prices.tick(
             &mut lock(&self.paper),
             &self.quote_book,
@@ -572,7 +575,9 @@ impl eframe::App for DegenViewApp {
             now_ms(),
         );
         self.tick_scanners(ctx);
+        self.migrate_pine_alerts();
         self.tick_mcp(ctx);
+        crate::ingest::follow(&self.store);
         self.updates.tick(ctx);
         if self.setup.poll() {
             self.tabs.repaint_windows(ctx);
@@ -601,7 +606,6 @@ impl eframe::App for DegenViewApp {
         if self.session.is_due() {
             self.save_session();
         }
-        self.alerts.show_banner(ctx, now_ms());
         ctx.request_repaint_after(Duration::from_millis(250));
     }
 
@@ -611,8 +615,7 @@ impl eframe::App for DegenViewApp {
         self.sync_viewports(&ctx);
         self.sync_settings_viewport(&ctx);
         self.sync_alerts_viewport(&ctx);
-        self.tick_alerts();
-        self.alerts.show_banner(&ctx, now_ms());
+        self.tick_alerts(&ctx);
     }
 
     /// The app is going: start the new version if "Restart Now" was chosen for an update and the quit

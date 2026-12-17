@@ -15,6 +15,7 @@ pub mod alert;
 pub mod asset_store;
 pub mod candle_archive;
 pub mod chart;
+mod custom;
 pub mod daily_change;
 mod deferred;
 pub mod drawing_favorites;
@@ -59,7 +60,7 @@ pub trait Document {
     fn document_id(&self) -> String;
 }
 
-pub(crate) const DOCUMENT_TABLES: [&str; 17] = [
+pub(crate) const DOCUMENT_TABLES: [&str; 19] = [
     "saved_view",
     "chart_template",
     "drawing_template",
@@ -77,6 +78,8 @@ pub(crate) const DOCUMENT_TABLES: [&str; 17] = [
     "mcp_client",
     "drawing_asset",
     "synced_drawing",
+    "data_series",
+    "data_source",
 ];
 
 /// A table's kept records, by document id.
@@ -297,19 +300,7 @@ impl Store {
                 ON rectangle_alert_event (alert_id, timestamp);",
         )?;
 
-        // Pine deliveries are claimed before notification/webhook dispatch. `dedupe_key` is null
-        // for `alert.freq_all` (every execution is distinct) and stable per subscription, call
-        // site, bar, and frequency for the once-per-bar modes.
-        self.connection.execute_batch(
-            "CREATE TABLE IF NOT EXISTS pine_alert_event (
-                id TEXT PRIMARY KEY,
-                subscription_id TEXT NOT NULL,
-                dedupe_key TEXT UNIQUE,
-                timestamp INTEGER NOT NULL
-            );
-            CREATE INDEX IF NOT EXISTS pine_alert_event_on_subscription
-                ON pine_alert_event (subscription_id, timestamp);",
-        )?;
+        self.create_pine_alert_schema()?;
 
         // Webhook delivery attempts. A row is claimed (`pending`) before the request goes out,
         // and the unique key means one trigger reaches one endpoint once, even if two processes

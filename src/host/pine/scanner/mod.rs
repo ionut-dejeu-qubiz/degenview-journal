@@ -6,10 +6,6 @@ use crate::model::pine::instance::StoredInput;
 use crate::model::pine::scanner::{
     Column, ColumnId, ConfigIssue, InputProfile, ProfileId, ScannerConfig, SourceKind,
 };
-use crate::pine::compiler::program::{InputSchema, InputValue, SymbolInfo};
-use crate::pine::runtime::scanner::{PineSource, ScannerSnapshot, compile_source_catalog};
-use crate::pine::runtime::state::AlertEvent;
-use crate::pine::syntax::token::{Diagnostic, Limits};
 use crate::service::live::LiveFeed;
 use crate::service::work_queue::{self, Pending};
 use crate::store::scripts::registry::LibraryRegistry;
@@ -17,6 +13,10 @@ use crate::store::scripts::{ScriptStore, hash_source};
 use crate::ui::icons::Icon;
 use degenview_market_core::market::live::{LiveFold, apply_live};
 use degenview_market_core::{DataSource, InstrumentId, Kline, Listing, Timeframe};
+use degenview_pine::compiler::program::{InputSchema, InputValue, SymbolInfo};
+use degenview_pine::runtime::scanner::{PineSource, ScannerSnapshot, compile_source_catalog};
+use degenview_pine::runtime::state::AlertEvent;
+use degenview_pine::syntax::token::{Diagnostic, Limits};
 use eframe::egui;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -47,7 +47,7 @@ struct RunSignature {
     source_hash: String,
     inputs: HashMap<String, StoredInput>,
     timeframe: Timeframe,
-    theme: crate::pine::compiler::program::ChartTheme,
+    theme: degenview_pine::compiler::program::ChartTheme,
 }
 
 struct MarketData {
@@ -156,7 +156,7 @@ pub struct ScannerHost {
     dispatched: HashMap<RunKey, u64>,
     results: HashMap<RunKey, RunResult>,
     config_issues: Vec<ConfigIssue>,
-    theme: crate::pine::compiler::program::ChartTheme,
+    theme: degenview_pine::compiler::program::ChartTheme,
     visible: bool,
 }
 
@@ -175,7 +175,7 @@ impl ScannerHost {
             dispatched: HashMap::new(),
             results: HashMap::new(),
             config_issues: Vec::new(),
-            theme: crate::pine::compiler::program::ChartTheme::DARK,
+            theme: degenview_pine::compiler::program::ChartTheme::DARK,
             visible: false,
         }
     }
@@ -368,9 +368,9 @@ impl ScannerHost {
     pub fn update(&mut self, ctx: &egui::Context) {
         self.visible = true;
         let theme = if ctx.style_of(ctx.theme()).visuals.dark_mode {
-            crate::pine::compiler::program::ChartTheme::DARK
+            degenview_pine::compiler::program::ChartTheme::DARK
         } else {
-            crate::pine::compiler::program::ChartTheme::LIGHT
+            degenview_pine::compiler::program::ChartTheme::LIGHT
         };
         if self.theme != theme {
             self.theme = theme;
@@ -986,7 +986,7 @@ fn symbol_info(instrument: &InstrumentId) -> SymbolInfo {
 mod tests {
     use super::*;
     use crate::model::pine::script::{LocalScript, ScriptType};
-    use crate::pine::compiler::NoLibraries;
+    use degenview_pine::compiler::NoLibraries;
 
     fn script() -> ScriptEntry {
         let source = "//@version=6\nindicator(\"Scanner\")\nlength = input.int(14, \"Length\")\nplot(close, title = \"Close\")";

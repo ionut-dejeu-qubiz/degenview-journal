@@ -1,26 +1,30 @@
 [
-  {
-    "kind": "new",
-    "rank": 4,
-    "text": {
-      "en": "Draft exits swap when you change sides. Add or edit take-profit and stop-loss levels on pending paper entries and open paper brackets, add first protection for the whole remaining quantity of an unprotected position, remove individual levels, and confirm each change on the chart.",
-      "de": "Beim Seitenwechsel werden die Ausstiege im Entwurf getauscht. Füge Take-Profit- und Stop-Loss-Levels zu ausstehenden Paper-Orders und offenen Paper-Brackets hinzu oder bearbeite sie, ergänze den ersten Schutz für die gesamte Restmenge einer ungeschützten Position, entferne einzelne Levels und bestätige jede Änderung im Chart.",
-      "es": "Las salidas del borrador se intercambian al cambiar de lado. Añade o edita niveles de take profit y stop loss en órdenes simuladas pendientes y brackets abiertos, añade la primera protección para toda la cantidad restante de una posición desprotegida, quita niveles individuales y confirma cada cambio en el gráfico.",
-      "ru": "При смене стороны уровни выхода в черновике меняются местами. Добавляйте или изменяйте тейк-профит и стоп-лосс у ожидающих бумажных ордеров и открытых групп, добавляйте первую защиту на весь остаток незащищённой позиции, удаляйте отдельные уровни и подтверждайте каждое изменение на графике.",
-      "zh": "切换买卖方向时，草稿退出价位会互换。可为待成交模拟订单和已开仓模拟保护组添加或编辑止盈、止损价位，为尚未受保护的持仓按全部剩余数量添加首个保护组，移除单个价位，并在图表上逐项确认更改。",
-      "hi": "पक्ष बदलने पर ड्राफ़्ट के एग्ज़िट आपस में बदलते हैं। लंबित पेपर ऑर्डर और खुले पेपर ब्रैकेट में टेक प्रॉफ़िट और स्टॉप लॉस स्तर जोड़ें या संपादित करें, असुरक्षित पोज़िशन की पूरी शेष मात्रा के लिए पहली सुरक्षा जोड़ें, अलग-अलग स्तर हटाएँ और हर बदलाव की पुष्टि चार्ट पर करें।"
+    {
+        "kind":  "new",
+        "rank":  4,
+        "text":  {
+                     "en":  "Draft exits swap when you change sides. Add or edit take-profit and stop-loss levels on pending paper entries and open paper brackets, add first protection for the whole remaining quantity of an unprotected position, remove individual levels, and confirm each change on the chart.",
+                     "de":  "Beim Seitenwechsel werden die Ausstiege im Entwurf getauscht. Füge Take-Profit- und Stop-Loss-Levels zu ausstehenden Paper-Orders und offenen Paper-Brackets hinzu oder bearbeite sie, ergänze den ersten Schutz für die gesamte Restmenge einer ungeschützten Position, entferne einzelne Levels und bestätige jede Änderung im Chart.",
+                     "es":  "Las salidas del borrador se intercambian al cambiar de lado. Añade o edita niveles de take profit y stop loss en órdenes simuladas pendientes y brackets abiertos, añade la primera protección para toda la cantidad restante de una posición desprotegida, quita niveles individuales y confirma cada cambio en el gráfico.",
+                     "ru":  "При смене стороны уровни выхода в черновике меняются местами. Добавляйте или изменяйте тейк-профит и стоп-лосс у ожидающих бумажных ордеров и открытых групп, добавляйте первую защиту на весь остаток незащищённой позиции, удаляйте отдельные уровни и подтверждайте каждое изменение на графике.",
+                     "zh":  "切换买卖方向时，草稿退出价位会互换。可为待成交模拟订单和已开仓模拟保护组添加或编辑止盈、止损价位，为尚未受保护的持仓按全部剩余数量添加首个保护组，移除单个价位，并在图表上逐项确认更改。",
+                     "hi":  "पक्ष बदलने पर ड्राफ़्ट के एग्ज़िट आपस में बदलते हैं। लंबित पेपर ऑर्डर और खुले पेपर ब्रैकेट में टेक प्रॉफ़िट और स्टॉप लॉस स्तर जोड़ें या संपादित करें, असुरक्षित पोज़िशन की पूरी शेष मात्रा के लिए पहली सुरक्षा जोड़ें, अलग-अलग स्तर हटाएँ और हर बदलाव की पुष्टि चार्ट पर करें।",
+                     "pl":  "Robocze poziomy wyjścia zamieniają się przy zmianie strony. Dodawaj i edytuj take profit oraz stop loss oczekujących zleceń i otwartych pozycji symulowanych, zabezpieczaj całą pozostałą ilość, usuwaj poziomy i potwierdzaj zmiany na wykresie.",
+                     "zh-Hant":  "切換買賣方向時，草稿出場價位會互換。可新增或編輯待成交模擬訂單與持倉保護組的停利、停損，為未受保護持倉的全部剩餘數量新增保護，移除個別價位，並在圖表上確認變更。"
+                 }
+    },
+    {
+        "kind":  "fixed",
+        "rank":  6,
+        "text":  {
+                     "en":  "New pending paper orders keep their take-profit and stop-loss levels until they fill, even after restarting.",
+                     "de":  "Neue ausstehende Paper-Orders behalten ihre Take-Profit- und Stop-Loss-Kurse bis zur Ausführung, auch nach einem Neustart.",
+                     "es":  "Las nuevas órdenes simuladas pendientes conservan sus niveles de take profit y stop loss hasta ejecutarse, incluso después de reiniciar.",
+                     "ru":  "Новые ожидающие бумажные ордера сохраняют уровни тейк-профита и стоп-лосса до исполнения даже после перезапуска.",
+                     "zh":  "新建的待成交模拟订单会保留止盈和止损价位，直到订单成交；重启后也会保留。",
+                     "hi":  "नए लंबित पेपर ऑर्डर अपने टेक प्रॉफ़िट और स्टॉप लॉस स्तर पूरे होने तक सुरक्षित रखते हैं, दोबारा शुरू करने के बाद भी।",
+                     "pl":  "Nowe oczekujące zlecenia symulowane zachowują poziomy take profit i stop loss do realizacji, także po ponownym uruchomieniu.",
+                     "zh-Hant":  "新建的待成交模擬訂單會保留停利與停損價位，直到訂單成交；重新啟動後也會保留。"
+                 }
     }
-  },
-  {
-    "kind": "fixed",
-    "rank": 6,
-    "text": {
-      "en": "New pending paper orders keep their take-profit and stop-loss levels until they fill, even after restarting.",
-      "de": "Neue ausstehende Paper-Orders behalten ihre Take-Profit- und Stop-Loss-Kurse bis zur Ausführung, auch nach einem Neustart.",
-      "es": "Las nuevas órdenes simuladas pendientes conservan sus niveles de take profit y stop loss hasta ejecutarse, incluso después de reiniciar.",
-      "ru": "Новые ожидающие бумажные ордера сохраняют уровни тейк-профита и стоп-лосса до исполнения даже после перезапуска.",
-      "zh": "新建的待成交模拟订单会保留止盈和止损价位，直到订单成交；重启后也会保留。",
-      "hi": "नए लंबित पेपर ऑर्डर अपने टेक प्रॉफ़िट और स्टॉप लॉस स्तर पूरे होने तक सुरक्षित रखते हैं, दोबारा शुरू करने के बाद भी।"
-    }
-  }
 ]

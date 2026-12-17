@@ -1,157 +1,8 @@
-//! Expands TradingView-style `{{placeholder}}` tokens in alert messages.
-//!
-//! One left-to-right pass over exact `{{name}}` tokens: substituted values are never
-//! scanned again, an unknown name or an unclosed `{{` stays as written, and text around a
-//! token is untouched. Rendering finishes before the Content-Type is decided, so a
-//! template that only becomes JSON once its values are in still goes out as JSON.
+//! Price-alert webhooks: the message a trigger posts. The `{{placeholder}}` rules themselves
+//! live in [`degenview_bars::alert_message`], which Pine's `alert()` shares.
 
 use crate::model::alert::AlertTriggerEvent;
-use degenview_market_core::calendar::civil_from_days;
-
-/// What a price alert with a webhook but no message of its own posts.
-pub const DEFAULT_PRICE_ALERT_TEMPLATE: &str = "{{ticker}} alert: {{close}}";
-
-/// Every placeholder the renderer can resolve; documentation and the editors read this.
-pub const SUPPORTED_PLACEHOLDERS: [&str; 13] = [
-    "ticker",
-    "exchange",
-    "open",
-    "high",
-    "low",
-    "close",
-    "volume",
-    "time",
-    "timenow",
-    "interval",
-    "price",
-    "zone_low",
-    "zone_high",
-];
-
-/// Values known when an alert triggers. Anything the trigger did not carry stays `None`,
-/// and its placeholder is left in the text instead of being invented.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct AlertMessageContext {
-    pub ticker: Option<String>,
-    pub exchange: Option<String>,
-    /// TradingView-style: `1`, `60`, `D`. See `trading_view_interval`.
-    pub interval: Option<String>,
-    pub open: Option<f64>,
-    pub high: Option<f64>,
-    pub low: Option<f64>,
-    pub close: Option<f64>,
-    pub volume: Option<f64>,
-    /// Bar open time, epoch ms.
-    pub time_ms: Option<i64>,
-    pub price: Option<f64>,
-    pub zone_low: Option<f64>,
-    pub zone_high: Option<f64>,
-    /// When the message is rendered, epoch ms.
-    pub now_ms: i64,
-}
-
-pub fn render(template: &str, context: &AlertMessageContext) -> String {
-    let mut output = String::with_capacity(template.len());
-    let mut rest = template;
-    while let Some(start) = rest.find("{{") {
-        output.push_str(&rest[..start]);
-        let after = &rest[start + 2..];
-        if let Some(end) = after.find("}}")
-            && let Some(value) = value(&after[..end], context)
-        {
-            output.push_str(&value);
-            rest = &after[end + 2..];
-            continue;
-        }
-        // Not a token we know: keep one brace and look again from the next, so `{{{{close}}`
-        // still finds the real token.
-        output.push('{');
-        rest = &rest[start + 1..];
-    }
-    output.push_str(rest);
-    output
-}
-
-fn value(name: &str, context: &AlertMessageContext) -> Option<String> {
-    match name {
-        "ticker" => context.ticker.clone(),
-        "exchange" => context.exchange.clone(),
-        "interval" => context.interval.clone(),
-        "open" => context.open.map(number),
-        "high" => context.high.map(number),
-        "low" => context.low.map(number),
-        "close" => context.close.map(number),
-        "volume" => context.volume.map(number),
-        "time" => context.time_ms.map(timestamp),
-        "timenow" => Some(timestamp(context.now_ms)),
-        "price" => context.price.map(number),
-        "zone_low" => context.zone_low.map(number),
-        "zone_high" => context.zone_high.map(number),
-        _ => None,
-    }
-}
-
-/// Plain decimal digits, no grouping, no exponent: `100000.5`, `0.00000278`. Up to twelve
-/// fraction digits, trailing zeros trimmed; a non-finite value renders as nothing.
-pub fn number(value: f64) -> String {
-    if !value.is_finite() {
-        return String::new();
-    }
-    // The shortest digits that read back as `value` (`121480.37`, not the
-    // `121480.369999999995` a fixed twelve places would expose), unless that needs more
-    // than twelve fraction digits.
-    let shortest = format!("{value}");
-    let fraction_digits = shortest
-        .split_once('.')
-        .map_or(0, |(_, fraction)| fraction.len());
-    let mut text = if fraction_digits <= 12 {
-        shortest
-    } else {
-        format!("{value:.12}")
-    };
-    if text.contains('.') {
-        text = text.trim_end_matches('0').trim_end_matches('.').to_owned();
-    }
-    if text == "-0" { "0".to_owned() } else { text }
-}
-
-/// ISO 8601 in UTC, like TradingView's `{{time}}`: `2024-05-01T13:45:00Z`.
-pub fn timestamp(epoch_ms: i64) -> String {
-    let seconds = epoch_ms.div_euclid(1_000);
-    let (year, month, day) = civil_from_days(seconds.div_euclid(86_400));
-    let rest = seconds.rem_euclid(86_400);
-    format!(
-        "{year:04}-{month:02}-{day:02}T{:02}:{:02}:{:02}Z",
-        rest / 3_600,
-        rest % 3_600 / 60,
-        rest % 60
-    )
-}
-
-/// Maps DegenView's interval names (`1m`, `1h`, `1d`, `1w`, `1M`) to TradingView's (`1`,
-/// `60`, `D`, `W`, `M`). Unknown names pass through unchanged.
-pub fn trading_view_interval(interval: &str) -> String {
-    match interval {
-        "1d" => return "D".to_owned(),
-        "1w" => return "W".to_owned(),
-        "1M" => return "M".to_owned(),
-        "3M" => return "3M".to_owned(),
-        "1Y" => return "12M".to_owned(),
-        _ => {}
-    }
-    let (digits, unit) = interval.split_at(interval.len().saturating_sub(1));
-    let Ok(count) = digits.parse::<u32>() else {
-        return interval.to_owned();
-    };
-    match unit {
-        "m" => count.to_string(),
-        "h" => (count * 60).to_string(),
-        "d" => format!("{count}D"),
-        _ => interval.to_owned(),
-    }
-}
-
-// MARK: Price-alert webhooks
+pub use degenview_bars::alert_message::*;
 
 /// What an alert with a webhook but no message of its own posts: an empty message counts as none.
 pub fn webhook_template(message: Option<&str>) -> &str {
@@ -186,7 +37,6 @@ pub fn context_for_event(event: &AlertTriggerEvent, now_ms: i64) -> AlertMessage
 pub fn render_for_event(message: Option<&str>, event: &AlertTriggerEvent, now_ms: i64) -> String {
     render(webhook_template(message), &context_for_event(event, now_ms))
 }
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -367,6 +217,7 @@ mod tests {
             quote_fingerprint: "f".into(),
             origin,
             delivery: AlertDeliveryRecord::default(),
+            sound: None,
             candle: Some(AlertCandleSnapshot {
                 open_time_ms: 1_714_571_130_000,
                 open: 69_900.0,

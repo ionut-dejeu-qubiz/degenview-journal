@@ -368,6 +368,7 @@ fn caps_of(caps: &Capabilities) -> TicketCaps {
             .tif
             .iter()
             .filter_map(|tif| match tif {
+                TifKind::Day => Some(TimeInForce::Day),
                 TifKind::GoodTilCancelled => Some(TimeInForce::GoodTilCancelled),
                 TifKind::ImmediateOrCancel => Some(TimeInForce::ImmediateOrCancel),
                 TifKind::FillOrKill => Some(TimeInForce::FillOrKill),
@@ -600,8 +601,10 @@ fn ticket_of(draft: &TradeDraft) -> TicketDraft {
         price_text: draft.price_text.clone(),
         stop_text: draft.stop_text.clone(),
         tif: match draft.tif {
+            TimeInForce::Day => TicketTif::Day,
+            TimeInForce::ImmediateOrCancel => TicketTif::ImmediateOrCancel,
             TimeInForce::FillOrKill => TicketTif::FillOrKill,
-            _ => TicketTif::GoodTilCancelled,
+            TimeInForce::GoodTilCancelled => TicketTif::GoodTilCancelled,
         },
         post_only: draft.post_only,
         #[cfg(broker_brackets_api)]
@@ -661,7 +664,12 @@ impl TradingBackend for BrokerBackend {
             venue: TradingVenue::Broker(descriptor.id),
             name: descriptor.display_name.to_owned(),
             kind,
-            summary: if descriptor.real_money {
+            summary: if descriptor.real_money && descriptor.experimental {
+                tr!(
+                    "Experimental: real orders on your {broker} account. Not yet checked with a real key.",
+                    broker = descriptor.display_name
+                )
+            } else if descriptor.real_money {
                 tr!(
                     "Real orders on your {broker} account.",
                     broker = descriptor.display_name
@@ -1356,5 +1364,37 @@ mod tests {
         assert!(ticket.bracket);
         assert_eq!(ticket.take_profit_text, "95000.00");
         assert_eq!(ticket.stop_loss_text, "85000.00");
+    }
+
+    /// The sheet offered "Immediate or cancel" and the ticket built a good-til-cancelled order:
+    /// every duration the venue offers reaches the order as chosen.
+    #[test]
+    fn every_duration_the_sheet_offers_reaches_the_ticket_as_chosen() {
+        for (tif, expected) in [
+            (TimeInForce::Day, TicketTif::Day),
+            (TimeInForce::GoodTilCancelled, TicketTif::GoodTilCancelled),
+            (TimeInForce::ImmediateOrCancel, TicketTif::ImmediateOrCancel),
+            (TimeInForce::FillOrKill, TicketTif::FillOrKill),
+        ] {
+            let mut draft = TradeDraft::new(degenview_brokers::Side::Buy);
+            draft.tif = tif;
+            assert_eq!(ticket_of(&draft).tif, expected, "{tif:?}");
+        }
+        let caps = Capabilities {
+            tif: vec![
+                TifKind::Day,
+                TifKind::GoodTilCancelled,
+                TifKind::ImmediateOrCancel,
+            ],
+            ..Capabilities::blocked("")
+        };
+        assert_eq!(
+            caps_of(&caps).time_in_force,
+            vec![
+                TimeInForce::Day,
+                TimeInForce::GoodTilCancelled,
+                TimeInForce::ImmediateOrCancel
+            ]
+        );
     }
 }

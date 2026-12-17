@@ -1,13 +1,41 @@
 use super::DegenViewApp;
-use super::now_ms;
+
 use super::tabs::TabContent;
 use super::tabs::TabSlot;
 use crate::pine_studio::PineStudio;
 use degenview_market_core::lock::lock;
 use eframe::egui;
-use std::collections::HashSet;
 
 impl DegenViewApp {
+    #[cfg(target_os = "windows")]
+    pub(super) fn tick_picture_in_picture(&mut self, ctx: &egui::Context) {
+        let target = {
+            let picture_in_picture = lock(&self.picture_in_picture);
+            picture_in_picture
+                .target()
+                .filter(|_| picture_in_picture.active_tab().is_some())
+                .filter(|target| !self.tabs.windows().is_tab_visible(target.tab_id))
+        };
+        if let Some(target) = target {
+            for tab in self.tabs.slots() {
+                if let Ok(mut content) = tab.content.lock()
+                    && let TabContent::Chart(workspace) = &mut *content
+                    && workspace.id() == target.tab_id
+                {
+                    workspace.update_picture_in_picture(
+                        ctx,
+                        target.chart_id,
+                        target.chart_generation,
+                    );
+                    workspace.sync_picture_in_picture_paper_quotes(
+                        &mut lock(&self.paper),
+                        target.chart_id,
+                        target.chart_generation,
+                    );
+                }
+            }
+        }
+    }
     /// The focused tab's Pine Studio, if that is what has the keyboard, for the Edit menu.
     pub(super) fn with_focused_pine_studio<R>(
         &self,
@@ -74,84 +102,63 @@ impl DegenViewApp {
         None
     }
 
-    /// Runs the script alerts. A tab holding an armed one keeps its data current from here, on
-    /// screen or not; other tabs fetch only while they are drawn.
-    pub(super) fn tick_pine(&mut self, ctx: &egui::Context) {
-        let now = now_ms();
-        let mut datasets = std::collections::HashMap::new();
+    /// One-time compatibility check against the restored layout. An unrelated chart opened
+    /// later must never silently turn a dormant webhook back on.
+    pub(super) fn migrate_pine_alerts(&mut self) {
+        if !std::mem::take(&mut self.check_legacy_alerts) {
+            return;
+        }
+        let rows = lock(&self.store).pine_subscriptions_cached();
+        if !rows.iter().any(|a| a.snapshot.is_none() && a.is_active()) {
+            return;
+        }
+        let mut charts = Vec::new();
         for tab in self.tabs.slots() {
             if let Ok(content) = tab.content.lock()
                 && let TabContent::Chart(workspace) = &*content
             {
-                for (chart, key, timeframe) in workspace.pine_datasets() {
-                    datasets.insert(chart, (key, timeframe));
-                }
+                charts.extend(workspace.legacy_alert_charts());
             }
         }
-        let watched: HashSet<u64> = self.pine_host.lock().map_or_else(
-            |_| HashSet::new(),
-            |host| {
-                datasets
-                    .iter()
-                    .filter(|(chart, (key, timeframe))| host.is_watched(**chart, key, timeframe))
-                    .map(|(chart, _)| chart.workspace_id)
-                    .collect()
-            },
-        );
-        #[cfg(target_os = "windows")]
-        let mut watched = watched;
-        #[cfg(target_os = "windows")]
-        let pip_target = {
-            let picture_in_picture = lock(&self.picture_in_picture);
-            picture_in_picture
-                .target()
-                .filter(|_| picture_in_picture.active_tab().is_some())
-                .filter(|target| !self.tabs.windows().is_tab_visible(target.tab_id))
-        };
-        #[cfg(target_os = "windows")]
-        if let Some(target) = pip_target {
-            watched.insert(target.tab_id);
-        }
-        self.alerts.set_chart_datasets(datasets);
-        let mut feeds = Vec::new();
-        for tab in self.tabs.slots() {
-            if let Ok(mut content) = tab.content.lock()
-                && let TabContent::Chart(workspace) = &mut *content
+        let confirmed = crate::host::pine::subscription::confirmed_legacy(&rows, &charts);
+        let store = self.store.clone();
+        crate::service::work_queue::submit(move || {
+            use crate::model::alert::pine::{PineAlertSelector, PineAlertSnapshot};
+            for row in rows
+                .iter()
+                .filter(|row| row.snapshot.is_none() && row.is_active())
             {
-                #[cfg(target_os = "windows")]
-                if let Some(target) = pip_target.filter(|target| target.tab_id == workspace.id()) {
-                    workspace.update_picture_in_picture(
-                        ctx,
-                        target.chart_id,
-                        target.chart_generation,
-                    );
-                    let mut paper = lock(&self.paper);
-                    workspace.sync_picture_in_picture_paper_quotes(
-                        &mut paper,
-                        target.chart_id,
-                        target.chart_generation,
-                    );
-                } else if watched.contains(&workspace.id()) {
-                    workspace.update_market_data(ctx);
+                if !lock(&store)
+                    .begin_pine_alert_migration(row.id)
+                    .unwrap_or(false)
+                    || !confirmed.contains(&row.id)
+                {
+                    continue;
                 }
-                #[cfg(not(target_os = "windows"))]
-                if watched.contains(&workspace.id()) {
-                    workspace.update_market_data(ctx);
+                let program = degenview_pine::compiler::compile(
+                    &row.source,
+                    Default::default(),
+                    &crate::store::scripts::registry::LibraryRegistry,
+                );
+                if !program
+                    .alert_capabilities()
+                    .supports(PineAlertSelector::LegacyAll)
+                {
+                    continue;
                 }
-                feeds.extend(workspace.charts_candles());
+                let mut migrated = row.clone();
+                migrated.snapshot = Some(PineAlertSnapshot {
+                    selector: PineAlertSelector::LegacyAll,
+                    construction: crate::host::pine::subscription::legacy_origin(row, &charts)
+                        .and_then(|c| c.construction),
+                    libraries: program.alert_libraries(),
+                    revision: 1,
+                    desktop: true,
+                    sound: true,
+                    ..Default::default()
+                });
+                let _ = lock(&store).migrate_pine_alert(row, &migrated);
             }
-        }
-        // Paper quote sync above can persist through this same store.
-        let store = lock(&self.store);
-        let mut fired = Vec::new();
-        if let Ok(mut host) = self.pine_host.lock() {
-            host.reconcile(&feeds, &store);
-            for feed in &feeds {
-                fired.extend(host.run_active_on(feed, now));
-            }
-        }
-        if !fired.is_empty() {
-            self.alerts.dispatch_pine(&fired, &store, &self.store, now);
-        }
+        });
     }
 }
