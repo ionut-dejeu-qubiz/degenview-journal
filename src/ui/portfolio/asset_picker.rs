@@ -22,7 +22,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 pub const DEBOUNCE: Duration = Duration::from_millis(300);
-pub const CRYPTO_SOURCES: [DataSource; 14] = [
+pub const CRYPTO_SOURCES: [DataSource; 17] = [
     DataSource::Binance,
     DataSource::Coinbase,
     DataSource::Okx,
@@ -30,10 +30,13 @@ pub const CRYPTO_SOURCES: [DataSource; 14] = [
     DataSource::Bybit,
     DataSource::Bitget,
     DataSource::KuCoin,
+    DataSource::BingX,
     DataSource::Gate,
     DataSource::Mexc,
     DataSource::Bitvavo,
     DataSource::Bitstamp,
+    DataSource::Bitpanda,
+    DataSource::Robinhood,
     DataSource::Hyperliquid,
     DataSource::CoinGecko,
     DataSource::DexScreener,
@@ -367,7 +370,7 @@ pub fn show(
         .backdrop_color(Color32::from_black_alpha(110))
         .frame(
             egui::Frame::new()
-                .fill(theme::chrome())
+                .fill(theme::floating())
                 .corner_radius(12.0)
                 .stroke(Stroke::new(1.0, theme::ink(22)))
                 .shadow(egui::Shadow {
@@ -677,10 +680,13 @@ mod tests {
                 | DataSource::Bybit
                 | DataSource::Bitget
                 | DataSource::KuCoin
+                | DataSource::BingX
                 | DataSource::Gate
                 | DataSource::Mexc
                 | DataSource::Bitvavo
                 | DataSource::Bitstamp
+                | DataSource::Bitpanda
+                | DataSource::Robinhood
                 | DataSource::Hyperliquid => Ok(vec![]),
                 DataSource::CoinGecko => Err(ProviderError::new(
                     DataSource::CoinGecko,

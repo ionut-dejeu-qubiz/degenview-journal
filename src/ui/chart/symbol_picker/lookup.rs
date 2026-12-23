@@ -380,10 +380,13 @@ mod tests {
                 "Bybit",
                 "Bitget",
                 "KuCoin",
+                "BingX",
                 "Gate.io",
                 "MEXC",
                 "Bitvavo",
                 "Bitstamp",
+                "Bitpanda",
+                "Robinhood",
                 "Hyperliquid",
                 "CRYPTOCAP",
                 "DEXScreener",
@@ -394,7 +397,9 @@ mod tests {
                 "Moscow Exchange",
                 "Tiingo",
                 "Oanda",
-                "biquote"
+                "Twelve Data",
+                "biquote",
+                "Deriv"
             ]
         );
         assert_eq!(
@@ -408,12 +413,13 @@ mod tests {
                 "Yahoo Finance",
                 "Vietcap",
                 "Moscow Exchange",
+                "Twelve Data",
                 "biquote"
             ]
         );
         assert_eq!(
             names(&of("eur", Scope::Forex), Scope::Forex),
-            ["Yahoo Finance", "Tiingo", "Oanda", "biquote"]
+            ["Yahoo Finance", "Tiingo", "Oanda", "Twelve Data", "biquote"]
         );
     }
 }

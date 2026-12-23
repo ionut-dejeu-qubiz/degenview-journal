@@ -118,6 +118,7 @@ pub fn merge(kind: EntityKind, base: Option<&Value>, local: Side, remote: Side) 
         | EntityKind::ChartTemplate
         | EntityKind::DrawingTemplate
         | EntityKind::EditorTheme
+        | EntityKind::AppTheme
         | EntityKind::Alert
         | EntityKind::RectangleAlert
         | EntityKind::Portfolio

@@ -20,6 +20,55 @@ fn search(venue: &dyn SymbolSearch, query: &str) -> Result<Vec<SearchResult>, Pr
     Ok(settle(venue.search_tickers(query)?))
 }
 
+/// An index's days begin before 1970: an older page asked "from 0" reaches them (`^GSPC` from
+/// 1927-12-30, a day Yahoo serves).
+#[test]
+#[ignore = "needs the network"]
+fn live_yahoo_serves_an_index_before_1970() {
+    let market = symbol(DataSource::Yahoo, "^GSPC");
+    let end = 0;
+    let page = fetch_candles(&CandleRequest::between(
+        &market,
+        Timeframe::DAY_1,
+        0,
+        end,
+        20_000,
+    ))
+    .expect("page");
+    assert!(!page.is_empty());
+    assert!(page.iter().all(|candle| candle.open_time < end));
+    let first = page[0].open_time;
+    println!("first day {first}, {} days before 1970", page.len());
+    // 1928-01-01: the first day is the 1927-12-30 one, and no other index history is older.
+    assert!(first < -1_325_000_000_000, "{first}");
+}
+
+/// The start of history is 1900 for every Yahoo market, so a listing newer than that (a share, a
+/// future, a pair) must answer its own first day, not an error.
+#[test]
+#[ignore = "needs the network"]
+fn live_yahoo_serves_the_start_of_history_of_any_market() {
+    for (text, timeframe) in [
+        ("AAPL", Timeframe::DAY_1),
+        ("RDDT", Timeframe::DAY_1),
+        ("^VIX", Timeframe::DAY_1),
+        ("GC=F", Timeframe::DAY_1),
+        ("EURUSD=X", Timeframe::DAY_1),
+        ("AAPL", Timeframe::MINUTE_30),
+    ] {
+        let market = symbol(DataSource::Yahoo, text);
+        let end = degenview_market_core::calendar::days_from_civil(2026, 12, 1) * 86_400_000;
+        let page = fetch_candles(&CandleRequest::between(&market, timeframe, 0, end, 20_000))
+            .unwrap_or_else(|error| panic!("{text} {timeframe}: {error:?}"));
+        assert!(!page.is_empty(), "{text} {timeframe}");
+        println!(
+            "{text} {timeframe}: {} bars from {}",
+            page.len(),
+            page[0].open_time
+        );
+    }
+}
+
 #[test]
 #[ignore = "needs the network"]
 fn live_okx_serves_candles_pairs_and_a_chart_of_every_native() {
@@ -1080,6 +1129,109 @@ fn live_bitget_serves_candles_pairs_and_every_native_of_both_markets() {
 
 #[test]
 #[ignore = "needs the network"]
+fn live_bingx_serves_candles_pairs_and_every_native_of_both_markets() {
+    let hits = search(&venues().bingx, "btc-usdt").expect("search");
+    assert_eq!(hits[0].symbol, "BTCUSDT");
+    assert!(hits.iter().any(|hit| hit.symbol == "BTCUSDT.P"));
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .expect("after 1970")
+        .as_millis() as i64;
+    for market in ["BTCUSDT", "BTCUSDT.P"] {
+        let fetch = |timeframe, wanted| {
+            venues()
+                .bingx
+                .fetch_candles(&CandleRequest::latest(
+                    &symbol(DataSource::BingX, market),
+                    timeframe,
+                    wanted,
+                ))
+                .unwrap_or_else(|error| panic!("{market} {timeframe}: {error:?}"))
+        };
+        for native in DataSource::BingX.natives() {
+            // Asks past one page so the cursor is exercised; spot 8h reaches back only ~1,080 bars.
+            let candles = fetch(*native, 1_500);
+            assert!(
+                candles.len() > 1_000,
+                "{market} {native}: {}",
+                candles.len()
+            );
+            assert!(
+                candles.windows(2).all(|pair| {
+                    pair[0].open_time < pair[1].open_time
+                        && pair[1].open_time - pair[0].open_time == native.nominal_ms()
+                }),
+                "{market} {native} has a gap or a repeat"
+            );
+            let newest = candles.last().expect("candles");
+            assert!(newest.close_time >= now - 5_000, "{market} {native} lags");
+        }
+        // Folded lengths: days, weeks and months are cut at UTC in both markets.
+        for (timeframe, least) in [
+            (Timeframe::parse("22m").unwrap(), 500),
+            (Timeframe::HOUR_6, 500),
+            (Timeframe::DAY_1, 300),
+            (Timeframe::WEEK_1, 52),
+            (Timeframe::MONTH_1, 12),
+        ] {
+            let candles = fetch(timeframe, 500);
+            assert!(
+                candles.len() >= least,
+                "{market} {timeframe}: {}",
+                candles.len()
+            );
+            assert!(
+                candles
+                    .windows(2)
+                    .all(|pair| pair[0].open_time < pair[1].open_time),
+                "{market} {timeframe}"
+            );
+        }
+        let days = fetch(Timeframe::DAY_1, 5);
+        assert!(
+            days.iter().all(|day| day.open_time % 86_400_000 == 0),
+            "{market}: days open at UTC midnight"
+        );
+    }
+    for name in ["NOPEUSDT", "NOPEUSDT.P"] {
+        let error = venues()
+            .bingx
+            .fetch_candles(&CandleRequest::latest(
+                &symbol(DataSource::BingX, name),
+                Timeframe::HOUR_1,
+                5,
+            ))
+            .unwrap_err();
+        assert_eq!(error.kind, ErrorKind::UnknownSymbol, "{name}");
+    }
+    use degenview_market::venue::quotes::{QuoteRequest, QuoteSource};
+    use degenview_market_core::exchange::Market;
+    for (market, names) in [
+        (Market::Spot, ["BTCUSDT", "NOPEUSDT"]),
+        (Market::Perpetual, ["BTCUSDT.P", "NOPEUSDT.P"]),
+    ] {
+        let requests: Vec<_> = names
+            .iter()
+            .map(|name| QuoteRequest::plain(DataSource::BingX, name))
+            .collect();
+        let outcome = venues()
+            .bingx
+            .fetch_quotes(market, &requests)
+            .expect("quotes")
+            .outcome;
+        let btc = &outcome.quotes[names[0]];
+        assert!(btc.price > 0.0 && btc.previous_day_price.is_some_and(|price| price > 0.0));
+        assert!(btc.volume_24h.is_some_and(|volume| volume > 0.0));
+        assert!(
+            outcome.rejected.iter().any(|name| name == names[1]),
+            "{:?}",
+            outcome.rejected
+        );
+    }
+}
+
+#[test]
+#[ignore = "needs the network"]
 fn live_mexc_serves_candles_pairs_and_every_native() {
     let mexc = &venues().mexc;
     let hits = search(mexc, "btc-usdt").expect("search");
@@ -1275,6 +1427,93 @@ fn live_alpaca_follows_its_page_tokens() {
             ))
             .expect("candles");
         assert_eq!(candles.len(), wanted, "{timeframe}");
+    }
+}
+
+/// The unpublished endpoints behind Robinhood's apps: its market list, every native length with
+/// the forming candle, an unknown market and the watchlist's prices with their day-old ones.
+#[test]
+#[ignore = "needs the network"]
+fn live_robinhood_serves_candles_pairs_and_prices() {
+    use degenview_market::venue::quotes::{QuoteRequest, QuoteSource};
+    use degenview_market::venue::search::NamedAssets;
+    use degenview_market_core::exchange::Market;
+    let robinhood = &venues().robinhood;
+    let source = DataSource::Robinhood;
+    let hits = search(robinhood, "btcusd").expect("search");
+    assert_eq!(hits[0].symbol, "BTC-USD");
+    let names = robinhood.fetch_asset_names();
+    assert!(names.contains(&("BTC".to_owned(), "Bitcoin".to_owned())));
+    let btc = symbol(source, "BTC-USD");
+    for native in source.natives() {
+        let candles = robinhood
+            .fetch_candles(&CandleRequest::latest(&btc, *native, 1_000))
+            .expect("candles");
+        assert_eq!(candles.len(), 1_000, "{native}");
+        let newest = candles.last().unwrap();
+        // The forming candle is there.
+        assert!(
+            newest.close_time >= crate::clock::now_ms() - 60_000,
+            "{native}: {newest:?}"
+        );
+        assert!(
+            candles
+                .windows(2)
+                .all(|pair| pair[0].open_time < pair[1].open_time),
+            "{native}"
+        );
+        let tail = robinhood
+            .fetch_candles(&CandleRequest::latest(&btc, *native, TAIL_LIMIT as usize))
+            .expect("a tail");
+        assert_eq!(tail.len(), TAIL_LIMIT as usize, "{native}");
+        println!("{native:>4} {newest:?}");
+    }
+    // History paged back window by window, far past what the app's own spans hold.
+    const DAY_MS: i64 = 86_400_000;
+    for (native, days_ago) in [
+        ("1m", 20),
+        ("5m", 300),
+        ("30m", 250),
+        ("1h", 250),
+        ("1D", 2_000),
+    ] {
+        let native = Timeframe::parse(native).unwrap();
+        let end = crate::clock::now_ms() - days_ago * DAY_MS;
+        let older = robinhood
+            .fetch_candles(&CandleRequest::between(&btc, native, 0, end, 1_200))
+            .expect("older candles");
+        assert!(older.len() > 500, "{native}: {} candles", older.len());
+        assert!(older.last().unwrap().open_time < end, "{native}");
+        assert!(
+            older
+                .windows(2)
+                .all(|pair| pair[0].open_time < pair[1].open_time),
+            "{native}"
+        );
+        println!("{native:>4} {} older from {:?}", older.len(), older[0]);
+    }
+    let unknown = robinhood
+        .fetch_candles(&CandleRequest::latest(
+            &symbol(source, "NOPE-USD"),
+            Timeframe::HOUR_1,
+            10,
+        ))
+        .unwrap_err();
+    assert_eq!(unknown.kind, ErrorKind::UnknownSymbol);
+    let quotes = robinhood
+        .fetch_quotes(
+            Market::Spot,
+            &["BTC-USD", "NOPE-USD", "ETH-USD"].map(|market| QuoteRequest::plain(source, market)),
+        )
+        .expect("quotes")
+        .outcome
+        .quotes;
+    assert_eq!(quotes.len(), 2);
+    for market in ["BTC-USD", "ETH-USD"] {
+        let quote = &quotes[market];
+        assert!(quote.price > 0.0, "{market}");
+        assert!(quote.previous_day_price.is_some(), "{market}");
+        println!("{market} {quote:?}");
     }
 }
 
@@ -2045,6 +2284,45 @@ fn live_sources_cut_the_same_buckets() {
         if let Some(d) = &d {
             assert_eq!(within(&b), within(d), "{interval} binance vs dexscreener");
         }
+    }
+}
+
+#[test]
+#[ignore = "needs the network and a Fusion key in DEGENVIEW_BITPANDA_API_KEY"]
+fn live_bitpanda_lists_charts_and_prices_its_markets() {
+    use crate::service::keychain::api_keys::BITPANDA_API_KEY_ENV;
+    if std::env::var(BITPANDA_API_KEY_ENV).is_err() {
+        return;
+    }
+    let bitpanda = &venues().bitpanda;
+    bitpanda.test_connection().expect("the key works");
+    let hits = search(bitpanda, "btc-eur").expect("search");
+    assert_eq!(hits[0].symbol, "BTC-EUR");
+    let pair = symbol(DataSource::Bitpanda, "BTC-EUR");
+    // More days than one request holds, so the page before is read too.
+    for (length, count) in [
+        ("1m", 100),
+        ("10m", 100),
+        ("4h", 100),
+        ("1D", 2_000),
+        ("1W", 50),
+    ] {
+        let candles = bitpanda
+            .fetch_candles(&CandleRequest::latest(
+                &pair,
+                Timeframe::parse(length).unwrap(),
+                count,
+            ))
+            .expect(length);
+        assert!(candles.len() > count / 2, "{length}: {}", candles.len());
+        assert!(
+            candles.iter().all(|c| c.high >= c.low && c.close > 0.0),
+            "{length}"
+        );
+        assert!(
+            candles.windows(2).all(|w| w[0].open_time < w[1].open_time),
+            "{length}"
+        );
     }
 }
 
@@ -2821,4 +3099,212 @@ fn live_yahoo_serves_saudi_listings() {
     let quotes = yahoo.fetch_quotes(Market::Spot, &requests).expect("quotes");
     println!("{:?}", quotes.outcome.quotes);
     assert_eq!(quotes.outcome.quotes.len(), 2);
+}
+
+#[test]
+#[ignore = "needs the network"]
+fn live_deriv_serves_candles_search_quotes_and_its_candle_stream() {
+    use crate::service::live::LiveFeed;
+    use crate::service::notify::Notify;
+    use degenview_market::venue::Venue;
+    use degenview_market::venue::quotes::{QuoteRequest, QuoteSource};
+    use degenview_market_core::Listing;
+    use degenview_market_core::exchange::Market;
+    use std::time::{Duration, Instant};
+
+    let deriv = &venues().deriv;
+    let hits = search(deriv, "volatility 75").expect("search");
+    assert!(hits.iter().any(|hit| hit.full_symbol == "R_75"), "{hits:?}");
+    let market = symbol(DataSource::Deriv, "R_75");
+    for native in DataSource::Deriv.natives() {
+        let candles = deriv
+            .fetch_candles(&CandleRequest::latest(&market, *native, 300))
+            .unwrap_or_else(|error| panic!("{native}: {error:?}"));
+        // A day's history is about a year.
+        assert_eq!(candles.len(), 300, "{native}");
+        assert!(
+            candles
+                .windows(2)
+                .all(|pair| pair[0].open_time < pair[1].open_time),
+            "{native}"
+        );
+        let newest = candles.last().expect("a candle");
+        assert!(newest.close_time >= crate::clock::now_ms(), "{native}");
+    }
+    // Past one answer's 2,000 candles.
+    let deep = deriv
+        .fetch_candles(&CandleRequest::latest(&market, Timeframe::MINUTE_1, 5_000))
+        .expect("deep");
+    assert_eq!(deep.len(), 5_000);
+    assert!(
+        deep.windows(2)
+            .all(|pair| pair[1].open_time - pair[0].open_time == 60_000),
+        "a gap or a repeat where the pages meet"
+    );
+    let error = deriv
+        .fetch_candles(&CandleRequest::latest(
+            &symbol(DataSource::Deriv, "NOPE"),
+            Timeframe::HOUR_1,
+            5,
+        ))
+        .unwrap_err();
+    assert_eq!(error.kind, ErrorKind::UnknownSymbol);
+
+    let asked: Vec<_> = ["R_75", "BOOM1000", "stpRNG", "NOPE"]
+        .map(|id| QuoteRequest::plain(DataSource::Deriv, id))
+        .into();
+    let batch = deriv.fetch_quotes(Market::Spot, &asked).expect("quotes");
+    assert_eq!(batch.outcome.quotes.len(), 3);
+    assert!(batch.outcome.quotes["R_75"].previous_day_price.is_some());
+
+    let stream = deriv.candle_stream().expect("a candle stream");
+    let feed = LiveFeed::connect(
+        stream,
+        Listing::spot(DataSource::Deriv),
+        vec![market.clone()],
+        Timeframe::MINUTE_1,
+        Notify::new(|| {}),
+    )
+    .expect("a feed");
+    let mut pushed = 0;
+    let deadline = Instant::now() + Duration::from_secs(30);
+    while pushed < 3 && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(500));
+        pushed += feed.inbox.drain().len();
+    }
+    assert!(pushed >= 3, "{pushed} candles pushed");
+}
+
+/// The Bolsa de Valores de Colombia through Yahoo (`ECOPETROL.CL`): measured 2026-12-17, exchange
+/// `BVC`, pesos. It trades weekdays from 09:30 to 16:00 New York time, 08:30 to 15:00 in Bogotá
+/// while the US is on summer time; days map to their Bogotá date.
+#[test]
+#[ignore = "needs the network"]
+fn live_yahoo_serves_colombian_listings() {
+    use degenview_market::venue::quotes::{QuoteRequest, QuoteSource};
+    use degenview_market_core::exchange::Market;
+    const HOUR: i64 = 3_600_000;
+    const DAY: i64 = 86_400_000;
+    let yahoo = &venues().yahoo;
+    for (query, wanted) in [
+        ("ECOPETROL.CL", "ECOPETROL.CL"),
+        ("ecopetrol", "ECOPETROL.CL"),
+    ] {
+        let hits = search(yahoo, query).expect("search");
+        assert!(
+            hits.iter().any(|hit| hit.full_symbol == wanted),
+            "{query}: {hits:?}"
+        );
+    }
+    let listing = crate::service::stock_listing(DataSource::Yahoo, "ECOPETROL.CL")
+        .expect("search")
+        .expect("listed");
+    assert_eq!(listing.exchange.as_deref(), Some("BVC"), "{listing:?}");
+    let local = |time: i64| time - 5 * HOUR;
+    let weekday = |time: i64| (local(time).div_euclid(DAY) + 3).rem_euclid(7);
+    for native in DataSource::Yahoo.natives() {
+        let candles =
+            fetch_klines(DataSource::Yahoo, "ECOPETROL.CL", *native, 200).expect("candles");
+        assert!(!candles.is_empty(), "{native}");
+        assert!(
+            candles
+                .iter()
+                .all(|bar| !matches!(weekday(bar.open_time), 5 | 6)),
+            "{native}: a Saturday or Sunday bar"
+        );
+        if native.is_intraday() {
+            assert!(
+                candles.iter().all(|bar| {
+                    let new_york = bar.open_time
+                        + degenview_market_core::market::session::eastern_offset_ms(bar.open_time);
+                    (9 * HOUR + HOUR / 2..=16 * HOUR).contains(&new_york.rem_euclid(DAY))
+                }),
+                "{native}: a bar outside the session"
+            );
+        }
+    }
+    let days = fetch_klines(DataSource::Yahoo, "ECOPETROL.CL", Timeframe::DAY_1, 30).expect("1D");
+    assert!(
+        days.iter()
+            .all(|bar| local(bar.open_time).rem_euclid(DAY) == 0),
+        "days open at midnight in Bogotá"
+    );
+    let weeks = fetch_klines(DataSource::Yahoo, "ECOPETROL.CL", Timeframe::WEEK_1, 10).expect("1W");
+    assert!(
+        weeks.iter().all(|bar| weekday(bar.open_time) == 0),
+        "weeks open on Monday"
+    );
+    let requests = [QuoteRequest::plain(DataSource::Yahoo, "ECOPETROL.CL")];
+    let quotes = yahoo.fetch_quotes(Market::Spot, &requests).expect("quotes");
+    let quote = quotes
+        .outcome
+        .quotes
+        .get("ECOPETROL.CL")
+        .expect("ECOPETROL.CL quote");
+    assert!(quote.price > 0.0);
+    assert!(quotes.outcome.rejected.is_empty());
+}
+
+/// Twelve Data's own public `demo` key serves AAPL, EUR/USD and BTC/USD only; any other key serves
+/// the rest. The app never uses `demo` by itself: it is set here for the run, in the environment.
+#[test]
+#[ignore = "needs the network and a Twelve Data key in DEGENVIEW_TWELVEDATA_API_KEY"]
+fn live_twelve_data_serves_a_share_a_pair_and_a_coin() {
+    use crate::service::keychain::api_keys::TWELVEDATA_API_KEY_ENV;
+    use degenview_market::venue::quotes::{QuoteRequest, QuoteSource};
+    use degenview_market_core::exchange::Market;
+    if std::env::var(TWELVEDATA_API_KEY_ENV).is_err() {
+        return;
+    }
+    let twelvedata = &venues().twelvedata;
+    twelvedata.test_connection().expect("the key works");
+    for (text, class) in [("AAPL", "share"), ("EUR/USD", "pair"), ("BTC/USD", "coin")] {
+        let market = symbol(DataSource::TwelveData, text);
+        for timeframe in [Timeframe::MINUTE_5, Timeframe::HOUR_1, Timeframe::DAY_1] {
+            let candles = twelvedata
+                .fetch_candles(&CandleRequest::latest(&market, timeframe, 200))
+                .expect(text);
+            assert!(!candles.is_empty(), "{text} {timeframe}");
+            assert!(
+                candles
+                    .windows(2)
+                    .all(|pair| pair[0].open_time < pair[1].open_time),
+                "{text} {timeframe}: oldest first"
+            );
+            assert!(candles.iter().all(|c| c.high >= c.low), "{text}");
+            // Only shares state a volume.
+            let volume: f64 = candles.iter().map(|c| c.volume).sum();
+            assert_eq!(volume > 0.0, class == "share", "{text} {timeframe}");
+        }
+        // An older page ends before the first candle of the newest one.
+        let newest = twelvedata
+            .fetch_candles(&CandleRequest::latest(&market, Timeframe::DAY_1, 50))
+            .expect("newest");
+        let older = twelvedata
+            .fetch_candles(&CandleRequest::between(
+                &market,
+                Timeframe::DAY_1,
+                0,
+                newest[0].open_time,
+                50,
+            ))
+            .expect("older");
+        assert!(
+            older.last().unwrap().open_time < newest[0].open_time,
+            "{text}"
+        );
+    }
+    let requests = ["AAPL", "EUR/USD", "BTC/USD"]
+        .map(|text| QuoteRequest::plain(DataSource::TwelveData, text));
+    let quotes = twelvedata
+        .fetch_quotes(Market::Spot, &requests)
+        .expect("quotes");
+    for text in ["AAPL", "EUR/USD", "BTC/USD"] {
+        let quote = quotes.outcome.quotes.get(text).expect(text);
+        assert!(quote.price > 0.0, "{text}");
+    }
+    assert!(quotes.outcome.rejected.is_empty());
+    // A name the catalog lists is found, with its company.
+    let hits = search(twelvedata, "apple").expect("search");
+    assert!(hits.iter().any(|hit| hit.full_symbol == "AAPL"));
 }

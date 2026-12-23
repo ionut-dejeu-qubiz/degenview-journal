@@ -3,10 +3,12 @@ pub mod alpaca_sign_in;
 pub mod annotation;
 pub mod archive;
 pub mod cache;
+pub mod calendar;
 pub(crate) mod chart_series;
 pub mod custom;
 pub mod depth;
 pub mod discovery;
+pub mod doji;
 pub mod editor_theme;
 pub mod fundamentals;
 pub mod fx;
@@ -15,10 +17,12 @@ pub mod keychain;
 pub mod liquidation;
 pub mod live;
 pub mod llm;
+pub mod metatrader;
 pub mod net;
 pub mod notify;
 pub mod portfolio;
 pub mod provider_message;
+pub mod rate_wait;
 pub mod snapshot;
 pub mod sound;
 pub mod stream;
@@ -43,6 +47,7 @@ use degenview_market_core::exchange::Exchange;
 use degenview_market_core::market::cmc::LatestReading;
 use degenview_market_core::market::oanda::OandaCredentials;
 use degenview_market_core::{DataSource, Kline, Listing, PmSeries, Timeframe, VenueSymbol};
+use std::time::Duration;
 
 /// The venue behind `source`.
 pub fn for_source(source: DataSource) -> &'static dyn Venue {
@@ -135,6 +140,15 @@ pub fn cmc_test_connection() -> Result<(), ProviderError> {
 }
 
 /// Settings ▸ Tiingo ▸ Test Connection, with the saved token.
+pub fn bitpanda_test_connection() -> Result<(), ProviderError> {
+    wiring::venues().bitpanda.test_connection()
+}
+
+/// Settings ▸ Twelve Data ▸ Test Connection, with the saved key.
+pub fn twelvedata_test_connection() -> Result<(), ProviderError> {
+    wiring::venues().twelvedata.test_connection()
+}
+
 pub fn tiingo_test_connection() -> Result<(), ProviderError> {
     wiring::venues().tiingo.test_connection()
 }
@@ -163,6 +177,19 @@ pub fn listed_asset_names() -> std::sync::Arc<discovery::names::Listed> {
         venues()
             .filter_map(Venue::asset_names)
             .flat_map(|names| names.fetch_asset_names()),
+    )
+}
+
+/// The perpetuals each exchange lists as something other than a coin, from its day-long list of
+/// perpetuals; an exchange whose list cannot be had is left out. Blocks.
+pub fn traditional_perpetuals() -> std::sync::Arc<discovery::names::Traditional> {
+    std::sync::Arc::new(
+        venues()
+            .filter_map(|venue| {
+                let listed = venue.traditional()?.traditional_listings().ok()?;
+                Some((venue.info().id, listed))
+            })
+            .collect(),
     )
 }
 
@@ -245,6 +272,13 @@ pub fn glance_klines(
     .map(normalize)
 }
 
+/// Whether a glance may ask for this market's price (`QuoteSource::glances`).
+pub fn glances_quote(source: DataSource, symbol: &str) -> bool {
+    for_source(source)
+        .quotes()
+        .is_none_or(|quotes| quotes.glances(symbol))
+}
+
 /// A chart's candles and, for a streamed source that folds its candles, the base candles the
 /// newest of them is made of.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -254,6 +288,8 @@ pub struct LiveCandles {
     /// length merge with bar by bar. Empty when the candles are native, the source has no feed or
     /// the request for them failed.
     pub bars: Vec<Kline>,
+    /// How long before this answer the provider gave the candles: zero unless they were held.
+    pub age: Duration,
 }
 
 impl From<Vec<Kline>> for LiveCandles {
@@ -261,6 +297,7 @@ impl From<Vec<Kline>> for LiveCandles {
         Self {
             candles,
             bars: Vec::new(),
+            age: Duration::ZERO,
         }
     }
 }
@@ -276,6 +313,7 @@ pub fn fetch_klines_live(
 ) -> Result<LiveCandles, ProviderError> {
     chart_series::fetch(symbol, timeframe, limit, || {
         let candles = fetch_candles(&CandleRequest::latest(symbol, timeframe, limit as usize))?;
+        let age = cache::age(symbol, timeframe).unwrap_or_default();
         let bars = symbol
             .plan(timeframe)
             .filter(|plan| !plan.is_native() && streams_candles(symbol.listing()))
@@ -289,7 +327,7 @@ pub fn fetch_klines_live(
                 Some(plan.newest_bucket(&base))
             })
             .unwrap_or_default();
-        Ok(LiveCandles { candles, bars })
+        Ok(LiveCandles { candles, bars, age })
     })
 }
 
@@ -338,7 +376,7 @@ pub fn known_matches(source: DataSource, query: &str) -> Vec<SearchResult> {
 }
 
 /// What a stock source lists a stock as, company and exchange, for a chart's header. Alpaca's
-/// reads the asset list searches use, so it may download it; Yahoo's is a search and Vietcap's
+/// reads the asset list searches use, so it may download it, as Twelve Data's does; Yahoo's is a search and Vietcap's
 /// and the Moscow Exchange's read the list their search uses. Never from a frame.
 pub fn stock_listing(
     source: DataSource,
@@ -349,6 +387,7 @@ pub fn stock_listing(
         DataSource::Yahoo => wiring::venues().yahoo.stock_listing(ticker),
         DataSource::Vci => wiring::venues().vci.stock_listing(ticker),
         DataSource::Moex => wiring::venues().moex.stock_listing(ticker),
+        DataSource::TwelveData => wiring::venues().twelvedata.stock_listing(ticker),
         // No other source lists stocks: nothing is listed under its tickers.
         _ => Ok(None),
     }

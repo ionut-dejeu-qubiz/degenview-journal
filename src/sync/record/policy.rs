@@ -80,6 +80,7 @@ pub enum EntityKind {
     DrawingTemplate,
     /// A custom editor theme.
     EditorTheme,
+    AppTheme,
     Script,
     Alert,
     RectangleAlert,
@@ -91,7 +92,7 @@ pub enum EntityKind {
 }
 
 impl EntityKind {
-    pub const ALL: [EntityKind; 15] = [
+    pub const ALL: [EntityKind; 16] = [
         Self::Layout,
         Self::LayoutDrawing,
         Self::SyncedDrawing,
@@ -100,6 +101,7 @@ impl EntityKind {
         Self::ChartTemplate,
         Self::DrawingTemplate,
         Self::EditorTheme,
+        Self::AppTheme,
         Self::Script,
         Self::Alert,
         Self::RectangleAlert,
@@ -119,6 +121,7 @@ impl EntityKind {
             Self::ChartTemplate => "chart_template",
             Self::DrawingTemplate => "drawing_template",
             Self::EditorTheme => "editor_theme",
+            Self::AppTheme => "app_theme",
             Self::Script => "script",
             Self::Alert => "alert",
             Self::RectangleAlert => "rectanglealert",
@@ -139,7 +142,9 @@ impl EntityKind {
                 Category::Layouts
             }
             Self::Watchlist => Category::Watchlists,
-            Self::ChartTemplate | Self::DrawingTemplate | Self::EditorTheme => Category::Templates,
+            Self::ChartTemplate | Self::DrawingTemplate | Self::EditorTheme | Self::AppTheme => {
+                Category::Templates
+            }
             Self::Script => Category::Scripts,
             Self::Alert | Self::RectangleAlert => Category::Alerts,
             Self::Portfolio | Self::PortfolioTransaction => Category::Portfolios,
@@ -158,6 +163,7 @@ impl EntityKind {
             | Self::ChartTemplate
             | Self::DrawingTemplate
             | Self::EditorTheme
+            | Self::AppTheme
             | Self::Alert
             | Self::RectangleAlert
             | Self::Portfolio
@@ -201,6 +207,7 @@ pub fn table_policy(table: &str) -> TablePolicy {
         "chart_template" => TablePolicy::Synced(EntityKind::ChartTemplate),
         "drawing_template" => TablePolicy::Synced(EntityKind::DrawingTemplate),
         "editor_theme" => TablePolicy::Synced(EntityKind::EditorTheme),
+        "app_theme" => TablePolicy::Synced(EntityKind::AppTheme),
         "price_alert" => TablePolicy::Synced(EntityKind::Alert),
         "rectangle_alert" => TablePolicy::Synced(EntityKind::RectangleAlert),
         "rectangle_alert_checkpoint" => {
@@ -284,6 +291,7 @@ pub fn setting_is_portable(key: &str) -> bool {
 pub fn setting_policy(key: &str) -> SettingPolicy {
     match key {
         "appTheme"
+        | "app.themeSlots"
         | "drawing.defaults"
         | "drawing.prefs"
         | "drawing.favorites"
@@ -328,6 +336,7 @@ mod tests {
                 "chart_template",
                 "drawing_template",
                 "editor_theme",
+                "app_theme",
                 "watchlist",
                 "portfolio",
                 "price_alert",
@@ -390,6 +399,10 @@ mod tests {
             "tiingo.backgroundFill",
             // Their prompts about their own scripts, and the model's replies.
             "ai.history",
+            // What Doji may do on this Mac, and the user's questions to it and its answers.
+            "doji.prefs",
+            "doji.history",
+            "doji.window",
             "scriptPreview.market",
             "scripts.demosSeeded",
             "addTicker.recentMarkets",

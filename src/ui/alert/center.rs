@@ -1992,7 +1992,6 @@ mod tests {
             origin: AlertEventOrigin::Live,
             delivery: AlertDeliveryRecord::default(),
             sound: None,
-            candle: None,
         }
     }
 

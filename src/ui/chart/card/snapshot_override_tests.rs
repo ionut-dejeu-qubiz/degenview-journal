@@ -368,8 +368,8 @@ fn pip_shows_confirmed_live_brackets_and_zones_without_edit_controls() {
             _ => None,
         })
         .collect();
-    assert!(fills.contains(&theme::with_alpha(theme::UP, 0.08)));
-    assert!(fills.contains(&theme::with_alpha(theme::DOWN, 0.08)));
+    assert!(fills.contains(&theme::with_alpha(theme::up(), 0.08)));
+    assert!(fills.contains(&theme::with_alpha(theme::down(), 0.08)));
 }
 
 #[test]

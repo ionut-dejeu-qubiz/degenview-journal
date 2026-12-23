@@ -9,12 +9,16 @@ use super::http::Http;
 use super::ledger::RequestLedger;
 use super::legs::Legs;
 use super::series::SeriesLibrary;
+use super::socket::Socket;
+use super::terminal::Terminal;
 use crate::catalog::registry::Registry;
 use std::sync::Arc;
 
 #[derive(Clone)]
 pub struct MarketContext {
     pub http: Arc<dyn Http>,
+    /// Questions asked over a WebSocket, for a venue with no HTTP address.
+    pub socket: Arc<dyn Socket>,
     pub clock: Arc<dyn Clock>,
     pub credentials: Arc<dyn Credentials>,
     pub cache: Arc<dyn CacheStore>,
@@ -30,4 +34,6 @@ pub struct MarketContext {
     pub legs: Arc<dyn Legs>,
     /// The user's own series.
     pub series: Arc<dyn SeriesLibrary>,
+    /// The user's MetaTrader 5 terminal.
+    pub terminal: Arc<dyn Terminal>,
 }

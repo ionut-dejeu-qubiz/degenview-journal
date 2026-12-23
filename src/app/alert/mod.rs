@@ -14,6 +14,7 @@ use super::DegenViewApp;
 use super::now_ms;
 use super::tabs::TabContent;
 use crate::host::alert::AlertHost;
+use crate::host::alert::activity::AlertActivity;
 use crate::host::alert::runtime::{AlertRuntimeEvents, AlertRuntimeRunner, GuiRuntimeDecision};
 use crate::model::alert::{AlertCurrency, AlertRuntimeOwner, AlertServiceState, AlertState};
 
@@ -45,6 +46,8 @@ pub(super) struct AlertCoordinator {
     rectangle_bannered_ids: HashSet<u64>,
     script_cursor: Option<(i64, i64)>,
     last_script_poll: i64,
+    /// Keeps the system from napping this app while it has price alerts to judge.
+    activity: AlertActivity,
 }
 
 impl AlertCoordinator {
@@ -77,6 +80,7 @@ impl AlertCoordinator {
             rectangle_bannered_ids: HashSet::new(),
             script_cursor: None,
             last_script_poll: i64::MIN / 2,
+            activity: AlertActivity::default(),
         }
     }
 
@@ -159,7 +163,7 @@ impl AlertCoordinator {
             } else {
                 turn.service_state
             };
-            self.runner.tick(
+            let events = self.runner.tick(
                 &mut host,
                 store,
                 quote_book,
@@ -170,8 +174,12 @@ impl AlertCoordinator {
                 runtime_state,
                 now,
                 lease,
-            )
+            );
+            self.activity.sync(host.active_instruments().len());
+            events
         } else {
+            // The agent judges them, and holds an activity of its own.
+            self.activity.sync(0);
             self.runner.suspend_quotes(quote_coordinator);
             let store = lock(store);
             AlertRuntimeEvents {
@@ -296,3 +304,4 @@ impl DegenViewApp {
         );
     }
 }
+

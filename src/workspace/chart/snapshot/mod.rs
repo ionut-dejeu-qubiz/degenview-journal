@@ -229,7 +229,7 @@ impl ChartWorkspace {
                     egui::Align2::CENTER_CENTER,
                     crate::service::provider_message::message(&error),
                     egui::FontId::proportional(13.0),
-                    crate::ui::theme::DOWN,
+                    crate::ui::theme::down(),
                 );
             } else if loading {
                 kit::loading::message(ui, rect, tr!("Loading chart data"));
@@ -1632,3 +1632,4 @@ mod tests {
         );
     }
 }
+

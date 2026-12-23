@@ -112,6 +112,11 @@ msgstr "在设置中添加 Tiingo API 密钥，即可查看 Tiingo 报价"
 msgid "Add your free Tiingo API key to search and chart forex, metals and index CFDs."
 msgstr "添加免费的 Tiingo API 密钥，即可搜索外汇、金属和指数差价合约并查看图表。"
 
+#: src/host/mcp/confirmation.rs
+msgid "Also deletes {count} section."
+msgid_plural "Also deletes {count} sections."
+msgstr[0] "同时删除 {count} 个分区。"
+
 #: src/ui/settings/window.rs
 msgid "Connect Tiingo's free plan to chart forex pairs, metals and index CFDs, with their history kept on this computer."
 msgstr "连接 Tiingo 免费套餐，即可查看货币对、金属和指数差价合约的图表，其历史数据保存在这台电脑上。"
@@ -127,6 +132,10 @@ msgstr "删除历史数据…"
 #: src/ui/settings/tiingo.rs
 msgid "Delete the price history?"
 msgstr "删除价格历史？"
+
+#: src/ui/settings/ai.rs
+msgid "Doji needs Claude Code to answer straight through a personal Claude Pro or Max plan. Team and Enterprise accounts, cloud providers, gateways and API keys are not used. Sign in with `claude auth login`, remove any such setup, then check again."
+msgstr "Doji 需要 Claude Code 直接通过个人的 Claude Pro 或 Max 订阅回答。不使用 Team 和 Enterprise 账户、云服务商、网关或 API 密钥。请用 `claude auth login` 登录，移除此类设置后再检查一次。"
 
 #: src/ui/settings/tiingo.rs
 msgid "Download history in the background"
@@ -700,6 +709,12 @@ msgstr "一天即一个 UTC 日期：该交易所在中欧时间 09:00 至 17:30
 
 #: src/ui/chart/session_stats_view/result.rs
 msgid ""
+"A day is a UTC date: the Colombian exchange trades from 09:30 to 16:00 in New "
+"York time."
+msgstr "一天即一个 UTC 日期：哥伦比亚交易所在纽约时间 09:30 至 16:00 交易。"
+
+#: src/ui/chart/session_stats_view/result.rs
+msgid ""
 "A day is a UTC date: the Saudi Exchange trades from 10:00 to 15:00 in "
 "Riyadh."
 msgstr "一天即一个 UTC 日期：沙特交易所在利雅得时间 10:00 至 15:00 交易。"
@@ -751,6 +766,10 @@ msgstr "百分比提醒需要最新的当前价格。"
 #: src/ui/settings/data_sources/words.rs
 msgid "A key in a message is only for streams."
 msgstr "只有数据流可以在消息中放密钥。"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "The heartbeat needs a message without the key, and a whole number of seconds from 1 to 3600."
+msgstr "心跳需要一条不含密钥的消息，以及 1 到 3600 的整数秒数。"
 
 #: src/ui/settings/api_keys.rs
 msgid "A key is optional"
@@ -1144,6 +1163,10 @@ msgstr "添加文件…"
 #: src/ui/webhook/editor.rs
 msgid "Add a header"
 msgstr "添加请求头"
+
+#: src/model/mcp/mod.rs
+msgid "Add a new saved script to your library."
+msgstr "向脚本库添加一个新的已保存脚本。"
 
 #: src/ui/alert/editor.rs src/ui/alert/pine_editor.rs
 #: src/ui/portfolio/transaction_editor.rs
@@ -1660,6 +1683,10 @@ msgid "Allow “{client}” to change a watchlist?"
 msgstr "允许“{client}”修改自选列表吗？"
 
 #: src/model/mcp/operation.rs
+msgid "Allow “{client}” to change the chart symbol?"
+msgstr "允许“{client}”更改图表品种吗？"
+
+#: src/model/mcp/operation.rs
 msgid "Allow “{client}” to change the chart type?"
 msgstr "允许“{client}”更改图表类型吗？"
 
@@ -1729,6 +1756,10 @@ msgid "Allow “{client}” to remove an indicator from a chart?"
 msgstr "允许“{client}”从图表上移除指标吗？"
 
 #: src/model/mcp/operation.rs
+msgid "Allow “{client}” to remove from a watchlist?"
+msgstr "允许“{client}”从自选列表中移除项目吗？"
+
+#: src/model/mcp/operation.rs
 msgid "Allow “{client}” to resume a price alert?"
 msgstr "允许“{client}”恢复价格提醒吗？"
 
@@ -1739,6 +1770,10 @@ msgstr "允许“{client}”覆盖脚本的已保存版本吗？"
 #: src/model/mcp/operation.rs
 msgid "Allow “{client}” to write a script draft?"
 msgstr "允许“{client}”写入脚本草稿吗？"
+
+#: src/model/mcp/operation.rs
+msgid "Allow “{client}” to create a script?"
+msgstr "允许“{client}”创建脚本吗？"
 
 #: src/ui/settings/brokers.rs
 msgid "Allowed"
@@ -2145,8 +2180,8 @@ msgid "Ask again"
 msgstr "重新提问"
 
 #: src/pine_studio/ai/panel.rs
-msgid "Ask an AI assistant to change this script"
-msgstr "让 AI 助手修改这个脚本"
+msgid "Ask Doji to change this script"
+msgstr "让 Doji 修改这个脚本"
 
 #: src/ui/settings/brokers.rs
 msgid "Ask before cancelling a single order"
@@ -2202,10 +2237,6 @@ msgstr "此账户持有的资产会显示在这里。"
 msgid "Assets you hold appear here."
 msgstr "你持有的资产会显示在这里。"
 
-#: src/pine_studio/ai/panel.rs src/pine_studio/menu_bar/view.rs
-msgid "Assistant"
-msgstr "助手"
-
 #: src/ui/portfolio/statistics/win_rate.rs
 msgid "At a loss"
 msgstr "亏损"
@@ -2251,8 +2282,8 @@ msgid "Auto-matched"
 msgstr "自动匹配"
 
 #: src/pine_studio/ai/panel.rs
-msgid "Auto: a change that compiles is applied when the assistant finishes, as one undo step. Click to review each change yourself."
-msgstr "自动：助手完成后，能通过编译的更改会作为一步撤销自动应用。点击改为自己逐项审阅。"
+msgid "Auto: a change that compiles is applied when Doji finishes, as one undo step. Click to review each change yourself."
+msgstr "自动：Doji 完成后，能通过编译的更改会作为一步撤销自动应用。点击改为自己逐项审阅。"
 
 #: src/service/update/install/app_bundle.rs
 msgid "Automatic updates are not available on this platform."
@@ -2574,6 +2605,10 @@ msgstr "Bitvavo 市场的写法为 基础币-计价币，例如 BTC-EUR"
 #: src/model/watchlist/text.rs
 msgid "KuCoin markets are written BASE-QUOTE, like BTC-USDT"
 msgstr "KuCoin 市场的写法为 基础币-计价币，例如 BTC-USDT"
+
+#: src/model/watchlist/text.rs
+msgid "Robinhood markets are written BASE-QUOTE, like BTC-USD"
+msgstr "Robinhood 市场的写法为 基础币-计价币，例如 BTC-USD"
 
 #: src/model/watchlist/text.rs
 msgid "Hyperliquid markets are written like BTC, xyz:SP500 or PURR/USDC"
@@ -3237,6 +3272,10 @@ msgstr "较前收盘价的涨跌"
 #: src/ui/settings/pine_studio/mod.rs
 msgid "Change syntax colors, editor backgrounds, selection colors and the other colors the editor paints."
 msgstr "更改语法颜色、编辑器背景、选区颜色，以及编辑器绘制的其他颜色。"
+
+#: src/model/mcp/operation.rs
+msgid "Change the chart symbol"
+msgstr "更改图表品种"
 
 #: src/model/mcp/operation.rs
 msgid "Change the chart type"
@@ -3940,6 +3979,10 @@ msgstr "折叠窗格"
 msgid "Collapse section"
 msgstr "折叠分组"
 
+#: src/model/session_stats/mod.rs
+msgid "Colombian exchange days"
+msgstr "哥伦比亚交易所交易日"
+
 #: src/ui/drawing/properties/style.rs
 msgid "Color"
 msgstr "颜色"
@@ -4209,11 +4252,6 @@ msgstr "正在连接…"
 #: src/ui/settings/api_keys.rs
 msgid "Connection successful."
 msgstr "连接成功。"
-
-#: src/ui/settings/ai.rs
-msgid "Connection successful. {count} model available."
-msgid_plural "Connection successful. {count} models available."
-msgstr[0] "连接成功，有 {count} 个可用模型。"
 
 #: src/ui/settings/network/mod.rs
 msgid "Connects directly, whatever the system or the environment says."
@@ -5448,8 +5486,8 @@ msgid "Deleted “{name}”."
 msgstr "已删除“{name}”。"
 
 #: src/ui/settings/storage.rs
-msgid "Deletes downloaded logos and saved lookups. Your charts, watchlists, portfolios, alerts and scripts are not affected. Logos and lookups download again as needed."
-msgstr "删除已下载的标志和已保存的查询结果。你的图表、自选列表、投资组合、提醒和脚本不受影响。标志和查询结果会在需要时重新下载。"
+msgid "Deletes downloaded logos, saved lookups and kept candles. Your charts, watchlists, portfolios, alerts and scripts are not affected. They download again as needed."
+msgstr "删除已下载的标志、已保存的查询结果和已保存的 K 线。你的图表、自选列表、投资组合、提醒和脚本不受影响。它们会在需要时重新下载。"
 
 #: src/pine_studio/library/script_actions.rs src/ui/alert/center.rs
 #: src/ui/settings/pine_studio/mod.rs src/ui/settings/sync.rs
@@ -5496,10 +5534,6 @@ msgstr "降序"
 #: src/pine_studio/ai/panel.rs
 msgid "Describe a change"
 msgstr "描述一项更改"
-
-#: src/ui/settings/window.rs
-msgid "Describe a change and an AI model edits your Pine script, using your own API key."
-msgstr "描述想要的更改，AI 模型会使用你自己的 API 密钥编辑你的 Pine 脚本。"
 
 #: src/pine_studio/ai/panel.rs
 msgid "Describe a change to {script}."
@@ -5974,14 +6008,12 @@ msgid "Each run is shorter than the clock can tell apart ({resolution}), so its 
 msgstr "每次运行都短于时钟能分辨的时长（{resolution}），因此占比为估算值。"
 
 #: src/ui/settings/ai.rs
-msgid "Each script's conversation with the assistant is kept on this Mac so it is there after a restart. It is never synced."
-msgstr "每个脚本与助手的对话都保存在本机，重启后仍然保留。这些对话绝不会同步。"
+msgid "Each script's conversation with Doji is kept on this Mac so it is there after a restart. It is never synced."
+msgstr "每个脚本与 Doji 的对话都保存在本机，重启后仍然保留。这些对话绝不会同步。"
 
 #: src/platform.rs
-msgid ""
-"Each script's conversation with the assistant is kept on this computer so it "
-"is there after a restart. It is never synced."
-msgstr "每个脚本与助手的对话都保存在本机，重启后仍然保留。这些对话绝不会同步。"
+msgid "Each script's conversation with Doji is kept on this computer so it is there after a restart. It is never synced."
+msgstr "每个脚本与 Doji 的对话都保存在本机，重启后仍然保留。这些对话绝不会同步。"
 
 #: src/pine_studio/drawer/trades.rs
 msgid "Each trade is listed here once the strategy closes it."
@@ -6321,10 +6353,6 @@ msgstr "输入本机要监听的地址"
 #: src/model/chart/snapshot/mod.rs
 msgid "Enter the address uploads are sent to."
 msgstr "输入上传地址。"
-
-#: src/ui/settings/ai.rs
-msgid "Enter the model name your server expects."
-msgstr "输入你的服务器所需的模型名称。"
 
 #: src/model/webhook/policy.rs
 msgid "Enter the secret."
@@ -6938,10 +6966,6 @@ msgstr "查找上一个"
 #: src/pine_studio/editor/navigation.rs src/pine_studio/menu_bar/edit.rs
 msgid "Find Usages"
 msgstr "查找用法"
-
-#: src/pine_studio/preview/market_picker.rs
-msgid "Find a symbol to run this script on."
-msgstr "查找要运行此脚本的标的。"
 
 #: src/pine_studio/profiler/ui.rs
 msgid "Find what makes a script slow"
@@ -7567,8 +7591,8 @@ msgid "Hide settings"
 msgstr "隐藏设置"
 
 #: src/pine_studio/ai/panel.rs
-msgid "Hide the assistant"
-msgstr "隐藏助手"
+msgid "Hide Doji"
+msgstr "隐藏 Doji"
 
 #: src/pine_studio/debug/panel/toolbar.rs
 msgid "Hide the debugger"
@@ -9308,7 +9332,7 @@ msgstr "无法保护 MCP 凭据免遭这台 Mac 上数据库的改动（{error}�
 msgid ""
 "MCP credentials cannot be protected against edits to the database on this "
 "computer ({error})"
-msgstr "无法保护 MCP 凭据免遭这台电脑 上数据库的改动（{error}）"
+msgstr "无法保护 MCP 凭据免遭这台电脑上数据库的改动（{error}）"
 
 #: src/ui/settings/mcp/security.rs
 msgid "Made when you apply an address"
@@ -9667,10 +9691,6 @@ msgstr "模式"
 #: src/pine_studio/ai/panel.rs src/ui/settings/ai.rs
 msgid "Model"
 msgstr "模型"
-
-#: src/ui/settings/ai.rs
-msgid "Model names change often. Suggested: {suggestion}."
-msgstr "模型名称经常变动。建议：{suggestion}。"
 
 #: src/model/paper/format.rs
 msgid "Modified"
@@ -10431,10 +10451,6 @@ msgstr "没有匹配“{query}”的市场"
 msgid "No market matches “{query}”. Searched: {searched}. Try a topic like Bitcoin or the Fed."
 msgstr "没有匹配“{query}”的市场。已搜索：{searched}。试试比特币或美联储这样的话题。"
 
-#: src/pine_studio/preview/market_picker.rs
-msgid "No markets found"
-msgstr "未找到市场"
-
 #: src/pine_studio/debug/panel/mod.rs src/pine_studio/library/picker.rs
 #: src/ui/chart/object_tree/mod.rs
 msgid "No matches"
@@ -10655,13 +10671,9 @@ msgid_plural "{count} of them are synced and go from other charts too."
 msgstr[0] "其中 {count} 个已同步，也会从其他图表中移除。"
 
 #: src/host/mcp/confirmation.rs
-msgid ""
-"{count} of them is synced and goes from other charts too. The user can undo it"
-" in the app."
-msgid_plural ""
-"{count} of them are synced and go from other charts too. The user can undo it "
-"in the app."
-msgstr[0] "其中 {count} 个已同步，也会从其他图表中移除。用户可以在应用中撤销。"
+msgid "{count} of them is synced and goes from other charts too. You can undo it in the app."
+msgid_plural "{count} of them are synced and go from other charts too. You can undo it in the app."
+msgstr[0] "其中 {count} 个已同步，也会从其他图表中移除。你可以在应用中撤销。"
 
 #: src/ui/portfolio/empty.rs
 msgid "No transactions yet."
@@ -11403,14 +11415,12 @@ msgid "OpenAI-compatible"
 msgstr "兼容 OpenAI"
 
 #: src/ui/settings/ai.rs
-msgid "OpenRouter, Ollama, LM Studio and similar. Use https://, or http:// for a server on this Mac."
-msgstr "适用于 OpenRouter、Ollama、LM Studio 等。使用 https://，本机上的服务器可用 http://。"
+msgid "OpenRouter, Ollama, LM Studio and similar. Use https://, or http:// for this Mac, a local network IP address or a .local name."
+msgstr "适用于 OpenRouter、Ollama、LM Studio 等。使用 https://；本机、局域网 IP 地址或 .local 名称可用 http://。"
 
 #: src/platform.rs
-msgid ""
-"OpenRouter, Ollama, LM Studio and similar. Use https://, or http:// for a "
-"server on this computer."
-msgstr "适用于 OpenRouter、Ollama、LM Studio 等。使用 https://，本机上的服务器可用 http://。"
+msgid "OpenRouter, Ollama, LM Studio and similar. Use https://, or http:// for this computer, a local network IP address or a .local name."
+msgstr "适用于 OpenRouter、Ollama、LM Studio 等。使用 https://；本机、局域网 IP 地址或 .local 名称可用 http://。"
 
 #: src/model/editor_theme/roles.rs
 msgid "Operators"
@@ -11460,6 +11470,14 @@ msgstr "订单未更改"
 #: src/model/broker/ticket.rs
 msgid "Order partly filled"
 msgstr "订单部分成交"
+
+#: src/model/broker/ticket.rs
+msgid "Order not placed"
+msgstr "订单未提交"
+
+#: src/model/broker/ticket.rs
+msgid "{what}. The broker has no record of it, so nothing was placed."
+msgstr "{what}。券商没有该订单的记录，因此没有提交任何订单。"
 
 #: src/model/broker/ticket.rs
 msgid "Order placed"
@@ -12778,6 +12796,10 @@ msgid "Rate limited"
 msgstr "请求受限"
 
 #: src/service/provider_message.rs
+msgid "{provider} is limiting requests from this computer: wait {seconds} s before asking again"
+msgstr "{provider} 正在限制来自此计算机的请求：请等待 {seconds} 秒后再试"
+
+#: src/service/provider_message.rs
 msgid "Rate limited by the provider"
 msgstr "数据源限制了请求频率"
 
@@ -12941,6 +12963,18 @@ msgstr "重新连接"
 #: src/ui/settings/data_sources/sheet/request.rs
 msgid "Reconnect after seconds of silence"
 msgstr "静默多少秒后重连"
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Message to send now and then"
+msgstr "定时发送的消息"
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "For a server that closes a connection that says nothing, such as {example}. Empty sends none."
+msgstr "适用于连接静默时会断开的服务器，例如 {example}。留空表示不发送。"
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Seconds between those messages"
+msgstr "这些消息的间隔秒数"
 
 #: src/ui/settings/data_sources/words.rs
 msgid "Reconnecting"
@@ -13175,6 +13209,10 @@ msgstr "从最近记录中移除"
 
 #: src/ui/watchlist/sidebar/menus.rs
 msgid "Remove from Watchlist"
+msgstr "从自选列表移除"
+
+#: src/model/mcp/operation.rs
+msgid "Remove from a watchlist"
 msgstr "从自选列表移除"
 
 #: src/model/chart/context/mod.rs src/ui/chart/indicator_picker/mod.rs
@@ -14185,8 +14223,8 @@ msgid "Saving the key…"
 msgstr "正在保存密钥…"
 
 #: src/pine_studio/ai/panel.rs
-msgid "Say what you want from {script}. The assistant looks at it and measures it, then gives you a plan to approve. Nothing is edited in Plan mode."
-msgstr "说说你想让 {script} 做到什么。助手会查看并测量它，然后给出一份计划供你批准。计划模式不会修改任何内容。"
+msgid "Say what you want from {script}. Doji looks at it and measures it, then gives you a plan to approve. Nothing is edited in Plan mode."
+msgstr "说说你想让 {script} 做到什么。Doji 会查看并测量它，然后给出一份计划供你批准。计划模式不会修改任何内容。"
 
 #: src/ui/settings/data_sources/words.rs
 msgid "Say where it is as a JSON Pointer, such as /meta/next."
@@ -14277,10 +14315,6 @@ msgstr "搜索"
 msgid "Search Failed"
 msgstr "搜索失败"
 
-#: src/pine_studio/preview/market_picker.rs
-msgid "Search US stocks and ETFs, e.g. AAPL, Tesla"
-msgstr "搜索美股和 ETF，例如 AAPL、Tesla"
-
 #: src/ui/workspace/empty_state/mod.rs
 msgid "Search a market, or pick up where you left off."
 msgstr "搜索市场，或从上次离开的地方继续。"
@@ -14304,10 +14338,6 @@ msgstr "搜索资产、备注或来源"
 #: src/ui/chart/type_menu.rs
 msgid "Search chart types"
 msgstr "搜索图表类型"
-
-#: src/pine_studio/preview/market_picker.rs
-msgid "Search coins and tokens, e.g. BTC, ETH, PEPE"
-msgstr "搜索币种和代币，例如 BTC、ETH、PEPE"
 
 #: src/ui/settings/pine_studio/theme_editor/mod.rs
 msgid "Search colors"
@@ -15899,6 +15929,10 @@ msgstr "正在同步…"
 msgid "Syntax"
 msgstr "语法"
 
+#: src/ui/chart/symbol_picker/search.rs
+msgid "Synthetic indices"
+msgstr "合成指数"
+
 #: src/ui/settings/network/mod.rs src/ui/theme/mod.rs
 msgid "System"
 msgstr "系统"
@@ -16014,8 +16048,8 @@ msgid "Tell me when orders are placed, fill, cancel or are rejected"
 msgstr "订单提交、成交、撤销或被拒绝时通知我"
 
 #: src/pine_studio/ai/panel.rs
-msgid "Tell the assistant what to change in the plan"
-msgstr "告诉助手要修改计划的哪些地方"
+msgid "Tell Doji what to change in the plan"
+msgstr "告诉 Doji 要修改计划的哪些地方"
 
 #: src/ui/drawing/properties/templates.rs src/ui/drawing/properties/tests.rs
 msgid "Template"
@@ -16298,8 +16332,8 @@ msgid "The arrow's angle as drawn on screen."
 msgstr "箭头在屏幕上呈现的角度。"
 
 #: src/pine_studio/ai/mod.rs
-msgid "The assistant stopped unexpectedly."
-msgstr "助手意外停止。"
+msgid "Doji stopped unexpectedly."
+msgstr "Doji 意外停止。"
 
 #: src/model/pine/bundled/mod.rs
 msgid "The average price weighted by volume since the start of the day, with bands a multiple of the volume-weighted standard deviation away. Traders use it as the fair price of the session. It needs volume."
@@ -16960,6 +16994,10 @@ msgstr "回复达到了模型的长度上限，脚本被截断。试着提出更
 msgid "The request stopped before it answered"
 msgstr "请求在得到响应前中断"
 
+#: src/service/llm/report.rs
+msgid "The request was declined"
+msgstr "请求被拒绝"
+
 #: src/ui/chart/settings/canvas.rs
 msgid "The room around the price range."
 msgstr "价格区间周围的留白。"
@@ -16999,8 +17037,8 @@ msgid "The script already does this. Nothing to change."
 msgstr "脚本已经是这样了，无需更改。"
 
 #: src/pine_studio/ai/host.rs
-msgid "The script changed while the assistant was writing. Ask again to base the change on the current text."
-msgstr "助手编写期间脚本已被更改。重新提问，让更改基于当前文本。"
+msgid "The script changed while Doji was writing. Ask again to base the change on the current text."
+msgstr "Doji 编写期间脚本已被更改。重新提问，让更改基于当前文本。"
 
 #: src/pine_studio/profiler/mod.rs
 msgid "The script could not be profiled."
@@ -17190,8 +17228,8 @@ msgid "The underline under code the compiler warns about."
 msgstr "编译器发出警告的代码下方的下划线。"
 
 #: src/host/mcp/confirmation.rs
-msgid "The user can undo it in the app."
-msgstr "用户可以在应用中撤销。"
+msgid "You can undo it in the app."
+msgstr "你可以在应用中撤销。"
 
 #: src/ui/chart/settings/style.rs
 msgid "The value of each bar the chart follows. Scripts still read the real OHLC."
@@ -17561,8 +17599,8 @@ msgid "This script has no inputs yet."
 msgstr "这个脚本还没有输入。"
 
 #: src/pine_studio/ai/host.rs
-msgid "This script is too long to send to the assistant."
-msgstr "脚本太长，无法发送给助手。"
+msgid "This script is too long to send to Doji."
+msgstr "脚本太长，无法发送给 Doji。"
 
 #: src/pine_studio/open_script.rs
 msgid "This script was edited after that message was written, so the line may have moved."
@@ -17582,8 +17620,8 @@ msgid_plural ""
 msgstr[0] "此数据序列没有更新计划，因此只有最近 {count} 分钟内的数值才能触发提醒。请在设置 ▸ 数据源中设置“预计新数据间隔”。"
 
 #: src/pine_studio/ai/mod.rs
-msgid "This server does not accept tools, so the assistant answered without them."
-msgstr "此服务器不支持工具，助手未使用工具直接作答。"
+msgid "This server does not accept tools, so Doji answered without them."
+msgstr "此服务器不支持工具，Doji 未使用工具直接作答。"
 
 #: src/host/custom/mod.rs
 msgid "This setup was saved by a newer version of DegenView."
@@ -18019,10 +18057,6 @@ msgstr "重试…"
 msgid "Try again"
 msgstr "重试"
 
-#: src/pine_studio/preview/market_picker.rs
-msgid "Try another symbol or name."
-msgstr "试试其他标的或名称。"
-
 #: src/pine_studio/drawer/intro.rs
 msgid "Tune a script without editing it"
 msgstr "不改代码也能调整脚本"
@@ -18133,6 +18167,10 @@ msgstr "请输入请求头或参数名称，或用户名。"
 #: src/ui/settings/data_sources/words.rs
 msgid "Type the seconds of silence as a whole number."
 msgstr "请用整数填写静默秒数。"
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Type the seconds between heartbeats as a whole number."
+msgstr "请用整数填写心跳间隔秒数。"
 
 #: src/ui/settings/data_sources/words.rs
 msgid "Type the server's name, such as db.example.com."
@@ -18469,12 +18507,12 @@ msgid "Use from other machines"
 msgstr "允许从其他设备使用"
 
 #: src/platform.rs
-msgid "Use https://, or http:// only for a server on this Mac."
-msgstr "请使用 https://；仅本机上的服务器可用 http://。"
+msgid "Use https://, or http:// only for this Mac, a local network IP address or a .local name."
+msgstr "请使用 https://；仅本机、局域网 IP 地址或 .local 名称可用 http://。"
 
 #: src/platform.rs
-msgid "Use https://, or http:// only for a server on this computer."
-msgstr "请使用 https://；仅本机上的服务器可用 http://。"
+msgid "Use https://, or http:// only for this computer, a local network IP address or a .local name."
+msgstr "请使用 https://；仅本机、局域网 IP 地址或 .local 名称可用 http://。"
 
 #: src/ui/settings/sync.rs
 msgid "Use iCloud's Data"
@@ -18828,8 +18866,8 @@ msgid "Volume: {volume}"
 msgstr "成交量：{volume}"
 
 #: src/pine_studio/ai/panel.rs
-msgid "Wait for the assistant to finish."
-msgstr "等待助手完成。"
+msgid "Wait for Doji to finish."
+msgstr "等待 Doji 完成。"
 
 #: src/ui/chart/session_stats_view/result.rs
 msgid "Waiting for bars"
@@ -19076,7 +19114,7 @@ msgstr "已连接的客户端请求 DegenView 执行的操作，最新的在前�
 msgid ""
 "What connected clients asked DegenView to do, newest first. Kept on this "
 "computer only, and holds ids and results, never what a request contained."
-msgstr "已连接的客户端请求 DegenView 执行的操作，最新的在前。仅保存在这台电脑 上，只记录 ID 和结果，不含请求的具体内容。"
+msgstr "已连接的客户端请求 DegenView 执行的操作，最新的在前。仅保存在这台电脑上，只记录 ID 和结果，不含请求的具体内容。"
 
 #: src/ui/mcp/activity.rs
 msgid "What connected clients asked DegenView to do. Kept on this Mac only; it holds ids and results, never what a request contained."
@@ -19086,7 +19124,7 @@ msgstr "已连接的客户端请求 DegenView 执行的操作。仅保存在这�
 msgid ""
 "What connected clients asked DegenView to do. Kept on this computer only; it "
 "holds ids and results, never what a request contained."
-msgstr "已连接的客户端请求 DegenView 执行的操作。仅保存在这台电脑 上，只记录 ID 和结果，不含请求的具体内容。"
+msgstr "已连接的客户端请求 DegenView 执行的操作。仅保存在这台电脑上，只记录 ID 和结果，不含请求的具体内容。"
 
 #: src/pine_studio/ai/panel.rs
 msgid "What could go wrong with this logic?"
@@ -19133,8 +19171,8 @@ msgid "When it happens"
 msgstr "发生时间"
 
 #: src/ui/settings/ai.rs
-msgid "When you ask the assistant for a change, the open script and your message are sent to {provider} with your key. DegenView has no server in between, and you pay {provider} for the usage."
-msgstr "你向助手提出更改时，当前打开的脚本和你的消息会连同你的密钥发送给 {provider}。中间没有 DegenView 的服务器，用量费用由你向 {provider} 支付。"
+msgid "When you ask Doji for a change, the open script and your message are sent to {provider} with your key. DegenView has no server in between, and you pay {provider} for the usage."
+msgstr "你向 Doji 提出更改时，当前打开的脚本和你的消息会连同你的密钥发送给 {provider}。中间没有 DegenView 的服务器，用量费用由你向 {provider} 支付。"
 
 #: src/ui/settings/snapshots.rs
 msgid "Where Copy link, Open in new tab and Tweet image upload a snapshot. Turn one on to share; only one is used at a time."
@@ -19250,6 +19288,10 @@ msgstr "自动换行"
 #: src/model/mcp/operation.rs
 msgid "Write a script draft"
 msgstr "写入脚本草稿"
+
+#: src/model/mcp/operation.rs
+msgid "Create a script"
+msgstr "创建脚本"
 
 #: src/ui/workspace/toolbar.rs
 msgid "Write changes to this layout a moment after you make them."
@@ -19907,8 +19949,8 @@ msgid "ta.sma, plot, input.int and the other functions Pine provides."
 msgstr "ta.sma、plot、input.int 及 Pine 提供的其他函数。"
 
 #: src/pine_studio/ai/mod.rs
-msgid "the script changed while the assistant worked."
-msgstr "助手工作期间脚本已被更改。"
+msgid "the script changed while Doji worked."
+msgstr "Doji 工作期间脚本已被更改。"
 
 #: src/ui/settings/data_sources/words.rs
 msgid "the time is not in the chosen format"
@@ -21767,13 +21809,19 @@ msgid "“{name}” with {count} market"
 msgid_plural "“{name}” with {count} markets"
 msgstr[0] "“{name}”（{count} 个市场）"
 
+#: src/host/mcp/confirmation.rs
+msgid "“{name}”: {count} market"
+msgid_plural "“{name}”: {count} markets"
+msgstr[0] "“{name}”：{count} 个市场"
+
+#: src/host/mcp/confirmation.rs
+msgid "“{name}”: {count} section"
+msgid_plural "“{name}”: {count} sections"
+msgstr[0] "“{name}”：{count} 个分区"
+
 #: src/pine_studio/editor/navigation.rs
 msgid "↑↓  navigate      ↵  open      esc  close"
 msgstr "↑↓  导航      ↵  打开      esc  关闭"
-
-#: src/pine_studio/preview/market_picker.rs
-msgid "↑↓ Navigate    ↩ Select    esc Close"
-msgstr "↑↓ 导航    ↩ 选择    esc 关闭"
 
 #: src/pine_studio/ai/review_view.rs
 msgid "↑↓ move · space toggles"
@@ -23008,12 +23056,64 @@ msgid "Events"
 msgstr "事件"
 
 #: src/ui/chart/settings/events.rs
-msgid "Mark corporate events along the bottom of the chart. Prices are not changed."
-msgstr "在图表底部标记公司事件。价格不会改变。"
-
-#: src/ui/chart/settings/events.rs
 msgid "Splits"
 msgstr "拆股"
+
+#: src/ui/chart/settings/events.rs
+msgid "A flag at each important release of the economies behind the market's currencies."
+msgstr "在市场所涉货币的经济体发布每项重要数据时显示一面旗帜。"
+
+#: src/ui/calendar/release_popover.rs
+msgid "Actual"
+msgstr "公布值"
+
+#: src/ui/chart/settings/events.rs
+msgid "Economic events"
+msgstr "经济事件"
+
+#: src/ui/chart/settings/events.rs
+msgid "Events breaks"
+msgstr "事件分隔线"
+
+#: src/ui/calendar/release_popover.rs
+msgid "Forecast"
+msgstr "预测值"
+
+#: src/ui/chart/card/events.rs
+msgid "Hide events on chart"
+msgstr "在图表上隐藏事件"
+
+#: src/ui/calendar/release_popover.rs
+msgid "High importance"
+msgstr "高重要性"
+
+#: src/ui/chart/settings/events.rs
+msgid "Mark events along the bottom of the chart. Prices are not changed."
+msgstr "在图表底部标记事件。价格不会改变。"
+
+#: src/ui/chart/settings/events.rs
+msgid "Only future events"
+msgstr "仅未来事件"
+
+#: src/ui/calendar/release_popover.rs
+msgid "Prior"
+msgstr "前值"
+
+#: src/ui/chart/card/events.rs
+msgid "Show dividends"
+msgstr "显示股息"
+
+#: src/ui/chart/card/events.rs
+msgid "Show earnings"
+msgstr "显示财报"
+
+#: src/ui/chart/card/events.rs
+msgid "Show splits"
+msgstr "显示拆股"
+
+#: src/ui/chart/settings/events.rs
+msgid "The economic calendar could not be loaded."
+msgstr "无法加载经济日历。"
 
 #: src/ui/fundamentals/message.rs
 msgid "Your {provider} plan does not include this data."
@@ -23184,6 +23284,10 @@ msgstr "从美国证监会加载财报日期和公司申报文件。"
 msgid "Not yet reported"
 msgstr "尚未披露"
 
+#: src/ui/settings/ai.rs
+msgid "Not your subscription"
+msgstr "不是你的订阅"
+
 #: src/ui/fundamentals/event_popover.rs
 msgid "Open SEC filing ({form})"
 msgstr "打开 SEC 申报文件（{form}）"
@@ -23287,6 +23391,10 @@ msgstr "存款"
 #: src/ui/fundamentals/labels.rs
 msgid "Depreciation & amortization"
 msgstr "折旧与摊销"
+
+#: src/model/watchlist/text.rs
+msgid "Deriv indices are written by their code, like R_75 or BOOM1000"
+msgstr "Deriv 指数按代码书写，例如 R_75 或 BOOM1000"
 
 #: src/ui/fundamentals/financials.rs
 msgid "Derived from year-to-date figures"
@@ -24471,8 +24579,8 @@ msgid "Search markets, read quotes and company data"
 msgstr "搜索市场、读取报价和公司数据"
 
 #: src/model/mcp/mod.rs
-msgid "Search the data providers for symbols, read the last price, 24-hour change and volume of a market, and read a US stock's company data: financial statements, earnings, dividends and SEC filings."
-msgstr "在数据提供方中搜索代码，读取市场的最新价格、24 小时涨跌幅和成交量，并读取美股公司的数据：财务报表、财报、股息和 SEC 申报文件。"
+msgid "Search the data providers for symbols, read the last price, 24-hour change and volume of a market, read the economic calendar, and read a US stock's company data: financial statements, earnings, dividends and SEC filings."
+msgstr "在数据提供方中搜索代码，读取市场的最新价格、24 小时涨跌幅和成交量，读取财经日历，并读取美股公司的数据：财务报表、财报、股息和 SEC 申报文件。"
 
 #: src/model/labels.rs
 msgid "A formula can hold at most {count} market."
@@ -24901,7 +25009,6 @@ msgstr "美股数据来自 Alpaca。免费账户即可：在此连接。没有�
 #: src/ui/fundamentals/message.rs
 msgid "{provider} did not accept the saved login."
 msgstr "{provider} 未接受已保存的登录。"
-
 
 #: src/ui/settings/broker_words.rs
 msgid "Sign in to kraken.com and open the API settings of your account (Settings, then API)."
@@ -25563,8 +25670,8 @@ msgid "Change an alert's price, direction, currency, frequency or note."
 msgstr "修改提醒的价格、方向、币种、频率或备注。"
 
 #: src/model/mcp/mod.rs
-msgid "Change timeframe and chart type"
-msgstr "更改周期和图表类型"
+msgid "Change symbol, timeframe and chart type"
+msgstr "更改品种、时间周期和图表类型"
 
 #: src/model/mcp/mod.rs
 msgid "Close paper positions at the market, one or all of an account's."
@@ -25585,6 +25692,10 @@ msgstr "控制图表回放"
 #: src/model/mcp/mod.rs
 msgid "Create and edit watchlists"
 msgstr "创建和编辑自选列表"
+
+#: src/model/mcp/mod.rs
+msgid "Create new scripts"
+msgstr "创建新脚本"
 
 #: src/model/mcp/mod.rs
 msgid "Create price alerts"
@@ -25795,8 +25906,8 @@ msgid "Start, step, seek and stop a workspace's replay. While it runs every char
 msgstr "开始、单步、跳转和停止工作区的回放。回放期间，工作区中的每个图表都显示过去的行情，K线工具读取的也是这些数据。"
 
 #: src/model/mcp/mod.rs
-msgid "Switch a workspace to another timeframe and a chart to another chart type."
-msgstr "将工作区切换到其他周期，将图表切换到其他图表类型。"
+msgid "Switch a chart to another market or chart type, and a workspace to another timeframe."
+msgstr "将图表切换到其他市场或图表类型，将工作区切换到其他时间周期。"
 
 #: src/model/mcp/mod.rs
 msgid "Take a picture (PNG) of a chart as it is drawn: candles, indicators, scripts and drawings, and orders and positions only if Settings includes them in snapshots. Nothing is saved or shared."
@@ -25869,6 +25980,10 @@ msgstr "替换“{name}”？"
 #: src/ui/drawing/properties/templates.rs
 msgid "A template with that name already exists. Replacing it gives it this drawing's style. Drawings that already use it keep theirs."
 msgstr "已存在同名模板。替换后，它会采用此绘图的样式。已使用该模板的绘图保持各自的样式。"
+
+#: src/ui/drawing/properties/templates.rs
+msgid "A template with that name already exists. Replacing it gives it this drawing's style and text. Drawings that already use it keep theirs."
+msgstr "已存在同名模板。替换后，它会采用此绘图的样式和文本。已使用该模板的绘图保持各自的样式和文本。"
 
 #: src/ui/drawing/properties/templates.rs
 msgid "Replaced “{name}”"
@@ -26081,4 +26196,5 @@ msgstr "通过历史建议下达的订单不会关联到建议历史。"
 
 msgid "Scans use the selected chart."
 msgstr "扫描使用所选图表。"
+
 

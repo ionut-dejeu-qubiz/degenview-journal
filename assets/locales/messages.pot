@@ -25,14 +25,20 @@ msgid ""
 "\"{host}\" is not a host name or address. Leave out http:// and the path."
 msgstr ""
 
+#: src/model/app_theme/codec.rs
 #: src/model/editor_theme/codec/mod.rs
 msgid "\"{key}\" is not a colour (#RRGGBB or #RRGGBBAA)."
+msgstr ""
+
+#: src/model/app_theme/codec.rs
+msgid "\"{key}\" is not a colour this version has."
 msgstr ""
 
 #: src/model/editor_theme/codec/mod.rs
 msgid "\"{key}\" is not a {section} colour this version has."
 msgstr ""
 
+#: src/model/app_theme/codec.rs
 #: src/model/editor_theme/codec/mod.rs
 msgid "\"{section}\" is not an object, so none of it was read."
 msgstr ""
@@ -241,6 +247,10 @@ msgstr ""
 msgid "20,000 bars"
 msgstr ""
 
+#: src/ui/workspace/interval_jump.rs
+msgid "22m, 3h, 2D"
+msgstr ""
+
 #: src/model/chart/time_format.rs
 msgid "24-hour"
 msgstr ""
@@ -404,8 +414,20 @@ msgid ""
 "of the chart's last 20 bars."
 msgstr ""
 
+#: src/ui/settings/metatrader.rs
+msgid ""
+"A chart shows its newest candles at once, then loads the rest. MetaTrader may "
+"answer nothing else while it downloads them."
+msgstr ""
+
 #: src/ui/tradingview/words.rs
 msgid "A chart type DegenView doesn’t draw: your usual one is used"
+msgstr ""
+
+#: src/ui/settings/metatrader.rs
+msgid ""
+"A chart you opened before shows at once, also while MetaTrader is busy or "
+"closed. Settings ▸ Storage removes them."
 msgstr ""
 
 #: src/ui/drawing/properties/forecast_pages.rs
@@ -421,6 +443,12 @@ msgstr ""
 #: src/ui/settings/data_sources/sheet/database.rs
 #: src/ui/settings/data_sources/sheet/request.rs
 msgid "A date, used for {placeholder} until there is data."
+msgstr ""
+
+#: src/ui/chart/session_stats_view/result.rs
+msgid ""
+"A day is a UTC date: the Colombian exchange trades from 09:30 to 16:00 in New "
+"York time."
 msgstr ""
 
 #: src/ui/chart/session_stats_view/result.rs
@@ -482,6 +510,12 @@ msgstr ""
 #: src/ui/setup/words.rs
 msgid ""
 "A few free keys unlock more markets and features. Every step is optional."
+msgstr ""
+
+#: src/ui/chart/settings/events.rs
+msgid ""
+"A flag at each important release of the economies behind the market's "
+"currencies."
 msgstr ""
 
 #: src/model/labels.rs
@@ -581,6 +615,10 @@ msgid ""
 "A made-up run between the two points: not a forecast, and never real candles."
 msgstr ""
 
+#: src/ui/doji/composer.rs
+msgid "A message takes up to {count} files."
+msgstr ""
+
 #: src/model/indicators/catalog.rs
 msgid ""
 "A moving average that weights recent closes more. Choose its period from the "
@@ -643,6 +681,17 @@ msgstr ""
 msgid "A row is too long or has too many columns. Is a quote left open?"
 msgstr ""
 
+#: src/store/app_theme/mod.rs
+msgid ""
+"A saved theme could not be read ({error}), so changes to themes are not saved."
+msgstr ""
+
+#: src/ui/settings/ai.rs
+msgid ""
+"A script, a web page or a news item it reads could steer it. Keep this off "
+"unless you trust what it reads."
+msgstr ""
+
 #: src/ui/drawing/properties/fib_pages.rs
 msgid "A second background, behind the other set of levels."
 msgstr ""
@@ -663,6 +712,11 @@ msgstr ""
 msgid ""
 "A secret is kept in your Keychain and added to the URL or a header where you "
 "place it."
+msgstr ""
+
+#: src/host/custom/mod.rs
+msgid ""
+"A series called {code} already exists. Remove it first, or use another symbol."
 msgstr ""
 
 #: src/ui/workspace/snapshot_menu.rs
@@ -696,11 +750,21 @@ msgstr ""
 #: src/ui/drawing/properties/templates.rs
 msgid ""
 "A template with that name already exists. Replacing it gives it this drawing's"
+" style and text. Drawings that already use it keep theirs."
+msgstr ""
+
+#: src/ui/drawing/properties/templates.rs
+msgid ""
+"A template with that name already exists. Replacing it gives it this drawing's"
 " style. Drawings that already use it keep theirs."
 msgstr ""
 
 #: src/model/editor_theme/theme/mod.rs
 msgid "A theme with that name already exists."
+msgstr ""
+
+#: src/model/labels.rs
+msgid "A timeframe can't be zero"
 msgstr ""
 
 #: src/ui/settings/mcp/credentials.rs
@@ -777,6 +841,7 @@ msgstr ""
 msgid "API credentials"
 msgstr ""
 
+#: src/ui/doji/engine.rs
 #: src/ui/settings/broker_words.rs
 msgid "API key"
 msgstr ""
@@ -891,6 +956,16 @@ msgstr ""
 msgid "Account size"
 msgstr ""
 
+#: src/ui/doji/composer.rs
+msgid "Act"
+msgstr ""
+
+#: src/ui/doji/composer.rs
+msgid ""
+"Act: Doji may also draw, edit scripts and change your charts. Deleting "
+"anything asks you first."
+msgstr ""
+
 #: src/trading/edit/mod.rs
 msgid "Action"
 msgstr ""
@@ -899,7 +974,7 @@ msgstr ""
 msgid "Actions for {kind}"
 msgstr ""
 
-#: src/ui/settings/pine_studio/mod.rs
+#: src/ui/settings/theme_parts.rs
 #: src/ui/watchlist/sidebar/content.rs
 msgid "Actions for {name}"
 msgstr ""
@@ -929,6 +1004,10 @@ msgstr ""
 
 #: src/ui/mcp/activity.rs
 msgid "Activity log cleared"
+msgstr ""
+
+#: src/ui/calendar/mod.rs
+msgid "Actual"
 msgstr ""
 
 #: src/pine_studio/debug/panel/lists.rs
@@ -992,6 +1071,10 @@ msgstr ""
 msgid "Add Webhook"
 msgstr ""
 
+#: src/ui/chart/symbol_picker/notice.rs
+msgid "Add a Bitpanda Fusion API key to search and chart Bitpanda's markets."
+msgstr ""
+
 #: src/ui/pine/logs_view/mod.rs
 msgid ""
 "Add a Pine script that calls the log functions and its messages appear here."
@@ -1027,6 +1110,10 @@ msgstr ""
 
 #: src/ui/webhook/editor.rs
 msgid "Add a header"
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid "Add a new saved script to your library."
 msgstr ""
 
 #: src/ui/alert/editor.rs
@@ -1145,6 +1232,14 @@ msgstr ""
 msgid "Add context to the chart without changing its underlying data."
 msgstr ""
 
+#: src/ui/settings/data_sources/dxfeed.rs
+msgid "Add dxFeed"
+msgstr ""
+
+#: src/ui/settings/data_sources/kinds.rs
+msgid "Add dxFeed…"
+msgstr ""
+
 #: src/pine_studio/debug/panel/lists.rs
 msgid "Add expression, e.g. close - open"
 msgstr ""
@@ -1160,6 +1255,10 @@ msgstr ""
 
 #: src/ui/webhook/picker.rs
 msgid "Add in Settings"
+msgstr ""
+
+#: src/workspace/chart/symbol_picker.rs
+msgid "Add it to see its price"
 msgstr ""
 
 #: src/ui/drawing/properties/fib_pages.rs
@@ -1310,6 +1409,14 @@ msgstr ""
 msgid "Add your Tiingo API key in Settings to see Tiingo quotes"
 msgstr ""
 
+#: src/service/provider_message.rs
+msgid "Add your Twelve Data API key in Settings to see Twelve Data quotes"
+msgstr ""
+
+#: src/ui/chart/card/error_state.rs
+msgid "Add your credentials in Settings to chart its markets."
+msgstr ""
+
 #: src/ui/fundamentals/message.rs
 msgid ""
 "Add your email under Settings ▸ SEC EDGAR to load earnings and filings."
@@ -1318,6 +1425,10 @@ msgstr ""
 #: src/ui/chart/symbol_picker/notice.rs
 msgid ""
 "Add your free Tiingo API key to search and chart forex, metals and index CFDs."
+msgstr ""
+
+#: src/ui/doji/transcript.rs
+msgid "Add your {provider} API key in Settings ▸ AI."
 msgstr ""
 
 #: src/pine_studio/ai/host.rs
@@ -1404,6 +1515,10 @@ msgstr ""
 msgid "Adjustment"
 msgstr ""
 
+#: src/ui/settings/metatrader.rs
+msgid "Advanced"
+msgstr ""
+
 #: src/ui/settings/data_sources/sheet/mod.rs
 msgid "Advanced options"
 msgstr ""
@@ -1450,6 +1565,10 @@ msgstr ""
 
 #: src/ui/alert/editor.rs
 msgid "Alert me when the price"
+msgstr ""
+
+#: src/ui/doji/transcript.rs
+msgid "Alert me when this market closes above its 50-bar average"
 msgstr ""
 
 #: src/ui/alert/pine_editor.rs
@@ -1605,6 +1724,7 @@ msgstr ""
 msgid "Allow"
 msgstr ""
 
+#: src/ui/doji/transcript.rs
 #: src/ui/mcp/confirmation.rs
 msgid "Allow Once"
 msgstr ""
@@ -1662,6 +1782,10 @@ msgid "Allow “{client}” to change a watchlist?"
 msgstr ""
 
 #: src/model/mcp/operation.rs
+msgid "Allow “{client}” to change the chart symbol?"
+msgstr ""
+
+#: src/model/mcp/operation.rs
 msgid "Allow “{client}” to change the chart type?"
 msgstr ""
 
@@ -1679,6 +1803,10 @@ msgstr ""
 
 #: src/model/mcp/operation.rs
 msgid "Allow “{client}” to create a price alert?"
+msgstr ""
+
+#: src/model/mcp/operation.rs
+msgid "Allow “{client}” to create a script?"
 msgstr ""
 
 #: src/model/mcp/operation.rs
@@ -1729,6 +1857,10 @@ msgstr ""
 
 #: src/model/mcp/operation.rs
 msgid "Allow “{client}” to remove an indicator from a chart?"
+msgstr ""
+
+#: src/model/mcp/operation.rs
+msgid "Allow “{client}” to remove from a watchlist?"
 msgstr ""
 
 #: src/model/mcp/operation.rs
@@ -1796,6 +1928,12 @@ msgstr ""
 #: src/ui/chart/symbol_picker/footer.rs
 msgid "Already in {list}"
 msgstr ""
+
+#: src/host/mcp/confirmation.rs
+msgid "Also deletes {count} section."
+msgid_plural "Also deletes {count} sections."
+msgstr[0] ""
+msgstr[1] ""
 
 #: src/ui/webhook/picker.rs
 msgid "Also post this alert to your own server or bot."
@@ -1987,6 +2125,20 @@ msgstr ""
 
 #: src/pine_studio/ai/panel.rs
 msgid "Answer or discard the proposed change first."
+msgstr ""
+
+#: src/ui/settings/ai.rs
+msgid ""
+"Answer through Claude Code on this computer, signed in to your Claude Pro or "
+"Max plan. No API key needed."
+msgstr ""
+
+#: src/ui/doji/transcript.rs
+msgid "Answered"
+msgstr ""
+
+#: src/ui/doji/engine.rs
+msgid "Answers from"
 msgstr ""
 
 #: src/ui/chart/session_stats_view/mod.rs
@@ -2250,6 +2402,7 @@ msgid ""
 "uptrend."
 msgstr ""
 
+#: src/ui/settings/data_sources/dxfeed.rs
 #: src/ui/settings/data_sources/words.rs
 msgid "Around the clock"
 msgstr ""
@@ -2290,8 +2443,17 @@ msgid "As the script declares"
 msgstr ""
 
 #: src/pine_studio/ai/prompt.rs
+#: src/ui/doji/composer.rs
 #: src/ui/settings/data_sources/words.rs
 msgid "Ask"
+msgstr ""
+
+#: src/ui/workspace/toolbar.rs
+msgid "Ask Doji ({shortcut})"
+msgstr ""
+
+#: src/pine_studio/ai/panel.rs
+msgid "Ask Doji to change this script"
 msgstr ""
 
 #: src/model/mcp/mod.rs
@@ -2302,6 +2464,14 @@ msgstr ""
 msgid "Ask a question about the script"
 msgstr ""
 
+#: src/ui/doji/transcript.rs
+msgid "Ask about any chart you have open. Nothing is changed in Ask mode."
+msgstr ""
+
+#: src/ui/doji/composer.rs
+msgid "Ask about your charts"
+msgstr ""
+
 #: src/pine_studio/ai/panel.rs
 msgid "Ask about {script}. Nothing is edited in Ask mode."
 msgstr ""
@@ -2310,12 +2480,12 @@ msgstr ""
 msgid "Ask again"
 msgstr ""
 
-#: src/pine_studio/ai/panel.rs
-msgid "Ask an AI assistant to change this script"
-msgstr ""
-
 #: src/ui/settings/brokers.rs
 msgid "Ask before cancelling a single order"
+msgstr ""
+
+#: src/ui/settings/ai.rs
+msgid "Ask before changing things"
 msgstr ""
 
 #: src/ui/settings/mcp/server.rs
@@ -2324,6 +2494,15 @@ msgstr ""
 
 #: src/ui/settings/brokers.rs
 msgid "Ask before sending a limit or stop-limit order"
+msgstr ""
+
+#: src/ui/doji/transcript.rs
+msgid ""
+"Ask for analysis, drawings and Pine scripts. Deleting anything asks you first."
+msgstr ""
+
+#: src/ui/doji/composer.rs
+msgid "Ask for something to be done"
 msgstr ""
 
 #: src/ui/settings/data_sources/words.rs
@@ -2336,6 +2515,14 @@ msgstr ""
 
 #: src/ui/market_flow/book/ladder.rs
 msgid "Ask {size} ({worth})"
+msgstr ""
+
+#: src/ui/doji/composer.rs
+msgid "Ask: Doji looks at your markets and answers. Nothing is changed."
+msgstr ""
+
+#: src/ui/doji/transcript.rs
+msgid "Asked"
 msgstr ""
 
 #: src/ui/settings/data_sources/sheet/request.rs
@@ -2375,11 +2562,6 @@ msgstr ""
 
 #: src/ui/portfolio/overview/top_holdings.rs
 msgid "Assets you hold appear here."
-msgstr ""
-
-#: src/pine_studio/ai/panel.rs
-#: src/pine_studio/menu_bar/view.rs
-msgid "Assistant"
 msgstr ""
 
 #: src/ui/portfolio/statistics/win_rate.rs
@@ -2452,16 +2634,22 @@ msgstr ""
 
 #: src/pine_studio/ai/panel.rs
 msgid ""
-"Auto: a change that compiles is applied when the assistant finishes, as one "
-"undo step. Click to review each change yourself."
+"Auto: a change that compiles is applied when Doji finishes, as one undo step. "
+"Click to review each change yourself."
 msgstr ""
 
+#: src/ui/settings/app_themes/mod.rs
 #: src/ui/settings/graphics.rs
+#: src/ui/settings/metatrader.rs
 msgid "Automatic"
 msgstr ""
 
 #: src/service/update/install/app_bundle.rs
 msgid "Automatic updates are not available on this platform."
+msgstr ""
+
+#: src/ui/settings/metatrader.rs
+msgid "Automatic: {clock}"
 msgstr ""
 
 #: src/ui/workspace/toolbar.rs
@@ -2571,11 +2759,15 @@ msgstr ""
 msgid "Back to stocks"
 msgstr ""
 
+#: src/ui/doji/body.rs
+msgid "Back to the chat"
+msgstr ""
+
 #: src/ui/drawing/properties/templates.rs
 msgid "Back to the default style"
 msgstr ""
 
-#: src/ui/settings/pine_studio/theme_editor/mod.rs
+#: src/ui/settings/theme_parts.rs
 msgid "Back to the themes"
 msgstr ""
 
@@ -2583,6 +2775,7 @@ msgstr ""
 msgid "Back to the view the capture started with"
 msgstr ""
 
+#: src/model/app_theme/color.rs
 #: src/model/editor_theme/roles.rs
 #: src/ui/chart/settings/canvas.rs
 #: src/ui/drawing/properties/style.rs
@@ -2645,6 +2838,10 @@ msgstr ""
 
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Band {number}"
+msgstr ""
+
+#: src/model/app_theme/color.rs
+msgid "Banners and flyouts"
 msgstr ""
 
 #: src/model/chart/context/mod.rs
@@ -2714,21 +2911,23 @@ msgstr ""
 msgid "Base line"
 msgstr ""
 
-#: src/ui/settings/pine_studio/mod.rs
+#: src/ui/settings/theme_parts.rs
 msgid "Based on"
 msgstr ""
 
+#: src/ui/settings/app_themes/editor.rs
 #: src/ui/settings/pine_studio/theme_editor/mod.rs
 msgid "Based on {theme} · no colors changed"
 msgstr ""
 
+#: src/ui/settings/app_themes/editor.rs
 #: src/ui/settings/pine_studio/theme_editor/mod.rs
 msgid "Based on {theme} · {count} color changed"
 msgid_plural "Based on {theme} · {count} colors changed"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/ui/settings/pine_studio/mod.rs
+#: src/ui/settings/theme_parts.rs
 msgid "Based on: {current}"
 msgstr ""
 
@@ -2760,6 +2959,10 @@ msgstr ""
 
 #: src/ui/fundamentals/event_popover.rs
 msgid "Before market open"
+msgstr ""
+
+#: src/ui/doji/transcript.rs
+msgid "Before you ask"
 msgstr ""
 
 #: src/model/alert/mod.rs
@@ -2860,6 +3063,10 @@ msgid "Bitcoin price"
 msgstr ""
 
 #: src/model/watchlist/text.rs
+msgid "Bitpanda markets are written BASE-QUOTE, like BTC-EUR"
+msgstr ""
+
+#: src/model/watchlist/text.rs
 msgid "Bitvavo markets are written BASE-QUOTE, like BTC-EUR"
 msgstr ""
 
@@ -2925,6 +3132,7 @@ msgstr ""
 msgid "Border thickness"
 msgstr ""
 
+#: src/model/app_theme/color.rs
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Borders"
 msgstr ""
@@ -3111,6 +3319,7 @@ msgstr ""
 #: src/pine_studio/library/picker.rs
 #: src/ui/chart/indicator_host.rs
 #: src/ui/chart/settings/templates/mod.rs
+#: src/ui/settings/app_themes/mod.rs
 #: src/ui/settings/pine_studio/mod.rs
 msgid "Built-in"
 msgstr ""
@@ -3154,6 +3363,10 @@ msgstr ""
 
 #: src/ui/chart/settings/canvas.rs
 msgid "Buttons"
+msgstr ""
+
+#: src/model/app_theme/color.rs
+msgid "Buttons and steppers"
 msgstr ""
 
 #: src/ui/trade/fields.rs
@@ -3227,6 +3440,10 @@ msgstr ""
 
 #: src/model/pine/bundled/mod.rs
 msgid "CCI"
+msgstr ""
+
+#: src/ui/chart/symbol_picker/search.rs
+msgid "CFD"
 msgstr ""
 
 #: src/ui/chart/cmc_gauge.rs
@@ -3316,6 +3533,10 @@ msgstr ""
 msgid "Can't be negative."
 msgstr ""
 
+#: src/ui/chart/card/error_state.rs
+msgid "Can't reach {provider}"
+msgstr ""
+
 #: src/ui/trade/order_sheet/mod.rs
 msgid "Can't trade this market here"
 msgstr ""
@@ -3350,6 +3571,7 @@ msgstr ""
 #: src/ui/replay/bar.rs
 #: src/ui/replay/date_sheet.rs
 #: src/ui/settings/alpaca_sign_in.rs
+#: src/ui/settings/data_sources/dxfeed.rs
 #: src/ui/settings/data_sources/push.rs
 #: src/ui/settings/data_sources/sheet/mod.rs
 #: src/ui/settings/mcp/mod.rs
@@ -3541,6 +3763,20 @@ msgstr ""
 msgid "Candles"
 msgstr ""
 
+#: src/ui/settings/data_sources/dxfeed.rs
+msgid ""
+"Candles from dxFeed's market data. Each symbol becomes a series called "
+"{example}, on charts, in watchlists, scripts and alerts."
+msgstr ""
+
+#: src/ui/settings/data_sources/kinds.rs
+msgid "Candles from dxFeed, the public demo or your own account."
+msgstr ""
+
+#: src/ui/setup/words.rs
+msgid "Candles load as you open and scroll a chart"
+msgstr ""
+
 #: src/ui/chart/settings/mod.rs
 msgid "Canvas"
 msgstr ""
@@ -3583,6 +3819,10 @@ msgstr ""
 
 #: src/ui/fundamentals/labels.rs
 msgid "Cash from operating activities"
+msgstr ""
+
+#: src/ui/calendar/panel.rs
+msgid "Categories"
 msgstr ""
 
 #: src/ui/chart/symbol_picker/detail/mod.rs
@@ -3655,12 +3895,20 @@ msgstr ""
 msgid "Change in ticks"
 msgstr ""
 
+#: src/ui/workspace/interval_jump.rs
+msgid "Change interval"
+msgstr ""
+
 #: src/pine_studio/drawer/intro.rs
 msgid "Change it and the preview chart updates."
 msgstr ""
 
 #: src/ui/broker/panel.rs
 msgid "Change live order?"
+msgstr ""
+
+#: src/ui/doji/engine.rs
+msgid "Change model in Settings…"
 msgstr ""
 
 #: src/ui/broker/panel.rs
@@ -3683,10 +3931,18 @@ msgstr ""
 msgid "Change since the previous close"
 msgstr ""
 
+#: src/model/mcp/mod.rs
+msgid "Change symbol, timeframe and chart type"
+msgstr ""
+
 #: src/ui/settings/pine_studio/mod.rs
 msgid ""
 "Change syntax colors, editor backgrounds, selection colors and the other "
 "colors the editor paints."
+msgstr ""
+
+#: src/model/mcp/operation.rs
+msgid "Change the chart symbol"
 msgstr ""
 
 #: src/model/mcp/operation.rs
@@ -3699,10 +3955,6 @@ msgstr ""
 
 #: src/model/mcp/operation.rs
 msgid "Change the timeframe"
-msgstr ""
-
-#: src/model/mcp/mod.rs
-msgid "Change timeframe and chart type"
 msgstr ""
 
 #: src/ui/portfolio/transaction_editor.rs
@@ -3795,8 +4047,13 @@ msgstr ""
 msgid "Channels"
 msgstr ""
 
+#: src/model/app_theme/color.rs
 #: src/model/chart/snapshot/studio.rs
 msgid "Chart"
+msgstr ""
+
+#: src/model/app_theme/color.rs
+msgid "Chart background"
 msgstr ""
 
 #: src/ui/chart/settings/canvas.rs
@@ -3874,6 +4131,13 @@ msgstr ""
 msgid "Charts"
 msgstr ""
 
+#: src/ui/settings/metatrader.rs
+msgid ""
+"Charts and prices of your broker's symbols, from the terminal running on this "
+"computer. DegenView only reads: it never signs in, starts the terminal or "
+"places orders."
+msgstr ""
+
 #: src/ui/chart/settings/templates/mod.rs
 msgid "Charts that already use it keep their look."
 msgstr ""
@@ -3882,12 +4146,20 @@ msgstr ""
 msgid "Charts whose interval can’t be kept open on:"
 msgstr ""
 
+#: src/ui/doji/body.rs
+msgid "Chats"
+msgstr ""
+
 #: src/ui/trade/tables.rs
 msgid "Check"
 msgstr ""
 
 #: src/ui/settings/about.rs
 msgid "Check Again"
+msgstr ""
+
+#: src/ui/settings/ai.rs
+msgid "Check Claude Code"
 msgstr ""
 
 #: src/ui/settings/data_sources/words.rs
@@ -3915,6 +4187,10 @@ msgstr ""
 #: src/ui/portfolio/asset_picker.rs
 #: src/ui/portfolio/holdings.rs
 msgid "Check the spelling or try a new search."
+msgstr ""
+
+#: src/ui/chart/card/error_state.rs
+msgid "Check them in Settings, then try again."
 msgstr ""
 
 #: src/ui/settings/about.rs
@@ -3967,6 +4243,7 @@ msgstr ""
 
 #: src/ui/alert/pine_editor.rs
 #: src/ui/settings/about.rs
+#: src/ui/settings/ai.rs
 #: src/ui/settings/provider_card.rs
 msgid "Checking…"
 msgstr ""
@@ -4036,6 +4313,14 @@ msgstr ""
 msgid "Choose a market…"
 msgstr ""
 
+#: src/ui/settings/ai.rs
+msgid "Choose a model"
+msgstr ""
+
+#: src/ui/doji/transcript.rs
+msgid "Choose a model in Settings ▸ AI."
+msgstr ""
+
 #: src/pine_studio/ai/host.rs
 msgid "Choose a model to start"
 msgstr ""
@@ -4099,7 +4384,7 @@ msgid ""
 "Choose how DegenView delivers price alerts and check on background delivery."
 msgstr ""
 
-#: src/ui/settings/window.rs
+#: src/ui/settings/app_themes/mod.rs
 msgid "Choose how DegenView looks across every window and chart."
 msgstr ""
 
@@ -4113,6 +4398,12 @@ msgstr ""
 
 #: src/ui/portfolio/tab/bar.rs
 msgid "Choose portfolio"
+msgstr ""
+
+#: src/ui/settings/window.rs
+msgid ""
+"Choose the AI behind Doji, with your Claude subscription or your own key, and "
+"what it may do on its own."
 msgstr ""
 
 #: src/ui/settings/broker_words.rs
@@ -4170,6 +4461,52 @@ msgstr ""
 
 #: src/ui/fundamentals/labels.rs
 msgid "Claims & benefits"
+msgstr ""
+
+#: src/pine_studio/ai/host.rs
+#: src/pine_studio/ai/panel.rs
+#: src/ui/doji/engine.rs
+msgid "Claude Code"
+msgstr ""
+
+#: src/ui/settings/ai.rs
+msgid "Claude Code cannot be run here."
+msgstr ""
+
+#: src/ui/doji/transcript.rs
+msgid "Claude Code cannot be used from this build."
+msgstr ""
+
+#: src/ui/settings/ai.rs
+msgid ""
+"Claude Code is installed but not signed in. Run `claude auth login` in "
+"Terminal, then check again."
+msgstr ""
+
+#: src/ui/doji/transcript.rs
+msgid "Claude Code is not set to use your Claude subscription."
+msgstr ""
+
+#: src/ui/doji/transcript.rs
+msgid "Claude Code was not found on this computer."
+msgstr ""
+
+#: src/ui/settings/ai.rs
+msgid ""
+"Claude Code was not found. Install it, run `claude auth login`, then check "
+"again."
+msgstr ""
+
+#: src/ui/settings/ai.rs
+msgid "Claude Code {version} is installed and signed in ({path})."
+msgstr ""
+
+#: src/ui/settings/ai.rs
+msgid "Claude Code {version} is too old. Run `claude update`, then check again."
+msgstr ""
+
+#: src/ui/settings/ai.rs
+msgid "Claude subscription"
 msgstr ""
 
 #: src/ui/chart/picker_kit/widgets.rs
@@ -4247,7 +4584,6 @@ msgstr ""
 msgid "Clear saved conversations"
 msgstr ""
 
-#: src/pine_studio/preview/market_picker.rs
 #: src/ui/kit/field.rs
 #: src/ui/kit/search_box.rs
 #: src/ui/pine/logs_view/mod.rs
@@ -4335,7 +4671,7 @@ msgstr ""
 msgid "Click the price chart above"
 msgstr ""
 
-#: src/ui/settings/pine_studio/theme_editor/mod.rs
+#: src/ui/settings/theme_parts.rs
 msgid ""
 "Click the swatch to change it. The picker takes #RRGGBB, #RRGGBBAA, RGB values"
 " and system colors."
@@ -4388,6 +4724,10 @@ msgstr ""
 msgid "Close All"
 msgstr ""
 
+#: src/ui/doji/body.rs
+msgid "Close Doji"
+msgstr ""
+
 #: src/ui/window/tab_bar/menu.rs
 msgid "Close Other Tabs"
 msgstr ""
@@ -4416,6 +4756,10 @@ msgstr ""
 
 #: src/ui/paper/tables.rs
 msgid "Close at market"
+msgstr ""
+
+#: src/ui/calendar/panel.rs
+msgid "Close economic calendar"
 msgstr ""
 
 #: src/ui/paper/header.rs
@@ -4563,6 +4907,10 @@ msgstr ""
 
 #: src/ui/watchlist/rows.rs
 msgid "Collapse section"
+msgstr ""
+
+#: src/model/session_stats/mod.rs
+msgid "Colombian exchange days"
 msgstr ""
 
 #: src/ui/drawing/properties/style.rs
@@ -4714,6 +5062,10 @@ msgstr ""
 msgid "Compare or add symbol"
 msgstr ""
 
+#: src/ui/doji/transcript.rs
+msgid "Compare the trend on all my open charts"
+msgstr ""
+
 #: src/ui/chart/symbol_picker/footer.rs
 #: src/ui/chart/symbol_picker/list.rs
 msgid "Compare with {market}"
@@ -4850,6 +5202,18 @@ msgstr ""
 
 #: src/ui/settings/window.rs
 msgid ""
+"Connect a Bitpanda Fusion API key to search and chart the crypto markets "
+"Bitpanda trades."
+msgstr ""
+
+#: src/ui/settings/window.rs
+msgid ""
+"Connect a Twelve Data API key to search and chart US stocks and ETFs, forex "
+"pairs, metals and coins. The free plan is enough."
+msgstr ""
+
+#: src/ui/settings/window.rs
+msgid ""
 "Connect a broker to trade for real from your charts. Paper trading is "
 "separate."
 msgstr ""
@@ -4891,11 +5255,22 @@ msgid ""
 "start: {error}"
 msgstr ""
 
+#: src/ui/settings/metatrader.rs
+msgid "Connected, but the terminal is not signed in to its broker"
+msgstr ""
+
 #: src/ui/settings/brokers.rs
 msgid "Connected. Nothing is saved: connect again after restarting DegenView."
 msgstr ""
 
+#: src/ui/settings/metatrader.rs
+msgid "Connected: {count} symbol"
+msgid_plural "Connected: {count} symbols"
+msgstr[0] ""
+msgstr[1] ""
+
 #: src/ui/settings/data_sources/words.rs
+#: src/ui/settings/metatrader.rs
 msgid "Connecting"
 msgstr ""
 
@@ -4924,12 +5299,6 @@ msgstr ""
 #: src/ui/settings/api_keys.rs
 msgid "Connection successful."
 msgstr ""
-
-#: src/ui/settings/ai.rs
-msgid "Connection successful. {count} model available."
-msgid_plural "Connection successful. {count} models available."
-msgstr[0] ""
-msgstr[1] ""
 
 #: src/ui/settings/network/mod.rs
 msgid "Connects directly, whatever the system or the environment says."
@@ -4989,6 +5358,14 @@ msgstr ""
 
 #: src/model/mcp/operation.rs
 msgid "Control the replay"
+msgstr ""
+
+#: src/model/app_theme/color.rs
+msgid "Controls"
+msgstr ""
+
+#: src/model/app_theme/color.rs
+msgid "Controls under the pointer"
 msgstr ""
 
 #: src/ui/settings/ai.rs
@@ -5163,6 +5540,10 @@ msgid "Copy style"
 msgstr ""
 
 #: src/ui/settings/broker_words.rs
+msgid "Copy the API key Robinhood shows you."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
 msgid ""
 "Copy the API key and the API secret now. Bitvavo shows the secret only once."
 msgstr ""
@@ -5191,6 +5572,10 @@ msgstr ""
 
 #: src/ui/chart/session_stats_view/mod.rs
 msgid "Copy the answer"
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid "Copy the key Bitpanda shows you, once, and paste it below."
 msgstr ""
 
 #: src/ui/settings/broker_words.rs
@@ -5585,6 +5970,10 @@ msgstr ""
 msgid "Couldn't find this pair's network"
 msgstr ""
 
+#: src/ui/chart/card/error_state.rs
+msgid "Couldn't load this chart"
+msgstr ""
+
 #: src/ui/chart/settings/compare.rs
 msgid "Couldn't load: {message}"
 msgstr ""
@@ -5655,6 +6044,10 @@ msgstr ""
 msgid "Counterclockwise"
 msgstr ""
 
+#: src/ui/calendar/panel.rs
+msgid "Countries"
+msgstr ""
+
 #: src/pine_studio/sheets.rs
 #: src/ui/alert/pine_editor.rs
 #: src/ui/watchlist/sidebar/mod.rs
@@ -5703,6 +6096,7 @@ msgstr ""
 msgid "Create Script Alert"
 msgstr ""
 
+#: src/ui/settings/app_themes/mod.rs
 #: src/ui/settings/pine_studio/mod.rs
 msgid "Create Theme"
 msgstr ""
@@ -5711,8 +6105,18 @@ msgstr ""
 msgid "Create Your First Script"
 msgstr ""
 
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Create a System-generated API key (HMAC). Self-generated (RSA) keys are not "
+"supported."
+msgstr ""
+
 #: src/ui/settings/api_keys.rs
 msgid "Create a free Alpaca account."
+msgstr ""
+
+#: src/ui/settings/api_keys.rs
+msgid "Create a free Twelve Data account."
 msgstr ""
 
 #: src/ui/settings/api_keys.rs
@@ -5721,6 +6125,18 @@ msgstr ""
 
 #: src/ui/chart/object_tree/mod.rs
 msgid "Create a group of drawings"
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Create a key with the Read scope. Add the Trade scope only if you want to "
+"trade from DegenView. Leave Transfer off."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Create a new API key. BingX makes a new key read-only: it can read balances "
+"and orders and nothing else."
 msgstr ""
 
 #: src/ui/settings/broker_words.rs
@@ -5752,6 +6168,10 @@ msgstr ""
 
 #: src/model/mcp/operation.rs
 msgid "Create a price alert"
+msgstr ""
+
+#: src/model/mcp/operation.rs
+msgid "Create a script"
 msgstr ""
 
 #: src/pine_studio/sheets.rs
@@ -5794,6 +6214,10 @@ msgstr ""
 
 #: src/model/mcp/mod.rs
 msgid "Create and edit watchlists"
+msgstr ""
+
+#: src/model/mcp/mod.rs
+msgid "Create new scripts"
 msgstr ""
 
 #: src/ui/paper/header.rs
@@ -5888,9 +6312,14 @@ msgstr ""
 msgid "Crosses below"
 msgstr ""
 
+#: src/model/app_theme/color.rs
 #: src/model/drawings/tool.rs
 #: src/ui/chart/settings/canvas.rs
 msgid "Crosshair"
+msgstr ""
+
+#: src/model/app_theme/color.rs
+msgid "Crosshair labels"
 msgstr ""
 
 #: src/model/alert/draft/mod.rs
@@ -5905,7 +6334,6 @@ msgstr ""
 msgid "Crown"
 msgstr ""
 
-#: src/pine_studio/preview/market_picker.rs
 #: src/ui/chart/symbol_picker/search.rs
 #: src/ui/portfolio/asset_picker.rs
 msgid "Crypto"
@@ -6037,6 +6465,7 @@ msgstr ""
 
 #: src/ui/alert/pine_editor.rs
 #: src/ui/chart/settings/overlay.rs
+#: src/ui/settings/app_themes/mod.rs
 #: src/ui/settings/network/dns.rs
 #: src/ui/settings/pine_studio/mod.rs
 msgid "Custom"
@@ -6050,6 +6479,7 @@ msgstr ""
 msgid "Custom range…"
 msgstr ""
 
+#: src/ui/settings/app_themes/mod.rs
 #: src/ui/settings/pine_studio/mod.rs
 msgid "Custom · {count} change"
 msgid_plural "Custom · {count} changes"
@@ -6134,8 +6564,13 @@ msgstr ""
 msgid "Daily change"
 msgstr ""
 
-#: src/ui/theme/mod.rs
+#: src/model/app_theme/builtin.rs
+#: src/model/app_theme/mode.rs
 msgid "Dark"
+msgstr ""
+
+#: src/ui/settings/app_themes/mod.rs
+msgid "Dark appearance"
 msgstr ""
 
 #: src/ui/chart/symbol_picker/search.rs
@@ -6145,6 +6580,10 @@ msgstr ""
 #: src/model/labels.rs
 #: src/ui/drawing/properties/fib_pages.rs
 msgid "Dashed"
+msgstr ""
+
+#: src/ui/settings/metatrader.rs
+msgid "Data"
 msgstr ""
 
 #: src/model/mcp/mod.rs
@@ -6233,8 +6672,16 @@ msgstr ""
 msgid "Days counted"
 msgstr ""
 
+#: src/model/labels.rs
+msgid "Days go from 1 to {max}"
+msgstr ""
+
 #: src/ui/chart/session_stats_view/result.rs
 msgid "Days it happened"
+msgstr ""
+
+#: src/ui/settings/data_sources/dxfeed.rs
+msgid "Days of history"
 msgstr ""
 
 #: src/ui/settings/data_sources/sheet/mod.rs
@@ -6292,6 +6739,10 @@ msgstr ""
 
 #: src/model/editor_theme/typography.rs
 msgid "Default"
+msgstr ""
+
+#: src/ui/doji/engine.rs
+msgid "Default model"
 msgstr ""
 
 #: src/model/editor_theme/roles.rs
@@ -6477,6 +6928,7 @@ msgstr ""
 msgid "Delete Template"
 msgstr ""
 
+#: src/ui/settings/app_themes/mod.rs
 #: src/ui/settings/pine_studio/mod.rs
 msgid "Delete Theme"
 msgstr ""
@@ -6504,6 +6956,10 @@ msgstr ""
 
 #: src/ui/settings/sync.rs
 msgid "Delete all DegenView data from iCloud?"
+msgstr ""
+
+#: src/ui/doji/body.rs
+msgid "Delete all chats"
 msgstr ""
 
 #: src/model/mcp/mod.rs
@@ -6550,10 +7006,15 @@ msgstr ""
 msgid "Delete this alert?"
 msgstr ""
 
+#: src/ui/doji/body.rs
+msgid "Delete this chat"
+msgstr ""
+
 #: src/ui/workspace/toolbar.rs
 msgid "Delete this layout"
 msgstr ""
 
+#: src/ui/settings/app_themes/mod.rs
 #: src/ui/settings/pine_studio/mod.rs
 msgid "Delete this theme?"
 msgstr ""
@@ -6601,14 +7062,15 @@ msgstr ""
 
 #: src/ui/settings/storage.rs
 msgid ""
-"Deletes downloaded logos and saved lookups. Your charts, watchlists, "
-"portfolios, alerts and scripts are not affected. Logos and lookups download "
+"Deletes downloaded logos, saved lookups and kept candles. Your charts, "
+"watchlists, portfolios, alerts and scripts are not affected. They download "
 "again as needed."
 msgstr ""
 
 #: src/pine_studio/library/script_actions.rs
 #: src/ui/alert/center.rs
 #: src/ui/alert/script_list.rs
+#: src/ui/settings/app_themes/mod.rs
 #: src/ui/settings/pine_studio/mod.rs
 #: src/ui/settings/sync.rs
 #: src/ui/webhook/settings.rs
@@ -6648,6 +7110,7 @@ msgstr ""
 msgid "Denied"
 msgstr ""
 
+#: src/ui/doji/transcript.rs
 #: src/ui/mcp/confirmation.rs
 msgid "Deny"
 msgstr ""
@@ -6658,6 +7121,10 @@ msgstr ""
 
 #: src/ui/fundamentals/labels.rs
 msgid "Depreciation & amortization"
+msgstr ""
+
+#: src/model/watchlist/text.rs
+msgid "Deriv indices are written by their code, like R_75 or BOOM1000"
 msgstr ""
 
 #: src/ui/fundamentals/financials/grid.rs
@@ -6671,12 +7138,6 @@ msgstr ""
 
 #: src/pine_studio/ai/panel.rs
 msgid "Describe a change"
-msgstr ""
-
-#: src/ui/settings/window.rs
-msgid ""
-"Describe a change and an AI model edits your Pine script, using your own API "
-"key."
 msgstr ""
 
 #: src/pine_studio/ai/panel.rs
@@ -6896,6 +7357,12 @@ msgstr ""
 
 #: src/ui/settings/broker_words.rs
 msgid ""
+"Do not enable withdrawals, universal (account-to-account) transfers or "
+"internal transfers. DegenView never moves funds and does not need them."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid ""
 "Do not tick Deposit funds, Withdraw funds or Earn funds, or any permission to "
 "add or change withdrawal addresses. DegenView never moves funds and does not "
 "need them."
@@ -6915,6 +7382,12 @@ msgstr ""
 msgid "Do not tick Withdraw. DegenView never moves funds and does not need it."
 msgstr ""
 
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Do not tick Withdrawal, Account Transfer or Subaccount Transfer. DegenView "
+"never moves funds and does not need them."
+msgstr ""
+
 #: src/ui/pine/settings_popover.rs
 msgid "Dock beside the charts"
 msgstr ""
@@ -6925,6 +7398,45 @@ msgstr ""
 
 #: src/ui/settings/about.rs
 msgid "Documentation"
+msgstr ""
+
+#: src/app/window.rs
+#: src/mcp/state.rs
+#: src/native_bridge.rs
+#: src/pine_studio/ai/panel.rs
+#: src/pine_studio/menu_bar/view.rs
+#: src/ui/doji/body.rs
+msgid "Doji"
+msgstr ""
+
+#: src/ui/settings/ai.rs
+msgid ""
+"Doji asks first before it deletes charts, drawings, alerts or watchlists, or "
+"saves over a script. Turn this off to always allow them."
+msgstr ""
+
+#: src/ui/doji/transcript.rs
+msgid "Doji kept repeating the same call and was stopped."
+msgstr ""
+
+#: src/ui/settings/ai.rs
+msgid ""
+"Doji needs Claude Code to answer straight through a personal Claude Pro or Max"
+" plan. Team and Enterprise accounts, cloud providers, gateways and API keys "
+"are not used. Sign in with `claude auth login`, remove any such setup, then "
+"check again."
+msgstr ""
+
+#: src/ui/settings/ai.rs
+msgid "Doji now acts without asking"
+msgstr ""
+
+#: src/pine_studio/ai/mod.rs
+msgid "Doji stopped unexpectedly."
+msgstr ""
+
+#: src/ui/doji/transcript.rs
+msgid "Doji took 40 steps and paused. Send a message to let it go on."
 msgstr ""
 
 #: src/model/drawings/style.rs
@@ -6987,6 +7499,10 @@ msgstr ""
 
 #: src/ui/chart/session_stats_view/mod.rs
 msgid "Down"
+msgstr ""
+
+#: src/model/app_theme/color.rs
+msgid "Down and sell"
 msgstr ""
 
 #: src/ui/chart/settings/style.rs
@@ -7127,8 +7643,16 @@ msgstr ""
 msgid "Draw other markets on this chart, on the same time axis."
 msgstr ""
 
+#: src/ui/doji/transcript.rs
+msgid "Draw support and resistance on the focused chart"
+msgstr ""
+
 #: src/ui/chart/settings/style.rs
 msgid "Draw the grid behind the symbols."
+msgstr ""
+
+#: src/ui/doji/transcript.rs
+msgid "Draw the trades from my CSV file on this chart"
 msgstr ""
 
 #: src/model/mcp/mod.rs
@@ -7250,10 +7774,12 @@ msgstr ""
 #: src/ui/pine/scanner/mod.rs
 #: src/ui/portfolio/asset_detail.rs
 #: src/ui/portfolio/transactions.rs
+#: src/ui/settings/app_themes/mod.rs
 #: src/ui/settings/pine_studio/mod.rs
 msgid "Duplicate"
 msgstr ""
 
+#: src/ui/settings/app_themes/mod.rs
 #: src/ui/settings/pine_studio/mod.rs
 msgid "Duplicate & Customize"
 msgstr ""
@@ -7377,14 +7903,14 @@ msgstr ""
 
 #: src/platform.rs
 msgid ""
-"Each script's conversation with the assistant is kept on this Mac so it is "
-"there after a restart. It is never synced."
+"Each script's conversation with Doji is kept on this Mac so it is there after "
+"a restart. It is never synced."
 msgstr ""
 
 #: src/platform.rs
 msgid ""
-"Each script's conversation with the assistant is kept on this computer so it "
-"is there after a restart. It is never synced."
+"Each script's conversation with Doji is kept on this computer so it is there "
+"after a restart. It is never synced."
 msgstr ""
 
 #: src/pine_studio/drawer/trades.rs
@@ -7393,6 +7919,10 @@ msgstr ""
 
 #: src/ui/mcp/activity.rs
 msgid "Earlier activity was deleted"
+msgstr ""
+
+#: src/ui/doji/body.rs
+msgid "Earlier chats"
 msgstr ""
 
 #: src/ui/chart/card/events.rs
@@ -7429,6 +7959,16 @@ msgstr ""
 msgid "Economic"
 msgstr ""
 
+#: src/ui/calendar/panel.rs
+msgid "Economic calendar"
+msgstr ""
+
+#: src/ui/calendar/release_popover.rs
+#: src/ui/chart/card/events.rs
+#: src/ui/chart/settings/events.rs
+msgid "Economic events"
+msgstr ""
+
 #: src/pine_studio/ai/prompt.rs
 #: src/ui/alert/center.rs
 #: src/ui/portfolio/asset_detail.rs
@@ -7457,6 +7997,7 @@ msgstr ""
 msgid "Edit Script Alert"
 msgstr ""
 
+#: src/ui/settings/app_themes/editor.rs
 #: src/ui/settings/pine_studio/theme_editor/mod.rs
 msgid "Edit Theme: {name}"
 msgstr ""
@@ -7561,6 +8102,7 @@ msgstr ""
 
 #: src/ui/alert/center.rs
 #: src/ui/alert/script_list.rs
+#: src/ui/settings/app_themes/mod.rs
 #: src/ui/settings/data_sources/mod.rs
 #: src/ui/settings/mcp/security.rs
 #: src/ui/settings/pine_studio/mod.rs
@@ -7813,10 +8355,6 @@ msgstr ""
 msgid "Enter the address uploads are sent to."
 msgstr ""
 
-#: src/ui/settings/ai.rs
-msgid "Enter the model name your server expects."
-msgstr ""
-
 #: src/ui/settings/network/mod.rs
 msgid "Enter the proxy's host name or address."
 msgstr ""
@@ -7830,11 +8368,23 @@ msgid "Enter the secret."
 msgstr ""
 
 #: src/ui/settings/ai.rs
+msgid "Enter the server's base URL above to see its models."
+msgstr ""
+
+#: src/ui/settings/ai.rs
 msgid "Enter the server's base URL."
 msgstr ""
 
 #: src/ui/settings/network/mod.rs
 msgid "Enter the server's host and port to start using it."
+msgstr ""
+
+#: src/ui/settings/ai.rs
+msgid "Enter your API key above to see the models you can use."
+msgstr ""
+
+#: src/ui/doji/transcript.rs
+msgid "Enter your server's address in Settings ▸ AI."
 msgstr ""
 
 #: src/pine_studio/ai/host.rs
@@ -7948,6 +8498,10 @@ msgstr ""
 msgid "Events"
 msgstr ""
 
+#: src/ui/chart/settings/events.rs
+msgid "Events breaks"
+msgstr ""
+
 #: src/ui/settings/mcp/security.rs
 msgid ""
 "Every change a remote credential makes waits for your approval here. Failed "
@@ -7962,6 +8516,12 @@ msgstr ""
 msgid ""
 "Every color and the typography of “{name}” go back to the theme it started"
 " from. Reset Changes will bring them back until you press Done."
+msgstr ""
+
+#: src/ui/settings/app_themes/mod.rs
+msgid ""
+"Every color of “{name}” goes back to the theme it started from. Reset "
+"Changes will bring them back until you leave the editor."
 msgstr ""
 
 #: src/pine_studio/debug/mod.rs
@@ -8243,12 +8803,14 @@ msgstr ""
 msgid "Exported {summary} to “{name}”."
 msgstr ""
 
+#: src/ui/settings/app_themes/mod.rs
 #: src/ui/settings/pine_studio/mod.rs
 msgid "Exported “{file}”."
 msgstr ""
 
 #: src/pine_studio/library/script_actions.rs
 #: src/ui/paper/header.rs
+#: src/ui/settings/app_themes/mod.rs
 #: src/ui/settings/pine_studio/mod.rs
 msgid "Export…"
 msgstr ""
@@ -8299,6 +8861,10 @@ msgstr ""
 #: src/ui/drawing/layer/forecast_shapes.rs
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Failure"
+msgstr ""
+
+#: src/model/app_theme/color.rs
+msgid "Faint text"
 msgstr ""
 
 #: src/ui/chart/settings/style.rs
@@ -8622,8 +9188,12 @@ msgstr ""
 msgid "Filter your watchlists"
 msgstr ""
 
-#: src/pine_studio/ai/panel.rs
+#: src/ui/kit/menu/model.rs
 msgid "Filter, or type a model name"
+msgstr ""
+
+#: src/ui/calendar/panel.rs
+msgid "Filters"
 msgstr ""
 
 #: src/pine_studio/drawer/figures.rs
@@ -8654,10 +9224,6 @@ msgstr ""
 #: src/pine_studio/editor/navigation.rs
 #: src/pine_studio/menu_bar/edit.rs
 msgid "Find Usages"
-msgstr ""
-
-#: src/pine_studio/preview/market_picker.rs
-msgid "Find a symbol to run this script on."
 msgstr ""
 
 #: src/pine_studio/profiler/ui.rs
@@ -8808,6 +9374,10 @@ msgstr ""
 msgid "Flipped"
 msgstr ""
 
+#: src/ui/doji/body.rs
+msgid "Floating window"
+msgstr ""
+
 #: src/ui/trade/order_sheet/mod.rs
 msgid "Focus a market chart: an order is for the chart's market."
 msgstr ""
@@ -8869,6 +9439,12 @@ msgid ""
 " it does not set uses your own editor setting."
 msgstr ""
 
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid ""
+"For a server that closes a connection that says nothing, such as {example}. "
+"Empty sends none."
+msgstr ""
+
 #: src/ui/settings/data_sources/sheet/mod.rs
 msgid "For figures released late. Charts and backtests see them only from then."
 msgstr ""
@@ -8879,6 +9455,10 @@ msgstr ""
 
 #: src/ui/settings/data_sources/sheet/mod.rs
 msgid "For values that are not money, such as % or BTC."
+msgstr ""
+
+#: src/ui/calendar/mod.rs
+msgid "Forecast"
 msgstr ""
 
 #: src/model/drawings/tool.rs
@@ -8894,6 +9474,7 @@ msgid "Foreground only"
 msgstr ""
 
 #: src/ui/chart/symbol_picker/search.rs
+#: src/ui/settings/data_sources/dxfeed.rs
 msgid "Forex"
 msgstr ""
 
@@ -9006,6 +9587,10 @@ msgstr ""
 msgid "From the loaded bars only"
 msgstr ""
 
+#: src/ui/settings/data_sources/dxfeed.rs
+msgid "From your dxFeed welcome letter."
+msgstr ""
+
 #: src/ui/mcp/activity.rs
 msgid "From: {peer}"
 msgstr ""
@@ -9036,11 +9621,20 @@ msgstr ""
 
 #: src/ui/chart/symbol_picker/mod.rs
 #: src/ui/chart/symbol_picker/search.rs
+#: src/ui/settings/data_sources/dxfeed.rs
 msgid "Futures"
 msgstr ""
 
 #: src/ui/settings/data_sources/words.rs
 msgid "Futures day"
+msgstr ""
+
+#: src/ui/settings/metatrader.rs
+msgid "GMT+2/+3, EU summer"
+msgstr ""
+
+#: src/ui/settings/metatrader.rs
+msgid "GMT+2/+3, US summer"
 msgstr ""
 
 #: src/ui/settings/graphics.rs
@@ -9109,6 +9703,10 @@ msgstr ""
 
 #: src/ui/settings/ai.rs
 msgid "Get API Key"
+msgstr ""
+
+#: src/ui/settings/ai.rs
+msgid "Get Claude Code"
 msgstr ""
 
 #: src/ui/setup/mod.rs
@@ -9204,12 +9802,20 @@ msgid ""
 "braces."
 msgstr ""
 
+#: src/ui/doji/transcript.rs
+msgid "Got it"
+msgstr ""
+
 #: src/model/chart/canvas/mod.rs
 msgid "Gradient"
 msgstr ""
 
 #: src/ui/chart/settings/canvas.rs
 msgid "Gradient bottom color"
+msgstr ""
+
+#: src/model/app_theme/color.rs
+msgid "Gradient tint"
 msgstr ""
 
 #: src/ui/chart/settings/canvas.rs
@@ -9305,6 +9911,10 @@ msgstr ""
 msgid "HTTP method, {method}"
 msgstr ""
 
+#: src/ui/doji/engine.rs
+msgid "Haiku"
+msgstr ""
+
 #: src/ui/chart/session_stats_view/result.rs
 msgid "Half by"
 msgstr ""
@@ -9385,6 +9995,10 @@ msgstr ""
 msgid "Hex color"
 msgstr ""
 
+#: src/ui/doji/transcript.rs
+msgid "Hi, I'm Doji"
+msgstr ""
+
 #: src/model/chart/canvas/mod.rs
 msgid "Hidden"
 msgstr ""
@@ -9398,6 +10012,14 @@ msgstr ""
 #: src/ui/settings/brokers.rs
 #: src/ui/webhook/editor.rs
 msgid "Hide"
+msgstr ""
+
+#: src/pine_studio/ai/panel.rs
+msgid "Hide Doji"
+msgstr ""
+
+#: src/ui/workspace/toolbar.rs
+msgid "Hide Doji ({shortcut})"
 msgstr ""
 
 #: src/pine_studio/menu_bar/view.rs
@@ -9456,6 +10078,10 @@ msgstr ""
 msgid "Hide details, {caption}"
 msgstr ""
 
+#: src/ui/chart/card/events.rs
+msgid "Hide events on chart"
+msgstr ""
+
 #: src/ui/workspace/favorites_bar.rs
 msgid "Hide favorites toolbar"
 msgstr ""
@@ -9482,10 +10108,6 @@ msgstr ""
 
 #: src/ui/chart/settings/compare.rs
 msgid "Hide settings"
-msgstr ""
-
-#: src/pine_studio/ai/panel.rs
-msgid "Hide the assistant"
 msgstr ""
 
 #: src/pine_studio/debug/panel/toolbar.rs
@@ -9523,6 +10145,10 @@ msgstr ""
 #: src/ui/portfolio/statistics/range.rs
 #: src/ui/settings/data_sources/words.rs
 msgid "High"
+msgstr ""
+
+#: src/ui/calendar/mod.rs
+msgid "High importance"
 msgstr ""
 
 #: src/ui/chart/settings/style.rs
@@ -9735,10 +10361,22 @@ msgstr ""
 msgid "Hours from 1 to 12, with AM or PM."
 msgstr ""
 
+#: src/model/labels.rs
+msgid "Hours go from 1 to {max}"
+msgstr ""
+
+#: src/ui/settings/data_sources/dxfeed.rs
+msgid "Hours of the market"
+msgstr ""
+
 #: src/ui/chart/settings/appearance.rs
 msgid ""
 "How every chart writes dates and times, on the crosshair, the time tags and "
 "the time axis."
+msgstr ""
+
+#: src/ui/settings/data_sources/dxfeed.rs
+msgid "How far back the first read goes. Empty takes the usual for the length."
 msgstr ""
 
 #: src/ui/drawing/properties/forecast_pages.rs
@@ -9887,6 +10525,10 @@ msgid ""
 "Ichimoku Kinko Hyo draws a conversion and a base line and a cloud between two "
 "leading spans shifted forward. Price above the cloud is bullish, below is "
 "bearish, inside is indecision. The lagging span is not drawn."
+msgstr ""
+
+#: src/model/app_theme/color.rs
+msgid "Idle tab text"
 msgstr ""
 
 #: src/ui/settings/window.rs
@@ -10042,17 +10684,17 @@ msgstr[1] ""
 msgid "Imported"
 msgstr ""
 
-#: src/ui/settings/pine_studio/mod.rs
+#: src/ui/settings/theme_parts.rs
 msgid "Imported “{name}”."
 msgstr ""
 
-#: src/ui/settings/pine_studio/mod.rs
+#: src/ui/settings/theme_parts.rs
 msgid ""
 "Imported “{name}”. One value in the file was not usable and was skipped: "
 "{value}"
 msgstr ""
 
-#: src/ui/settings/pine_studio/mod.rs
+#: src/ui/settings/theme_parts.rs
 msgid ""
 "Imported “{name}”. {count} value in the file was not usable and was "
 "skipped, such as: {value}"
@@ -10066,6 +10708,7 @@ msgstr[1] ""
 msgid "Importing…"
 msgstr ""
 
+#: src/ui/settings/app_themes/mod.rs
 #: src/ui/settings/pine_studio/mod.rs
 msgid "Import…"
 msgstr ""
@@ -10338,6 +10981,18 @@ msgstr ""
 msgid "It filled before the cancel arrived."
 msgstr ""
 
+#: src/ui/chart/card/error_state.rs
+msgid ""
+"It is not available in every country, and it refuses a client that asks too "
+"often."
+msgstr ""
+
+#: src/ui/settings/app_themes/editor.rs
+msgid ""
+"It is too close to what it is written on, so another color is used until you "
+"change it."
+msgstr ""
+
 #: src/pine_studio/ai/agent.rs
 msgid "It kept repeating the same step."
 msgstr ""
@@ -10458,6 +11113,10 @@ msgstr ""
 msgid "Keep Local Only"
 msgstr ""
 
+#: src/ui/settings/metatrader.rs
+msgid "Keep candles on this computer"
+msgstr ""
+
 #: src/ui/settings/data_sources/sheet/mod.rs
 msgid "Keep data for (days)"
 msgstr ""
@@ -10569,6 +11228,7 @@ msgstr ""
 msgid "Kept in the system's password storage and sent only to {server}."
 msgstr ""
 
+#: src/ui/settings/data_sources/dxfeed.rs
 #: src/ui/settings/data_sources/sheet/database.rs
 #: src/ui/settings/data_sources/sheet/request.rs
 msgid "Kept in the system's password storage."
@@ -10824,6 +11484,10 @@ msgstr ""
 msgid "Latest"
 msgstr ""
 
+#: src/ui/doji/transcript.rs
+msgid "Latest message"
+msgstr ""
+
 #: src/ui/settings/data_sources/detail.rs
 msgid "Latest observations"
 msgstr ""
@@ -11011,8 +11675,13 @@ msgstr ""
 msgid "License"
 msgstr ""
 
-#: src/ui/theme/mod.rs
+#: src/model/app_theme/builtin.rs
+#: src/model/app_theme/mode.rs
 msgid "Light"
+msgstr ""
+
+#: src/ui/settings/app_themes/mod.rs
+msgid "Light appearance"
 msgstr ""
 
 #: src/model/pine/bundled/mod.rs
@@ -11101,6 +11770,10 @@ msgstr ""
 
 #: src/model/editor_theme/roles.rs
 msgid "Line numbers in the gutter."
+msgstr ""
+
+#: src/model/app_theme/color.rs
+msgid "Line series"
 msgstr ""
 
 #: src/ui/chart/settings/style.rs
@@ -11233,6 +11906,10 @@ msgstr ""
 msgid "Lines & Areas"
 msgstr ""
 
+#: src/model/app_theme/color.rs
+msgid "Lines and controls"
+msgstr ""
+
 #: src/pine_studio/profiler/marks.rs
 msgid "Lines {first}–{last}"
 msgstr ""
@@ -11346,6 +12023,10 @@ msgstr ""
 #: src/ui/portfolio/empty.rs
 #: src/ui/portfolio/tab/mod.rs
 msgid "Live market value"
+msgstr ""
+
+#: src/ui/settings/window.rs
+msgid "Live prices and history from MetaTrader 5 on this computer."
 msgstr ""
 
 #: src/ui/settings/data_sources/kinds.rs
@@ -11485,7 +12166,8 @@ msgstr ""
 msgid "Loading market value…"
 msgstr ""
 
-#: src/pine_studio/ai/panel.rs
+#: src/ui/kit/menu/model.rs
+#: src/ui/settings/ai.rs
 msgid "Loading models…"
 msgstr ""
 
@@ -11503,6 +12185,10 @@ msgstr ""
 
 #: src/ui/chart/symbol_picker/detail/mod.rs
 msgid "Loading price…"
+msgstr ""
+
+#: src/ui/calendar/panel.rs
+msgid "Loading the economic calendar…"
 msgstr ""
 
 #: src/ui/settings/pine_studio/mod.rs
@@ -11620,6 +12306,10 @@ msgstr ""
 msgid "Look the order up at the venue; sends it again only if it is not there"
 msgstr ""
 
+#: src/ui/doji/transcript.rs
+msgid "Looking for Claude Code…"
+msgstr ""
+
 #: src/ui/settings/pine_studio/font_picker/mod.rs
 msgid "Looking for installed fonts…"
 msgstr ""
@@ -11661,6 +12351,10 @@ msgstr ""
 #: src/ui/portfolio/statistics/range.rs
 #: src/ui/settings/data_sources/words.rs
 msgid "Low"
+msgstr ""
+
+#: src/ui/calendar/mod.rs
+msgid "Low importance"
 msgstr ""
 
 #: src/ui/chart/settings/style.rs
@@ -11819,8 +12513,7 @@ msgid "Mark"
 msgstr ""
 
 #: src/ui/chart/settings/events.rs
-msgid ""
-"Mark corporate events along the bottom of the chart. Prices are not changed."
+msgid "Mark events along the bottom of the chart. Prices are not changed."
 msgstr ""
 
 #: src/ui/drawing/properties/style.rs
@@ -11831,6 +12524,7 @@ msgstr ""
 msgid "Marker size"
 msgstr ""
 
+#: src/model/app_theme/color.rs
 #: src/trading/confirm.rs
 #: src/trading/edit/mod.rs
 #: src/ui/alert/pine_editor.rs
@@ -11865,6 +12559,10 @@ msgstr ""
 msgid ""
 "Market data, live price feeds, updates, link previews, webhooks, AI requests, "
 "chart sharing and live trading."
+msgstr ""
+
+#: src/ui/chart/card/error_state.rs
+msgid "Market not found"
 msgstr ""
 
 #: src/ui/chart/symbol_picker/detail/mod.rs
@@ -12027,6 +12725,14 @@ msgstr ""
 msgid "Median {value}"
 msgstr ""
 
+#: src/ui/calendar/mod.rs
+msgid "Medium importance"
+msgstr ""
+
+#: src/model/app_theme/color.rs
+msgid "Menus"
+msgstr ""
+
 #: src/ui/settings/sync.rs
 msgid "Merge (Recommended)"
 msgstr ""
@@ -12051,6 +12757,10 @@ msgstr ""
 msgid "Message"
 msgstr ""
 
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Message to send now and then"
+msgstr ""
+
 #: src/ui/pine/logs_view/mod.rs
 msgid ""
 "Messages the script writes in realtime are not kept while logging is off."
@@ -12064,10 +12774,43 @@ msgstr ""
 msgid "MetaTrader 5"
 msgstr ""
 
+#: src/ui/settings/metatrader.rs
+msgid "MetaTrader 5 did not answer: {error}"
+msgstr ""
+
 #: src/host/custom/mod.rs
 msgid ""
 "MetaTrader 5 is already set up. To connect it again, use More ▸ New token…"
 " on its card."
+msgstr ""
+
+#: src/ui/chart/card/body.rs
+#: src/ui/settings/metatrader.rs
+msgid "MetaTrader 5 is busy downloading history"
+msgstr ""
+
+#: src/service/provider_message.rs
+msgid "MetaTrader 5 is downloading this history. It shows in a moment"
+msgstr ""
+
+#: src/ui/setup/words.rs
+msgid ""
+"MetaTrader 5 is running on this computer. DegenView can chart your broker's "
+"symbols from it. It only reads: it never signs in or places orders."
+msgstr ""
+
+#: src/ui/settings/metatrader.rs
+msgid "MetaTrader 5 is still starting"
+msgstr ""
+
+#: src/ui/settings/metatrader.rs
+msgid "MetaTrader 5 runs on Windows only"
+msgstr ""
+
+#: src/ui/settings/metatrader.rs
+msgid ""
+"MetaTrader stamps its bars with the broker's own time. Change it only if "
+"candles show at the wrong hour."
 msgstr ""
 
 #: src/ui/settings/data_sources/sheet/request.rs
@@ -12127,6 +12870,10 @@ msgstr ""
 msgid "Minutes"
 msgstr ""
 
+#: src/model/labels.rs
+msgid "Minutes go from 1 to {max}"
+msgstr ""
+
 #: src/ui/drawing/layer/menu.rs
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Mirrored"
@@ -12145,12 +12892,9 @@ msgid "Mode"
 msgstr ""
 
 #: src/pine_studio/ai/panel.rs
+#: src/ui/doji/engine.rs
 #: src/ui/settings/ai.rs
 msgid "Model"
-msgstr ""
-
-#: src/ui/settings/ai.rs
-msgid "Model names change often. Suggested: {suggestion}."
 msgstr ""
 
 #: src/model/paper/format.rs
@@ -12200,6 +12944,10 @@ msgstr ""
 
 #: src/ui/kit/timeframe_picker/sidebar.rs
 msgid "Months"
+msgstr ""
+
+#: src/model/labels.rs
+msgid "Months go from 1 to {max}"
 msgstr ""
 
 #: src/ui/chart/legend/mod.rs
@@ -12403,6 +13151,10 @@ msgstr ""
 msgid "My Template"
 msgstr ""
 
+#: src/ui/settings/data_sources/dxfeed.rs
+msgid "My account"
+msgstr ""
+
 #: src/ui/settings/data_sources/push.rs
 msgid "My program"
 msgstr ""
@@ -12425,7 +13177,7 @@ msgstr ""
 #: src/ui/portfolio/sheets.rs
 #: src/ui/settings/data_sources/push.rs
 #: src/ui/settings/data_sources/sheet/mod.rs
-#: src/ui/settings/pine_studio/mod.rs
+#: src/ui/settings/theme_parts.rs
 #: src/ui/watchlist/sidebar/modals.rs
 #: src/ui/webhook/editor.rs
 msgid "Name"
@@ -12468,6 +13220,7 @@ msgstr ""
 msgid "Names are at most {max} characters."
 msgstr ""
 
+#: src/ui/settings/app_themes/mod.rs
 #: src/ui/settings/pine_studio/mod.rs
 msgid "Names are for you: any characters, up to {max} of them."
 msgstr ""
@@ -12495,6 +13248,10 @@ msgstr ""
 
 #: src/ui/drawing/properties/fib_pages.rs
 msgid "Near"
+msgstr ""
+
+#: src/ui/settings/ai.rs
+msgid "Needs an update"
 msgstr ""
 
 #: src/ui/settings/window.rs
@@ -12578,6 +13335,10 @@ msgstr ""
 msgid "Neutral"
 msgstr ""
 
+#: src/model/app_theme/color.rs
+msgid "Neutral line"
+msgstr ""
+
 #: src/service/snapshot/providers/imgbb.rs
 msgid "Never"
 msgstr ""
@@ -12643,6 +13404,10 @@ msgstr ""
 
 #: src/ui/chart/settings/templates/mod.rs
 msgid "New charts start with this template. Click to stop."
+msgstr ""
+
+#: src/ui/doji/body.rs
+msgid "New chat"
 msgstr ""
 
 #: src/ui/workspace/grid/drop.rs
@@ -12928,6 +13693,7 @@ msgstr ""
 msgid "No closed trades yet"
 msgstr ""
 
+#: src/ui/settings/app_themes/editor.rs
 #: src/ui/settings/pine_studio/theme_editor/mod.rs
 msgid "No colors match “{query}”."
 msgstr ""
@@ -12954,6 +13720,10 @@ msgstr ""
 
 #: src/host/custom/mod.rs
 msgid "No data arrived. The server's last message: {message}"
+msgstr ""
+
+#: src/ui/chart/card/error_state.rs
+msgid "No data available"
 msgstr ""
 
 #: src/service/provider_message.rs
@@ -12988,6 +13758,10 @@ msgstr ""
 
 #: src/ui/mcp/activity.rs
 msgid "No entries match these filters."
+msgstr ""
+
+#: src/ui/calendar/panel.rs
+msgid "No events"
 msgstr ""
 
 #: src/ui/tradingview/words.rs
@@ -13121,7 +13895,7 @@ msgstr ""
 msgid "No message passes the level, date and search filters."
 msgstr ""
 
-#: src/pine_studio/ai/panel.rs
+#: src/ui/kit/menu/model.rs
 msgid "No model matches."
 msgstr ""
 
@@ -13209,6 +13983,15 @@ msgstr ""
 msgid "No quotes for this market"
 msgstr ""
 
+#: src/ui/calendar/panel.rs
+msgid ""
+"No releases for this week. The calendar reaches about 90 days back and ahead."
+msgstr ""
+
+#: src/ui/calendar/panel.rs
+msgid "No releases match the filters this week."
+msgstr ""
+
 #: src/pine_studio/drawer/mod.rs
 msgid "No report"
 msgstr ""
@@ -13216,6 +13999,10 @@ msgstr ""
 #: src/pine_studio/editor/find.rs
 #: src/ui/chart/symbol_picker/results.rs
 msgid "No results"
+msgstr ""
+
+#: src/ui/doji/body.rs
+msgid "No saved chats yet."
 msgstr ""
 
 #: src/ui/indicator_picker/sections.rs
@@ -13363,6 +14150,10 @@ msgid "Not Now"
 msgstr ""
 
 #: src/model/watchlist/text.rs
+msgid "Not a MetaTrader 5 symbol like EURUSD"
+msgstr ""
+
+#: src/model/watchlist/text.rs
 msgid "Not a custom data symbol like CUSTOM:NAME or CUSTOM:NAME.FIELD"
 msgstr ""
 
@@ -13404,6 +14195,10 @@ msgstr ""
 
 #: src/pine_studio/ai/host.rs
 msgid "Not applied automatically: {reason}"
+msgstr ""
+
+#: src/ui/settings/ai.rs
+msgid "Not available"
 msgstr ""
 
 #: src/model/chart/context/mod.rs
@@ -13451,12 +14246,24 @@ msgstr ""
 msgid "Not in any line"
 msgstr ""
 
+#: src/ui/chart/card/error_state.rs
+msgid "Not included in your plan"
+msgstr ""
+
+#: src/ui/settings/ai.rs
+msgid "Not installed"
+msgstr ""
+
 #: src/ui/kit/matching.rs
 msgid "Not matched"
 msgstr ""
 
 #: src/ui/fundamentals/labels.rs
 msgid "Not meaningful"
+msgstr ""
+
+#: src/ui/settings/ai.rs
+msgid "Not needed while Doji uses your Claude subscription."
 msgstr ""
 
 #: src/ui/setup/finish_page.rs
@@ -13496,6 +14303,7 @@ msgid "Not read yet"
 msgstr ""
 
 #: src/ui/fundamentals/labels.rs
+#: src/ui/settings/brokers.rs
 msgid "Not reported"
 msgstr ""
 
@@ -13509,6 +14317,10 @@ msgstr ""
 
 #: src/ui/chart/settings/compare.rs
 msgid "Not shown on price-based chart types"
+msgstr ""
+
+#: src/ui/settings/ai.rs
+msgid "Not signed in"
 msgstr ""
 
 #: src/ui/webhook/settings.rs
@@ -13538,6 +14350,10 @@ msgstr ""
 #: src/ui/fundamentals/event_popover.rs
 #: src/ui/fundamentals/financials/overview.rs
 msgid "Not yet reported"
+msgstr ""
+
+#: src/ui/settings/ai.rs
+msgid "Not your subscription"
 msgstr ""
 
 #: src/model/drawings/tool.rs
@@ -13701,7 +14517,7 @@ msgstr ""
 msgid "Nothing to remove"
 msgstr ""
 
-#: src/ui/settings/pine_studio/theme_editor/mod.rs
+#: src/ui/settings/theme_parts.rs
 msgid "Nothing to reset"
 msgstr ""
 
@@ -13845,6 +14661,7 @@ msgstr ""
 #: src/ui/chart/settings/scripts/rows.rs
 #: src/ui/replay/bar.rs
 #: src/ui/settings/data_sources/words.rs
+#: src/ui/settings/metatrader.rs
 #: src/ui/settings/network/mod.rs
 #: src/ui/settings/sync.rs
 #: src/ui/webhook/picker.rs
@@ -13943,6 +14760,12 @@ msgstr ""
 msgid ""
 "On locks drawing to the screen refresh. Off can feel snappier on some "
 "computers, but it may tear and use more power while something animates."
+msgstr ""
+
+#: src/ui/settings/api_keys.rs
+msgid ""
+"On the Fusion tab, create a key with the Read scope. A Bitpanda Public API key"
+" does not work."
 msgstr ""
 
 #: src/pine_studio/debug/mod.rs
@@ -14045,6 +14868,10 @@ msgstr ""
 msgid "One-second candles"
 msgstr ""
 
+#: src/model/labels.rs
+msgid "Only 1Y is a year; use up to 12M for anything shorter"
+msgstr ""
+
 #: src/service/annotation/ingest.rs
 msgid "Only PNG and JPEG pictures can be added."
 msgstr ""
@@ -14059,6 +14886,14 @@ msgstr ""
 
 #: src/ui/settings/mcp/permissions_sheet.rs
 msgid "Only from these addresses"
+msgstr ""
+
+#: src/ui/chart/settings/events.rs
+msgid "Only future events"
+msgstr ""
+
+#: src/ui/calendar/panel.rs
+msgid "Only high importance"
 msgstr ""
 
 #: src/model/annotation/link_card.rs
@@ -14150,8 +14985,16 @@ msgstr ""
 msgid "Open Alpaca Connect"
 msgstr ""
 
+#: src/ui/settings/api_keys.rs
+msgid "Open Bitpanda’s API keys page"
+msgstr ""
+
 #: src/ui/alert/script_list.rs
 msgid "Open Chart"
+msgstr ""
+
+#: src/ui/doji/ball.rs
+msgid "Open Doji"
 msgstr ""
 
 #: src/ui/watchlist/sidebar/modals.rs
@@ -14160,6 +15003,11 @@ msgstr ""
 
 #: src/ui/tradingview/done.rs
 msgid "Open Layout"
+msgstr ""
+
+#: src/service/provider_message.rs
+#: src/ui/settings/metatrader.rs
+msgid "Open MetaTrader 5 and sign in to see its prices"
 msgstr ""
 
 #: src/pine_studio/drawer/figures.rs
@@ -14193,13 +15041,19 @@ msgstr ""
 #: src/pine_studio/preview/chart.rs
 #: src/ui/alert/center.rs
 #: src/ui/broker/panel.rs
+#: src/ui/chart/card/error_state.rs
 #: src/ui/chart/symbol_picker/notice.rs
+#: src/ui/doji/transcript.rs
 #: src/ui/trade/order_sheet/mod.rs
 msgid "Open Settings"
 msgstr ""
 
 #: src/ui/settings/api_keys.rs
 msgid "Open Tiingo’s API page"
+msgstr ""
+
+#: src/ui/settings/api_keys.rs
+msgid "Open Twelve Data’s API keys page"
 msgstr ""
 
 #: src/pine_studio/workspace.rs
@@ -14252,6 +15106,10 @@ msgstr ""
 
 #: src/ui/settings/api_keys.rs
 msgid "Open the API Keys section of the dashboard and generate a key."
+msgstr ""
+
+#: src/ui/settings/api_keys.rs
+msgid "Open the API keys page of your dashboard and copy your key."
 msgstr ""
 
 #: src/service/snapshot/providers/imgbb.rs
@@ -14307,14 +15165,14 @@ msgstr ""
 
 #: src/platform.rs
 msgid ""
-"OpenRouter, Ollama, LM Studio and similar. Use https://, or http:// for a "
-"server on this Mac."
+"OpenRouter, Ollama, LM Studio and similar. Use https://, or http:// for this "
+"Mac, a local network IP address or a .local name."
 msgstr ""
 
 #: src/platform.rs
 msgid ""
-"OpenRouter, Ollama, LM Studio and similar. Use https://, or http:// for a "
-"server on this computer."
+"OpenRouter, Ollama, LM Studio and similar. Use https://, or http:// for this "
+"computer, a local network IP address or a .local name."
 msgstr ""
 
 #: src/ui/settings/about.rs
@@ -14342,6 +15200,10 @@ msgstr ""
 #: src/ui/trade/order_sheet/form.rs
 #: src/ui/webhook/editor.rs
 msgid "Optional"
+msgstr ""
+
+#: src/ui/doji/engine.rs
+msgid "Opus"
 msgstr ""
 
 #: src/ui/drawing/content/sheet.rs
@@ -14379,6 +15241,10 @@ msgstr ""
 
 #: src/ui/broker/panel.rs
 msgid "Order not changed"
+msgstr ""
+
+#: src/model/broker/ticket.rs
+msgid "Order not placed"
 msgstr ""
 
 #: src/model/broker/ticket.rs
@@ -14428,6 +15294,10 @@ msgstr ""
 
 #: src/model/broker/ticket.rs
 msgid "Orders sized by an amount to spend cannot be edited."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid "Orders the key may place"
 msgstr ""
 
 #: src/ui/trade/order_sheet/mod.rs
@@ -14759,12 +15629,26 @@ msgstr ""
 msgid "Paste symbols or open a text file."
 msgstr ""
 
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Paste the API key and your private key into the fields below. The private key "
+"never leaves this computer."
+msgstr ""
+
 #: src/ui/drawing/content/sheet.rs
 msgid "Paste the link of a post on X. It is placed at the time it was posted."
 msgstr ""
 
 #: src/ui/drawing/content/sheet.rs
 msgid "Paste the link of another post on X."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Paste the public key, and enable the actions to read accounts, holdings, "
+"orders, products and quotes. Enable placing and cancelling orders only if you "
+"want to trade from DegenView, and tell DegenView below which placing action "
+"you enabled: with fee tiers or without."
 msgstr ""
 
 #: src/ui/settings/data_sources/push.rs
@@ -14977,6 +15861,10 @@ msgstr ""
 
 #: src/model/mcp/mod.rs
 msgid "Permanently remove watchlists (Favorites cannot be removed)."
+msgstr ""
+
+#: src/ui/settings/ai.rs
+msgid "Permissions"
 msgstr ""
 
 #: src/ui/chart/symbol_picker/columns.rs
@@ -15467,6 +16355,10 @@ msgstr ""
 msgid "Presets"
 msgstr ""
 
+#: src/model/app_theme/color.rs
+msgid "Pressed controls"
+msgstr ""
+
 #: src/ui/fundamentals/labels.rs
 msgid "Pretax income"
 msgstr ""
@@ -15706,6 +16598,10 @@ msgstr ""
 msgid "Print values as percentages."
 msgstr ""
 
+#: src/ui/calendar/mod.rs
+msgid "Prior"
+msgstr ""
+
 #: src/ui/chart/session_stats_view/mod.rs
 msgid "Prior day"
 msgstr ""
@@ -15818,6 +16714,10 @@ msgstr ""
 
 #: src/ui/settings/api_keys.rs
 msgid "Public API mode"
+msgstr ""
+
+#: src/ui/settings/data_sources/dxfeed.rs
+msgid "Public demo"
 msgstr ""
 
 #: src/ui/settings/data_sources/sheet/mod.rs
@@ -15942,6 +16842,14 @@ msgstr ""
 msgid "Radius point"
 msgstr ""
 
+#: src/model/app_theme/color.rs
+msgid "Raised selection"
+msgstr ""
+
+#: src/model/app_theme/color.rs
+msgid "Raised surfaces"
+msgstr ""
+
 #: src/ui/replay/bar.rs
 #: src/ui/replay/date_sheet.rs
 msgid "Random"
@@ -16008,6 +16916,10 @@ msgstr ""
 msgid "Read & write"
 msgstr ""
 
+#: src/ui/settings/metatrader.rs
+msgid "Read MetaTrader 5"
+msgstr ""
+
 #: src/model/mcp/operation.rs
 msgid "Read a data source again"
 msgstr ""
@@ -16028,6 +16940,13 @@ msgstr ""
 msgid ""
 "Read lets DegenView read balances and orders. Trade lets it place, change and "
 "cancel spot orders. Withdraw is never needed."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Read lets DegenView read balances, orders and prices. Trade lets it place and "
+"cancel orders. Leave Transfer off: DegenView never moves money. A key lasts a "
+"year at most."
 msgstr ""
 
 #: src/pine_studio/ai/tools.rs
@@ -16132,6 +17051,20 @@ msgstr ""
 msgid "Read {name}'s instructions"
 msgstr ""
 
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Read-Only lets DegenView read balances and orders. Read-Write with Spot Trade "
+"lets it place, change and cancel spot orders. Withdrawal and transfer "
+"permissions are never needed."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Read-only lets DegenView read balances and orders. Enabling spot trading lets "
+"it place and cancel spot orders. Withdrawal and transfer permissions are never"
+" needed."
+msgstr ""
+
 #: src/ui/settings/data_sources/words.rs
 msgid "Reading"
 msgstr ""
@@ -16147,6 +17080,13 @@ msgstr ""
 
 #: src/pine_studio/ai/tools.rs
 msgid "Reading from line {start}"
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Reading lets DegenView read balances and orders. Placing and cancelling orders"
+" lets it trade. The Crypto Trading API cannot move money or crypto out of the "
+"account."
 msgstr ""
 
 #: src/ui/settings/broker_words.rs
@@ -16236,7 +17176,6 @@ msgstr ""
 msgid "Receiving"
 msgstr ""
 
-#: src/pine_studio/preview/market_picker.rs
 #: src/ui/chart/picker_kit/widgets.rs
 #: src/ui/chart/symbol_picker/mod.rs
 #: src/ui/kit/color_picker/mod.rs
@@ -16540,6 +17479,10 @@ msgstr ""
 msgid "Remove every logged trigger, not just the ones matching the search"
 msgstr ""
 
+#: src/ui/doji/composer.rs
+msgid "Remove file"
+msgstr ""
+
 #: src/ui/chart/settings/scripts/rows.rs
 msgid "Remove from Chart"
 msgstr ""
@@ -16555,6 +17498,10 @@ msgstr ""
 
 #: src/ui/watchlist/sidebar/menus.rs
 msgid "Remove from Watchlist"
+msgstr ""
+
+#: src/model/mcp/operation.rs
+msgid "Remove from a watchlist"
 msgstr ""
 
 #: src/model/chart/context/mod.rs
@@ -16692,6 +17639,7 @@ msgstr ""
 #: src/pine_studio/sheets.rs
 #: src/ui/chart/object_tree/mod.rs
 #: src/ui/drawing/properties/templates.rs
+#: src/ui/settings/app_themes/mod.rs
 #: src/ui/settings/pine_studio/mod.rs
 #: src/ui/watchlist/sidebar/mod.rs
 #: src/ui/workspace/layout_prompts.rs
@@ -16725,6 +17673,7 @@ msgstr ""
 msgid "Rename Tab…"
 msgstr ""
 
+#: src/ui/settings/app_themes/mod.rs
 #: src/ui/settings/pine_studio/mod.rs
 msgid "Rename Theme"
 msgstr ""
@@ -16765,6 +17714,7 @@ msgstr ""
 msgid "Rename template"
 msgstr ""
 
+#: src/ui/settings/app_themes/editor.rs
 #: src/ui/settings/pine_studio/theme_editor/mod.rs
 msgid "Rename this theme"
 msgstr ""
@@ -16782,6 +17732,7 @@ msgid "Renamed to “{name}”"
 msgstr ""
 
 #: src/pine_studio/library/script_actions.rs
+#: src/ui/settings/app_themes/mod.rs
 #: src/ui/settings/pine_studio/mod.rs
 msgid "Rename…"
 msgstr ""
@@ -16923,7 +17874,7 @@ msgstr ""
 msgid "Research & development"
 msgstr ""
 
-#: src/ui/chart/settings/canvas.rs
+#: src/ui/calendar/panel.rs
 #: src/ui/chart/settings/style.rs
 #: src/ui/kit/matching.rs
 #: src/ui/settings/mcp/mod.rs
@@ -16946,6 +17897,7 @@ msgstr ""
 msgid "Reset Canvas to Defaults"
 msgstr ""
 
+#: src/ui/settings/app_themes/editor.rs
 #: src/ui/settings/pine_studio/theme_editor/mod.rs
 msgid "Reset Changes"
 msgstr ""
@@ -16970,10 +17922,12 @@ msgstr ""
 msgid "Reset Tab Title"
 msgstr ""
 
+#: src/ui/settings/app_themes/mod.rs
 #: src/ui/settings/pine_studio/mod.rs
 msgid "Reset Theme"
 msgstr ""
 
+#: src/ui/settings/app_themes/editor.rs
 #: src/ui/settings/pine_studio/theme_editor/mod.rs
 msgid "Reset Theme…"
 msgstr ""
@@ -16995,6 +17949,7 @@ msgstr ""
 msgid "Reset chart view"
 msgstr ""
 
+#: src/ui/settings/app_themes/editor.rs
 #: src/ui/settings/pine_studio/theme_editor/mod.rs
 msgid "Reset colors"
 msgstr ""
@@ -17011,10 +17966,11 @@ msgstr ""
 msgid "Reset the chart's appearance to the defaults."
 msgstr ""
 
-#: src/ui/settings/pine_studio/theme_editor/mod.rs
+#: src/ui/settings/theme_parts.rs
 msgid "Reset this group"
 msgstr ""
 
+#: src/ui/settings/app_themes/mod.rs
 #: src/ui/settings/pine_studio/mod.rs
 msgid "Reset this theme?"
 msgstr ""
@@ -17032,7 +17988,7 @@ msgstr ""
 msgid "Reset to the default style"
 msgstr ""
 
-#: src/ui/settings/pine_studio/theme_editor/mod.rs
+#: src/ui/settings/theme_parts.rs
 msgid "Reset to {theme}'s {color}"
 msgstr ""
 
@@ -17044,7 +18000,7 @@ msgstr ""
 msgid "Reset {chart_type} settings"
 msgstr ""
 
-#: src/ui/settings/pine_studio/theme_editor/mod.rs
+#: src/ui/settings/theme_parts.rs
 msgid "Reset {count} color"
 msgid_plural "Reset {count} colors"
 msgstr[0] ""
@@ -17140,6 +18096,12 @@ msgstr[1] ""
 
 #: src/pine_studio/editor/diff_view.rs
 msgid "Restoring puts these lines back where they were deleted."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Restrict the key to this computer's public IP address. BingX then refuses the "
+"key from anywhere else."
 msgstr ""
 
 #: src/trading/confirm.rs
@@ -17412,6 +18374,17 @@ msgstr ""
 
 #: src/ui/drawing/layer/forecast_shapes.rs
 msgid "Risk/Reward Ratio: {ratio}"
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Robinhood asks you for a public key and keeps only that. Generate an Ed25519 "
+"key pair with the script in Robinhood's API documentation "
+"(docs.robinhood.com/crypto/trading, \"Creating a key pair\")."
+msgstr ""
+
+#: src/model/watchlist/text.rs
+msgid "Robinhood markets are written BASE-QUOTE, like BTC-USD"
 msgstr ""
 
 #: src/model/drawings/tool.rs
@@ -17780,8 +18753,8 @@ msgstr ""
 
 #: src/pine_studio/ai/panel.rs
 msgid ""
-"Say what you want from {script}. The assistant looks at it and measures it, "
-"then gives you a plan to approve. Nothing is edited in Plan mode."
+"Say what you want from {script}. Doji looks at it and measures it, then gives "
+"you a plan to approve. Nothing is edited in Plan mode."
 msgstr ""
 
 #: src/ui/settings/data_sources/words.rs
@@ -17794,6 +18767,7 @@ msgstr ""
 msgid "Scale"
 msgstr ""
 
+#: src/model/app_theme/color.rs
 #: src/ui/chart/settings/canvas.rs
 msgid "Scale lines"
 msgstr ""
@@ -17808,6 +18782,7 @@ msgstr ""
 msgid "Scale price chart only"
 msgstr ""
 
+#: src/model/app_theme/color.rs
 #: src/ui/chart/settings/canvas.rs
 msgid "Scale text"
 msgstr ""
@@ -17924,10 +18899,6 @@ msgstr ""
 msgid "Search Failed"
 msgstr ""
 
-#: src/pine_studio/preview/market_picker.rs
-msgid "Search US stocks and ETFs, e.g. AAPL, Tesla"
-msgstr ""
-
 #: src/ui/chart/symbol_picker/search.rs
 msgid "Search a US stock or ETF for its options"
 msgstr ""
@@ -17957,10 +18928,7 @@ msgstr ""
 msgid "Search chart types"
 msgstr ""
 
-#: src/pine_studio/preview/market_picker.rs
-msgid "Search coins and tokens, e.g. BTC, ETH, PEPE"
-msgstr ""
-
+#: src/ui/settings/app_themes/editor.rs
 #: src/ui/settings/pine_studio/theme_editor/mod.rs
 msgid "Search colors"
 msgstr ""
@@ -17985,7 +18953,6 @@ msgstr ""
 msgid "Search logs"
 msgstr ""
 
-#: src/pine_studio/preview/market_picker.rs
 #: src/ui/chart/settings/compare.rs
 #: src/ui/workspace/empty_state/mod.rs
 msgid "Search markets"
@@ -18012,6 +18979,7 @@ msgstr ""
 msgid "Search stocks and crypto"
 msgstr ""
 
+#: src/ui/chart/card/header.rs
 #: src/ui/workspace/toolbar.rs
 msgid "Search symbol"
 msgstr ""
@@ -18020,7 +18988,6 @@ msgstr ""
 msgid "Search symbol ({shortcut})"
 msgstr ""
 
-#: src/pine_studio/preview/market_picker.rs
 #: src/ui/chart/symbol_picker/search.rs
 msgid "Search symbol…"
 msgstr ""
@@ -18028,8 +18995,8 @@ msgstr ""
 #: src/model/mcp/mod.rs
 msgid ""
 "Search the data providers for symbols, read the last price, 24-hour change and"
-" volume of a market, and read a US stock's company data: financial statements,"
-" earnings, dividends and SEC filings."
+" volume of a market, read the economic calendar, and read a US stock's company"
+" data: financial statements, earnings, dividends and SEC filings."
 msgstr ""
 
 #: src/ui/chart/symbol_picker/mod.rs
@@ -18070,9 +19037,21 @@ msgstr ""
 msgid "Second wave X"
 msgstr ""
 
+#: src/model/app_theme/color.rs
+msgid "Secondary text"
+msgstr ""
+
 #: src/ui/kit/timeframe_picker/grid.rs
 #: src/ui/kit/timeframe_picker/sidebar.rs
 msgid "Seconds"
+msgstr ""
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Seconds between those messages"
+msgstr ""
+
+#: src/model/labels.rs
+msgid "Seconds go from 1 to {max}"
 msgstr ""
 
 #: src/ui/webhook/editor.rs
@@ -18117,6 +19096,10 @@ msgstr ""
 
 #: src/ui/settings/mcp/security.rs
 msgid "Security"
+msgstr ""
+
+#: src/ui/calendar/release_popover.rs
+msgid "See all economic events"
 msgstr ""
 
 #: src/ui/fundamentals/event_popover.rs
@@ -18204,6 +19187,14 @@ msgstr ""
 msgid "Selected portion"
 msgstr ""
 
+#: src/model/app_theme/color.rs
+msgid "Selected row"
+msgstr ""
+
+#: src/model/app_theme/color.rs
+msgid "Selected segment"
+msgstr ""
+
 #: src/model/editor_theme/roles.rs
 msgid "Selected suggestion"
 msgstr ""
@@ -18263,6 +19254,7 @@ msgid "Semiannual"
 msgstr ""
 
 #: src/pine_studio/ai/panel.rs
+#: src/ui/doji/composer.rs
 msgid "Send"
 msgstr ""
 
@@ -18386,6 +19378,16 @@ msgstr ""
 msgid "Separate pane"
 msgstr ""
 
+#: src/ui/doji/body.rs
+msgid "Separate window"
+msgstr ""
+
+#: src/ui/settings/data_sources/dxfeed.rs
+msgid ""
+"Separated by commas or spaces, as dxFeed writes them. One it does not know "
+"shows nothing."
+msgstr ""
+
 #: src/ui/settings/network/mod.rs
 msgid ""
 "Separated by commas. A name also covers its subdomains; use 192.168.1.* for a "
@@ -18397,6 +19399,10 @@ msgstr ""
 msgid ""
 "Separated by commas. Local names such as nas.lan, names in your hosts file and"
 " hosts that skip the proxy are already looked up by your system."
+msgstr ""
+
+#: src/model/app_theme/color.rs
+msgid "Separators"
 msgstr ""
 
 #: src/ui/settings/data_sources/sheet/database.rs
@@ -18464,6 +19470,10 @@ msgid "Set up Alpaca to open a stock"
 msgstr ""
 
 #: src/ui/chart/symbol_picker/notice.rs
+msgid "Set up Bitpanda to search its markets"
+msgstr ""
+
+#: src/ui/chart/symbol_picker/notice.rs
 msgid "Set up Oanda to search forex"
 msgstr ""
 
@@ -18473,6 +19483,10 @@ msgstr ""
 
 #: src/ui/chart/symbol_picker/notice.rs
 msgid "Set up Tiingo to search forex"
+msgstr ""
+
+#: src/ui/chart/symbol_picker/notice.rs
+msgid "Set up Twelve Data to search its markets"
 msgstr ""
 
 #: src/service/provider_message.rs
@@ -18487,6 +19501,11 @@ msgstr ""
 msgid "Set up your Tiingo API key in Settings before using Tiingo charts."
 msgstr ""
 
+#: src/service/provider_message.rs
+msgid ""
+"Set up your Twelve Data API key in Settings before using Twelve Data charts."
+msgstr ""
+
 #: src/app/window.rs
 #: src/ui/chart/card/overlay_card.rs
 #: src/ui/chart/legend/mod.rs
@@ -18497,6 +19516,7 @@ msgstr ""
 
 #: src/model/chart/context/mod.rs
 #: src/native_bridge.rs
+#: src/ui/chart/card/events.rs
 #: src/ui/chart/card/overlay_card.rs
 #: src/ui/chart/object_tree/mod.rs
 #: src/ui/chart/settings/scripts/rows.rs
@@ -18515,6 +19535,10 @@ msgstr ""
 
 #: src/ui/settings/provider_card.rs
 msgid "Setup needed"
+msgstr ""
+
+#: src/ui/settings/metatrader.rs
+msgid "Several terminals are running: choose one"
 msgstr ""
 
 #: src/ui/drawing/properties/forecast_pages.rs
@@ -18560,6 +19584,10 @@ msgstr ""
 
 #: src/ui/settings/snapshots.rs
 msgid "Sharing to {host}"
+msgstr ""
+
+#: src/model/app_theme/color.rs
+msgid "Sheets and dialogs"
 msgstr ""
 
 #: src/pine_studio/drawer/trades.rs
@@ -18690,8 +19718,16 @@ msgstr ""
 msgid "Show details, {caption}"
 msgstr ""
 
-#: src/ui/settings/pine_studio/mod.rs
+#: src/ui/chart/card/events.rs
+msgid "Show dividends"
+msgstr ""
+
+#: src/ui/settings/theme_parts.rs
 msgid "Show earlier themes"
+msgstr ""
+
+#: src/ui/chart/card/events.rs
+msgid "Show earnings"
 msgstr ""
 
 #: src/ui/workspace/empty_state/tiles.rs
@@ -18722,7 +19758,7 @@ msgstr ""
 msgid "Show more ({loaded} of {total} shown)"
 msgstr ""
 
-#: src/ui/settings/pine_studio/mod.rs
+#: src/ui/settings/theme_parts.rs
 msgid "Show more themes"
 msgstr ""
 
@@ -18755,8 +19791,16 @@ msgstr ""
 msgid "Show problems"
 msgstr ""
 
+#: src/ui/settings/metatrader.rs
+msgid "Show recent candles first"
+msgstr ""
+
 #: src/ui/chart/settings/compare.rs
 msgid "Show settings"
+msgstr ""
+
+#: src/ui/chart/card/events.rs
+msgid "Show splits"
 msgstr ""
 
 #: src/ui/drawing/properties/text.rs
@@ -18820,6 +19864,14 @@ msgstr ""
 msgid "Showing the newest {shown} of {total}"
 msgstr ""
 
+#: src/ui/settings/broker_words.rs
+msgid "Shown on the API management page of your account"
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid "Shown on the API page of your account"
+msgstr ""
+
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Shown once the bars say whether the price reached the target in time."
 msgstr ""
@@ -18861,6 +19913,10 @@ msgid_plural "Shows {count} decimal places on the price axis."
 msgstr[0] ""
 msgstr[1] ""
 
+#: src/ui/doji/body.rs
+msgid "Shrink to a ball"
+msgstr ""
+
 #: src/ui/indicator_picker/grid.rs
 msgid "Shuffle"
 msgstr ""
@@ -18874,6 +19930,10 @@ msgstr ""
 msgid "Side"
 msgstr ""
 
+#: src/ui/doji/body.rs
+msgid "Sidebar"
+msgstr ""
+
 #: src/ui/settings/alpaca_sign_in.rs
 msgid "Sign Out"
 msgstr ""
@@ -18884,6 +19944,20 @@ msgstr ""
 
 #: src/ui/settings/alpaca_sign_in.rs
 msgid "Sign in on Alpaca's website instead of copying API keys."
+msgstr ""
+
+#: src/ui/settings/api_keys.rs
+msgid "Sign in to Bitpanda and open API keys in your account settings."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Sign in to Bitpanda in a web browser and open API Keys in your account "
+"settings (app.bitpanda.com/my-account/apikey)."
+msgstr ""
+
+#: src/ui/doji/transcript.rs
+msgid "Sign in to Claude Code: run `claude auth login`."
 msgstr ""
 
 #: src/service/snapshot/providers/imgbb.rs
@@ -18916,8 +19990,21 @@ msgstr ""
 
 #: src/ui/settings/broker_words.rs
 msgid ""
+"Sign in to bingx.com and open the API management page of your account (Account"
+" > API management)."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid ""
 "Sign in to bitvavo.com and open Settings, then API "
 "(account.bitvavo.com/user/api)."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Sign in to bybit.com and open Account > API. Only the global bybit.com works: "
+"accounts of Bybit's regional sites (such as the EU, Netherlands, Turkey or "
+"Kazakhstan sites) use other servers."
 msgstr ""
 
 #: src/ui/settings/sync.rs
@@ -18932,6 +20019,12 @@ msgstr ""
 msgid ""
 "Sign in to kraken.com and open the API settings of your account (Settings, "
 "then API)."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Sign in to robinhood.com in a web browser, open your crypto account settings "
+"(robinhood.com/account/crypto) and select Add key."
 msgstr ""
 
 #: src/ui/settings/alpaca_sign_in.rs
@@ -19154,6 +20247,10 @@ msgstr ""
 msgid "Something went wrong syncing"
 msgstr ""
 
+#: src/ui/doji/engine.rs
+msgid "Sonnet"
+msgstr ""
+
 #: src/ui/watchlist/sidebar/header.rs
 #: src/ui/watchlist/sidebar/menus.rs
 msgid "Sort By"
@@ -19330,6 +20427,7 @@ msgstr ""
 msgid "Start from a random bar, leaving room to play forward"
 msgstr ""
 
+#: src/ui/settings/app_themes/mod.rs
 #: src/ui/settings/pine_studio/mod.rs
 msgid "Start from a theme you like, then change what you want."
 msgstr ""
@@ -19511,7 +20609,6 @@ msgstr ""
 msgid "Stock dividend"
 msgstr ""
 
-#: src/pine_studio/preview/market_picker.rs
 #: src/ui/chart/symbol_picker/search.rs
 #: src/ui/portfolio/asset_picker.rs
 msgid "Stocks"
@@ -19609,6 +20706,7 @@ msgid "Stopped before it finished."
 msgstr ""
 
 #: src/pine_studio/ai/mod.rs
+#: src/ui/doji/transcript.rs
 msgid "Stopped."
 msgstr ""
 
@@ -19617,6 +20715,7 @@ msgid "Stopping"
 msgstr ""
 
 #: src/pine_studio/debug/panel/mod.rs
+#: src/ui/doji/transcript.rs
 msgid "Stopping…"
 msgstr ""
 
@@ -19777,18 +20876,23 @@ msgstr ""
 msgid "Support this project by buying me a coffee"
 msgstr ""
 
+#: src/model/app_theme/color.rs
+msgid "Surfaces"
+msgstr ""
+
 #: src/model/alert/mod.rs
 #: src/model/portfolio/mod.rs
 msgid "Swiss Franc"
 msgstr ""
 
-#: src/ui/chart/settings/scripts/mod.rs
-msgid "Switch a script on to run it on this chart."
-msgstr ""
-
 #: src/model/mcp/mod.rs
 msgid ""
-"Switch a workspace to another timeframe and a chart to another chart type."
+"Switch a chart to another market or chart type, and a workspace to another "
+"timeframe."
+msgstr ""
+
+#: src/ui/chart/settings/scripts/mod.rs
+msgid "Switch a script on to run it on this chart."
 msgstr ""
 
 #: src/ui/paper/header.rs
@@ -19797,6 +20901,12 @@ msgstr ""
 
 #: src/ui/chart/symbol_picker/footer.rs
 msgid "Switch tab"
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Switch to the Fusion tab. A key made for the Bitpanda Public API does not work"
+" here."
 msgstr ""
 
 #: src/ui/chart/session_menu.rs
@@ -19843,6 +20953,10 @@ msgstr ""
 
 #: src/ui/workspace/toolbar.rs
 msgid "Symbol: {symbol}. Search for another"
+msgstr ""
+
+#: src/ui/settings/data_sources/dxfeed.rs
+msgid "Symbols"
 msgstr ""
 
 #: src/ui/settings/sync.rs
@@ -19903,8 +21017,13 @@ msgstr ""
 msgid "Syntax"
 msgstr ""
 
+#: src/ui/chart/symbol_picker/mod.rs
+#: src/ui/chart/symbol_picker/search.rs
+msgid "Synthetic indices"
+msgstr ""
+
+#: src/model/app_theme/mode.rs
 #: src/ui/settings/network/mod.rs
-#: src/ui/theme/mod.rs
 msgid "System"
 msgstr ""
 
@@ -19944,6 +21063,10 @@ msgstr ""
 msgid "Tab Title"
 msgstr ""
 
+#: src/model/app_theme/color.rs
+msgid "Tab bar"
+msgstr ""
+
 #: src/ui/window/tab_bar/rename.rs
 msgid "Tab title"
 msgstr ""
@@ -19958,6 +21081,10 @@ msgstr ""
 
 #: src/model/drawings/tool.rs
 msgid "Table"
+msgstr ""
+
+#: src/model/app_theme/color.rs
+msgid "Table grid lines"
 msgstr ""
 
 #: src/model/chart/context/mod.rs
@@ -20052,12 +21179,12 @@ msgstr ""
 msgid "Target {price}"
 msgstr ""
 
-#: src/ui/settings/brokers.rs
-msgid "Tell me when orders are placed, fill, cancel or are rejected"
+#: src/pine_studio/ai/panel.rs
+msgid "Tell Doji what to change in the plan"
 msgstr ""
 
-#: src/pine_studio/ai/panel.rs
-msgid "Tell the assistant what to change in the plan"
+#: src/ui/settings/brokers.rs
+msgid "Tell me when orders are placed, fill, cancel or are rejected"
 msgstr ""
 
 #: src/ui/drawing/properties/templates.rs
@@ -20074,12 +21201,15 @@ msgstr ""
 msgid "Templates"
 msgstr ""
 
+#: src/ui/settings/metatrader.rs
+msgid "Terminal"
+msgstr ""
+
 #: src/ui/settings/provider_card.rs
 #: src/ui/webhook/settings.rs
 msgid "Test"
 msgstr ""
 
-#: src/ui/settings/ai.rs
 #: src/ui/settings/api_keys.rs
 msgid "Test Connection"
 msgstr ""
@@ -20112,6 +21242,7 @@ msgstr ""
 msgid "Testing…"
 msgstr ""
 
+#: src/model/app_theme/color.rs
 #: src/model/drawings/tool.rs
 #: src/ui/chart/settings/canvas.rs
 #: src/ui/drawing/properties/mod.rs
@@ -20132,6 +21263,10 @@ msgstr ""
 #: src/ui/drawing/properties/tests.rs
 #: src/ui/drawing/properties/text.rs
 msgid "Text color"
+msgstr ""
+
+#: src/model/app_theme/color.rs
+msgid "Text fields"
 msgstr ""
 
 #: src/ui/tradingview/words.rs
@@ -20170,14 +21305,20 @@ msgstr ""
 msgid "That file is empty."
 msgstr ""
 
+#: src/model/app_theme/codec.rs
 #: src/model/editor_theme/codec/mod.rs
 msgid "That file is larger than {kilobytes} KB, which no theme is."
+msgstr ""
+
+#: src/model/app_theme/codec.rs
+msgid "That file is not a DegenView app theme."
 msgstr ""
 
 #: src/model/editor_theme/codec/mod.rs
 msgid "That file is not a DegenView editor theme."
 msgstr ""
 
+#: src/model/app_theme/codec.rs
 #: src/model/editor_theme/codec/mod.rs
 msgid "That file is not valid JSON."
 msgstr ""
@@ -20276,10 +21417,12 @@ msgstr ""
 msgid "That template no longer exists."
 msgstr ""
 
+#: src/model/app_theme/codec.rs
 #: src/model/editor_theme/codec/mod.rs
 msgid "That theme has no name."
 msgstr ""
 
+#: src/model/app_theme/codec.rs
 #: src/model/editor_theme/codec/mod.rs
 msgid ""
 "That theme is version {version}; this version of DegenView reads version "
@@ -20290,10 +21433,12 @@ msgstr ""
 msgid "That theme no longer exists."
 msgstr ""
 
+#: src/model/app_theme/codec.rs
 #: src/model/editor_theme/codec/mod.rs
 msgid "That theme starts from \"{base}\", which this version does not have."
 msgstr ""
 
+#: src/model/app_theme/codec.rs
 #: src/model/editor_theme/codec/mod.rs
 msgid "That theme's name cannot be used: {why}"
 msgstr ""
@@ -20476,6 +21621,10 @@ msgstr ""
 msgid "The answer is not JSON, which this kind of paging needs."
 msgstr ""
 
+#: src/ui/doji/transcript.rs
+msgid "The answer was cut off at the model's limit."
+msgstr ""
+
 #: src/service/update/install/portable_binary.rs
 msgid "The app has no file name."
 msgstr ""
@@ -20487,10 +21636,6 @@ msgstr ""
 
 #: src/ui/drawing/properties/style.rs
 msgid "The arrow's angle as drawn on screen."
-msgstr ""
-
-#: src/pine_studio/ai/mod.rs
-msgid "The assistant stopped unexpectedly."
 msgstr ""
 
 #: src/model/pine/bundled/mod.rs
@@ -20530,6 +21675,10 @@ msgstr ""
 
 #: src/pine_studio/debug/panel/bar_break.rs
 msgid "The bars are numbered 0 to {last}."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid "The base64 private key of the pair you generated"
 msgstr ""
 
 #: src/model/editor_theme/roles.rs
@@ -20581,6 +21730,10 @@ msgstr ""
 
 #: src/trading/edit/mod.rs
 msgid "The broker's check of this change is out of date. Review it again."
+msgstr ""
+
+#: src/ui/settings/metatrader.rs
+msgid "The broker's clock could not be found yet, so candle times may be off"
 msgstr ""
 
 #: src/ui/settings/storage.rs
@@ -20646,6 +21799,10 @@ msgid ""
 "again."
 msgstr ""
 
+#: src/ui/settings/ai.rs
+msgid "The check stopped unexpectedly."
+msgstr ""
+
 #: src/ui/settings/brokers.rs
 msgid "The check stopped unexpectedly. Try again."
 msgstr ""
@@ -20708,7 +21865,6 @@ msgstr ""
 msgid "The connection dropped, trying again"
 msgstr ""
 
-#: src/ui/settings/ai.rs
 #: src/ui/settings/api_keys.rs
 msgid "The connection test stopped unexpectedly."
 msgstr ""
@@ -20830,6 +21986,11 @@ msgstr ""
 msgid "The drawing is kept when you switch to a timeframe it is not shown on."
 msgstr ""
 
+#: src/ui/calendar/panel.rs
+#: src/ui/chart/settings/events.rs
+msgid "The economic calendar could not be loaded."
+msgstr ""
+
 #: src/model/editor_theme/roles.rs
 msgid "The editor's background."
 msgstr ""
@@ -20874,6 +22035,12 @@ msgstr ""
 
 #: src/ui/settings/data_sources/words.rs
 msgid "The header {name} cannot be sent."
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid ""
+"The heartbeat needs a message without the key, and a whole number of seconds "
+"from 1 to 3600."
 msgstr ""
 
 #: src/model/pine/bundled/mod.rs
@@ -21045,6 +22212,7 @@ msgid "The messages hold no rows that can be read: {error}"
 msgstr ""
 
 #: src/pine_studio/ai/mod.rs
+#: src/ui/settings/ai.rs
 msgid "The model list stopped unexpectedly."
 msgstr ""
 
@@ -21089,8 +22257,16 @@ msgstr ""
 msgid "The number of the line the caret is on."
 msgstr ""
 
+#: src/ui/settings/metatrader.rs
+msgid "The one running"
+msgstr ""
+
 #: src/ui/settings/broker_words.rs
 msgid "The one you chose when you created the key"
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid "The order action you enabled for this key in Robinhood"
 msgstr ""
 
 #: src/ui/chart/settings/appearance.rs
@@ -21273,6 +22449,12 @@ msgstr ""
 msgid "The provider returned no quote"
 msgstr ""
 
+#: src/ui/settings/data_sources/dxfeed.rs
+msgid ""
+"The public demo has US stocks and ETFs, about 15 minutes late. It needs no "
+"account."
+msgstr ""
+
 #: src/host/custom/mod.rs
 msgid "The query gives no rows."
 msgstr ""
@@ -21309,6 +22491,11 @@ msgstr ""
 
 #: src/service/provider_message.rs
 msgid "The request stopped before it answered"
+msgstr ""
+
+#: src/service/llm/report.rs
+#: src/ui/doji/transcript.rs
+msgid "The request was declined"
 msgstr ""
 
 #: src/ui/chart/settings/canvas.rs
@@ -21365,8 +22552,8 @@ msgstr ""
 
 #: src/pine_studio/ai/host.rs
 msgid ""
-"The script changed while the assistant was writing. Ask again to base the "
-"change on the current text."
+"The script changed while Doji was writing. Ask again to base the change on the"
+" current text."
 msgstr ""
 
 #: src/ui/pine/scanner/mod.rs
@@ -21594,6 +22781,10 @@ msgstr ""
 msgid "The test stopped unexpectedly."
 msgstr ""
 
+#: src/ui/settings/app_themes/editor.rs
+msgid "The text color cannot be read"
+msgstr ""
+
 #: src/ui/chart/settings/canvas.rs
 msgid ""
 "The time left in the forming bar, under the last price. Not shown on Renko, "
@@ -21620,10 +22811,6 @@ msgstr ""
 
 #: src/model/editor_theme/roles.rs
 msgid "The underline under code the compiler warns about."
-msgstr ""
-
-#: src/host/mcp/confirmation.rs
-msgid "The user can undo it in the app."
 msgstr ""
 
 #: src/ui/chart/settings/style.rs
@@ -21680,7 +22867,7 @@ msgid ""
 msgstr ""
 
 #: src/pine_studio/menu_bar/mod.rs
-#: src/ui/settings/appearance.rs
+#: src/ui/settings/app_themes/mod.rs
 msgid "Theme"
 msgstr ""
 
@@ -21688,11 +22875,11 @@ msgstr ""
 msgid "Theme Customization"
 msgstr ""
 
-#: src/ui/settings/pine_studio/mod.rs
+#: src/ui/settings/theme_parts.rs
 msgid "Theme name"
 msgstr ""
 
-#: src/ui/settings/pine_studio/theme_editor/mod.rs
+#: src/ui/settings/theme_parts.rs
 msgid "Themes"
 msgstr ""
 
@@ -22136,7 +23323,7 @@ msgid "This script is no longer in the library."
 msgstr ""
 
 #: src/pine_studio/ai/host.rs
-msgid "This script is too long to send to the assistant."
+msgid "This script is too long to send to Doji."
 msgstr ""
 
 #: src/pine_studio/open_script.rs
@@ -22182,8 +23369,7 @@ msgid ""
 msgstr ""
 
 #: src/pine_studio/ai/mod.rs
-msgid ""
-"This server does not accept tools, so the assistant answered without them."
+msgid "This server does not accept tools, so Doji answered without them."
 msgstr ""
 
 #: src/ui/settings/network/dns.rs
@@ -22251,6 +23437,10 @@ msgstr[1] ""
 
 #: src/ui/webhook/settings.rs
 msgid "This webhook isn’t used by any alert."
+msgstr ""
+
+#: src/ui/doji/composer.rs
+msgid "Those files are too large together. The limit is {limit} KB."
 msgstr ""
 
 #: src/model/drawings/tool.rs
@@ -22427,6 +23617,10 @@ msgstr ""
 msgid "Times shorter than this are estimates"
 msgstr ""
 
+#: src/model/app_theme/color.rs
+msgid "Tints and hairlines"
+msgstr ""
+
 #: src/ui/chart/settings/appearance.rs
 msgid "Tiny"
 msgstr ""
@@ -22447,6 +23641,12 @@ msgid ""
 " key."
 msgstr ""
 
+#: src/ui/settings/broker_words.rs
+msgid ""
+"To place orders from DegenView, also enable spot trading for the key. Leave "
+"futures trading off: DegenView trades spot only."
+msgstr ""
+
 #: src/workspace/chart/snapshot/mod.rs
 msgid "To share this chart, DegenView uploads its image to {destination}."
 msgstr ""
@@ -22462,11 +23662,16 @@ msgstr ""
 #: src/model/alert/feed.rs
 #: src/model/mcp/activity.rs
 #: src/ui/chart/symbol_picker/options/rows.rs
+#: src/ui/kit/date_picker.rs
 msgid "Today"
 msgstr ""
 
 #: src/pine_studio/menu_bar/edit.rs
 msgid "Toggle Comment"
+msgstr ""
+
+#: src/ui/settings/data_sources/dxfeed.rs
+msgid "Token"
 msgstr ""
 
 #: src/ui/chart/symbol_picker/options/rows.rs
@@ -22479,6 +23684,10 @@ msgstr ""
 
 #: src/pine_studio/drawer/simulation.rs
 msgid "Too many closed trades to reshuffle here"
+msgstr ""
+
+#: src/ui/chart/card/error_state.rs
+msgid "Too many requests"
 msgstr ""
 
 #: src/model/chart/snapshot/mod.rs
@@ -22500,6 +23709,10 @@ msgstr ""
 #: src/model/drawings/style.rs
 #: src/ui/chart/settings/canvas.rs
 msgid "Top"
+msgstr ""
+
+#: src/ui/calendar/panel.rs
+msgid "Top 20 economies"
 msgstr ""
 
 #: src/ui/portfolio/overview/top_holdings.rs
@@ -22608,6 +23821,10 @@ msgstr ""
 
 #: src/ui/market_flow/book/ladder.rs
 msgid "Traded"
+msgstr ""
+
+#: src/ui/settings/metatrader.rs
+msgid "Traded volume"
 msgstr ""
 
 #: src/model/indicators/catalog.rs
@@ -22788,13 +24005,12 @@ msgstr ""
 #: src/pine_studio/ai/panel.rs
 #: src/pine_studio/profiler/ui.rs
 #: src/ui/broker/panel.rs
+#: src/ui/chart/card/error_state.rs
+#: src/ui/kit/menu/model.rs
+#: src/ui/settings/ai.rs
 #: src/ui/trade/order_sheet/status.rs
 #: src/workspace/chart/snapshot/mod.rs
 msgid "Try again"
-msgstr ""
-
-#: src/pine_studio/preview/market_picker.rs
-msgid "Try another symbol or name."
 msgstr ""
 
 #: src/pine_studio/drawer/intro.rs
@@ -22828,6 +24044,10 @@ msgstr ""
 
 #: src/model/chart/context/mod.rs
 msgid "Turn on Indicator titles to show inputs."
+msgstr ""
+
+#: src/service/provider_message.rs
+msgid "Turn on MetaTrader 5 in Settings to chart its symbols"
 msgstr ""
 
 #: src/host/snapshot/mod.rs
@@ -22879,6 +24099,10 @@ msgstr ""
 msgid "Tweet image"
 msgstr ""
 
+#: src/model/watchlist/text.rs
+msgid "Twelve Data markets are written like AAPL, EUR/USD or BTC/USD"
+msgstr ""
+
 #: src/ui/settings/data_sources/words.rs
 msgid "Two columns are named {name}. Give one another name with AS."
 msgstr ""
@@ -22896,6 +24120,10 @@ msgstr ""
 
 #: src/pine_studio/debug/panel/lists.rs
 msgid "Type a message; until then the breakpoint stops as usual."
+msgstr ""
+
+#: src/model/labels.rs
+msgid "Type a number and a unit: 30s, 22m, 3h, 2D, 1W, 3M"
 msgstr ""
 
 #: src/ui/kit/timeframe_picker/sidebar.rs
@@ -22923,7 +24151,15 @@ msgid "Type any timeframe: 22m, 3h, 2D"
 msgstr ""
 
 #: src/ui/settings/data_sources/words.rs
+msgid "Type at least one symbol, such as SPY."
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
 msgid "Type the database and the user."
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Type the days of history as a whole number from 1 to {max}."
 msgstr ""
 
 #: src/host/custom/mod.rs
@@ -22936,6 +24172,10 @@ msgid "Type the name of the header or parameter, or the user name."
 msgstr ""
 
 #: src/ui/settings/data_sources/words.rs
+msgid "Type the seconds between heartbeats as a whole number."
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
 msgid "Type the seconds of silence as a whole number."
 msgstr ""
 
@@ -22945,6 +24185,10 @@ msgstr ""
 
 #: src/ui/settings/data_sources/words.rs
 msgid "Type the start as a date, such as 2024-01-31."
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Type the token for your dxFeed account."
 msgstr ""
 
 #: src/ui/settings/sync.rs
@@ -22987,6 +24231,10 @@ msgstr ""
 msgid "US stock symbol or company name (e.g. AAPL)"
 msgstr ""
 
+#: src/ui/settings/data_sources/dxfeed.rs
+msgid "US stocks"
+msgstr ""
+
 #: src/ui/setup/words.rs
 msgid "US stocks and ETFs"
 msgstr ""
@@ -23025,6 +24273,13 @@ msgstr ""
 msgid ""
 "Under IP address restriction, enter this computer's public IP address. Kraken "
 "then refuses the key anywhere else. Give the key an expiry date if you can."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Under IP restrictions, link the key to this computer's public IP address. "
+"Bybit then refuses the key anywhere else, and expires keys that have no IP "
+"address after a while."
 msgstr ""
 
 #: src/pine_studio/menu_bar/edit.rs
@@ -23124,6 +24379,10 @@ msgstr ""
 msgid "Up"
 msgstr ""
 
+#: src/model/app_theme/color.rs
+msgid "Up and buy"
+msgstr ""
+
 #: src/ui/chart/settings/style.rs
 msgid "Up bars"
 msgstr ""
@@ -23168,6 +24427,10 @@ msgstr ""
 #: src/ui/window/update_indicator.rs
 #: src/ui/window/update_sheet/mod.rs
 msgid "Update"
+msgstr ""
+
+#: src/ui/doji/transcript.rs
+msgid "Update Claude Code to use it here."
 msgstr ""
 
 #: src/model/chart/object_tree/mod.rs
@@ -23259,7 +24522,7 @@ msgstr ""
 msgid "Upper line"
 msgstr ""
 
-#: src/pine_studio/ai/panel.rs
+#: src/ui/kit/menu/model.rs
 msgid "Use \"{model}\""
 msgstr ""
 
@@ -23310,6 +24573,10 @@ msgstr ""
 msgid "Use an https:// address. Plain http:// is only for this computer."
 msgstr ""
 
+#: src/ui/settings/data_sources/words.rs
+msgid "Use at most {count} symbols in one source."
+msgstr ""
+
 #: src/ui/webhook/picker.rs
 msgid "Use default"
 msgstr ""
@@ -23319,11 +24586,15 @@ msgid "Use from other machines"
 msgstr ""
 
 #: src/platform.rs
-msgid "Use https://, or http:// only for a server on this Mac."
+msgid ""
+"Use https://, or http:// only for this Mac, a local network IP address or a "
+".local name."
 msgstr ""
 
 #: src/platform.rs
-msgid "Use https://, or http:// only for a server on this computer."
+msgid ""
+"Use https://, or http:// only for this computer, a local network IP address or"
+" a .local name."
 msgstr ""
 
 #: src/ui/settings/sync.rs
@@ -23338,6 +24609,10 @@ msgstr ""
 
 #: src/model/webhook/policy.rs
 msgid "Use letters, numbers and - _ . only."
+msgstr ""
+
+#: src/ui/settings/ai.rs
+msgid "Use my Claude subscription"
 msgstr ""
 
 #: src/ui/drawing/properties/fib_pages.rs
@@ -23402,6 +24677,12 @@ msgstr[1] ""
 #: src/ui/webhook/editor.rs
 msgid "Used in {count} header"
 msgid_plural "Used in {count} headers"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/doji/transcript.rs
+msgid "Used {count} tool"
+msgid_plural "Used {count} tools"
 msgstr[0] ""
 msgstr[1] ""
 
@@ -23726,7 +25007,7 @@ msgid "Volume: {volume}"
 msgstr ""
 
 #: src/pine_studio/ai/panel.rs
-msgid "Wait for the assistant to finish."
+msgid "Wait for Doji to finish."
 msgstr ""
 
 #: src/ui/settings/alpaca_sign_in.rs
@@ -23891,6 +25172,7 @@ msgid ""
 "Watchlists, layouts, drawings, templates and scripts, the same on every Mac"
 msgstr ""
 
+#: src/model/app_theme/color.rs
 #: src/ui/chart/settings/canvas.rs
 msgid "Watermark"
 msgstr ""
@@ -23967,6 +25249,10 @@ msgstr ""
 msgid "Web API"
 msgstr ""
 
+#: src/ui/settings/data_sources/dxfeed.rs
+msgid "WebSocket address"
+msgstr ""
+
 #: src/ui/webhook/editor.rs
 msgid "Webhook URL"
 msgstr ""
@@ -23995,6 +25281,10 @@ msgstr ""
 
 #: src/ui/kit/timeframe_picker/sidebar.rs
 msgid "Weeks"
+msgstr ""
+
+#: src/model/labels.rs
+msgid "Weeks go from 1 to {max}"
 msgstr ""
 
 #: src/model/pine/bundled/mod.rs
@@ -24057,6 +25347,10 @@ msgstr ""
 msgid "What is lost if the stop is reached."
 msgstr ""
 
+#: src/ui/doji/transcript.rs
+msgid "What is on my charts right now?"
+msgstr ""
+
 #: src/pine_studio/ai/panel.rs
 msgid "What should be planned?"
 msgstr ""
@@ -24109,15 +25403,23 @@ msgstr ""
 
 #: src/ui/settings/ai.rs
 msgid ""
-"When you ask the assistant for a change, the open script and your message are "
-"sent to {provider} with your key. DegenView has no server in between, and you "
-"pay {provider} for the usage."
+"When you ask Doji for a change, the open script and your message are sent to "
+"{provider} with your key. DegenView has no server in between, and you pay "
+"{provider} for the usage."
 msgstr ""
 
 #: src/ui/settings/snapshots.rs
 msgid ""
 "Where Copy link, Open in new tab and Tweet image upload a snapshot. Turn one "
 "on to share; only one is used at a time."
+msgstr ""
+
+#: src/ui/doji/body.rs
+msgid "Where Doji sits"
+msgstr ""
+
+#: src/ui/doji/engine.rs
+msgid "Where Doji's answers come from"
 msgstr ""
 
 #: src/ui/settings/data_sources/sheet/request.rs
@@ -24142,6 +25444,12 @@ msgid ""
 "bottom."
 msgstr ""
 
+#: src/ui/settings/metatrader.rs
+msgid ""
+"Where the broker reports it. Otherwise, and for currencies, volume is the "
+"number of price changes."
+msgstr ""
+
 #: src/model/pine/bundled/mod.rs
 msgid "Where the close sits inside the recent range, 0 to 100."
 msgstr ""
@@ -24162,6 +25470,10 @@ msgstr ""
 msgid ""
 "Which API starts the app first. A change needs a restart; if it cannot start, "
 "the app falls back to another."
+msgstr ""
+
+#: src/ui/settings/metatrader.rs
+msgid "Which terminal"
 msgstr ""
 
 #: src/model/drawings/style.rs
@@ -24254,6 +25566,10 @@ msgid ""
 "system is not asked for the server either."
 msgstr ""
 
+#: src/ui/settings/broker_words.rs
+msgid "With fee tiers, where the account has them"
+msgstr ""
+
 #: src/ui/settings/data_sources/sheet/database.rs
 msgid "With {placeholder} only what is new is asked for."
 msgstr ""
@@ -24263,6 +25579,10 @@ msgid ""
 "Without an Alpaca key, US stocks are matched on Yahoo Finance, which needs "
 "none. Add an Alpaca key in Settings to chart them on Alpaca’s own feed "
 "instead."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid "Without fee tiers"
 msgstr ""
 
 #: src/ui/portfolio/cmc_import.rs
@@ -24292,6 +25612,11 @@ msgstr ""
 
 #: src/ui/drawing/properties/text.rs
 msgid "Wrap text"
+msgstr ""
+
+#: src/ui/doji/transcript.rs
+msgid ""
+"Write a Pine indicator that marks RSI divergences and add it to this chart"
 msgstr ""
 
 #: src/model/mcp/operation.rs
@@ -24426,6 +25751,10 @@ msgstr ""
 msgid "You can keep at most {max} custom themes."
 msgstr ""
 
+#: src/host/mcp/confirmation.rs
+msgid "You can undo it in the app."
+msgstr ""
+
 #: src/workspace/drawing/mod.rs
 msgid ""
 "You have locked drawings on this symbol. Do you want to remove the locked "
@@ -24460,6 +25789,14 @@ msgstr ""
 msgid "Your Alpaca plan does not include this data"
 msgstr ""
 
+#: src/ui/setup/words.rs
+msgid "Your broker's markets"
+msgstr ""
+
+#: src/ui/setup/words.rs
+msgid "Your broker's prices and history, under its own symbol names"
+msgstr ""
+
 #: src/pine_studio/library/unsaved.rs
 msgid "Your changes will be lost if you close this tab without saving."
 msgstr ""
@@ -24480,7 +25817,6 @@ msgstr ""
 msgid "Your contact address"
 msgstr ""
 
-#: src/pine_studio/preview/market_picker.rs
 #: src/ui/chart/symbol_picker/mod.rs
 #: src/ui/chart/symbol_picker/search.rs
 msgid "Your data"
@@ -24499,6 +25835,28 @@ msgstr ""
 
 #: src/ui/setup/words.rs
 msgid "Your lists and their sections, matched to markets here."
+msgstr ""
+
+#: src/ui/doji/transcript.rs
+msgid ""
+"Your messages, and what Doji reads to answer them (prices, drawings, scripts "
+"and chart pictures), are sent to Anthropic by the Claude Code on this "
+"computer, under your own Claude sign-in, which Doji never sees or keeps. "
+"Anthropic decides what a subscription may be used for: if in doubt, use an API"
+" key instead."
+msgstr ""
+
+#: src/ui/doji/transcript.rs
+msgid ""
+"Your messages, and what Doji reads to answer them (prices, drawings, scripts "
+"and chart pictures), are sent to the AI provider you chose in Settings ▸ AI."
+" {stored}"
+msgstr ""
+
+#: src/ui/settings/ai.rs
+msgid ""
+"Your messages, your scripts and what Doji reads go to Anthropic through Claude"
+" Code, under your own subscription."
 msgstr ""
 
 #: src/ui/settings/sync.rs
@@ -24715,6 +26073,10 @@ msgstr ""
 
 #: src/service/update/archive.rs
 msgid "could not measure it ({error})"
+msgstr ""
+
+#: src/ui/settings/data_sources/kinds.rs
+msgid "dxFeed"
 msgstr ""
 
 #: src/ui/portfolio/sheets.rs
@@ -25035,6 +26397,10 @@ msgstr ""
 msgid "response exceeds {limit} bytes"
 msgstr ""
 
+#: src/ui/settings/broker_words.rs
+msgid "rh-api-…, shown by Robinhood after you add a key"
+msgstr ""
+
 #: src/model/tab/title.rs
 msgid "stale"
 msgstr ""
@@ -25078,7 +26444,7 @@ msgid "the read stopped unexpectedly"
 msgstr ""
 
 #: src/pine_studio/ai/mod.rs
-msgid "the script changed while the assistant worked."
+msgid "the script changed while Doji worked."
 msgstr ""
 
 #: src/ui/settings/data_sources/words.rs
@@ -25189,8 +26555,6 @@ msgid "{allowed} of {total}"
 msgstr ""
 
 #: src/model/broker/ticket.rs
-#: src/ui/broker/panel.rs
-#: src/ui/trade/tables.rs
 msgid "{amount} (spend)"
 msgstr ""
 
@@ -25479,6 +26843,7 @@ msgid_plural "{count} could not be read"
 msgstr[0] ""
 msgstr[1] ""
 
+#: src/model/labels.rs
 #: src/pine_studio/inputs.rs
 msgid "{count} day"
 msgid_plural "{count} days"
@@ -25644,6 +27009,7 @@ msgid_plural "{count} historical"
 msgstr[0] ""
 msgstr[1] ""
 
+#: src/model/labels.rs
 #: src/pine_studio/inputs.rs
 msgid "{count} hour"
 msgid_plural "{count} hours"
@@ -25785,6 +27151,7 @@ msgid_plural "{count} min. ago"
 msgstr[0] ""
 msgstr[1] ""
 
+#: src/model/labels.rs
 #: src/pine_studio/inputs.rs
 msgid "{count} minute"
 msgid_plural "{count} minutes"
@@ -25797,6 +27164,13 @@ msgid_plural "{count} mo. ago"
 msgstr[0] ""
 msgstr[1] ""
 
+#: src/ui/settings/ai.rs
+msgid "{count} model available."
+msgid_plural "{count} models available."
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/model/labels.rs
 #: src/pine_studio/inputs.rs
 msgid "{count} month"
 msgid_plural "{count} months"
@@ -25863,11 +27237,11 @@ msgstr[1] ""
 
 #: src/host/mcp/confirmation.rs
 msgid ""
-"{count} of them is synced and goes from other charts too. The user can undo it"
-" in the app."
+"{count} of them is synced and goes from other charts too. You can undo it in "
+"the app."
 msgid_plural ""
-"{count} of them are synced and go from other charts too. The user can undo it "
-"in the app."
+"{count} of them are synced and go from other charts too. You can undo it in "
+"the app."
 msgstr[0] ""
 msgstr[1] ""
 
@@ -25902,6 +27276,12 @@ msgstr[1] ""
 #: src/ui/alert/center.rs
 msgid "{count} paused"
 msgstr ""
+
+#: src/ui/doji/transcript.rs
+msgid "{count} picture"
+msgid_plural "{count} pictures"
+msgstr[0] ""
+msgstr[1] ""
 
 #: src/ui/tradingview/words.rs
 msgid "{count} picture: TradingView keeps it online"
@@ -25997,6 +27377,12 @@ msgstr ""
 #: src/ui/kit/time_text.rs
 msgid "{count} sec. ago"
 msgid_plural "{count} sec. ago"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/model/labels.rs
+msgid "{count} second"
+msgid_plural "{count} seconds"
 msgstr[0] ""
 msgstr[1] ""
 
@@ -26152,6 +27538,7 @@ msgid_plural "{count} watchlists"
 msgstr[0] ""
 msgstr[1] ""
 
+#: src/model/labels.rs
 #: src/pine_studio/inputs.rs
 msgid "{count} week"
 msgid_plural "{count} weeks"
@@ -26368,6 +27755,7 @@ msgid "{from} to {to}"
 msgstr ""
 
 #: src/pine_studio/drawer/mod.rs
+#: src/ui/calendar/panel.rs
 #: src/ui/chart/time_tag.rs
 #: src/ui/pine/logs_view/mod.rs
 msgid "{from} – {to}"
@@ -26649,8 +28037,20 @@ msgstr ""
 msgid "{name} is added with its default settings"
 msgstr ""
 
+#: src/ui/doji/composer.rs
+msgid "{name} is empty."
+msgstr ""
+
+#: src/ui/doji/composer.rs
+msgid "{name} is not a text file, so Doji cannot read it."
+msgstr ""
+
 #: src/ui/trade/order_sheet/mod.rs
 msgid "{name} is not connected"
+msgstr ""
+
+#: src/ui/doji/composer.rs
+msgid "{name} is {size} KB. Doji reads files up to {limit} KB."
 msgstr ""
 
 #: src/ui/settings/data_sources/words.rs
@@ -26871,11 +28271,22 @@ msgstr ""
 msgid "{provider} has no {timeframe} history"
 msgstr ""
 
+#: src/service/provider_message.rs
+msgid ""
+"{provider} is limiting requests from this computer: wait {seconds} s before "
+"asking again"
+msgstr ""
+
 #: src/ui/fundamentals/message.rs
 msgid "{provider} is limiting requests. Trying again shortly."
 msgstr ""
 
+#: src/ui/chart/card/error_state.rs
+msgid "{provider} isn't set up"
+msgstr ""
+
 #: src/service/provider_message.rs
+#: src/ui/chart/card/error_state.rs
 msgid "{provider} refused the request"
 msgstr ""
 
@@ -26895,12 +28306,20 @@ msgstr ""
 msgid "{provider} refused your API key. Check it in Settings"
 msgstr ""
 
+#: src/ui/chart/card/error_state.rs
+msgid "{provider} refused your credentials"
+msgstr ""
+
 #: src/ui/fundamentals/message.rs
 msgid "{provider} sent an answer DegenView cannot read."
 msgstr ""
 
 #: src/service/provider_message.rs
 msgid "{provider} sent an answer DegenView could not read"
+msgstr ""
+
+#: src/ui/chart/card/error_state.rs
+msgid "{provider} turned this request away"
 msgstr ""
 
 #: src/ui/portfolio/empty.rs
@@ -27143,6 +28562,16 @@ msgstr ""
 msgid "{symbol} alert: {condition} {target}, {status}"
 msgstr ""
 
+#: src/ui/settings/data_sources/words.rs
+msgid "{symbol} and another symbol would be the same series."
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid ""
+"{symbol} cannot be used as a dxFeed symbol here: letters, digits and / . : ^ -"
+" only, up to 24 of them."
+msgstr ""
+
 #: src/host/mcp/confirmation.rs
 #: src/mcp/alert/mod.rs
 msgid "{symbol} crosses above {price}"
@@ -27206,7 +28635,7 @@ msgstr ""
 msgid "{text} ({shortcut})"
 msgstr ""
 
-#: src/ui/settings/appearance.rs
+#: src/ui/settings/app_themes/mod.rs
 msgid "{theme} theme"
 msgstr ""
 
@@ -27412,6 +28841,10 @@ msgid "{what}, on"
 msgstr ""
 
 #: src/model/broker/ticket.rs
+msgid "{what}. The broker has no record of it, so nothing was placed."
+msgstr ""
+
+#: src/model/broker/ticket.rs
 msgid "{what}. {reason}"
 msgstr ""
 
@@ -27491,8 +28924,13 @@ msgid ""
 "“{name}” sets some of these itself. Change them under Edit ▸ Typography."
 msgstr ""
 
+#: src/ui/settings/app_themes/mod.rs
 #: src/ui/settings/pine_studio/mod.rs
 msgid "“{name}” will be deleted. Nothing else changes."
+msgstr ""
+
+#: src/ui/settings/app_themes/mod.rs
+msgid "“{name}” will be deleted. The built-in theme takes its place."
 msgstr ""
 
 #: src/ui/settings/pine_studio/mod.rs
@@ -27505,12 +28943,20 @@ msgid_plural "“{name}” with {count} markets"
 msgstr[0] ""
 msgstr[1] ""
 
+#: src/host/mcp/confirmation.rs
+msgid "“{name}”: {count} market"
+msgid_plural "“{name}”: {count} markets"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/host/mcp/confirmation.rs
+msgid "“{name}”: {count} section"
+msgid_plural "“{name}”: {count} sections"
+msgstr[0] ""
+msgstr[1] ""
+
 #: src/pine_studio/editor/navigation.rs
 msgid "↑↓  navigate      ↵  open      esc  close"
-msgstr ""
-
-#: src/pine_studio/preview/market_picker.rs
-msgid "↑↓ Navigate    ↩ Select    esc Close"
 msgstr ""
 
 #: src/pine_studio/ai/review_view.rs
@@ -27649,6 +29095,11 @@ msgctxt "badge on a broker not yet checked with a real key"
 msgid "Experimental"
 msgstr ""
 
+#: src/ui/settings/brokers.rs
+msgctxt "badge on a broker that only takes customers in the United States"
+msgid "US only"
+msgstr ""
+
 #: src/pine_studio/debug/panel/bar_break.rs
 msgctxt "bar index"
 msgid "Index"
@@ -27712,6 +29163,346 @@ msgstr ""
 #: src/pine_studio/editor/completion.rs
 msgctxt "completion kind"
 msgid "your symbol"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Australia"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Austria"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Belgium"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Brazil"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Bulgaria"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Canada"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "China"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Croatia"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Czech Republic"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Denmark"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Egypt"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Estonia"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "European Union"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Finland"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "France"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Georgia"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Germany"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Greece"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Hong Kong"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Hungary"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "India"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Indonesia"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Ireland"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Israel"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Italy"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Japan"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Kazakhstan"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Latvia"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Lithuania"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Malaysia"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Mexico"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Netherlands"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "New Zealand"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Norway"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Philippines"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Poland"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Portugal"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Romania"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Russia"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Saudi Arabia"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Singapore"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Slovakia"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Slovenia"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "South Africa"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "South Korea"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Spain"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Sweden"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Switzerland"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Taiwan"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Thailand"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Turkey"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Ukraine"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "United Arab Emirates"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "United Kingdom"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "United States"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "Vietnam"
+msgstr ""
+
+#: src/ui/calendar/countries.rs
+msgctxt "country"
+msgid "World"
+msgstr ""
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Business"
+msgstr ""
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Consumer"
+msgstr ""
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "GDP"
+msgstr ""
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Government"
+msgstr ""
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Holidays"
+msgstr ""
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Housing"
+msgstr ""
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Jobs"
+msgstr ""
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Markets"
+msgstr ""
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Money"
+msgstr ""
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Prices"
+msgstr ""
+
+#: src/ui/calendar/panel.rs
+msgctxt "economic category"
+msgid "Trade"
 msgstr ""
 
 #: src/ui/portfolio/transaction_editor.rs
@@ -28248,6 +30039,7 @@ msgid "1M"
 msgstr ""
 
 #: src/pine_studio/ai/panel.rs
+#: src/ui/doji/composer.rs
 msgctxt "stop button"
 msgid "Stop"
 msgstr ""
@@ -28365,3 +30157,4 @@ msgstr ""
 msgctxt "window button"
 msgid "Minimize"
 msgstr ""
+

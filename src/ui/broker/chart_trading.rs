@@ -169,8 +169,8 @@ impl BrokerCardState {
             ) else {
                 continue;
             };
-            paint_zone(painter, plot, scale, entry, take_profit, theme::UP);
-            paint_zone(painter, plot, scale, entry, stop_loss, theme::DOWN);
+            paint_zone(painter, plot, scale, entry, take_profit, theme::up());
+            paint_zone(painter, plot, scale, entry, stop_loss, theme::down());
         }
     }
 
@@ -254,14 +254,14 @@ impl BrokerCardState {
                 bracket.take_profit,
                 take_profit,
                 stop_loss,
-                theme::UP,
+                theme::up(),
             ),
             (
                 BracketLeg::StopLoss,
                 bracket.stop_loss,
                 stop_loss,
                 take_profit,
-                theme::DOWN,
+                theme::down(),
             ),
         ] {
             let level_y = scale.y(level);
@@ -516,7 +516,7 @@ impl BrokerCardState {
                 BracketLeg::TakeProfit,
                 bracket.take_profit,
                 take_profit,
-                theme::UP,
+                theme::up(),
             ),
             (
                 BracketLeg::StopLoss,
@@ -981,9 +981,9 @@ fn bracket_pill(
         format!(" · {}", tr!("Status: {note}", note = note))
     });
     let (signed_pnl, pnl_tint) = if gross_pnl >= Decimal::ZERO {
-        (format!("+{}", display(gross_pnl)), theme::UP)
+        (format!("+{}", display(gross_pnl)), theme::up())
     } else {
-        (display(gross_pnl), theme::DOWN)
+        (display(gross_pnl), theme::down())
     };
     Pill {
         tag: match leg {
@@ -1044,8 +1044,8 @@ fn ticket_bracket_pill(
         protection: matches!(field, DraftField::TakeProfit | DraftField::StopLoss),
         tint: if placeholder {
             match field {
-                DraftField::TakeProfit => theme::UP,
-                DraftField::StopLoss => theme::DOWN,
+                DraftField::TakeProfit => theme::up(),
+                DraftField::StopLoss => theme::down(),
                 _ => theme::text_secondary(),
             }
         } else {
@@ -1072,9 +1072,9 @@ fn ticket_bracket_pnl(
         Side::Sell => (entry - price) * size,
     };
     let (value, tint) = if pnl >= Decimal::ZERO {
-        (format!("+{}", display(pnl)), theme::UP)
+        (format!("+{}", display(pnl)), theme::up())
     } else {
-        (display(pnl), theme::DOWN)
+        (display(pnl), theme::down())
     };
     Some((
         tr!(
@@ -1148,7 +1148,7 @@ pub fn quick_trade_width(ui: &egui::Ui, bid: Option<&str>, ask: Option<&str>) ->
             .layout_no_wrap(
                 quick_trade_text(word, price),
                 FontId::proportional(11.5),
-                theme::DOWN,
+                theme::down(),
             )
             .size()
             .x
@@ -1175,8 +1175,8 @@ pub fn quick_trade_buttons(
         let mut pressed = None;
         ui.spacing_mut().item_spacing.x = QUICK_TRADE_GAP;
         for (side, price, tint) in [
-            (Side::Sell, bid, theme::DOWN),
-            (Side::Buy, ask, theme::UP),
+            (Side::Sell, bid, theme::down()),
+            (Side::Buy, ask, theme::up()),
         ] {
             let word = side_tag(side);
             let text = quick_trade_text(word, price);
@@ -1259,7 +1259,7 @@ mod tests {
             price: 100.0,
             price_text: "100.00".to_owned(),
             remaining_text: "0.5".to_owned(),
-            tint: theme::UP,
+            tint: theme::up(),
             note: None,
             can_edit: true,
             edit_hint: None,
@@ -1649,7 +1649,7 @@ mod tests {
                 BracketLeg::TakeProfit,
                 "110.00",
                 "1",
-                theme::UP,
+                theme::up(),
                 d("10"),
             )
             .close_label,
@@ -1917,7 +1917,7 @@ mod tests {
                         OrderLine {
                             id: "o2".to_owned(),
                             side: Side::Sell,
-                            tint: theme::DOWN,
+                            tint: theme::down(),
                             price: 60.0,
                             price_text: "60.00".into(),
                             note: Some("cancel requested"),
@@ -2028,3 +2028,4 @@ mod tests {
         }
     }
 }
+

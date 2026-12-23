@@ -182,11 +182,11 @@ pub fn position_pill(position: &PaperPosition, pnl: f64, currency: PaperCurrency
 /// Take profit green, stop loss and plain stops orange-red, resting limits in the accent colour.
 pub fn order_tint(order: &PaperOrder) -> Color32 {
     match order.role {
-        PaperOrderRole::TakeProfit => theme::UP,
-        PaperOrderRole::StopLoss => theme::DOWN,
+        PaperOrderRole::TakeProfit => theme::up(),
+        PaperOrderRole::StopLoss => theme::down(),
         PaperOrderRole::Entry => match order.kind {
             PaperOrderType::Stop | PaperOrderType::StopLimit => theme::REPLAY,
-            _ => theme::ACCENT,
+            _ => theme::accent(),
         },
     }
 }
@@ -1098,13 +1098,13 @@ fn paint_bracket_zones(
             PaperOrderRole::TakeProfit,
             DraftField::TakeProfit,
             bracket.take_profit.as_ref(),
-            theme::UP,
+            theme::up(),
         ),
         (
             PaperOrderRole::StopLoss,
             DraftField::StopLoss,
             bracket.stop_loss.as_ref(),
-            theme::DOWN,
+            theme::down(),
         ),
     ]
     .into_iter()
@@ -1164,8 +1164,8 @@ fn bracket_leg_id(proposal_id: egui::Id, bracket: &PaperBracket, role: PaperOrde
 
 fn bracket_pill(bracket: &PaperBracket, role: PaperOrderRole, price: f64) -> Pill {
     let tint = match role {
-        PaperOrderRole::TakeProfit => theme::UP,
-        PaperOrderRole::StopLoss => theme::DOWN,
+        PaperOrderRole::TakeProfit => theme::up(),
+        PaperOrderRole::StopLoss => theme::down(),
         PaperOrderRole::Entry => theme::text_secondary(),
     };
     let pnl = bracket.estimated_pnl(price).map(|amount| {
@@ -1366,7 +1366,7 @@ fn show_bracket_leg(
     if let Some(warning) = warning {
         pill.text = warning;
         pill.pnl = None;
-        pill.tint = theme::DOWN;
+        pill.tint = theme::down();
     }
     let accessible_label = tr!(
         "{side} {tag}: {details}",
@@ -1867,8 +1867,8 @@ fn pending_bracket_pill(
 ) -> Pill {
     let leg = bracket.leg(role);
     let tint = match role {
-        PaperOrderRole::TakeProfit => theme::UP,
-        PaperOrderRole::StopLoss => theme::DOWN,
+        PaperOrderRole::TakeProfit => theme::up(),
+        PaperOrderRole::StopLoss => theme::down(),
         PaperOrderRole::Entry => theme::text_secondary(),
     };
     let side = leg.map_or(
@@ -2020,7 +2020,7 @@ fn show_pending_bracket_leg(
     if let Some(warning) = warning {
         pill.text = warning;
         pill.pnl = None;
-        pill.tint = theme::DOWN;
+        pill.tint = theme::down();
     }
     let accessible_label = tr!(
         "{side} {tag}: {details}",
@@ -2222,8 +2222,8 @@ fn ticket_draft_price_at(
 
 fn ticket_draft_tint(field: Option<DraftField>) -> Color32 {
     match field {
-        Some(DraftField::TakeProfit) => theme::UP,
-        Some(DraftField::StopLoss) => theme::DOWN,
+        Some(DraftField::TakeProfit) => theme::up(),
+        Some(DraftField::StopLoss) => theme::down(),
         _ => theme::text_secondary(),
     }
 }
@@ -2414,7 +2414,7 @@ fn show_ticket_bracket_draft(
         };
         if let Some(issue) = issue {
             pill.text = issue;
-            pill.tint = theme::DOWN;
+            pill.tint = theme::down();
         }
         if level.placeholder && !dragging {
             let layout = layout_pill(
@@ -2814,9 +2814,9 @@ impl PaperCardState {
             let price = dragged.map_or(level.price, |(_, price)| price);
             if valid_exit(draft.side, field, entry, price) {
                 let color = if field == DraftField::TakeProfit {
-                    theme::UP
+                    theme::up()
                 } else {
-                    theme::DOWN
+                    theme::down()
                 };
                 paint_zone(painter, plot, scale, entry, price, color);
             }
@@ -3058,7 +3058,7 @@ mod tests {
 
     #[test]
     fn chart_actions_use_the_pill_border_color_for_the_circle_and_glyph() {
-        for tint in [theme::UP, theme::DOWN, theme::REPLAY] {
+        for tint in [theme::up(), theme::down(), theme::REPLAY] {
             for apply in [false, true] {
                 let mut screen = crate::ui::render_tests::Screen::new(Vec2::new(300.0, 100.0));
                 let plot = Rect::from_min_size(Pos2::ZERO, Vec2::new(300.0, 100.0));
@@ -3157,11 +3157,11 @@ mod tests {
             120.0,
         );
         assert_eq!(take_profit.tag, "TP");
-        assert_eq!(take_profit.tint, theme::UP);
+        assert_eq!(take_profit.tint, theme::up());
         let stop_loss = order_pill(&order(PaperOrderType::Stop, PaperOrderRole::StopLoss), 90.0);
         assert_eq!(
             (stop_loss.tag.as_str(), stop_loss.tint),
-            ("SL", theme::DOWN)
+            ("SL", theme::down())
         );
     }
 
@@ -3179,12 +3179,12 @@ mod tests {
         };
         let pill = position_pill(&position, 12.5, PaperCurrency::Usd);
         assert_eq!(pill.tag, "SHORT");
-        assert_eq!(pill.tint, theme::DOWN);
+        assert_eq!(pill.tint, theme::down());
         assert_eq!(pill.text, "2 @ 100");
-        assert_eq!(pill.pnl, Some(("+$12.50".to_owned(), theme::UP)));
+        assert_eq!(pill.pnl, Some(("+$12.50".to_owned(), theme::up())));
         assert_eq!(pill.close_label, "Close paper short position, 2");
         let loss = position_pill(&position, -3.0, PaperCurrency::Usd);
-        assert_eq!(loss.pnl, Some(("-$3.00".to_owned(), theme::DOWN)));
+        assert_eq!(loss.pnl, Some(("-$3.00".to_owned(), theme::down())));
     }
 
     #[test]
@@ -4185,8 +4185,8 @@ mod tests {
             .into_iter()
             .filter_map(|clipped| {
                 if let egui::Shape::Rect(rect) = clipped.shape
-                    && (rect.fill == theme::with_alpha(theme::UP, 0.08)
-                        || rect.fill == theme::with_alpha(theme::DOWN, 0.08))
+                    && (rect.fill == theme::with_alpha(theme::up(), 0.08)
+                        || rect.fill == theme::with_alpha(theme::down(), 0.08))
                 {
                     Some((rect.rect, rect.fill))
                 } else {
@@ -4217,14 +4217,14 @@ mod tests {
                     zones[0],
                     (
                         if tp_above { upper } else { lower },
-                        theme::with_alpha(theme::UP, 0.08)
+                        theme::with_alpha(theme::up(), 0.08)
                     )
                 );
                 assert_eq!(
                     zones[1],
                     (
                         if tp_above { lower } else { upper },
-                        theme::with_alpha(theme::DOWN, 0.08)
+                        theme::with_alpha(theme::down(), 0.08)
                     )
                 );
             }
@@ -4317,7 +4317,7 @@ mod tests {
                 .into_iter()
                 .filter_map(|clipped| {
                     if let egui::Shape::Rect(rect) = clipped.shape
-                        && rect.fill == theme::with_alpha(theme::UP, 0.08)
+                        && rect.fill == theme::with_alpha(theme::up(), 0.08)
                     {
                         Some(rect.rect)
                     } else {

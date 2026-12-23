@@ -132,8 +132,11 @@ with what is known of their arrival.
 - Linked charts ([design](../chart-sync.md)) map viewport to time range and back; never copy an
   offset, bar index, or anything vertical. Followers are edited via `ChartCard::follow_sync` before
   drawing; publish only the user's own navigation, never a follower's change or a live bar.
-  `SyncHub` belongs to one `ChartWorkspace`, never global. Price-based chart types excluded. The
-  shared crosshair is by time, not plot fraction: only the owner reads `x_fraction`.
+  `SyncHub` belongs to one `ChartWorkspace`, never global. Price-based chart types excluded from
+  position and zoom, not from the crosshair. The
+  shared crosshair is by time, not plot fraction: only the owner reads `x_fraction`. A shared
+  price level (`HoverLevel::Price`) is read on every chart's own scale; a pane value is the
+  owner's alone.
 
 ## Compared markets (overlays)
 
@@ -233,7 +236,11 @@ Read [chart overlays](../chart-overlays.md) first.
   `"since": N` in the drawing body and raise `DRAWING_FORMAT` to N (`model/drawings/mod.rs`), or the
   older build strips it and syncs the stripped copy over yours. Table:
   [iCloud Sync](../icloud-sync.md#newer-versions).
-- Main pane only; use the chart's drawn bars (constructed, replay-cut), never index candles directly.
+- Candle-reading tools (`Tool::reads_candles`) are price-plot only; every other tool also works on
+  indicator panes ([Drawing tools](../drawing-tools.md#drawing-on-indicator-panes)): never read a
+  pane drawing's price as a price, and give a new layer path the pane through `Projection::pane`,
+  not a main-plot assumption. Use the chart's drawn bars (constructed, replay-cut), never index
+  candles directly.
   Exception: what says whether the price reached a level (position, forecast) reads
   `Projection::market`, the market's candles; select them by time, as their indexes are not the
   drawn bars'.

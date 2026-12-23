@@ -130,6 +130,12 @@ pub fn show(
             PickerOutput::OpenTiingoSettings => {
                 actions.push(ScannerAction::OpenTiingoSettings);
             }
+            PickerOutput::OpenBitpandaSettings | PickerOutput::OpenTwelveDataSettings => {
+                *notice = Some(
+                    tr!("This scanner supports stock and crypto markets with candle history.")
+                        .to_owned(),
+                );
+            }
             PickerOutput::AddCard(_)
             | PickerOutput::Replace(_)
             | PickerOutput::Overlay(_)
@@ -763,7 +769,7 @@ fn show_cell(ui: &mut Ui, cell: ScannerCell<'_>) {
                     kit::size::BODY,
                     kit::MEDIUM,
                     if present {
-                        ui_theme::UP
+                        ui_theme::up()
                     } else {
                         ui_theme::text_secondary()
                     },
@@ -785,8 +791,8 @@ fn show_cell(ui: &mut Ui, cell: ScannerCell<'_>) {
         }
         ScannerCell::Arrow { direction, time } => {
             let (glyph, color) = match direction {
-                Some(ArrowDirection::Up) => ("↑", ui_theme::UP),
-                Some(ArrowDirection::Down) => ("↓", ui_theme::DOWN),
+                Some(ArrowDirection::Up) => ("↑", ui_theme::up()),
+                Some(ArrowDirection::Down) => ("↓", ui_theme::down()),
                 None => ("—", ui_theme::text_secondary()),
             };
             ui.vertical(|ui| {

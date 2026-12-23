@@ -81,6 +81,11 @@ impl ChartWorkspace {
             watchlist_visible: self.watchlist_pane.is_visible(),
             suggestions_visible: self.suggestion_pane.visible,
             market_flow_visible: self.market_flow.is_visible(),
+            doji_visible: self
+                .doji
+                .as_ref()
+                .and_then(|doji| doji.lock().ok())
+                .is_some_and(|doji| doji.is_open()),
             object_tree_visible: self.object_tree_open(),
             can_list_objects: self.object_tree_open() || self.object_tree_target().is_some(),
             symbol: symbol.as_deref(),
@@ -151,6 +156,11 @@ impl ChartWorkspace {
                     self.suggestion_pane.visible = !self.suggestion_pane.visible
                 }
                 ToolbarAction::ToggleMarketFlow => self.market_flow.toggle(),
+                ToolbarAction::ToggleDoji => {
+                    if let Some(mut doji) = self.doji.as_ref().and_then(|doji| doji.lock().ok()) {
+                        doji.toggle();
+                    }
+                }
                 ToolbarAction::ToggleObjectTree => self.toggle_object_tree(),
                 ToolbarAction::OpenPortfolio => actions.push(WorkspaceAction::OpenPortfolio),
                 ToolbarAction::OpenPineStudio => {
@@ -206,7 +216,7 @@ impl ChartWorkspace {
     /// Keeps a custom timeframe among the picker's chips (a preset or a pinned one changes
     /// nothing). A preference: a write that fails leaves the chip out.
     /// A preference: a write that fails leaves the picker's lists as they were.
-    fn edit_timeframes(&self, edit: TimeframeEdit) {
+    pub(super) fn edit_timeframes(&self, edit: TimeframeEdit) {
         if let Ok(store) = self.store.lock() {
             let _ = store.edit_timeframes(edit);
         }

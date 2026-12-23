@@ -50,6 +50,11 @@ Every colour is optional: unset follows the app theme (the swatch shows what it 
 stays put through a theme change until **Reset** hands it back. The picker's alpha is the
 opacity. Every row writes straight into the chart, which repaints at once.
 
+Candle colours work the same way (`ChartAppearance::bullish`/`bearish`, `None` = the theme's).
+Builds before themes wrote both on every chart, so a stored factory colour (`#089981`,
+`#F23645`) reads as "the theme's" unless the row says `keep_factory`, which a preset that fixes
+those colours writes.
+
 - **Background.** Solid, or a vertical gradient (top and bottom). Both fill the plot, its scales
   and every script pane in one rectangle, so there is no seam between them. A gradient is one
   four-vertex mesh the GPU interpolates: no texture to rebuild, exact at any size or display
@@ -107,8 +112,9 @@ opacity. Every row writes straight into the chart, which repaints at once.
   only when the chart has a pane; with none, the row says so. The line is also the handle that
   resizes the pane below it (see Panes).
 - **Crosshair.** Colour, opacity, thickness (1–4 pt) and style. The vertical line runs through the
-  price chart and on through every pane; the horizontal line and price tag belong to the chart
-  under the pointer. It is drawn above the series, the scripts and the drawings. Restyling does
+  price chart and on through every pane; the horizontal line and price tag are drawn on every chart
+  of a grid at the shared price on its own scale (a value in a script pane belongs to the chart
+  under the pointer). It is drawn above the series, the scripts and the drawings. Restyling does
   not move it. (The crosshair's vertical line stands in the middle of the bar slot under the pointer; only its horizontal line follows the pointer freely.)
 - **Status line.** The switches live on their own page: Chart values, Bar change values, and the
   legend's titles, inputs and values (see [Indicator legend](indicator-legend.md)).
@@ -319,7 +325,7 @@ Not offered: an eyedropper and a numeric RGB/HSB mode.
 ## Layering
 
 Back to front: backdrop → grid → watermark → script backgrounds → the price chart's sources →
-strategy trades → [DegenView mark, when the price chart is the lowest pane] → drawings → replay
+strategy trades → drawings → event markers → [DegenView mark, when the price chart is the lowest pane] → replay
 overlay → last-price tag → time axis → script panes ([DegenView mark] in the lowest one) and their
 separators → crosshair → paper-trading markers → navigation buttons.
 
@@ -355,10 +361,12 @@ A snapshot lifts nothing.
 corner of the lowest pane, as TradingView puts its logo. Measured on the live TradingView chart
 (2026-12-17): the logo is the last thing painted on the pane's background canvas, so it stands over
 the grid, the volume, the bars and every indicator line of that pane; drawings, the crosshair, the
-legend and the header are on the canvas above it. A chart with panes under the price chart carries
+legend and the header are on the canvas above it. Ours floats over the drawings and the event
+markers as well, so nothing hides it or moves it. A chart with panes under the price chart carries
 it in the lowest one only, where the navigation buttons also stand (`FrameLayout::mark_pane`, `foot`: the last pane that shows values, not a title
-strip); otherwise it is in the price chart, above the stock event markers on the plot's foot, with
-the navigation group on the same row, in the middle of the foot.
+strip); otherwise it is in the price chart, on the plot's foot, with the navigation group on the
+same row, in the middle of the foot. Event markers never lift either: the mark and the group stay
+at the foot whatever markers stand there, and are painted over them.
 
 - **Look.** 22 pt tall, 10 pt from the pane's left and bottom edges, 70 % of its colour. The name
   is ink chosen against the fill at the pane's foot (`ink_on`: near black on a light canvas, near
@@ -466,16 +474,19 @@ market, not the look.
   code, never stored, cannot be changed and can be duplicated into editable templates.
 - **Manage**: apply, duplicate (`<name> copy`, numbered), rename (with description), update from
   this chart (asks first, never silent), delete (asks first), created/updated time.
-- **New charts** start from one template, chosen with the star on its row in Manage (a preset
-  can be chosen; the star again goes back to the app's own look). The choice is the setting
-  `chart.defaultTemplate`, an id, so updating or renaming the template changes what new charts get,
-  and deleting it clears the choice. It applies where a chart is added (Add Chart, ⌘K, a
+- **New charts** start from the app's own look, which follows the app theme, or from one template
+  chosen with the star on its row in Manage (a preset can be chosen; the star on that row again
+  goes back to the app's look). The choice is the setting `chart.defaultTemplate`, an id (`0` or no
+  setting is the app's look), so updating or renaming the template changes what new charts get, and
+  deleting it forgets the choice. It applies where a chart is added (Add Chart, ⌘K, a
   watchlist row, MCP `add_chart`, a new tab), through `ChartWorkspace::new_chart`, with the same
   rule as Apply to all: a market that cannot draw the template's chart type, or is drawn as a
   line, takes its colors and canvas only (`scope_for_new_chart`). Charts that already exist, saved
   layouts and duplicated charts keep their own look, and *Reset chart appearance* still returns to
   the app's own defaults. A Mac that has the choice but not yet the template (iCloud) starts
   charts from the app's look until it arrives.
+  The Pine Studio preview chart follows the same choice (`PreviewState::follow_default_look`, colours
+  and canvas only: it keeps its own chart type) and restyles when the choice or the template changes.
 - **Names** are trimmed, 1–48 characters, no control characters, unique ignoring case (presets
   included); descriptions are up to 200 characters.
 - **Storage**: the `chart_template` document table (`id/position/payload`). The sheet reads it

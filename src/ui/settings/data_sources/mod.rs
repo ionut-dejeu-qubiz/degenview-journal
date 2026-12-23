@@ -2,6 +2,7 @@
 //! A pure view: it draws [`Input`] and returns [`Action`]s for `host::custom`.
 
 mod detail;
+mod dxfeed;
 mod kinds;
 mod push;
 mod sheet;
@@ -11,11 +12,12 @@ pub mod words;
 mod gallery_tests;
 
 pub use detail::LISTED;
+pub use dxfeed::DxFeedSheet;
 pub use push::{Preset, PushSheet};
 pub use sheet::{From, Sheet, Step};
 
 use crate::i18n::{tr, tr_n};
-use crate::model::custom::Draft;
+use crate::model::custom::{Draft, DxFeedForm};
 use crate::ui::icons::Icon;
 use crate::ui::kit::{self, REGULAR, SEMIBOLD, size, time_text};
 use crate::ui::settings::card::StatusMessage;
@@ -121,6 +123,8 @@ pub enum Action {
     SavePush(Box<PushSheet>),
     /// Open the sheet that adds a push source.
     AddPush,
+    /// Add the dxFeed source the sheet describes.
+    SaveDxFeed(Box<DxFeedForm>),
     /// Add a push source for the MetaTrader 5 bridge and open the sheet that connects it.
     AddMetaTrader,
     EditPush(String),
@@ -148,6 +152,8 @@ pub struct State {
     pub sheet: Option<Sheet>,
     /// The sheet of a push source, while it is open.
     pub push: Option<PushSheet>,
+    /// The sheet that adds dxFeed, while it is open.
+    pub dxfeed: Option<DxFeedSheet>,
     /// The source being looked into, in place of the list.
     pub detail: Option<DetailView>,
     /// What went wrong with the last thing asked.
@@ -177,13 +183,15 @@ pub fn body(ui: &mut egui::Ui, state: &mut State, input: &Input, actions: &mut V
     confirm(ui.ctx(), state, input, actions);
     sheet::show(ui.ctx(), state, actions);
     push::show(ui.ctx(), state, input, actions);
+    dxfeed::show(ui.ctx(), state, actions);
 }
 
 fn add_button(ui: &mut egui::Ui, state: &mut State, actions: &mut Vec<Action>) -> f32 {
     let button = kit::push_button(ui, Some(Icon::Plus), tr!("Add a source"), true);
-    let labels = Kind::ALL.map(Kind::menu_label);
+    let offered = Kind::offered();
+    let labels: Vec<&str> = offered.iter().map(|kind| kind.menu_label()).collect();
     kit::fitted_menu(ui, &button, egui::RectAlign::BOTTOM_START, &labels, |ui| {
-        for kind in Kind::ALL {
+        for &kind in &offered {
             if kit::menu_item(ui, kind.icon(), kind.menu_label(), true, false) {
                 kind.start(state, actions);
                 ui.close();

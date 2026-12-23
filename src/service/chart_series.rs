@@ -317,7 +317,7 @@ pub(crate) fn page(
         timeframe,
         0,
         end,
-        history::PAGE,
+        history::page(market.source()),
     ));
     *fetched = Some(FetchedPage {
         end,

@@ -296,6 +296,12 @@ impl ChartWorkspace {
             PineAlertEditorOutcome::OpenMarketSettings(DataSource::Tiingo) => {
                 Some(WorkspaceAction::OpenTiingoSettings)
             }
+            PineAlertEditorOutcome::OpenMarketSettings(DataSource::Bitpanda) => {
+                Some(WorkspaceAction::OpenBitpandaSettings)
+            }
+            PineAlertEditorOutcome::OpenMarketSettings(DataSource::TwelveData) => {
+                Some(WorkspaceAction::OpenTwelveDataSettings)
+            }
             PineAlertEditorOutcome::OpenMarketSettings(_) => None,
         }
     }

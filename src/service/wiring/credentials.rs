@@ -11,9 +11,17 @@ pub struct KeychainCredentials<'a> {
     alpaca: &'a AlpacaCredentialsStore,
     alpaca_sign_in: &'a AlpacaSignInStore,
     oanda: &'a OandaCredentialsStore,
-    cmc: &'a ApiKeyStore,
-    tiingo: &'a ApiKeyStore,
+    keys: KeyStores<'a>,
     env: fn(&str) -> Option<String>,
+}
+
+/// The providers that need one API key and nothing else, each in a store of its own.
+#[derive(Clone, Copy)]
+pub struct KeyStores<'a> {
+    pub cmc: &'a ApiKeyStore,
+    pub tiingo: &'a ApiKeyStore,
+    pub bitpanda: &'a ApiKeyStore,
+    pub twelvedata: &'a ApiKeyStore,
 }
 
 impl KeychainCredentials<'static> {
@@ -23,8 +31,12 @@ impl KeychainCredentials<'static> {
             AlpacaCredentialsStore::shared(),
             AlpacaSignInStore::shared(),
             OandaCredentialsStore::shared(),
-            ApiKeyStore::cmc(),
-            ApiKeyStore::tiingo(),
+            KeyStores {
+                cmc: ApiKeyStore::cmc(),
+                tiingo: ApiKeyStore::tiingo(),
+                bitpanda: ApiKeyStore::bitpanda(),
+                twelvedata: ApiKeyStore::twelvedata(),
+            },
             |name| std::env::var(name).ok(),
         )
     }
@@ -35,16 +47,14 @@ impl<'a> KeychainCredentials<'a> {
         alpaca: &'a AlpacaCredentialsStore,
         alpaca_sign_in: &'a AlpacaSignInStore,
         oanda: &'a OandaCredentialsStore,
-        cmc: &'a ApiKeyStore,
-        tiingo: &'a ApiKeyStore,
+        keys: KeyStores<'a>,
         env: fn(&str) -> Option<String>,
     ) -> Self {
         Self {
             alpaca,
             alpaca_sign_in,
             oanda,
-            cmc,
-            tiingo,
+            keys,
             env,
         }
     }
@@ -83,10 +93,18 @@ impl Credentials for KeychainCredentials<'_> {
     }
 
     fn cmc(&self) -> Option<String> {
-        api_keys::cmc_api_key_with(self.cmc, &self.env)
+        api_keys::cmc_api_key_with(self.keys.cmc, &self.env)
+    }
+
+    fn bitpanda(&self) -> Option<String> {
+        api_keys::bitpanda_api_key_with(self.keys.bitpanda, &self.env)
+    }
+
+    fn twelvedata(&self) -> Option<String> {
+        api_keys::twelvedata_api_key_with(self.keys.twelvedata, &self.env)
     }
 
     fn tiingo(&self) -> Option<String> {
-        api_keys::tiingo_api_key_with(self.tiingo, &self.env)
+        api_keys::tiingo_api_key_with(self.keys.tiingo, &self.env)
     }
 }

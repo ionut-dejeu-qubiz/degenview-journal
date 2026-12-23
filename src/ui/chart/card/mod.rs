@@ -14,7 +14,6 @@ use crate::model::chart;
 use crate::model::chart::canvas::{PaneSpec, Window};
 use crate::model::chart::countdown::Countdown;
 use crate::model::chart::kind::{ChartStyle, ChartType, DataClass};
-use crate::model::chart::look::Palette;
 use crate::model::chart::moment_format;
 use crate::model::chart::price_scale::{PriceScaleMode, ScalePick};
 use crate::model::chart::sync::BarPeriod;
@@ -35,7 +34,7 @@ use crate::ui::chart::price_text;
 use crate::ui::chart::scale_menu;
 use crate::ui::chart::series::{self, SeriesFrame};
 use crate::ui::chart::session_menu;
-use crate::ui::drawing::layer::{DrawingFrame, DrawingLayer, Projection, TextMeasure};
+use crate::ui::drawing::layer::{DrawingFrame, DrawingLayer, Pass, Projection, TextMeasure};
 use crate::ui::drawing::render::TimeIndex;
 use crate::ui::paper::chart_trading::{self, PaperCardState};
 use crate::ui::pine::chart_render::{self, HoverTarget, PineLayer};
@@ -129,8 +128,9 @@ pub struct WatchlistMembership {
 }
 
 /// The shared crosshair a tab draws across all its charts: the owner follows the pointer, every
-/// other chart puts its column at the same instant, whatever its zoom or bars.
-#[derive(Clone, Copy, Debug)]
+/// other chart puts its column at the same instant and its horizontal line at the shared price,
+/// each on its own scales.
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct CrosshairInfo {
     /// The pointer is on the overlay card, not the plot: the bar stays where it was and only the
     /// readouts are drawn (no lines, no tags).
@@ -139,10 +139,12 @@ pub struct CrosshairInfo {
     /// Where the pointer is on the owner's plot, as a share of its width; the column stands in
     /// the middle of the slot under it. Only the owner reads it: another chart's plot has other bars under that share.
     pub x_fraction: f64,
-    /// The period of the bar under the pointer, when the owner's slots are time. A price-based
-    /// chart's are not, and then no other chart has a column to draw.
+    /// The period of the bar under the pointer (see `ChartCard::shared_period`), by which every
+    /// other chart places its column.
     pub time: Option<BarPeriod>,
-    /// What the pointer is level with on the owner: the horizontal line and its tag.
+    /// What the pointer is level with: a price, which every chart draws on its own scale, or a
+    /// value in the pane of the script instance `id`, which only the chart the pointer is over
+    /// draws.
     pub level: Option<HoverLevel>,
 }
 
@@ -159,6 +161,9 @@ pub enum HoverLevel {
 use bar_colors::BarColors;
 pub use context::ContextRequest;
 use crosshair::{CrosshairBars, READOUT_MARGIN, READOUT_PAD, READOUT_ROW_GAP};
+pub use error_state::ErrorAction;
+#[cfg(test)]
+pub use error_state::has_settings_page;
 use legend_change::BarChange;
 use live_overlays::LiveOverlays;
 use overlays::TagBand;
@@ -167,7 +172,10 @@ pub use plot_map::PlotMap;
 pub use points::{PendingScript, PickView, PointMove, SetupEvent, SetupView};
 use price_scale::tick_step;
 pub(in crate::ui) use price_scale::{AxisTicks, PriceScale};
-use scripts::{draw_script_pane, own_scale, pane_labels, pane_tag_label, readable_pane_scale};
+use scripts::{
+    draw_script_pane, own_scale, pane_labels, pane_price_format, pane_tag_label,
+    readable_pane_scale,
+};
 pub use snapshot::{FrozenOutputs, SnapshotError, SnapshotFrame, SnapshotGeometry, SnapshotInput};
 use time_axis::{TimeAxisCache, TimeLabel};
 #[cfg(test)]
@@ -193,8 +201,41 @@ pub struct ChartPointer {
     pub rect: Option<Rect>,
     /// What a control on the overlay card or the indicator legend asked for.
     pub overlay_action: Option<indicator_action::Action>,
-    /// The pointer is on the overlay card or the legend, which take it from the plot.
-    pub on_overlay_card: bool,
+    /// What a button of the error card, shown where candles would be, asked for.
+    pub error_action: Option<ErrorAction>,
+    /// The pointer is on a control drawn over the plot (a header button, the legend, the overlay
+    /// card, the navigation or pane buttons), which takes it from the plot.
+    pub on_control: bool,
+}
+
+impl ChartPointer {
+    /// The crosshair the pointer leaves on chart `owner_id`, for the next frame to draw: where it
+    /// is across the plot, the bar's period and what it is level with. None off the plot.
+    pub fn crosshair(&self, owner_id: u64) -> Option<CrosshairInfo> {
+        self.hover_x_fraction.map(|x_fraction| CrosshairInfo {
+            frozen: false,
+            owner_id,
+            x_fraction,
+            time: self.hover_time,
+            level: self.hover_level,
+        })
+    }
+
+    /// The crosshair as it stays while the pointer is on a control over chart `chart_id`'s plot:
+    /// where it was, drawn as readouts only, so those do not jump to the last bar. Only the chart
+    /// that owned `previous` keeps it.
+    pub fn held_crosshair(
+        &self,
+        previous: Option<CrosshairInfo>,
+        chart_id: u64,
+    ) -> Option<CrosshairInfo> {
+        previous
+            .filter(|crosshair| self.on_control && crosshair.owner_id == chart_id)
+            .map(|crosshair| CrosshairInfo {
+                frozen: true,
+                ..crosshair
+            })
+    }
 }
 
 /// `label` cut to `max` characters, with an ellipsis when it was longer.
@@ -248,10 +289,14 @@ fn refresh_warning(ui: &egui::Ui, rect: Rect, error: &ProviderError, source: Dat
     painter.rect_stroke(
         pill,
         size.y / 2.0,
-        Stroke::new(1.0, theme::DOWN.gamma_multiply(0.6)),
+        Stroke::new(1.0, theme::down().gamma_multiply(0.6)),
         egui::StrokeKind::Inside,
     );
-    painter.circle_filled(pill.left_center() + Vec2::new(11.0, 0.0), 3.0, theme::DOWN);
+    painter.circle_filled(
+        pill.left_center() + Vec2::new(11.0, 0.0),
+        3.0,
+        theme::down(),
+    );
     painter.galley(
         pill.left_center() + Vec2::new(20.0, -galley.size().y / 2.0),
         galley,
@@ -331,8 +376,17 @@ pub struct ChartCard {
     top_inset: f32,
     /// The header offers to remove the card: it is not the only one in its grid.
     closable: bool,
+    /// Pine Studio's preview: its header has nothing that acts on a workspace (no drag handle, no
+    /// watchlist star), and its market title opens the market picker.
+    preview: bool,
+    /// How far down the last frame's status line and legend reached.
+    readouts_bottom: std::cell::Cell<f32>,
     /// Whether the header last drawn needed a second row.
     header_wraps: std::cell::Cell<bool>,
+    /// Where the header's buttons stood when it was last drawn; it is drawn over the plot.
+    header_controls: std::cell::RefCell<Vec<Rect>>,
+    /// Where the navigation and pane buttons stand on the plot this frame.
+    plot_controls: Vec<Rect>,
     /// A human-readable title shown instead of an opaque provider id.
     title: Option<String>,
     /// The choices of a multi-choice prediction market; empty for every other chart.
@@ -349,6 +403,14 @@ pub struct ChartCard {
     /// The stock's company and filings, and the results releases worked out from them once.
     company: Option<Arc<degenview_fundamentals::CompanyFilings>>,
     results: Vec<degenview_fundamentals::ResultsRelease>,
+    /// The economic releases of every economy, and the ones this market's chart marks. Set each
+    /// frame.
+    releases: Option<std::sync::Arc<Vec<degenview_calendar::EconomicEvent>>>,
+    release_countries: Vec<&'static str>,
+    /// A marker's menu asked for the Events page of the settings.
+    events_settings_requested: bool,
+    /// The day a marker's popover asked to see the calendar at, until the workspace reads it.
+    calendar_requested: Option<i64>,
     /// The event marker a click pinned open. View state, not saved.
     event_pin: Option<crate::model::chart::events::MarkerKey>,
     /// Where the event markers were at the last frame: a press there is a marker's, not the
@@ -397,6 +459,10 @@ pub struct ChartCard {
     preview_inputs: HashMap<String, InputValue>,
     /// The instances' runs: the latest output, failure and logs of each, run in the background.
     pine: ChartRuns,
+    /// The last output each script pane drew while its script was shown, by instance id. A hidden
+    /// script does not run, but its pane keeps the scale its drawings are laid on, so they stay
+    /// where they were drawn (TradingView keeps drawing them).
+    pane_scales: HashMap<u64, Arc<VisualOutput>>,
     /// What a click on a candle is for while the chart is in "click a candle" mode.
     pick_kind: overlay::PickKind,
     /// The bars a price-based chart type constructed from the candles, kept until the candles or
@@ -555,7 +621,11 @@ impl Default for ChartCard {
             bar_change: Default::default(),
             top_inset: 0.0,
             closable: false,
+            preview: false,
+            readouts_bottom: Default::default(),
             header_wraps: Default::default(),
+            header_controls: Default::default(),
+            plot_controls: Vec::new(),
             title: None,
             series: Vec::new(),
             series_cutoff: None,
@@ -565,6 +635,10 @@ impl Default for ChartCard {
             company: None,
             results: Vec::new(),
             event_pin: None,
+            releases: None,
+            release_countries: Vec::new(),
+            events_settings_requested: false,
+            calendar_requested: None,
             event_hits: Vec::new(),
             marker_press: None,
             financials_requested: None,
@@ -585,6 +659,7 @@ impl Default for ChartCard {
             instances: Vec::new(),
             preview_inputs: HashMap::new(),
             pine: ChartRuns::default(),
+            pane_scales: HashMap::new(),
             pick_kind: overlay::PickKind::default(),
             constructed: None,
             timeframe: None,
@@ -764,6 +839,12 @@ impl ChartCard {
     /// The time the forming bar has left, or `None` where there is nothing to promise (see
     /// [`Countdown::resolve`]). What the last-price tag shows, and what a snapshot freezes.
     /// Whether prices grow downward on this chart's price scale (TradingView's "Invert scale").
+    /// Ends a move of drawings under way, before an undo or redo
+    /// ([`DrawingLayer::end_move_for_history`]).
+    pub fn end_drawing_move(&mut self) -> Option<crate::model::DrawingCommand> {
+        self.layer.end_move_for_history()
+    }
+
     pub fn set_scale_inverted(&mut self, inverted: bool) {
         self.scale_inverted = inverted;
     }
@@ -787,7 +868,7 @@ impl ChartCard {
     /// market's own symbol.
     fn header_name(&self, symbol: &str, source: DataSource) -> String {
         match (&self.title, &self.listing) {
-            (None, Some(listing)) if source.lists_stocks() => listing.company.clone(),
+            (None, Some(listing)) if source.lists_stock(symbol) => listing.company.clone(),
             _ => self.display_title(symbol, source),
         }
     }
@@ -806,7 +887,8 @@ impl ChartCard {
             .listing
             .as_ref()
             .and_then(|listing| listing.exchange.as_deref())
-            .filter(|_| source.trades_us_session());
+            // Only a share has a listing; Twelve Data's pairs and coins have none.
+            .filter(|_| source.trades_us_session() || source == DataSource::TwelveData);
         let mut contexts = Vec::new();
         if let Some(exchange) = exchange {
             contexts.push(tr!(
@@ -841,12 +923,8 @@ impl ChartCard {
         self.extended.filter(|_| self.series_cutoff.is_none())
     }
 
-    /// The change across the candles on screen, by the same window the plot draws.
-    pub fn visible_change(&self, candles: &[Kline]) -> Option<f64> {
-        self.visible_move(candles).map(|(_, percent)| percent)
-    }
-
-    /// The change across the candles on screen as (price, percent).
+    /// The change across the candles on screen as (price, percent), by the same window the plot
+    /// draws.
     pub fn visible_move(&self, candles: &[Kline]) -> Option<(f64, f64)> {
         visible_price_move(
             candles,
@@ -1118,6 +1196,26 @@ pub fn take_table_cell_selected(ctx: &egui::Context) -> bool {
     })
 }
 
+/// [`take_table_cell_selected`] without forgetting it, for what must ask before the clipboard does:
+/// a selected cell also takes the characters typed, so nothing else may start on them.
+pub fn table_cell_selected(ctx: &egui::Context) -> bool {
+    ctx.data(|data| {
+        data.get_temp::<bool>(egui::Id::unique(crate::ui::drawing::layer::TABLE_CELL_FLAG))
+            .unwrap_or(false)
+    })
+}
+
+/// What the drawing layer leaves while a table's cell is selected, for the workspace tests.
+#[cfg(test)]
+pub(crate) fn mark_table_cell_selected(ctx: &egui::Context) {
+    ctx.data_mut(|data| {
+        data.insert_temp(
+            egui::Id::unique(crate::ui::drawing::layer::TABLE_CELL_FLAG),
+            true,
+        );
+    });
+}
+
 impl ChartCard {
     /// Takes off a measurement made with Shift from the cursor.
     pub fn end_measure(&mut self) {
@@ -1149,6 +1247,7 @@ mod context;
 mod crosshair;
 mod cursor;
 mod demonstration;
+mod error_state;
 mod events;
 #[cfg(test)]
 mod events_tests;

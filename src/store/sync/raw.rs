@@ -33,6 +33,7 @@ pub fn row_decodes(table: &str, payload: &str) -> bool {
             serde_json::from_str::<model::drawings::template::DrawingTemplate>(payload).is_ok()
         }
         "editor_theme" => serde_json::from_str::<model::editor_theme::EditorTheme>(payload).is_ok(),
+        "app_theme" => serde_json::from_str::<model::app_theme::CustomTheme>(payload).is_ok(),
         "price_alert" => serde_json::from_str::<model::alert::PriceAlert>(payload).is_ok(),
         "rectangle_alert" => {
             serde_json::from_str::<model::alert::rectangle::RectangleAlert>(payload).is_ok()
@@ -115,6 +116,7 @@ impl Store {
                 "chart_template",
                 "drawing_template",
                 "editor_theme",
+                "app_theme",
                 "synced_drawing",
             ] {
                 self.connection

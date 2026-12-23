@@ -13,6 +13,8 @@ pub enum NativeCommand {
     OpenPortfolio,
     /// View ▸ Pine Scanner.
     OpenPineScanner,
+    /// View ▸ Doji: shows or hides the assistant.
+    ToggleDoji,
     /// File ▸ Import from TradingView….
     ImportTradingView,
     /// Help ▸ Setup Assistant….
@@ -157,6 +159,7 @@ mod menu_titles {
             "openPineStudio:" => tr!("Pine Studio").to_string(),
             "openPortfolio:" => tr!("Portfolio").to_string(),
             "openPineScanner:" => tr!("Pine Scanner").to_string(),
+            "toggleDoji:" => tr!("Doji").to_string(),
             "toggleFullScreen:" => full_screen(false),
             // Window.
             "performMiniaturize:" => tr_c!("menu bar", "Minimize").to_string(),
@@ -324,6 +327,10 @@ mod platform {
 
     extern "C-unwind" fn open_pine_scanner(_d: &AnyObject, _s: Sel, _sender: Option<&AnyObject>) {
         push(NativeCommand::OpenPineScanner);
+    }
+
+    extern "C-unwind" fn toggle_doji(_d: &AnyObject, _s: Sel, _sender: Option<&AnyObject>) {
+        push(NativeCommand::ToggleDoji);
     }
 
     extern "C-unwind" fn import_tradingview(_d: &AnyObject, _s: Sel, _sender: Option<&AnyObject>) {
@@ -619,6 +626,7 @@ mod platform {
         install_action(delegate_class, sel!(openPineStudio:), open_pine_studio);
         install_action(delegate_class, sel!(openPortfolio:), open_portfolio);
         install_action(delegate_class, sel!(openPineScanner:), open_pine_scanner);
+        install_action(delegate_class, sel!(toggleDoji:), toggle_doji);
         install_action(
             delegate_class,
             sel!(openSetupAssistant:),
@@ -790,6 +798,10 @@ mod platform {
             unsafe { item.setTarget(Some(delegate)) };
             view_menu.addItem(&item);
         }
+        // The assistant is not a tab: it floats over whichever one is in front. ⌘J.
+        let doji = menu_item(mtm, sel!(toggleDoji:), ns_string!("j"));
+        unsafe { doji.setTarget(Some(delegate)) };
+        view_menu.addItem(&doji);
         view_menu.addItem(&NSMenuItem::separatorItem(mtm));
         // macOS gets ⌃⌘F from this item; winit's menu bar has none. It has no target, so it goes
         // to whichever window is in front.
@@ -1482,6 +1494,7 @@ mod menu_title_tests {
         "openPineStudio:",
         "openPortfolio:",
         "openPineScanner:",
+        "toggleDoji:",
         "toggleFullScreen:",
         "importTradingView:",
         "performMiniaturize:",
@@ -1555,3 +1568,4 @@ mod menu_title_tests {
         });
     }
 }
+

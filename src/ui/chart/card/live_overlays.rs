@@ -5,6 +5,7 @@ use super::events::{self, Placed as PlacedEvent};
 use super::frame::{FrameData, FrameLayout, Overlays, PaneSlot, Written};
 use super::overlays::OverlayFrame;
 use super::*;
+use crate::ui::calendar::release_popover;
 use crate::ui::chart::legend as legend_ui;
 use crate::ui::chart::scale_menu;
 use crate::ui::chart::session_menu;
@@ -37,6 +38,8 @@ pub(super) struct LiveOverlays<'a> {
     /// The source lifted to the front under the pointer.
     pub raised: Option<Source>,
     pub on_overlay_card: bool,
+    /// Where the navigation and pane buttons drawn this frame stand.
+    pub controls: Vec<Rect>,
     pub events: events::PointerOutcome,
     /// Whether a press on an event marker is the marker's this frame.
     pub markers_enabled: bool,
@@ -73,7 +76,27 @@ impl Overlays for LiveOverlays<'_> {
             .card
             .pointer_is_held(layout.main_visible, self.replay.selecting);
         let taken = self.replay.selecting || held;
-        if layout.main_visible && !taken && !self.card.picking_point(drawing.tool, taken) {
+        if layout.main_visible
+            && !taken
+            && !self.card.picking_point(drawing.tool, taken)
+            && layer.overlay_pane(drawing).is_none()
+        {
+            layer.overlay(self.ui, projection, drawing);
+        }
+    }
+
+    fn pane_overlay(
+        &mut self,
+        layer: &mut DrawingLayer,
+        projection: &Projection,
+        drawing: &mut DrawingFrame,
+    ) {
+        let held = self.card.pointer_is_held(true, self.replay.selecting);
+        let taken = self.replay.selecting || held;
+        if !taken
+            && !self.card.picking_point(drawing.tool, taken)
+            && layer.overlay_pane(drawing) == projection.pane
+        {
             layer.overlay(self.ui, projection, drawing);
         }
     }
@@ -199,6 +222,7 @@ impl Overlays for LiveOverlays<'_> {
                 maximized: slot.maximized,
             },
             hovered,
+            &mut self.controls,
         ) {
             self.pane_actions.push((slot.id, action));
         }
@@ -239,9 +263,8 @@ impl Overlays for LiveOverlays<'_> {
             .card
             .live
             .show_markers(self.ui, self.card.below_header(plot), scale);
-        // The foot of the lowest pane, as the DegenView mark's: above the event markers when it
-        // is the price chart's.
-        let foot = layout.foot(events::strip_height(markers));
+        // The foot of the lowest pane, as the DegenView mark's. Event markers never lift it.
+        let foot = layout.foot(0.0);
         // What the frame wrote in the plot's corners: the scripts' tables and the DegenView mark,
         // which the navigation group keeps clear of.
         let taken: Vec<Rect> = written
@@ -258,6 +281,7 @@ impl Overlays for LiveOverlays<'_> {
                 &taken,
                 &layout.style,
                 self.chart_hovered,
+                &mut self.controls,
             )
         {
             self.navigation = Some(action);
@@ -270,6 +294,7 @@ impl Overlays for LiveOverlays<'_> {
                 written.tables,
                 &layout.style,
                 self.card.latest_is_away(),
+                &mut self.controls,
             )
         {
             self.navigation = Some(action);
@@ -281,10 +306,18 @@ impl Overlays for LiveOverlays<'_> {
                 self.ui,
                 self.chart_id,
                 plot,
+                &self.controls,
                 markers,
                 &self.card.known_events(data.symbol, &releases),
+                &release_popover::Known {
+                    releases: self.card.known_releases(),
+                    now_ms: self.card.now(data),
+                    grid: self.card.grid(data.symbol, data.source),
+                },
                 self.card.today(data),
                 self.card.event_pin,
+                self.card.appearance.canvas.events,
+                degenview_calendar::concern::offered(data.source, data.symbol),
                 self.markers_enabled,
             );
         }
@@ -297,6 +330,7 @@ impl Overlays for LiveOverlays<'_> {
         );
         self.overlay_action = card.action;
         self.on_overlay_card = card.on_card;
+        self.card.readouts_bottom.set(written.readouts_bottom);
         // Under the status line, the legend and the compared markets, which share its corner.
         if let Some(tag) = self.pick_tag.take() {
             let readouts = written.readouts_bottom;

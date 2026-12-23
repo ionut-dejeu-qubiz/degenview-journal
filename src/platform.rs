@@ -163,11 +163,11 @@ pub fn credential_saved_hint() -> &'static str {
 pub fn ai_server_url_hint() -> &'static str {
     if cfg!(target_os = "macos") {
         tr!(
-            "OpenRouter, Ollama, LM Studio and similar. Use https://, or http:// for a server on this Mac."
+            "OpenRouter, Ollama, LM Studio and similar. Use https://, or http:// for this Mac, a local network IP address or a .local name."
         )
     } else {
         tr!(
-            "OpenRouter, Ollama, LM Studio and similar. Use https://, or http:// for a server on this computer."
+            "OpenRouter, Ollama, LM Studio and similar. Use https://, or http:// for this computer, a local network IP address or a .local name."
         )
     }
 }
@@ -175,9 +175,13 @@ pub fn ai_server_url_hint() -> &'static str {
 /// Why a plain HTTP address elsewhere is refused.
 pub fn ai_plain_http_refused() -> &'static str {
     if cfg!(target_os = "macos") {
-        tr!("Use https://, or http:// only for a server on this Mac.")
+        tr!(
+            "Use https://, or http:// only for this Mac, a local network IP address or a .local name."
+        )
     } else {
-        tr!("Use https://, or http:// only for a server on this computer.")
+        tr!(
+            "Use https://, or http:// only for this computer, a local network IP address or a .local name."
+        )
     }
 }
 
@@ -185,11 +189,11 @@ pub fn ai_plain_http_refused() -> &'static str {
 pub fn ai_history_hint() -> &'static str {
     if cfg!(target_os = "macos") {
         tr!(
-            "Each script's conversation with the assistant is kept on this Mac so it is there after a restart. It is never synced."
+            "Each script's conversation with Doji is kept on this Mac so it is there after a restart. It is never synced."
         )
     } else {
         tr!(
-            "Each script's conversation with the assistant is kept on this computer so it is there after a restart. It is never synced."
+            "Each script's conversation with Doji is kept on this computer so it is there after a restart. It is never synced."
         )
     }
 }
@@ -501,6 +505,12 @@ pub fn reveal_in_file_manager(path: &std::path::Path) {
 /// in only with the `icloud` feature. Settings hides the page otherwise.
 pub const fn has_icloud_sync() -> bool {
     cfg!(all(target_os = "macos", feature = "icloud"))
+}
+
+/// Whether this build can read a MetaTrader 5 terminal, which only runs on Windows. Settings
+/// hides the page otherwise.
+pub const fn reads_metatrader() -> bool {
+    cfg!(windows)
 }
 
 #[cfg(test)]

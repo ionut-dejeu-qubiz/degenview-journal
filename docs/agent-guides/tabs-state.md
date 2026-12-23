@@ -186,3 +186,4 @@
   Screenshot Studio's look, approved hosts) are app-wide in `host::snapshot::SnapshotHost`, shared by all windows and Settings. An
   in-flight snapshot belongs to its workspace; closing the tab drops its result (a sent upload
   cannot be recalled). Token in the Keychain.
+

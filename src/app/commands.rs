@@ -72,6 +72,11 @@ impl DegenViewApp {
                 NativeCommand::OpenPineStudio => self.open_pine(ctx),
                 NativeCommand::OpenPortfolio => self.open_portfolio(ctx),
                 NativeCommand::OpenPineScanner => self.open_pine_scanner(ctx, None),
+                NativeCommand::ToggleDoji => {
+                    let front = self.tabs.content(self.tabs.focused_tab());
+                    self.mcp.doji().toggle(front.as_deref());
+                    ctx.request_repaint();
+                }
                 NativeCommand::ImportTradingView => self.import_tradingview(Start::Welcome, ctx),
                 NativeCommand::OpenSetupAssistant => self.open_setup_assistant(ctx),
                 NativeCommand::OpenDocs => {
@@ -142,6 +147,12 @@ impl DegenViewApp {
                 }
                 AppAction::OpenOandaSettings => {
                     self.open_settings_page(ctx, SettingsHost::open_oanda);
+                }
+                AppAction::OpenBitpandaSettings => {
+                    self.open_settings_page(ctx, SettingsHost::open_bitpanda);
+                }
+                AppAction::OpenTwelveDataSettings => {
+                    self.open_settings_page(ctx, SettingsHost::open_twelvedata);
                 }
                 AppAction::OpenTiingoSettings => {
                     self.open_settings_page(ctx, SettingsHost::open_tiingo);
@@ -318,3 +329,4 @@ impl DegenViewApp {
         }
     }
 }
+

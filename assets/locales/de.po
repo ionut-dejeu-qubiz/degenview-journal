@@ -112,6 +112,12 @@ msgstr "Hinterlege deinen Tiingo-API-Schlüssel in den Einstellungen, um Tiingo-
 msgid "Add your free Tiingo API key to search and chart forex, metals and index CFDs."
 msgstr "Hinterlege deinen kostenlosen Tiingo-API-Schlüssel, um Devisen, Metalle und Index-CFDs zu suchen und im Chart anzuzeigen."
 
+#: src/host/mcp/confirmation.rs
+msgid "Also deletes {count} section."
+msgid_plural "Also deletes {count} sections."
+msgstr[0] "Löscht außerdem {count} Abschnitt."
+msgstr[1] "Löscht außerdem {count} Abschnitte."
+
 #: src/ui/settings/window.rs
 msgid "Connect Tiingo's free plan to chart forex pairs, metals and index CFDs, with their history kept on this computer."
 msgstr "Verbinde den kostenlosen Tiingo-Tarif, um Devisenpaare, Metalle und Index-CFDs im Chart anzuzeigen. Ihr Verlauf wird auf diesem Computer gespeichert."
@@ -127,6 +133,10 @@ msgstr "Verlauf löschen …"
 #: src/ui/settings/tiingo.rs
 msgid "Delete the price history?"
 msgstr "Kursverlauf löschen?"
+
+#: src/ui/settings/ai.rs
+msgid "Doji needs Claude Code to answer straight through a personal Claude Pro or Max plan. Team and Enterprise accounts, cloud providers, gateways and API keys are not used. Sign in with `claude auth login`, remove any such setup, then check again."
+msgstr "Doji braucht ein Claude Code, das direkt über ein persönliches Claude-Pro- oder Max-Abo antwortet. Team- und Enterprise-Konten, Cloud-Anbieter, Gateways und API-Schlüssel werden nicht verwendet. Melde dich mit `claude auth login` an, entferne jede solche Einrichtung und prüfe dann erneut."
 
 #: src/ui/settings/tiingo.rs
 msgid "Download history in the background"
@@ -703,6 +713,12 @@ msgstr "Ein Tag ist ein UTC-Datum: Diese Börse handelt von 09:00 bis 17:30 Uhr 
 
 #: src/ui/chart/session_stats_view/result.rs
 msgid ""
+"A day is a UTC date: the Colombian exchange trades from 09:30 to 16:00 in New "
+"York time."
+msgstr "Ein Tag ist ein UTC-Datum: Die kolumbianische Börse handelt von 09:30 bis 16:00 Uhr New Yorker Zeit."
+
+#: src/ui/chart/session_stats_view/result.rs
+msgid ""
 "A day is a UTC date: the Saudi Exchange trades from 10:00 to 15:00 in "
 "Riyadh."
 msgstr "Ein Tag ist ein UTC-Datum: Die Saudi-Börse handelt von 10:00 bis 15:00 Uhr Ortszeit in Riad."
@@ -754,6 +770,10 @@ msgstr "Für Prozentalarme ist ein aktueller Preis erforderlich."
 #: src/ui/settings/data_sources/words.rs
 msgid "A key in a message is only for streams."
 msgstr "Ein Schlüssel in einer Nachricht ist nur für Streams möglich."
+
+#: src/ui/settings/data_sources/words.rs
+msgid "The heartbeat needs a message without the key, and a whole number of seconds from 1 to 3600."
+msgstr "Der Heartbeat braucht eine Nachricht ohne den Schlüssel und eine ganze Zahl von 1 bis 3600 Sekunden."
 
 #: src/ui/settings/api_keys.rs
 msgid "A key is optional"
@@ -1147,6 +1167,10 @@ msgstr "Datei hinzufügen…"
 #: src/ui/webhook/editor.rs
 msgid "Add a header"
 msgstr "Einen Header hinzufügen"
+
+#: src/model/mcp/mod.rs
+msgid "Add a new saved script to your library."
+msgstr "Ein neues gespeichertes Skript zur Bibliothek hinzufügen."
 
 #: src/ui/alert/editor.rs src/ui/alert/pine_editor.rs
 #: src/ui/portfolio/transaction_editor.rs
@@ -1668,6 +1692,10 @@ msgid "Allow “{client}” to change a watchlist?"
 msgstr "Darf „{client}“ eine Watchlist ändern?"
 
 #: src/model/mcp/operation.rs
+msgid "Allow “{client}” to change the chart symbol?"
+msgstr "Darf „{client}“ das Chart-Symbol ändern?"
+
+#: src/model/mcp/operation.rs
 msgid "Allow “{client}” to change the chart type?"
 msgstr "Darf „{client}“ den Chart-Typ ändern?"
 
@@ -1738,6 +1766,10 @@ msgid "Allow “{client}” to remove an indicator from a chart?"
 msgstr "Darf „{client}“ einen Indikator von einem Chart entfernen?"
 
 #: src/model/mcp/operation.rs
+msgid "Allow “{client}” to remove from a watchlist?"
+msgstr "Darf „{client}“ etwas aus einer Watchlist entfernen?"
+
+#: src/model/mcp/operation.rs
 msgid "Allow “{client}” to resume a price alert?"
 msgstr "Darf „{client}“ einen Preisalarm fortsetzen?"
 
@@ -1748,6 +1780,10 @@ msgstr "Darf „{client}“ die gespeicherte Version eines Skripts überschreibe
 #: src/model/mcp/operation.rs
 msgid "Allow “{client}” to write a script draft?"
 msgstr "Darf „{client}“ einen Skriptentwurf schreiben?"
+
+#: src/model/mcp/operation.rs
+msgid "Allow “{client}” to create a script?"
+msgstr "Darf „{client}“ ein Skript erstellen?"
 
 #: src/ui/settings/brokers.rs
 msgid "Allowed"
@@ -2159,8 +2195,8 @@ msgid "Ask again"
 msgstr "Erneut fragen"
 
 #: src/pine_studio/ai/panel.rs
-msgid "Ask an AI assistant to change this script"
-msgstr "Einen KI-Assistenten bitten, dieses Skript zu ändern"
+msgid "Ask Doji to change this script"
+msgstr "Doji bitten, dieses Skript zu ändern"
 
 #: src/ui/settings/brokers.rs
 msgid "Ask before cancelling a single order"
@@ -2216,10 +2252,6 @@ msgstr "Die Assets in diesem Konto erscheinen hier."
 msgid "Assets you hold appear here."
 msgstr "Assets, die du hältst, erscheinen hier."
 
-#: src/pine_studio/ai/panel.rs src/pine_studio/menu_bar/view.rs
-msgid "Assistant"
-msgstr "Assistent"
-
 #: src/ui/portfolio/statistics/win_rate.rs
 msgid "At a loss"
 msgstr "Im Verlust"
@@ -2268,8 +2300,8 @@ msgid "Auto-matched"
 msgstr "Auto-zugeordnet"
 
 #: src/pine_studio/ai/panel.rs
-msgid "Auto: a change that compiles is applied when the assistant finishes, as one undo step. Click to review each change yourself."
-msgstr "Auto: Eine Änderung, die kompiliert, wird als ein Rückgängig-Schritt angewendet, sobald der Assistent fertig ist. Klicke, um jede Änderung selbst zu prüfen."
+msgid "Auto: a change that compiles is applied when Doji finishes, as one undo step. Click to review each change yourself."
+msgstr "Auto: Eine Änderung, die kompiliert, wird als ein Rückgängig-Schritt angewendet, sobald Doji fertig ist. Klicke, um jede Änderung selbst zu prüfen."
 
 #: src/service/update/install/app_bundle.rs
 msgid "Automatic updates are not available on this platform."
@@ -2592,6 +2624,10 @@ msgstr "Bitvavo-Märkte werden BASIS-QUOTE geschrieben, wie BTC-EUR"
 #: src/model/watchlist/text.rs
 msgid "KuCoin markets are written BASE-QUOTE, like BTC-USDT"
 msgstr "KuCoin-Märkte werden BASIS-QUOTE geschrieben, wie BTC-USDT"
+
+#: src/model/watchlist/text.rs
+msgid "Robinhood markets are written BASE-QUOTE, like BTC-USD"
+msgstr "Robinhood-Märkte werden BASIS-QUOTE geschrieben, wie BTC-USD"
 
 #: src/model/watchlist/text.rs
 msgid "Hyperliquid markets are written like BTC, xyz:SP500 or PURR/USDC"
@@ -3260,6 +3296,10 @@ msgstr "Änderung seit dem vorherigen Schlusskurs"
 #: src/ui/settings/pine_studio/mod.rs
 msgid "Change syntax colors, editor backgrounds, selection colors and the other colors the editor paints."
 msgstr "Ändere Syntaxfarben, Editor-Hintergründe, Auswahlfarben und die übrigen Farben des Editors."
+
+#: src/model/mcp/operation.rs
+msgid "Change the chart symbol"
+msgstr "Chart-Symbol ändern"
 
 #: src/model/mcp/operation.rs
 msgid "Change the chart type"
@@ -3968,6 +4008,10 @@ msgstr "Bereich einklappen"
 msgid "Collapse section"
 msgstr "Abschnitt einklappen"
 
+#: src/model/session_stats/mod.rs
+msgid "Colombian exchange days"
+msgstr "Kolumbianische Börsentage"
+
 #: src/ui/drawing/properties/style.rs
 msgid "Color"
 msgstr "Farbe"
@@ -4238,12 +4282,6 @@ msgstr "Wird verbunden …"
 #: src/ui/settings/api_keys.rs
 msgid "Connection successful."
 msgstr "Verbindung erfolgreich."
-
-#: src/ui/settings/ai.rs
-msgid "Connection successful. {count} model available."
-msgid_plural "Connection successful. {count} models available."
-msgstr[0] "Verbindung erfolgreich. {count} Modell verfügbar."
-msgstr[1] "Verbindung erfolgreich. {count} Modelle verfügbar."
 
 #: src/ui/settings/network/mod.rs
 msgid "Connects directly, whatever the system or the environment says."
@@ -5481,8 +5519,8 @@ msgid "Deleted “{name}”."
 msgstr "„{name}“ gelöscht."
 
 #: src/ui/settings/storage.rs
-msgid "Deletes downloaded logos and saved lookups. Your charts, watchlists, portfolios, alerts and scripts are not affected. Logos and lookups download again as needed."
-msgstr "Löscht heruntergeladene Logos und gespeicherte Abfragen. Deine Charts, Watchlists, Portfolios, Alarme und Skripte sind nicht betroffen. Logos und Abfragen werden bei Bedarf erneut geladen."
+msgid "Deletes downloaded logos, saved lookups and kept candles. Your charts, watchlists, portfolios, alerts and scripts are not affected. They download again as needed."
+msgstr "Löscht heruntergeladene Logos, gespeicherte Abfragen und gespeicherte Kerzen. Deine Charts, Watchlists, Portfolios, Alarme und Skripte sind nicht betroffen. Sie werden bei Bedarf erneut geladen."
 
 #: src/pine_studio/library/script_actions.rs src/ui/alert/center.rs
 #: src/ui/settings/pine_studio/mod.rs src/ui/settings/sync.rs
@@ -5529,10 +5567,6 @@ msgstr "Absteigend"
 #: src/pine_studio/ai/panel.rs
 msgid "Describe a change"
 msgstr "Beschreibe eine Änderung"
-
-#: src/ui/settings/window.rs
-msgid "Describe a change and an AI model edits your Pine script, using your own API key."
-msgstr "Beschreibe eine Änderung, und ein KI-Modell bearbeitet dein Pine-Skript mit deinem eigenen API-Schlüssel."
 
 #: src/pine_studio/ai/panel.rs
 msgid "Describe a change to {script}."
@@ -6007,14 +6041,12 @@ msgid "Each run is shorter than the clock can tell apart ({resolution}), so its 
 msgstr "Jeder Durchlauf ist kürzer, als die Uhr unterscheiden kann ({resolution}), daher ist sein Anteil eine Schätzung."
 
 #: src/ui/settings/ai.rs
-msgid "Each script's conversation with the assistant is kept on this Mac so it is there after a restart. It is never synced."
-msgstr "Die Unterhaltung jedes Skripts mit dem Assistenten bleibt auf diesem Mac gespeichert, damit sie nach einem Neustart noch da ist. Sie wird nie synchronisiert."
+msgid "Each script's conversation with Doji is kept on this Mac so it is there after a restart. It is never synced."
+msgstr "Die Unterhaltung jedes Skripts mit Doji bleibt auf diesem Mac gespeichert, damit sie nach einem Neustart noch da ist. Sie wird nie synchronisiert."
 
 #: src/platform.rs
-msgid ""
-"Each script's conversation with the assistant is kept on this computer so it "
-"is there after a restart. It is never synced."
-msgstr "Die Unterhaltung jedes Skripts mit dem Assistenten bleibt auf diesem Computer gespeichert, damit sie nach einem Neustart noch da ist. Sie wird nie synchronisiert."
+msgid "Each script's conversation with Doji is kept on this computer so it is there after a restart. It is never synced."
+msgstr "Die Unterhaltung jedes Skripts mit Doji bleibt auf diesem Computer gespeichert, damit sie nach einem Neustart noch da ist. Sie wird nie synchronisiert."
 
 #: src/pine_studio/drawer/trades.rs
 msgid "Each trade is listed here once the strategy closes it."
@@ -6354,10 +6386,6 @@ msgstr "Gib die Adresse dieses Computers ein, auf der gelauscht werden soll"
 #: src/model/chart/snapshot/mod.rs
 msgid "Enter the address uploads are sent to."
 msgstr "Gib die Adresse ein, an die Uploads gesendet werden."
-
-#: src/ui/settings/ai.rs
-msgid "Enter the model name your server expects."
-msgstr "Gib den Modellnamen ein, den dein Server erwartet."
 
 #: src/model/webhook/policy.rs
 msgid "Enter the secret."
@@ -6972,10 +7000,6 @@ msgstr "Rückwärts suchen"
 #: src/pine_studio/editor/navigation.rs src/pine_studio/menu_bar/edit.rs
 msgid "Find Usages"
 msgstr "Verwendungen suchen"
-
-#: src/pine_studio/preview/market_picker.rs
-msgid "Find a symbol to run this script on."
-msgstr "Suche ein Symbol, auf dem dieses Skript laufen soll."
 
 #: src/pine_studio/profiler/ui.rs
 msgid "Find what makes a script slow"
@@ -7601,8 +7625,8 @@ msgid "Hide settings"
 msgstr "Einstellungen ausblenden"
 
 #: src/pine_studio/ai/panel.rs
-msgid "Hide the assistant"
-msgstr "Assistenten ausblenden"
+msgid "Hide Doji"
+msgstr "Doji ausblenden"
 
 #: src/pine_studio/debug/panel/toolbar.rs
 msgid "Hide the debugger"
@@ -9704,10 +9728,6 @@ msgstr "Modus"
 msgid "Model"
 msgstr "Modell"
 
-#: src/ui/settings/ai.rs
-msgid "Model names change often. Suggested: {suggestion}."
-msgstr "Modellnamen ändern sich oft. Vorschlag: {suggestion}."
-
 #: src/model/paper/format.rs
 msgid "Modified"
 msgstr "Geändert"
@@ -10467,10 +10487,6 @@ msgstr "Kein Markt passt zu „{query}“"
 msgid "No market matches “{query}”. Searched: {searched}. Try a topic like Bitcoin or the Fed."
 msgstr "Kein Markt passt zu „{query}“. Durchsucht: {searched}. Versuch ein Thema wie Bitcoin oder die Fed."
 
-#: src/pine_studio/preview/market_picker.rs
-msgid "No markets found"
-msgstr "Keine Märkte gefunden"
-
 #: src/pine_studio/debug/panel/mod.rs src/pine_studio/library/picker.rs
 #: src/ui/chart/object_tree/mod.rs
 msgid "No matches"
@@ -10696,12 +10712,8 @@ msgstr[0] "{count} davon ist synchronisiert und verschwindet auch aus anderen Ch
 msgstr[1] "{count} davon sind synchronisiert und verschwinden auch aus anderen Charts."
 
 #: src/host/mcp/confirmation.rs
-msgid ""
-"{count} of them is synced and goes from other charts too. The user can undo it"
-" in the app."
-msgid_plural ""
-"{count} of them are synced and go from other charts too. The user can undo it "
-"in the app."
+msgid "{count} of them is synced and goes from other charts too. You can undo it in the app."
+msgid_plural "{count} of them are synced and go from other charts too. You can undo it in the app."
 msgstr[0] "{count} davon ist synchronisiert und verschwindet auch aus anderen Charts. Das lässt sich in der App rückgängig machen."
 msgstr[1] "{count} davon sind synchronisiert und verschwinden auch aus anderen Charts. Das lässt sich in der App rückgängig machen."
 
@@ -11445,14 +11457,12 @@ msgid "OpenAI-compatible"
 msgstr "OpenAI-kompatibel"
 
 #: src/ui/settings/ai.rs
-msgid "OpenRouter, Ollama, LM Studio and similar. Use https://, or http:// for a server on this Mac."
-msgstr "OpenRouter, Ollama, LM Studio und ähnliche. Nutze https:// oder http:// für einen Server auf diesem Mac."
+msgid "OpenRouter, Ollama, LM Studio and similar. Use https://, or http:// for this Mac, a local network IP address or a .local name."
+msgstr "OpenRouter, Ollama, LM Studio und ähnliche. Nutze https:// oder http:// für diesen Mac, eine IP-Adresse im lokalen Netzwerk oder einen .local-Namen."
 
 #: src/platform.rs
-msgid ""
-"OpenRouter, Ollama, LM Studio and similar. Use https://, or http:// for a "
-"server on this computer."
-msgstr "OpenRouter, Ollama, LM Studio und ähnliche. Nutze https:// oder http:// für einen Server auf diesem Computer."
+msgid "OpenRouter, Ollama, LM Studio and similar. Use https://, or http:// for this computer, a local network IP address or a .local name."
+msgstr "OpenRouter, Ollama, LM Studio und ähnliche. Nutze https:// oder http:// für diesen Computer, eine IP-Adresse im lokalen Netzwerk oder einen .local-Namen."
 
 #: src/model/editor_theme/roles.rs
 msgid "Operators"
@@ -11502,6 +11512,14 @@ msgstr "Order nicht geändert"
 #: src/model/broker/ticket.rs
 msgid "Order partly filled"
 msgstr "Order teilweise ausgeführt"
+
+#: src/model/broker/ticket.rs
+msgid "Order not placed"
+msgstr "Order nicht aufgegeben"
+
+#: src/model/broker/ticket.rs
+msgid "{what}. The broker has no record of it, so nothing was placed."
+msgstr "{what}. Beim Broker ist sie nicht vorhanden, es wurde also nichts aufgegeben."
 
 #: src/model/broker/ticket.rs
 msgid "Order placed"
@@ -12989,6 +13007,18 @@ msgstr "Neu verbinden"
 msgid "Reconnect after seconds of silence"
 msgstr "Neu verbinden nach Sekunden ohne Daten"
 
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Message to send now and then"
+msgstr "Nachricht, die regelmäßig gesendet wird"
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "For a server that closes a connection that says nothing, such as {example}. Empty sends none."
+msgstr "Für Server, die eine Verbindung schließen, wenn der Client nichts sendet, zum Beispiel {example}. Leer sendet nichts."
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Seconds between those messages"
+msgstr "Sekunden zwischen diesen Nachrichten"
+
 #: src/ui/settings/data_sources/words.rs
 msgid "Reconnecting"
 msgstr "Verbindet neu"
@@ -13223,6 +13253,10 @@ msgstr "Aus „Zuletzt“ entfernen"
 #: src/ui/watchlist/sidebar/menus.rs
 msgid "Remove from Watchlist"
 msgstr "Aus Watchlist entfernen"
+
+#: src/model/mcp/operation.rs
+msgid "Remove from a watchlist"
+msgstr "Aus einer Watchlist entfernen"
 
 #: src/model/chart/context/mod.rs src/ui/chart/indicator_picker/mod.rs
 msgid "Remove from chart"
@@ -14238,8 +14272,8 @@ msgid "Saving the key…"
 msgstr "Schlüssel wird gespeichert …"
 
 #: src/pine_studio/ai/panel.rs
-msgid "Say what you want from {script}. The assistant looks at it and measures it, then gives you a plan to approve. Nothing is edited in Plan mode."
-msgstr "Sag, was du von {script} möchtest. Der Assistent sieht sich das Skript an, misst es und legt dir dann einen Plan zur Genehmigung vor. Im Modus „Planen“ wird nichts bearbeitet."
+msgid "Say what you want from {script}. Doji looks at it and measures it, then gives you a plan to approve. Nothing is edited in Plan mode."
+msgstr "Sag, was du von {script} möchtest. Doji sieht sich das Skript an, misst es und legt dir dann einen Plan zur Genehmigung vor. Im Modus „Planen“ wird nichts bearbeitet."
 
 #: src/ui/settings/data_sources/words.rs
 msgid "Say where it is as a JSON Pointer, such as /meta/next."
@@ -14330,10 +14364,6 @@ msgstr "Suchen"
 msgid "Search Failed"
 msgstr "Suche fehlgeschlagen"
 
-#: src/pine_studio/preview/market_picker.rs
-msgid "Search US stocks and ETFs, e.g. AAPL, Tesla"
-msgstr "US-Aktien und ETFs suchen, z. B. AAPL, Tesla"
-
 #: src/ui/workspace/empty_state/mod.rs
 msgid "Search a market, or pick up where you left off."
 msgstr "Suche einen Markt oder mach dort weiter, wo du aufgehört hast."
@@ -14357,10 +14387,6 @@ msgstr "Asset, Notizen oder Quelle suchen"
 #: src/ui/chart/type_menu.rs
 msgid "Search chart types"
 msgstr "Chart-Typen suchen"
-
-#: src/pine_studio/preview/market_picker.rs
-msgid "Search coins and tokens, e.g. BTC, ETH, PEPE"
-msgstr "Coins und Token suchen, z. B. BTC, ETH, PEPE"
 
 #: src/ui/settings/pine_studio/theme_editor/mod.rs
 msgid "Search colors"
@@ -15956,6 +15982,10 @@ msgstr "Wird synchronisiert …"
 msgid "Syntax"
 msgstr "Syntax"
 
+#: src/ui/chart/symbol_picker/search.rs
+msgid "Synthetic indices"
+msgstr "Synthetische Indizes"
+
 #: src/ui/settings/network/mod.rs src/ui/theme/mod.rs
 msgid "System"
 msgstr "System"
@@ -16071,8 +16101,8 @@ msgid "Tell me when orders are placed, fill, cancel or are rejected"
 msgstr "Benachrichtigen, wenn Orders aufgegeben, ausgeführt, storniert oder abgelehnt werden"
 
 #: src/pine_studio/ai/panel.rs
-msgid "Tell the assistant what to change in the plan"
-msgstr "Dem Assistenten sagen, was am Plan geändert werden soll"
+msgid "Tell Doji what to change in the plan"
+msgstr "Doji sagen, was am Plan geändert werden soll"
 
 #: src/ui/drawing/properties/templates.rs src/ui/drawing/properties/tests.rs
 msgid "Template"
@@ -16355,8 +16385,8 @@ msgid "The arrow's angle as drawn on screen."
 msgstr "Der Winkel des Pfeils, wie er auf dem Bildschirm gezeichnet ist."
 
 #: src/pine_studio/ai/mod.rs
-msgid "The assistant stopped unexpectedly."
-msgstr "Der Assistent wurde unerwartet beendet."
+msgid "Doji stopped unexpectedly."
+msgstr "Doji wurde unerwartet beendet."
 
 #: src/model/pine/bundled/mod.rs
 msgid "The average price weighted by volume since the start of the day, with bands a multiple of the volume-weighted standard deviation away. Traders use it as the fair price of the session. It needs volume."
@@ -17017,6 +17047,10 @@ msgstr "Die Antwort hat das Längenlimit des Modells erreicht, daher ist das Skr
 msgid "The request stopped before it answered"
 msgstr "Die Anfrage wurde beendet, bevor eine Antwort kam"
 
+#: src/service/llm/report.rs
+msgid "The request was declined"
+msgstr "Die Anfrage wurde abgelehnt"
+
 #: src/ui/chart/settings/canvas.rs
 msgid "The room around the price range."
 msgstr "Der Platz rund um die Preisspanne."
@@ -17056,8 +17090,8 @@ msgid "The script already does this. Nothing to change."
 msgstr "Das Skript macht das bereits. Es gibt nichts zu ändern."
 
 #: src/pine_studio/ai/host.rs
-msgid "The script changed while the assistant was writing. Ask again to base the change on the current text."
-msgstr "Das Skript wurde geändert, während der Assistent geschrieben hat. Frage erneut, damit die Änderung auf dem aktuellen Text aufbaut."
+msgid "The script changed while Doji was writing. Ask again to base the change on the current text."
+msgstr "Das Skript wurde geändert, während Doji geschrieben hat. Frage erneut, damit die Änderung auf dem aktuellen Text aufbaut."
 
 #: src/pine_studio/profiler/mod.rs
 msgid "The script could not be profiled."
@@ -17244,7 +17278,7 @@ msgid "The underline under code the compiler warns about."
 msgstr "Die Unterstreichung unter Code, vor dem der Compiler warnt."
 
 #: src/host/mcp/confirmation.rs
-msgid "The user can undo it in the app."
+msgid "You can undo it in the app."
 msgstr "Das lässt sich in der App rückgängig machen."
 
 #: src/ui/chart/settings/style.rs
@@ -17616,8 +17650,8 @@ msgid "This script has no inputs yet."
 msgstr "Dieses Skript hat noch keine Eingaben."
 
 #: src/pine_studio/ai/host.rs
-msgid "This script is too long to send to the assistant."
-msgstr "Dieses Skript ist zu lang, um es an den Assistenten zu senden."
+msgid "This script is too long to send to Doji."
+msgstr "Dieses Skript ist zu lang, um es an Doji zu senden."
 
 #: src/pine_studio/open_script.rs
 msgid "This script was edited after that message was written, so the line may have moved."
@@ -17638,8 +17672,8 @@ msgstr[0] "Diese Datenreihe hat keinen Aktualisierungsplan, daher kann nur ein W
 msgstr[1] "Diese Datenreihe hat keinen Aktualisierungsplan, daher kann nur ein Wert aus den letzten {count} Minuten einen Alarm auslösen. Lege unter Einstellungen ▸ Datenquellen „Neue Daten erwartet alle“ fest."
 
 #: src/pine_studio/ai/mod.rs
-msgid "This server does not accept tools, so the assistant answered without them."
-msgstr "Dieser Server akzeptiert keine Tools, daher hat der Assistent ohne sie geantwortet."
+msgid "This server does not accept tools, so Doji answered without them."
+msgstr "Dieser Server akzeptiert keine Tools, daher hat Doji ohne sie geantwortet."
 
 #: src/host/custom/mod.rs
 msgid "This setup was saved by a newer version of DegenView."
@@ -18072,10 +18106,6 @@ msgstr "Erneut versuchen …"
 msgid "Try again"
 msgstr "Erneut versuchen"
 
-#: src/pine_studio/preview/market_picker.rs
-msgid "Try another symbol or name."
-msgstr "Versuche ein anderes Symbol oder einen anderen Namen."
-
 #: src/pine_studio/drawer/intro.rs
 msgid "Tune a script without editing it"
 msgstr "Passe ein Skript an, ohne es zu bearbeiten"
@@ -18186,6 +18216,10 @@ msgstr "Geben Sie den Namen des Headers oder Parameters oder den Benutzernamen e
 #: src/ui/settings/data_sources/words.rs
 msgid "Type the seconds of silence as a whole number."
 msgstr "Gib die Sekunden ohne Daten als ganze Zahl ein."
+
+#: src/ui/settings/data_sources/words.rs
+msgid "Type the seconds between heartbeats as a whole number."
+msgstr "Gib die Sekunden zwischen Heartbeats als ganze Zahl ein."
 
 #: src/ui/settings/data_sources/words.rs
 msgid "Type the server's name, such as db.example.com."
@@ -18522,12 +18556,12 @@ msgid "Use from other machines"
 msgstr "Von anderen Rechnern nutzen"
 
 #: src/platform.rs
-msgid "Use https://, or http:// only for a server on this Mac."
-msgstr "Nutze https://. http:// ist nur für einen Server auf diesem Mac erlaubt."
+msgid "Use https://, or http:// only for this Mac, a local network IP address or a .local name."
+msgstr "Nutze https://. http:// ist nur für diesen Mac, eine IP-Adresse im lokalen Netzwerk oder einen .local-Namen erlaubt."
 
 #: src/platform.rs
-msgid "Use https://, or http:// only for a server on this computer."
-msgstr "Nutze https://. http:// ist nur für einen Server auf diesem Computer erlaubt."
+msgid "Use https://, or http:// only for this computer, a local network IP address or a .local name."
+msgstr "Nutze https://. http:// ist nur für diesen Computer, eine IP-Adresse im lokalen Netzwerk oder einen .local-Namen erlaubt."
 
 #: src/ui/settings/sync.rs
 msgid "Use iCloud's Data"
@@ -18884,8 +18918,8 @@ msgid "Volume: {volume}"
 msgstr "Volumen: {volume}"
 
 #: src/pine_studio/ai/panel.rs
-msgid "Wait for the assistant to finish."
-msgstr "Warte, bis der Assistent fertig ist."
+msgid "Wait for Doji to finish."
+msgstr "Warte, bis Doji fertig ist."
 
 #: src/ui/chart/session_stats_view/result.rs
 msgid "Waiting for bars"
@@ -19189,8 +19223,8 @@ msgid "When it happens"
 msgstr "Wann es passiert"
 
 #: src/ui/settings/ai.rs
-msgid "When you ask the assistant for a change, the open script and your message are sent to {provider} with your key. DegenView has no server in between, and you pay {provider} for the usage."
-msgstr "Wenn du den Assistenten um eine Änderung bittest, werden das geöffnete Skript und deine Nachricht mit deinem Schlüssel an {provider} gesendet. DegenView hat keinen Server dazwischen, und du bezahlst {provider} für die Nutzung."
+msgid "When you ask Doji for a change, the open script and your message are sent to {provider} with your key. DegenView has no server in between, and you pay {provider} for the usage."
+msgstr "Wenn du Doji um eine Änderung bittest, werden das geöffnete Skript und deine Nachricht mit deinem Schlüssel an {provider} gesendet. DegenView hat keinen Server dazwischen, und du bezahlst {provider} für die Nutzung."
 
 #: src/ui/settings/snapshots.rs
 msgid "Where Copy link, Open in new tab and Tweet image upload a snapshot. Turn one on to share; only one is used at a time."
@@ -19306,6 +19340,10 @@ msgstr "Text umbrechen"
 #: src/model/mcp/operation.rs
 msgid "Write a script draft"
 msgstr "Skriptentwurf schreiben"
+
+#: src/model/mcp/operation.rs
+msgid "Create a script"
+msgstr "Skript erstellen"
 
 #: src/ui/workspace/toolbar.rs
 msgid "Write changes to this layout a moment after you make them."
@@ -19971,8 +20009,8 @@ msgid "ta.sma, plot, input.int and the other functions Pine provides."
 msgstr "ta.sma, plot, input.int und die anderen Funktionen, die Pine bereitstellt."
 
 #: src/pine_studio/ai/mod.rs
-msgid "the script changed while the assistant worked."
-msgstr "Das Skript wurde geändert, während der Assistent gearbeitet hat."
+msgid "the script changed while Doji worked."
+msgstr "Das Skript wurde geändert, während Doji gearbeitet hat."
 
 #: src/ui/settings/data_sources/words.rs
 msgid "the time is not in the chosen format"
@@ -21435,6 +21473,10 @@ msgid "{provider} refused the request"
 msgstr "{provider} hat die Anfrage abgelehnt"
 
 #: src/service/provider_message.rs
+msgid "{provider} is limiting requests from this computer: wait {seconds} s before asking again"
+msgstr "{provider} begrenzt die Anfragen dieses Computers: Warten Sie {seconds} s, bevor Sie erneut anfragen"
+
+#: src/service/provider_message.rs
 msgid "{provider} refused the request (HTTP 403): it is not available in every country, and it refuses a client that asks too often"
 msgstr "{provider} hat die Anfrage abgelehnt (HTTP 403): nicht in jedem Land verfügbar, und Clients, die zu oft anfragen, werden abgewiesen"
 
@@ -21946,13 +21988,21 @@ msgid_plural "“{name}” with {count} markets"
 msgstr[0] "„{name}“ mit {count} Markt"
 msgstr[1] "„{name}“ mit {count} Märkten"
 
+#: src/host/mcp/confirmation.rs
+msgid "“{name}”: {count} market"
+msgid_plural "“{name}”: {count} markets"
+msgstr[0] "„{name}“: {count} Markt"
+msgstr[1] "„{name}“: {count} Märkte"
+
+#: src/host/mcp/confirmation.rs
+msgid "“{name}”: {count} section"
+msgid_plural "“{name}”: {count} sections"
+msgstr[0] "„{name}“: {count} Abschnitt"
+msgstr[1] "„{name}“: {count} Abschnitte"
+
 #: src/pine_studio/editor/navigation.rs
 msgid "↑↓  navigate      ↵  open      esc  close"
 msgstr "↑↓  navigieren      ↵  öffnen      esc  schließen"
-
-#: src/pine_studio/preview/market_picker.rs
-msgid "↑↓ Navigate    ↩ Select    esc Close"
-msgstr "↑↓ Navigieren    ↩ Auswählen    esc Schließen"
 
 #: src/pine_studio/ai/review_view.rs
 msgid "↑↓ move · space toggles"
@@ -23280,12 +23330,64 @@ msgid "Events"
 msgstr "Ereignisse"
 
 #: src/ui/chart/settings/events.rs
-msgid "Mark corporate events along the bottom of the chart. Prices are not changed."
-msgstr "Unternehmensereignisse am unteren Chartrand markieren. Kurse werden nicht verändert."
-
-#: src/ui/chart/settings/events.rs
 msgid "Splits"
 msgstr "Aktiensplits"
+
+#: src/ui/chart/settings/events.rs
+msgid "A flag at each important release of the economies behind the market's currencies."
+msgstr "Eine Flagge bei jeder wichtigen Veröffentlichung der Volkswirtschaften hinter den Währungen des Markts."
+
+#: src/ui/calendar/release_popover.rs
+msgid "Actual"
+msgstr "Aktuell"
+
+#: src/ui/chart/settings/events.rs
+msgid "Economic events"
+msgstr "Wirtschaftsereignisse"
+
+#: src/ui/chart/settings/events.rs
+msgid "Events breaks"
+msgstr "Ereignislinien"
+
+#: src/ui/calendar/release_popover.rs
+msgid "Forecast"
+msgstr "Prognose"
+
+#: src/ui/chart/card/events.rs
+msgid "Hide events on chart"
+msgstr "Ereignisse im Chart ausblenden"
+
+#: src/ui/calendar/release_popover.rs
+msgid "High importance"
+msgstr "Hohe Wichtigkeit"
+
+#: src/ui/chart/settings/events.rs
+msgid "Mark events along the bottom of the chart. Prices are not changed."
+msgstr "Ereignisse am unteren Chartrand markieren. Kurse werden nicht verändert."
+
+#: src/ui/chart/settings/events.rs
+msgid "Only future events"
+msgstr "Nur künftige Ereignisse"
+
+#: src/ui/calendar/release_popover.rs
+msgid "Prior"
+msgstr "Vorher"
+
+#: src/ui/chart/card/events.rs
+msgid "Show dividends"
+msgstr "Dividenden anzeigen"
+
+#: src/ui/chart/card/events.rs
+msgid "Show earnings"
+msgstr "Quartalszahlen anzeigen"
+
+#: src/ui/chart/card/events.rs
+msgid "Show splits"
+msgstr "Aktiensplits anzeigen"
+
+#: src/ui/chart/settings/events.rs
+msgid "The economic calendar could not be loaded."
+msgstr "Der Wirtschaftskalender konnte nicht geladen werden."
 
 #: src/ui/fundamentals/message.rs
 msgid "Your {provider} plan does not include this data."
@@ -23457,6 +23559,10 @@ msgstr "Veröffentlichungstermine und Unternehmensmeldungen von der SEC laden."
 msgid "Not yet reported"
 msgstr "Noch nicht berichtet"
 
+#: src/ui/settings/ai.rs
+msgid "Not your subscription"
+msgstr "Nicht dein Abo"
+
 #: src/ui/fundamentals/event_popover.rs
 msgid "Open SEC filing ({form})"
 msgstr "SEC-Meldung öffnen ({form})"
@@ -23560,6 +23666,10 @@ msgstr "Einlagen"
 #: src/ui/fundamentals/labels.rs
 msgid "Depreciation & amortization"
 msgstr "Abschreibungen"
+
+#: src/model/watchlist/text.rs
+msgid "Deriv indices are written by their code, like R_75 or BOOM1000"
+msgstr "Deriv-Indizes werden mit ihrem Code geschrieben, etwa R_75 oder BOOM1000"
 
 #: src/ui/fundamentals/financials.rs
 msgid "Derived from year-to-date figures"
@@ -24748,8 +24858,8 @@ msgid "Search markets, read quotes and company data"
 msgstr "Märkte suchen, Kurse und Unternehmensdaten lesen"
 
 #: src/model/mcp/mod.rs
-msgid "Search the data providers for symbols, read the last price, 24-hour change and volume of a market, and read a US stock's company data: financial statements, earnings, dividends and SEC filings."
-msgstr "Die Datenanbieter nach Symbolen durchsuchen, letzten Kurs, 24-Stunden-Änderung und Volumen eines Markts lesen und die Unternehmensdaten einer US-Aktie lesen: Abschlüsse, Quartalszahlen, Dividenden und SEC-Meldungen."
+msgid "Search the data providers for symbols, read the last price, 24-hour change and volume of a market, read the economic calendar, and read a US stock's company data: financial statements, earnings, dividends and SEC filings."
+msgstr "Die Datenanbieter nach Symbolen durchsuchen, letzten Kurs, 24-Stunden-Änderung und Volumen eines Markts lesen, den Wirtschaftskalender lesen und die Unternehmensdaten einer US-Aktie lesen: Abschlüsse, Quartalszahlen, Dividenden und SEC-Meldungen."
 
 #: src/model/labels.rs
 msgid "A formula can hold at most {count} market."
@@ -25182,7 +25292,6 @@ msgstr "US-Aktiendaten kommen von Alpaca. Ein kostenloses Konto genügt: Verbind
 #: src/ui/fundamentals/message.rs
 msgid "{provider} did not accept the saved login."
 msgstr "{provider} hat die gespeicherte Anmeldung nicht akzeptiert."
-
 
 #: src/ui/settings/broker_words.rs
 msgid "Sign in to kraken.com and open the API settings of your account (Settings, then API)."
@@ -25849,8 +25958,8 @@ msgid "Change an alert's price, direction, currency, frequency or note."
 msgstr "Preis, Richtung, Währung, Häufigkeit oder Notiz eines Alarms ändern."
 
 #: src/model/mcp/mod.rs
-msgid "Change timeframe and chart type"
-msgstr "Zeiteinheit und Chart-Typ ändern"
+msgid "Change symbol, timeframe and chart type"
+msgstr "Symbol, Zeiteinheit und Chart-Typ ändern"
 
 #: src/model/mcp/mod.rs
 msgid "Close paper positions at the market, one or all of an account's."
@@ -25871,6 +25980,10 @@ msgstr "Chart-Replay steuern"
 #: src/model/mcp/mod.rs
 msgid "Create and edit watchlists"
 msgstr "Watchlists erstellen und bearbeiten"
+
+#: src/model/mcp/mod.rs
+msgid "Create new scripts"
+msgstr "Neue Skripte erstellen"
 
 #: src/model/mcp/mod.rs
 msgid "Create price alerts"
@@ -26081,8 +26194,8 @@ msgid "Start, step, seek and stop a workspace's replay. While it runs every char
 msgstr "Das Replay eines Arbeitsbereichs starten, schrittweise vorspulen, an eine Stelle springen und stoppen. Solange es läuft, zeigt jeder Chart im Arbeitsbereich die Vergangenheit, und die Kerzen-Tools lesen sie."
 
 #: src/model/mcp/mod.rs
-msgid "Switch a workspace to another timeframe and a chart to another chart type."
-msgstr "Einen Arbeitsbereich auf eine andere Zeiteinheit und einen Chart auf einen anderen Chart-Typ umstellen."
+msgid "Switch a chart to another market or chart type, and a workspace to another timeframe."
+msgstr "Einen Chart auf einen anderen Markt oder Chart-Typ und einen Arbeitsbereich auf eine andere Zeiteinheit umstellen."
 
 #: src/model/mcp/mod.rs
 msgid "Take a picture (PNG) of a chart as it is drawn: candles, indicators, scripts and drawings, and orders and positions only if Settings includes them in snapshots. Nothing is saved or shared."
@@ -26155,6 +26268,10 @@ msgstr "„{name}“ ersetzen?"
 #: src/ui/drawing/properties/templates.rs
 msgid "A template with that name already exists. Replacing it gives it this drawing's style. Drawings that already use it keep theirs."
 msgstr "Eine Vorlage mit diesem Namen gibt es bereits. Beim Ersetzen übernimmt sie den Stil dieser Zeichnung. Zeichnungen, die sie bereits nutzen, behalten ihren."
+
+#: src/ui/drawing/properties/templates.rs
+msgid "A template with that name already exists. Replacing it gives it this drawing's style and text. Drawings that already use it keep theirs."
+msgstr "Eine Vorlage mit diesem Namen gibt es bereits. Beim Ersetzen übernimmt sie den Stil und den Text dieser Zeichnung. Zeichnungen, die sie bereits nutzen, behalten beides."
 
 #: src/ui/drawing/properties/templates.rs
 msgid "Replaced “{name}”"
@@ -26367,4 +26484,5 @@ msgstr "Orders aus historischen Vorschlägen sind nicht mit dem Vorschlagsverlau
 
 msgid "Scans use the selected chart."
 msgstr "Scans verwenden den ausgewählten Chart."
+
 

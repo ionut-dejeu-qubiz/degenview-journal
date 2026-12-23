@@ -45,6 +45,8 @@ pub struct ToolbarInput<'a> {
     pub watchlist_visible: bool,
     pub suggestions_visible: bool,
     pub market_flow_visible: bool,
+    /// Doji's window is open.
+    pub doji_visible: bool,
     pub object_tree_visible: bool,
     /// There is a chart to list the objects of (or a tree to close).
     pub can_list_objects: bool,
@@ -117,6 +119,7 @@ pub enum ToolbarAction {
     ToggleWatchlist,
     ToggleSuggestions,
     ToggleMarketFlow,
+    ToggleDoji,
     ToggleObjectTree,
     OpenPortfolio,
     OpenPineStudio,
@@ -393,6 +396,17 @@ fn right_items(input: &ToolbarInput) -> Vec<Item> {
     } else {
         tr!("Show object tree ({shortcut})", shortcut = tree_hint)
     };
+    let doji_tip = if input.doji_visible {
+        tr!(
+            "Hide Doji ({shortcut})",
+            shortcut = shortcut::TOGGLE_DOJI.label()
+        )
+    } else {
+        tr!(
+            "Ask Doji ({shortcut})",
+            shortcut = shortcut::TOGGLE_DOJI.label()
+        )
+    };
     let market_flow_tip = if input.market_flow_visible {
         tr!("Hide Market Flow")
     } else {
@@ -422,6 +436,12 @@ fn right_items(input: &ToolbarInput) -> Vec<Item> {
                 .on_click(ToolbarAction::OpenPineStudio),
         ),
         Item::Separator,
+        Item::Button(
+            Button::new("doji", doji_tip)
+                .icon(Icon::Doji)
+                .active(input.doji_visible)
+                .on_click(ToolbarAction::ToggleDoji),
+        ),
         Item::Button(
             Button::new("market-flow", market_flow_tip)
                 .icon(Icon::Flame)
@@ -720,6 +740,7 @@ mod tests {
             watchlist_visible: true,
             suggestions_visible: false,
             market_flow_visible: false,
+            doji_visible: false,
             object_tree_visible: false,
             can_list_objects: focused,
             symbol: focused.then_some("BTCUSDT"),

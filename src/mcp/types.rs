@@ -93,9 +93,9 @@ wire_words! {
     /// Where an active script alert's script fails.
     PineAlertFailureStage { Compile, Runtime }
     /// Which edit a script edit was.
-    EditAction { UpdateDraft, Save }
+    EditAction { UpdateDraft, Save, Create }
     /// What a script edit did.
-    EditStatus { Updated, Saved, Unchanged }
+    EditStatus { Updated, Saved, Unchanged, Created }
     /// What a change did to a chart's drawings.
     DrawingsStatus { Added, Updated, Unchanged, Removed }
     /// Whether a section of a company's fundamentals has its figures.
@@ -664,12 +664,13 @@ pub struct PineAlertsResult {
 #[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]
 pub struct PineEditResult {
     pub script_id: String,
-    /// `update_draft` or `save`.
+    /// `update_draft`, `save` or `create`.
     pub action: EditAction,
-    /// `updated` (draft written), `saved`, or `unchanged` (nothing needed doing).
+    /// `updated` (draft written), `saved`, `created` (a new script) or `unchanged` (nothing
+    /// needed doing).
     pub status: EditStatus,
     /// The revision (source hash) that was current before: what the caller's
-    /// `expected_revision` matched.
+    /// `expected_revision` matched. Empty for a script that was just created.
     pub previous_revision: String,
     /// The revision now: the draft's hash after an update, the saved source's after a save.
     /// Pass it as `expected_revision` on the next edit.
@@ -886,8 +887,12 @@ pub struct DrawingInfo {
     /// `global` (every chart of the market, in every layout). A change or removal of a synced
     /// drawing reaches all of them.
     pub sync: DrawingSync,
-    /// Whether this server can change it: a tool `degenview_add_drawings` draws, not locked.
+    /// Whether this server can change it: a tool `degenview_add_drawings` draws, not locked, and
+    /// on the price chart.
     pub editable: bool,
+    /// The script (its instance id) whose pane the drawing is on; null on the price chart. A
+    /// pane's drawings are in that pane's own values, not prices, and this server only lists them.
+    pub pane: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, JsonSchema)]

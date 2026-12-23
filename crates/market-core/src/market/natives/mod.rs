@@ -8,15 +8,18 @@
 use super::bucket::{FoldPlan, Grid};
 use super::crypto_cap;
 use super::custom;
+use super::grammar::biquote::Class;
 use super::samples;
 use super::source::DataSource;
 use crate::market::formula;
 use crate::market::index::IndexHours;
+use crate::market::metatrader;
 use crate::market::option;
+use crate::market::schedule::{self, OpenWeek, Schedule};
 use crate::market::session::SessionMode;
-use crate::market::yahoo_listing::Region;
 use crate::{InstrumentId, TimeUnit, Timeframe};
 use std::borrow::Cow;
+use std::cmp::Reverse;
 use std::time::Duration;
 
 const fn seconds(count: u16) -> Timeframe {
@@ -132,6 +135,23 @@ const MEXC: [Timeframe; 10] = [
     Timeframe::MONTH_1,
 ];
 
+/// BingX's candle lengths, those both of its markets cut where this app cuts: 1, 3, 5, 15 and 30
+/// minutes, and 1, 2, 4 and 8 hours. From six hours up its spot candles are cut at UTC+8 midnight
+/// (a spot day opens at 16:00 UTC; measured 2026-12-22) while its perpetuals' are cut at UTC, so
+/// those lengths, the day, the week and the month, fold from hours in both markets, and a spot day
+/// is the UTC one as on every other source.
+const BINGX: [Timeframe; 9] = [
+    minutes(1),
+    minutes(3),
+    minutes(5),
+    minutes(15),
+    minutes(30),
+    hours(1),
+    hours(2),
+    hours(4),
+    hours(8),
+];
+
 /// KuCoin's candle `type`s: 1, 3, 5, 15 and 30 minutes, 1, 2, 4, 6, 8 and 12 hours, `1day` and
 /// `1month`, which is the calendar month. Left out: its `1week` starts on a Thursday (weeks counted
 /// from 1970-01-01), so weeks fold from days.
@@ -187,6 +207,28 @@ const BYBIT: [Timeframe; 13] = [
     Timeframe::MONTH_1,
 ];
 
+/// Bitpanda Fusion's candle intervals: 1, 5, 10, 15 and 30 minutes, 1 and 4 hours and `1d`.
+const BITPANDA: [Timeframe; 8] = [
+    minutes(1),
+    minutes(5),
+    minutes(10),
+    minutes(15),
+    minutes(30),
+    hours(1),
+    hours(4),
+    Timeframe::DAY_1,
+];
+
+/// Robinhood's candle intervals: 1, 5 and 30 minutes, an hour and `day`. Its 10 minutes, `week`
+/// and `month` are left out: they reach no further back than what they fold from.
+const ROBINHOOD: [Timeframe; 5] = [
+    minutes(1),
+    minutes(5),
+    minutes(30),
+    hours(1),
+    Timeframe::DAY_1,
+];
+
 /// Bitvavo's candle intervals: 1, 5, 15 and 30 minutes, 1, 2, 4, 6, 8 and 12 hours and `1d`. Left
 /// out: its `1W` and `1M`, which paging with `end` returns cut off, or not at all (the week or
 /// short month before the cursor), so weeks, months and years fold from days.
@@ -202,6 +244,50 @@ const BITVAVO: [Timeframe; 11] = [
     hours(8),
     hours(12),
     Timeframe::DAY_1,
+];
+
+/// MetaTrader 5's periods: the minutes and hours that fill an hour and a day evenly, a day, a week
+/// and a month.
+const METATRADER: [Timeframe; 21] = [
+    minutes(1),
+    minutes(2),
+    minutes(3),
+    minutes(4),
+    minutes(5),
+    minutes(6),
+    minutes(10),
+    minutes(12),
+    minutes(15),
+    minutes(20),
+    minutes(30),
+    hours(1),
+    hours(2),
+    hours(3),
+    hours(4),
+    hours(6),
+    hours(8),
+    hours(12),
+    Timeframe::DAY_1,
+    Timeframe::WEEK_1,
+    Timeframe::MONTH_1,
+];
+
+/// Deriv's `granularity` steps: 1, 2, 3, 5, 10, 15 and 30 minutes, 1, 2, 4 and 8 hours and a day,
+/// all cut on the UTC clock (checked against the API, 2026-12-18); it has no week or month, which
+/// fold from days.
+const DERIV: [Timeframe; 12] = [
+    minutes(1),
+    minutes(2),
+    minutes(3),
+    minutes(5),
+    minutes(10),
+    minutes(15),
+    minutes(30),
+    hours(1),
+    hours(2),
+    hours(4),
+    hours(8),
+    days(1),
 ];
 
 /// Bitstamp's candle steps: 1, 3, 5, 15 and 30 minutes, 1, 2, 4, 6 and 12 hours, one day and
@@ -371,6 +457,25 @@ const OANDA: [Timeframe; 19] = [
 /// 17:00 New York.
 const TIINGO: [Timeframe; 1] = [minutes(30)];
 
+/// Twelve Data's `interval`s for a currency pair, a metal and a coin: 1, 5, 15 and 30 minutes,
+/// 1 and 4 hours, `1day`, `1week` and `1month`, all cut on the UTC clock (read 2026-12-22 on
+/// `EUR/USD`, `XAU/USD` and `BTC/USD`: hours on the hour, `4h` at 00, 04, 08…, days at midnight,
+/// weeks from Monday, months from the 1st). Its `2h` and `45min` are left out: not measured. A
+/// share's hours are cut from 09:30 (`AAPL`: `1h` at 14:30 UTC in winter, `4h` at 14:30 and 18:30),
+/// which this grid folds the same from its half hours: on the session grid the clock-cut `1h` and
+/// `4h` are not a base, as Alpaca's are not.
+const TWELVE_DATA: [Timeframe; 9] = [
+    minutes(1),
+    minutes(5),
+    minutes(15),
+    minutes(30),
+    hours(1),
+    hours(4),
+    Timeframe::DAY_1,
+    Timeframe::WEEK_1,
+    Timeframe::MONTH_1,
+];
+
 /// biquote's `interval`s. Its bars are cut on the UTC clock; longer lengths fold from days, and it
 /// keeps only a few hundred bars of each.
 const BIQUOTE: [Timeframe; 7] = [
@@ -412,10 +517,14 @@ impl DataSource {
             Self::Bybit => &BYBIT,
             Self::Bitget => &BITGET,
             Self::KuCoin => &KUCOIN,
+            Self::BingX => &BINGX,
             Self::Gate => &GATE,
             Self::Mexc => &MEXC,
             Self::Bitvavo => &BITVAVO,
             Self::Bitstamp => &BITSTAMP,
+            Self::Bitpanda => &BITPANDA,
+            Self::Robinhood => &ROBINHOOD,
+            Self::Deriv => &DERIV,
             Self::Hyperliquid => &HYPERLIQUID,
             Self::Alpaca => &ALPACA,
             Self::Yahoo => &YAHOO,
@@ -423,7 +532,9 @@ impl DataSource {
             Self::Moex => &MOEX,
             Self::Oanda => &OANDA,
             Self::Tiingo => &TIINGO,
+            Self::TwelveData => &TWELVE_DATA,
             Self::Biquote => &BIQUOTE,
+            Self::MetaTrader => &METATRADER,
             Self::DexScreener => &GECKOTERMINAL,
             Self::CoinGecko
             | Self::CryptoCap
@@ -499,7 +610,9 @@ impl DataSource {
     }
 
     /// The market whose hours the market `symbol` names keeps: itself, and for a formula, which
-    /// has candles only where every leg has one, the leg that trades the least. A leg whose value
+    /// has candles only where every leg has one, the leg that is open the least of its week
+    /// ([`Self::open_week`]); of those open equally long, one with a session of its own
+    /// (`contract`) before one cut on UTC, else the last written. A leg whose value
     /// stands ([`Self::holds_last_value`]) takes no candle away, so its hours count only where
     /// every leg is such a one.
     pub fn hours_market(self, symbol: &str) -> (Self, Cow<'_, str>) {
@@ -511,7 +624,13 @@ impl DataSource {
             legs.retain(|leg| !leg.source.holds_last_value(&leg.symbol));
         }
         legs.into_iter()
-            .max_by_key(|leg| leg.source.closing_rank(&leg.symbol))
+            .max_by_key(|leg| {
+                let grid = leg.source.market_grid(&leg.symbol);
+                (
+                    Reverse(leg.source.open_week(&leg.symbol, grid).ms),
+                    leg.source.contract(&leg.symbol).is_some(),
+                )
+            })
             .map_or((self, symbol.into()), |leg| (leg.source, leg.symbol.into()))
     }
 
@@ -556,30 +675,16 @@ impl DataSource {
             .unwrap_or_default()
     }
 
-    /// How much of the week the market `symbol` names is shut, in order: never, at weekends, at
-    /// weekends and between sessions, outside an exchange's day.
-    fn closing_rank(self, symbol: &str) -> u8 {
-        let grid = self.market_grid(symbol);
-        if grid.is_us_session()
-            || grid == Grid::WeekdayUtc
-            || (self == Self::Yahoo && crate::market::yahoo_listing::is_saudi(symbol))
-        {
-            3
-        } else if self.contract(symbol).is_some() {
-            2
-        } else if self.is_forex() || self.is_shutting_biquote_market(symbol) {
-            1
-        } else {
-            0
-        }
-    }
-
     /// Where the market `symbol` names cuts its buckets. Hours belong to a market, not to its
     /// provider, so this is what everything outside this crate asks. Yahoo's currency pairs keep
     /// the forex grid, its futures the grid of their session, and `^VIX` hours of its own.
     pub fn market_grid(self, symbol: &str) -> Grid {
         if self == Self::Custom {
             return custom::find(symbol).map_or(Grid::Utc, |market| market.grid);
+        }
+        // One terminal, one clock for all its symbols.
+        if self == Self::MetaTrader {
+            return metatrader::grid();
         }
         let (held, name) = self.hours_market(symbol);
         if held != self {
@@ -588,18 +693,65 @@ impl DataSource {
         if self == Self::Yahoo
             && let Some(listing) = crate::market::yahoo_listing::find(symbol)
         {
-            return match listing.region {
-                Region::Europe => Grid::WeekdayUtc,
-                Region::Canada => Grid::Toronto,
-                Region::Saudi => Grid::Zoned(&crate::market::bucket::RIYADH_ZONE),
-            };
+            return listing.grid;
         }
         if let Some(contract) = self.contract(symbol) {
             return contract.grid;
         }
+        // Its shares follow the New York session; its pairs and coins the UTC clock.
+        if self.is_twelvedata_share(symbol) {
+            return Grid::UsEquities;
+        }
         match self.index(symbol).map(|index| index.hours) {
             Some(IndexHours::CboeFull) => Grid::CboeFull,
             Some(IndexHours::Stocks) | None => self.grid(),
+        }
+    }
+
+    /// The hours of the exchange of `symbol`, where they are its own and not a session grid's.
+    pub fn schedule(self, symbol: &str) -> Option<&'static Schedule> {
+        let (held, name) = self.hours_market(symbol);
+        if held != self {
+            return held.schedule(&name);
+        }
+        match self {
+            Self::Yahoo => {
+                crate::market::yahoo_listing::find(symbol).and_then(|listing| listing.schedule)
+            }
+            Self::Vci => Some(&schedule::VIETNAM),
+            Self::Moex => Some(&schedule::MOEX),
+            _ => None,
+        }
+    }
+
+    /// How much of a week the market `symbol` names trades, shown on `grid`: its exchange's
+    /// hours where it keeps its own, else the grid's.
+    pub fn open_week(self, symbol: &str, grid: Grid) -> OpenWeek {
+        let (held, name) = self.hours_market(symbol);
+        if held != self {
+            return held.open_week(&name, grid);
+        }
+        if let Some(schedule) = self.schedule(symbol) {
+            return schedule.open_week();
+        }
+        if self == Self::MetaTrader
+            && metatrader::find(symbol).is_some_and(|market| market.kind.shuts_at_weekends())
+        {
+            return OpenWeek {
+                ms: Grid::WeekdayUtc.open_week_ms(),
+                days: Grid::WeekdayUtc.open_days(),
+            };
+        }
+        // A currency market quoted on the UTC grid still rests at the weekend.
+        let resting = grid == Grid::Utc
+            && (self.is_forex()
+                || self.is_shutting_biquote_market(symbol)
+                || self.is_shutting_twelvedata_market(symbol)
+                || self.is_shutting_synthetic(symbol));
+        let grid = if resting { Grid::WeekdayUtc } else { grid };
+        OpenWeek {
+            ms: grid.open_week_ms(),
+            days: grid.open_days(),
         }
     }
 
@@ -660,10 +812,13 @@ impl DataSource {
             | Self::Bybit
             | Self::Bitget
             | Self::KuCoin
+            | Self::BingX
             | Self::Gate
             | Self::Mexc
             | Self::Bitvavo
             | Self::Bitstamp
+            | Self::Bitpanda
+            | Self::Robinhood
             | Self::Hyperliquid
             | Self::CoinGecko
             | Self::DexScreener
@@ -671,7 +826,10 @@ impl DataSource {
             | Self::Yahoo
             | Self::Oanda
             | Self::Tiingo
+            | Self::TwelveData
             | Self::Biquote
+            | Self::MetaTrader
+            | Self::Deriv
             | Self::Vci
             | Self::CryptoCap
             | Self::Polymarket
@@ -702,7 +860,7 @@ impl DataSource {
     /// calculated in the session, and an option trades in it.
     pub fn has_extended_hours(self, symbol: &str) -> bool {
         // A formula keeps a leg's hours, and has no price of its own outside them.
-        !matches!(self, Self::Formula | Self::Custom)
+        !matches!(self, Self::Formula | Self::Custom | Self::TwelveData)
             && self.market_grid(symbol) == Grid::UsEquities
             && self.index(symbol).is_none()
             && self.option(symbol).is_none()
@@ -792,7 +950,10 @@ impl DataSource {
         if held != self {
             return held.bar_clock(&name);
         }
-        let shuts = self == Self::Oanda || self.is_shutting_biquote_market(symbol);
+        let shuts = self == Self::Oanda
+            || self.is_shutting_biquote_market(symbol)
+            || self.is_shutting_twelvedata_market(symbol)
+            || self.is_shutting_synthetic(symbol);
         (!self.is_line_chart() && !shuts).then(|| self.market_grid(symbol))
     }
 
@@ -816,10 +977,23 @@ impl DataSource {
         // its provider to say it is trading, which is not asked for a formula.
         if !legs.is_empty() {
             return legs.iter().all(|leg| {
-                leg.source.counts_down_bars() && !leg.source.counts_down_only_while_said_open()
+                leg.source.counts_down_bars()
+                    && !leg.source.counts_down_only_while_said_open()
+                    && !leg.source.is_shutting_synthetic(&leg.symbol)
             });
         }
-        self.counts_down_bars() || self.contract(symbol).is_some() || self.keeps_session(symbol)
+        // A Twelve Data share follows its exchange's session, which `keeps_session` reads.
+        (self.counts_down_bars()
+            && !self.is_shutting_synthetic(symbol)
+            && !self.is_twelvedata_share(symbol))
+            || self.contract(symbol).is_some()
+            || self.keeps_session(symbol)
+    }
+
+    /// Whether `symbol` is a share or fund of Twelve Data, whose other markets are cut on the UTC
+    /// clock.
+    fn is_twelvedata_share(self, symbol: &str) -> bool {
+        self == Self::TwelveData && self.market_class(symbol) == Some(Class::Stock)
     }
 
     /// Whether the market `symbol` names has candles of its own on a session of the New York clock
@@ -866,11 +1040,11 @@ impl DataSource {
         }
     }
 
-    /// Whether a countdown needs the provider to answer that the market is trading: biquote
-    /// publishes no hours, and shuts its currencies, indices, shares and some of its tokens at
-    /// times neither the clock nor its candles tell (a bar's bucket outlasts the shut).
+    /// Whether a countdown needs the provider to answer that the market is trading: biquote and
+    /// a broker's terminal publish no hours, and shut markets at times neither the clock nor
+    /// their candles tell (a bar's bucket outlasts the shut).
     pub fn counts_down_only_while_said_open(self) -> bool {
-        self == Self::Biquote
+        matches!(self, Self::Biquote | Self::MetaTrader)
     }
 
     /// How `timeframe` is made from the source's own candles; `None` for a source that has none
@@ -890,10 +1064,13 @@ impl DataSource {
             | Self::Bybit
             | Self::Bitget
             | Self::KuCoin
+            | Self::BingX
             | Self::Gate
             | Self::Mexc
             | Self::Bitvavo
             | Self::Bitstamp
+            | Self::Bitpanda
+            | Self::Robinhood
             | Self::Hyperliquid
             | Self::Alpaca
             | Self::Yahoo
@@ -901,7 +1078,10 @@ impl DataSource {
             | Self::Moex
             | Self::Oanda
             | Self::Tiingo
+            | Self::TwelveData
             | Self::Biquote
+            | Self::MetaTrader
+            | Self::Deriv
             | Self::DexScreener => self.plan(timeframe).is_some(),
             Self::CoinGecko => samples::chart_days(timeframe, 1).is_some(),
             // Its readings are five minutes apart, or coarser where a longer candle is built.
