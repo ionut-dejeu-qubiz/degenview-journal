@@ -12,6 +12,7 @@ mod pine;
 mod scanner;
 mod session;
 mod tabs;
+mod trade_suggestions;
 mod window;
 
 use crate::app::alert::AlertCoordinator;
@@ -195,6 +196,7 @@ pub struct DegenViewApp {
     /// Price and script alerts: the host, the runtime, FX rates, the Alerts window, the banner.
     alerts: AlertCoordinator,
     pine_host: Arc<Mutex<PineSubscriptionHost>>,
+    suggestion_deadlines: crate::host::trade_suggestion::deadlines::DeadlineHost,
     _pine_worker: crate::host::alert::pine_worker::PineWorker,
     check_legacy_alerts: bool,
     /// Looks for a newer release on a schedule; the tab bar and Settings ▸ About draw it.
@@ -522,6 +524,7 @@ impl DegenViewApp {
             mcp,
             alerts,
             pine_host,
+            suggestion_deadlines: Default::default(),
             _pine_worker: pine_worker,
             check_legacy_alerts: true,
             updates,
@@ -575,6 +578,14 @@ impl eframe::App for DegenViewApp {
             now_ms(),
         );
         self.tick_scanners(ctx);
+        self.tick_trade_suggestions(ctx);
+        if let Some(delay) = self.suggestion_deadlines.tick(
+            self.store.clone(),
+            std::time::Instant::now(),
+            Some(ctx.into()),
+        ) {
+            ctx.request_repaint_after(delay);
+        }
         self.migrate_pine_alerts();
         self.tick_mcp(ctx);
         crate::ingest::follow(&self.store);

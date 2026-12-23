@@ -363,6 +363,16 @@ pub struct TabWindowHost {
     state: Arc<Mutex<State>>,
 }
 
+/// Held only during a suggestion ledger commit, after SQLite's write lock is already held.
+pub(crate) struct VisibleTabGuard<'a> {
+    _state: MutexGuard<'a, State>,
+}
+
+pub(crate) enum VisibleTabError {
+    Busy,
+    Hidden,
+}
+
 impl TabWindowHost {
     /// Every tab in one window, in this order: how a launch restores the session.
     pub fn restore(tabs: impl IntoIterator<Item = TabId>, first: Placement) -> Self {
@@ -419,6 +429,35 @@ impl TabWindowHost {
             .views
             .get(&window.id)
             .is_none_or(|view| view.state != WindowState::Minimized)
+    }
+
+    /// Never waits while a ledger worker holds the store; the guard keeps tab selection and
+    /// minimized state stable until the worker has committed.
+    pub(crate) fn try_hold_visible(
+        &self,
+        tab: TabId,
+    ) -> Result<VisibleTabGuard<'_>, VisibleTabError> {
+        let state = match self.state.try_lock() {
+            Ok(state) => state,
+            Err(std::sync::TryLockError::WouldBlock) => return Err(VisibleTabError::Busy),
+            Err(std::sync::TryLockError::Poisoned(error)) => error.into_inner(),
+        };
+        let Some(window) = state
+            .windows
+            .windows()
+            .iter()
+            .find(|window| window.active == tab)
+        else {
+            return Err(VisibleTabError::Hidden);
+        };
+        if state
+            .views
+            .get(&window.id)
+            .is_some_and(|view| view.state == WindowState::Minimized)
+        {
+            return Err(VisibleTabError::Hidden);
+        }
+        Ok(VisibleTabGuard { _state: state })
     }
 
     pub fn window(&self, id: WindowId) -> Option<TabWindow> {

@@ -42,6 +42,7 @@ fn persisted_session_round_trips() {
             id: 2,
             timeframe: Timeframe::HOUR_1,
             watchlist_visible: true,
+            suggestions_visible: false,
             watchlist_shows_detail: true,
             charts: vec![PersistedChart {
                 session: Default::default(),

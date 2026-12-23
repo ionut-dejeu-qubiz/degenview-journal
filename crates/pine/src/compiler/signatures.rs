@@ -76,6 +76,11 @@ const SIGNATURES: &[(&str, &str, &str)] = &[
     ("alert", "message, freq", ""),
     ("alertcondition", "condition, title, message", ""),
     (
+        "degenview.suggest",
+        "id, side, trigger, valid, entry_type, entry, stop_loss, take_profit, ttl_minutes, max_bars, reason",
+        "",
+    ),
+    (
         "input.int",
         "defval, title, minval, maxval, step, tooltip, inline, group, confirm, display, active",
         "input int",

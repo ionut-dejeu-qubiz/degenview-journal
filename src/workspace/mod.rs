@@ -68,6 +68,7 @@ mod test_support;
 mod timeframe;
 mod toolbar;
 mod trade;
+pub(crate) mod trade_suggestions;
 mod tradingview;
 mod undo;
 mod watchlist;
@@ -154,6 +155,8 @@ pub struct PersistedWorkspace {
     pub id: u64,
     pub timeframe: Timeframe,
     pub watchlist_visible: bool,
+    #[serde(default)]
+    pub suggestions_visible: bool,
     /// Tabs saved before this preference was persisted showed the detail card.
     #[serde(default = "WatchlistSidebarState::default_shows_detail")]
     pub watchlist_shows_detail: bool,
@@ -306,6 +309,9 @@ pub struct ChartWorkspace {
     fundamentals: Option<FundamentalsHost>,
     /// The order sheet and the orders panel, and the venue they trade on.
     trade: TradeSide,
+    /// Suggestion runs are scoped to this tab and follow its visibility.
+    suggestion_runs: trade_suggestions::Runs,
+    suggestion_pane: trade_suggestions::panel::Pane,
     /// The chart menu's state: the open menu, its messages, and the panels it toggles.
     context: ContextState,
     /// The snapshot being made, and what it waits for.
@@ -445,6 +451,8 @@ impl ChartWorkspace {
             market_flow: market_flow::MarketFlowPane::default(),
             fundamentals: None,
             trade: TradeSide::default(),
+            suggestion_runs: trade_suggestions::Runs::default(),
+            suggestion_pane: trade_suggestions::panel::Pane::default(),
             context: ContextState::default(),
             snapshot: SnapshotState::default(),
             snapshots: None,
@@ -475,6 +483,7 @@ impl ChartWorkspace {
             id,
             timeframe,
             watchlist_visible,
+            suggestions_visible,
             watchlist_shows_detail,
             charts,
             columns,
@@ -508,6 +517,7 @@ impl ChartWorkspace {
             store,
         );
         workspace.watchlist_pane.set_visible(watchlist_visible);
+        workspace.suggestion_pane.visible = suggestions_visible;
         workspace
             .watchlist_pane
             .set_shows_detail(watchlist_shows_detail);
@@ -721,8 +731,14 @@ impl ChartWorkspace {
             .inner;
         actions.extend(rail_actions);
 
-        self.show_watchlist_panel(ui, &ctx);
+        if self.suggestion_pane.visible && ui.available_width() < 850.0 {
+            self.suspend_watchlist_demand();
+        } else {
+            self.show_watchlist_panel(ui, &ctx);
+        }
         self.show_market_flow_panel(ui, &ctx);
+
+        self.show_suggestions_panel(ui, &ctx, paper);
 
         actions.extend(self.show_trade_panels(ui, paper));
 
@@ -830,6 +846,7 @@ impl ChartWorkspace {
             actions.push(WorkspaceAction::OpenSecSettings);
         }
         self.show_replay_date_sheet(&ctx);
+        self.revoke_changed_suggestion_ticket();
         ui::kit::focus::note_typing(&ctx, self.typing_id());
         self.note_over_charts(&ctx);
         actions
@@ -1139,6 +1156,7 @@ mod tests {
             id: 7,
             timeframe: Timeframe::HOUR_1,
             watchlist_visible: false,
+            suggestions_visible: true,
             watchlist_shows_detail: false,
             charts: vec![
                 PersistedChart {

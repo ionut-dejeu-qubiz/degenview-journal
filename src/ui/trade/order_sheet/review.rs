@@ -2,6 +2,7 @@
 
 use eframe::egui::{self, Id};
 
+use super::SheetAction;
 use super::form::FormContext;
 use super::state::{SheetState, Stage};
 use crate::i18n::tr;
@@ -20,6 +21,7 @@ pub(super) fn show(
     state: &mut SheetState,
     context: &FormContext,
     check: &DraftCheck,
+    actions: &mut Vec<SheetAction>,
 ) {
     let FormContext {
         info,
@@ -32,6 +34,7 @@ pub(super) fn show(
         return;
     };
     let reviewed = reviewed.clone();
+    let suggestion = !state.permits_generic_submission();
 
     let account = backend.account().map(|account| account.label);
     let lines = confirm::lines(
@@ -45,13 +48,23 @@ pub(super) fn show(
         "This sends a real order to {name}. Check every line.",
         name = info.name
     );
-    let mut spec = dialog::Dialog::new(
-        Icon::ArrowLeftRight,
-        badge::LIVE,
-        tr!("Place live order?"),
-        &message,
-        tr!("Place order"),
-    );
+    let mut spec = if suggestion {
+        dialog::Dialog::new(
+            Icon::ArrowLeftRight,
+            theme::text_secondary(),
+            tr!("Paper trading"),
+            tr!("Review required"),
+            tr!("Place order"),
+        )
+    } else {
+        dialog::Dialog::new(
+            Icon::ArrowLeftRight,
+            badge::LIVE,
+            tr!("Place live order?"),
+            &message,
+            tr!("Place order"),
+        )
+    };
     spec.dismiss = tr!("Back");
     spec.cautious = true;
     let outcome = dialog::show(ui.ctx(), Id::unique("trade-confirm"), &spec, |ui| {
@@ -82,7 +95,12 @@ pub(super) fn show(
     });
     match outcome {
         Some(dialog::Outcome::Accepted) => {
-            state.stage = Stage::Sending(backend.submit(market, &state.draft, &reviewed));
+            if suggestion {
+                state.stage = Stage::SuggestionSending;
+                actions.push(SheetAction::SubmitSuggestion);
+            } else {
+                state.stage = Stage::Sending(backend.submit(market, &state.draft, &reviewed));
+            }
         }
         Some(_) => state.stage = Stage::Editing,
         None => {}

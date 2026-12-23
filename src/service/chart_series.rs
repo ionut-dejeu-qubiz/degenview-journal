@@ -10,7 +10,7 @@ use degenview_market_core::market::history;
 use degenview_market_core::{Kline, Timeframe, VenueSymbol};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Arc, LazyLock, Mutex, Weak};
+use std::sync::{Arc, LazyLock, Mutex, MutexGuard, Weak};
 use std::time::{Duration, Instant};
 
 // A chart's workspace requests a frame every 250 ms. A tab that is no longer serviced retains
@@ -67,6 +67,8 @@ struct Fetched {
 struct Shared {
     readers: AtomicUsize,
     charts: Mutex<Vec<Weak<Publication>>>,
+    /// Serializes publication with a suggestion acceptance's final chart check.
+    publication_gate: Mutex<()>,
     // Only the workers use this lock. The network request runs under it to share in-flight work.
     fetch: Mutex<Option<Fetched>>,
     page: Mutex<Option<FetchedPage>>,
@@ -108,10 +110,12 @@ impl ChartPublisher {
             at: now,
             chart: ChartSnapshot::default(),
         }));
+        let publication_gate = lock(&shared.publication_gate);
         let mut charts = lock(&shared.charts);
         charts.retain(|chart| chart.strong_count() > 0);
         charts.push(Arc::downgrade(&publication));
         drop(charts);
+        drop(publication_gate);
         Self {
             key: (market, timeframe),
             shared,
@@ -136,6 +140,7 @@ impl ChartPublisher {
         freshness: Freshness,
         warmed: bool,
     ) {
+        let _publication_gate = lock(&self.shared.publication_gate);
         let mut publication = lock(&self.publication);
         publication.at = now;
         publication.chart.warmed = warmed;
@@ -148,6 +153,69 @@ impl ChartPublisher {
         snapshot.restated = restated;
         snapshot.error = error.cloned();
         snapshot.freshness = freshness;
+    }
+}
+
+/// A non-reading handle to the same chart publication, used only while claiming a suggestion.
+pub(crate) struct ChartFence {
+    shared: Arc<Shared>,
+}
+
+pub(crate) struct ChartFenceGuard<'a> {
+    _gate: MutexGuard<'a, ()>,
+    // Keep every selected publication alive until the ledger transaction has committed.
+    publications: Vec<Arc<Publication>>,
+}
+
+impl ChartFence {
+    pub(crate) fn new(market: &VenueSymbol, timeframe: Timeframe) -> Self {
+        Self {
+            shared: find(market, timeframe),
+        }
+    }
+
+    /// Does not wait while the caller owns the ledger's SQLite write lock.
+    pub(crate) fn try_hold(&self) -> Option<ChartFenceGuard<'_>> {
+        let gate = match self.shared.publication_gate.try_lock() {
+            Ok(gate) => gate,
+            Err(std::sync::TryLockError::WouldBlock) => return None,
+            Err(std::sync::TryLockError::Poisoned(error)) => error.into_inner(),
+        };
+        let charts = match self.shared.charts.try_lock() {
+            Ok(charts) => charts,
+            Err(std::sync::TryLockError::WouldBlock) => return None,
+            Err(std::sync::TryLockError::Poisoned(error)) => error.into_inner(),
+        };
+        let publications = charts.iter().filter_map(Weak::upgrade).collect();
+        Some(ChartFenceGuard {
+            _gate: gate,
+            publications,
+        })
+    }
+}
+
+impl ChartFenceGuard<'_> {
+    /// `Err` asks the decision worker to retry without holding the store.
+    pub(crate) fn chart(&self, now: Instant) -> Result<Option<ChartSnapshot>, ()> {
+        let mut best = None;
+        for publication in &self.publications {
+            let publication = match publication.try_lock() {
+                Ok(publication) => publication,
+                Err(std::sync::TryLockError::WouldBlock) => return Err(()),
+                Err(std::sync::TryLockError::Poisoned(error)) => error.into_inner(),
+            };
+            if now.saturating_duration_since(publication.at) >= CHART_LEASE {
+                continue;
+            }
+            let chart = publication.chart.clone();
+            if best
+                .as_ref()
+                .is_none_or(|old| chart_rank(&chart) >= chart_rank(old))
+            {
+                best = Some(chart);
+            }
+        }
+        Ok(best)
     }
 }
 
@@ -164,24 +232,34 @@ impl Reader {
 
     /// Among charts of the same dataset, prefer an available answer, then the longest history.
     pub(crate) fn chart(&mut self, now: Instant) -> Option<ChartSnapshot> {
-        lock(&self.shared.charts)
-            .iter()
-            .filter_map(Weak::upgrade)
-            .filter_map(|publication| {
-                let publication = lock(&publication);
-                (now.saturating_duration_since(publication.at) < CHART_LEASE)
-                    .then(|| publication.chart.clone())
-            })
-            .max_by_key(|chart| {
-                let snapshot = &chart.snapshot;
-                (
-                    !snapshot.bars.is_empty(),
-                    snapshot.error.is_none(),
-                    snapshot.bars.last().map(|bar| bar.open_time),
-                    snapshot.bars.len(),
-                )
-            })
+        best_chart(
+            lock(&self.shared.charts).iter().filter_map(Weak::upgrade),
+            now,
+        )
     }
+}
+
+fn best_chart(
+    publications: impl Iterator<Item = Arc<Publication>>,
+    now: Instant,
+) -> Option<ChartSnapshot> {
+    publications
+        .filter_map(|publication| {
+            let publication = lock(&publication);
+            (now.saturating_duration_since(publication.at) < CHART_LEASE)
+                .then(|| publication.chart.clone())
+        })
+        .max_by_key(chart_rank)
+}
+
+fn chart_rank(chart: &ChartSnapshot) -> (bool, bool, Option<i64>, usize) {
+    let snapshot = &chart.snapshot;
+    (
+        !snapshot.bars.is_empty(),
+        snapshot.error.is_none(),
+        snapshot.bars.last().map(|bar| bar.open_time),
+        snapshot.bars.len(),
+    )
 }
 
 impl Drop for Reader {

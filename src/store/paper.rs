@@ -193,6 +193,37 @@ mod tests {
         (engine.snapshot().clone(), accounts)
     }
 
+    #[test]
+    fn a_failed_suggestion_link_rolls_back_the_paper_order_and_sync_intent() {
+        let store = syncing_store();
+        let (candidate, _) = traded(&["Paper"]);
+        assert!(!candidate.orders.is_empty());
+        let before = store.paper_trading().unwrap();
+        let outbox_before = store.outbox().unwrap();
+        // Model the future link write with a constraint failure after the real Paper
+        // snapshot and its sync intent have been saved inside the outer transaction.
+        store
+            .connection
+            .execute_batch(
+                "CREATE TEMP TABLE suggestion_link_spike (order_id INTEGER CHECK (order_id > 0));",
+            )
+            .unwrap();
+        let result: rusqlite::Result<()> = store.in_transaction(|| {
+            store.save_paper_trading(&candidate)?;
+            store.connection.execute(
+                "INSERT INTO suggestion_link_spike (order_id) VALUES (0)",
+                [],
+            )?;
+            Ok(())
+        });
+        assert!(result.is_err());
+        assert_eq!(
+            serde_json::to_value(store.paper_trading().unwrap()).unwrap(),
+            serde_json::to_value(before).unwrap(),
+        );
+        assert_eq!(store.outbox().unwrap(), outbox_before);
+    }
+
     fn outbox_ids(store: &Store) -> Vec<(String, OutboxOp, OutboxState)> {
         store
             .outbox()

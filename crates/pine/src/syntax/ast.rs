@@ -32,6 +32,7 @@ pub enum Route {
     /// `strategy.closedtrades.<property>(n)` and `strategy.opentrades.<property>(n)`.
     StrategyTrade,
     Alert,
+    Suggestion,
     /// `indicator()`, `strategy()`, `library()` and the `input` functions.
     Input,
     /// A method of the variable at the call's head (`levels.push(x)`), which no builtin answers.

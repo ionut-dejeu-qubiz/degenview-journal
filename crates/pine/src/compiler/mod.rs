@@ -130,6 +130,10 @@ fn compile_internal(
     ));
     diagnostics.extend(super::builtins::alert::call::validate(&statements));
     diagnostics.extend(super::logs::call::validate(&statements));
+    diagnostics.extend(super::suggestion::validate(
+        &statements,
+        metadata.script_type,
+    ));
     let has_early_error = diagnostics.iter().any(is_early_error);
     let mut resolutions = HashMap::new();
     let mut constant_fills = HashSet::new();

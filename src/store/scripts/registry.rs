@@ -8,9 +8,9 @@
 
 use crate::model::pine::script::{LocalScript, ScriptType};
 use degenview_pine::compiler::LibraryResolver;
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{OnceLock, RwLock};
+use std::sync::{OnceLock, RwLock, RwLockReadGuard};
 
 /// How many times the catalog has changed.
 static REVISION: AtomicU64 = AtomicU64::new(0);
@@ -19,6 +19,26 @@ static REVISION: AtomicU64 = AtomicU64::new(0);
 struct Catalog {
     by_name: HashMap<String, String>,
     by_title: HashMap<String, String>,
+}
+
+pub(crate) struct RevisionGuard {
+    _catalog: RwLockReadGuard<'static, Catalog>,
+}
+
+pub(crate) enum RevisionError {
+    Busy,
+    Changed,
+}
+
+impl Catalog {
+    // Both lookup maps matter: duplicate library titles resolve to the first published script.
+    fn identity(&self) -> String {
+        let by_name: BTreeMap<_, _> = self.by_name.iter().collect();
+        let by_title: BTreeMap<_, _> = self.by_title.iter().collect();
+        let encoded = serde_json::to_string(&(by_name, by_title))
+            .expect("a catalog of strings serializes to JSON");
+        crate::store::scripts::hash_source(&encoded)
+    }
 }
 
 static CATALOG: OnceLock<RwLock<Catalog>> = OnceLock::new();
@@ -59,6 +79,25 @@ impl LibraryRegistry {
     /// before may compile differently now.
     pub fn revision() -> u64 {
         REVISION.load(Ordering::Acquire)
+    }
+
+    /// A process-local change token and a stable identity of the catalog under the same lock.
+    pub(crate) fn snapshot_identity() -> Option<(u64, String)> {
+        let guard = catalog().read().ok()?;
+        Some((Self::revision(), guard.identity()))
+    }
+
+    /// Locks the catalog without waiting, so its contents cannot change during a ledger commit.
+    pub(crate) fn try_hold_revision(expected: u64) -> Result<RevisionGuard, RevisionError> {
+        let guard = match catalog().try_read() {
+            Ok(guard) => guard,
+            Err(std::sync::TryLockError::WouldBlock) => return Err(RevisionError::Busy),
+            Err(std::sync::TryLockError::Poisoned(_)) => return Err(RevisionError::Changed),
+        };
+        if Self::revision() != expected {
+            return Err(RevisionError::Changed);
+        }
+        Ok(RevisionGuard { _catalog: guard })
     }
 }
 
@@ -109,5 +148,20 @@ mod tests {
         );
         assert_eq!(title_of("library( 'x' )").as_deref(), Some("x"));
         assert_eq!(title_of("indicator(\"x\")"), None);
+    }
+
+    #[test]
+    fn catalog_identity_depends_on_resolved_contents_not_hash_map_order() {
+        let mut first = Catalog::default();
+        first.by_name.insert("A".into(), "one".into());
+        first.by_name.insert("B".into(), "two".into());
+        first.by_title.insert("shared".into(), "one".into());
+        let mut second = Catalog::default();
+        second.by_name.insert("B".into(), "two".into());
+        second.by_name.insert("A".into(), "one".into());
+        second.by_title.insert("shared".into(), "one".into());
+        assert_eq!(first.identity(), second.identity());
+        second.by_title.insert("shared".into(), "two".into());
+        assert_ne!(first.identity(), second.identity());
     }
 }

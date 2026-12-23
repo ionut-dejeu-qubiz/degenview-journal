@@ -18,6 +18,7 @@ pub mod outputs;
 pub mod profile;
 pub mod runtime;
 pub mod strategy;
+pub mod suggestion;
 pub mod syntax;
 #[cfg(test)]
 pub mod tests;

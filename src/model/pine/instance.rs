@@ -9,7 +9,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 /// An input value as persisted (the engine's `InputValue` carries no serde of its own).
-#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+#[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(tag = "kind", content = "value", rename_all = "camelCase")]
 pub enum StoredInput {
     Int(i64),
@@ -18,6 +18,19 @@ pub enum StoredInput {
     String(String),
     Color(u32),
     Source(String),
+}
+
+impl PartialEq for StoredInput {
+    fn eq(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::Int(a), Self::Int(b)) => a == b,
+            (Self::Float(a), Self::Float(b)) => a.to_bits() == b.to_bits(),
+            (Self::Bool(a), Self::Bool(b)) => a == b,
+            (Self::String(a), Self::String(b)) | (Self::Source(a), Self::Source(b)) => a == b,
+            (Self::Color(a), Self::Color(b)) => a == b,
+            _ => false,
+        }
+    }
 }
 
 impl From<&InputValue> for StoredInput {
@@ -78,6 +91,22 @@ impl VisualOrder {
 pub struct PineInstance {
     /// Unique within its chart; alerts and rows refer to an instance by it.
     pub id: u64,
+    /// Assigned only when suggestions are enabled. This token belongs to the tab session, not
+    /// the saved layout, and distinguishes a later script that reuses the card's numeric id.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "suggestion_id"
+    )]
+    pub(crate) suggestion_instance_id: Option<String>,
+    /// Device-local and independent of chart visibility. An absent or invalid identity always
+    /// makes this ineffective, including when reading an incomplete older session.
+    #[serde(
+        default,
+        skip_serializing_if = "std::ops::Not::not",
+        deserialize_with = "suggestions_enabled"
+    )]
+    pub(crate) suggestion_enabled: bool,
     /// The saved script it came from, when it came from one.
     #[serde(default)]
     pub script_id: Option<String>,
@@ -120,6 +149,8 @@ impl PineInstance {
     pub fn new(id: u64, script_id: Option<String>, name: &str, source: &str) -> Self {
         Self {
             id,
+            suggestion_instance_id: None,
+            suggestion_enabled: false,
             script_id,
             name: name.to_owned(),
             source: source.into(),
@@ -136,8 +167,48 @@ impl PineInstance {
     pub fn without_pane_layout(&self) -> Self {
         Self {
             pane: PaneLayout::default(),
+            suggestion_instance_id: None,
+            suggestion_enabled: false,
             ..self.clone()
         }
+    }
+
+    /// Gives an armed script a durable local identity. Failure to obtain randomness is reported
+    /// to the caller; a clock-based fallback could silently attach old decisions to a new script.
+    pub(crate) fn ensure_suggestion_instance_id(&mut self) -> Result<&str, getrandom::Error> {
+        if self.suggestion_instance_id.is_none() {
+            use std::fmt::Write;
+            let mut bytes = [0u8; 16];
+            getrandom::fill(&mut bytes)?;
+            let mut id = String::with_capacity(32);
+            for byte in bytes {
+                write!(id, "{byte:02x}").expect("writing to a string cannot fail");
+            }
+            self.suggestion_instance_id = Some(id);
+        }
+        Ok(self
+            .suggestion_instance_id
+            .as_deref()
+            .expect("assigned above"))
+    }
+
+    /// An incomplete session cannot arm a run, even if its enabled flag survived.
+    pub(crate) fn enabled_suggestion_id(&self) -> Option<&str> {
+        self.suggestion_enabled
+            .then_some(self.suggestion_instance_id.as_deref())
+            .flatten()
+    }
+
+    /// Keeps the identity on disable so earlier history continues to name this same instance.
+    pub(crate) fn set_suggestions_enabled(
+        &mut self,
+        enabled: bool,
+    ) -> Result<(), getrandom::Error> {
+        if enabled {
+            self.ensure_suggestion_instance_id()?;
+        }
+        self.suggestion_enabled = enabled;
+        Ok(())
     }
 
     /// The overrides in the engine's own type.
@@ -162,6 +233,29 @@ impl PineInstance {
             .map(|(id, value)| (id.clone(), value.into()))
             .collect();
     }
+}
+
+fn suggestion_id<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<String>, D::Error> {
+    let value = serde_json::Value::deserialize(deserializer)?;
+    Ok(value
+        .as_str()
+        .filter(|id| {
+            id.len() == 32
+                && id
+                    .bytes()
+                    .all(|byte| byte.is_ascii_hexdigit() && !byte.is_ascii_uppercase())
+        })
+        .map(str::to_owned))
+}
+
+fn suggestions_enabled<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<bool, D::Error> {
+    Ok(serde_json::Value::deserialize(deserializer)?
+        .as_bool()
+        .unwrap_or(false))
 }
 
 #[cfg(test)]
@@ -195,6 +289,36 @@ mod tests {
             serde_json::from_str::<PineInstance>(&json).unwrap(),
             instance
         );
+    }
+
+    #[test]
+    fn suggestion_identity_survives_session_serialization_but_is_not_layout_state() {
+        let mut instance = PineInstance::new(1, None, "A", "plot(close)");
+        let layout = instance.without_pane_layout();
+        assert!(instance.enabled_suggestion_id().is_none());
+        instance.set_suggestions_enabled(true).unwrap();
+        let id = instance.enabled_suggestion_id().unwrap().to_owned();
+        assert_eq!(instance.ensure_suggestion_instance_id().unwrap(), id);
+        assert_eq!(instance.without_pane_layout(), layout);
+        let encoded = serde_json::to_string(&instance).unwrap();
+        let mut restored: PineInstance = serde_json::from_str(&encoded).unwrap();
+        assert_eq!(restored.enabled_suggestion_id().unwrap(), id);
+        restored.set_suggestions_enabled(false).unwrap();
+        assert!(restored.enabled_suggestion_id().is_none());
+        restored.set_suggestions_enabled(true).unwrap();
+        assert_eq!(restored.enabled_suggestion_id().unwrap(), id);
+        let mut replacement = PineInstance::new(1, None, "A", "plot(close)");
+        assert_ne!(replacement.ensure_suggestion_instance_id().unwrap(), id);
+
+        let mut malformed: serde_json::Value = serde_json::from_str(&encoded).unwrap();
+        malformed["suggestion_instance_id"] = serde_json::json!({"invalid": true});
+        let decoded: PineInstance = serde_json::from_value(malformed).unwrap();
+        assert!(decoded.enabled_suggestion_id().is_none());
+
+        let mut malformed: serde_json::Value = serde_json::from_str(&encoded).unwrap();
+        malformed["suggestion_enabled"] = serde_json::json!("true");
+        let decoded: PineInstance = serde_json::from_value(malformed).unwrap();
+        assert!(decoded.enabled_suggestion_id().is_none());
     }
 
     #[test]

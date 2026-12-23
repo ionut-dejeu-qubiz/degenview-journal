@@ -79,6 +79,7 @@ impl ChartWorkspace {
             layouts,
             active_layout: active_view_id,
             watchlist_visible: self.watchlist_pane.is_visible(),
+            suggestions_visible: self.suggestion_pane.visible,
             market_flow_visible: self.market_flow.is_visible(),
             object_tree_visible: self.object_tree_open(),
             can_list_objects: self.object_tree_open() || self.object_tree_target().is_some(),
@@ -145,6 +146,9 @@ impl ChartWorkspace {
                 ToolbarAction::DeleteLayout(id) => delete_id = Some(id),
                 ToolbarAction::ToggleWatchlist => {
                     self.watchlist_pane.toggle();
+                }
+                ToolbarAction::ToggleSuggestions => {
+                    self.suggestion_pane.visible = !self.suggestion_pane.visible
                 }
                 ToolbarAction::ToggleMarketFlow => self.market_flow.toggle(),
                 ToolbarAction::ToggleObjectTree => self.toggle_object_tree(),

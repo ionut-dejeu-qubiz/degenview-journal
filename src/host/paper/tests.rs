@@ -35,6 +35,45 @@ fn market_request(account_id: u64) -> PaperOrderRequest {
 }
 
 #[test]
+fn failed_order_save_does_not_take_over_a_mirrored_account() {
+    let store = store();
+    let mut host = PaperHost::load(store.clone());
+    let id = account(&mut host);
+    {
+        let store = store.lock().unwrap();
+        store
+            .set_paper_owner(&id.to_string(), Some("other-mac"))
+            .unwrap();
+    }
+    host.reload();
+    assert!(host.owned_elsewhere(id).is_some());
+    {
+        let store = store.lock().unwrap();
+        store
+            .raw_connection()
+            .execute_batch(
+                "CREATE TEMP TRIGGER fail_paper_order BEFORE INSERT ON paper_order
+             BEGIN SELECT RAISE(ABORT, 'order write failed'); END;
+             CREATE TEMP TRIGGER fail_owner_restore BEFORE INSERT ON paper_account_local
+             BEGIN SELECT RAISE(ABORT, 'owner write failed'); END;",
+            )
+            .unwrap();
+    }
+    let mut request = market_request(id);
+    request.kind = PaperOrderType::Limit;
+    request.limit_price = Some(100.0);
+    assert!(host.submit(request).is_err());
+    assert!(host.snapshot().orders.is_empty());
+    assert!(host.owned_elsewhere(id).is_some());
+    let store = store.lock().unwrap();
+    assert_eq!(
+        store.paper_owner(&id.to_string()).unwrap().as_deref(),
+        Some("other-mac")
+    );
+    assert!(store.paper_trading().unwrap().orders.is_empty());
+}
+
+#[test]
 fn grouped_bracket_edit_is_persisted_as_one_paper_snapshot() {
     let store = store();
     let mut host = PaperHost::load(store.clone());

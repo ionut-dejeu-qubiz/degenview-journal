@@ -162,7 +162,7 @@ impl Default for Limits {
             instructions_per_bar: 20_000_000,
             call_depth: 64,
             // A history can be 99,000 bars, over which an ordinary script takes a while.
-            deadline_seconds: 40.0,
+            deadline_seconds: 120.0,
         }
     }
 }

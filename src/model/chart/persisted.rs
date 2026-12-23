@@ -78,6 +78,14 @@ pub struct PersistedChart {
 }
 
 impl PersistedChart {
+    /// Saved layouts and chart copies do not inherit device-local suggestion ownership.
+    pub(crate) fn clear_suggestion_state(&mut self) {
+        for instance in &mut self.pine_instances {
+            instance.suggestion_instance_id = None;
+            instance.suggestion_enabled = false;
+        }
+    }
+
     /// The chart's price-scale mode: the explicit one, else what the old log switch meant.
     pub fn price_scale_mode(&self) -> PriceScaleMode {
         self.scale_mode

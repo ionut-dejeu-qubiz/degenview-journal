@@ -64,6 +64,7 @@ impl Session {
             Route::Alert => self
                 .alert_call(name, arguments, site, range, context)
                 .map(Some),
+            Route::Suggestion => self.suggestion_call(arguments, range, context).map(Some),
         }
     }
 

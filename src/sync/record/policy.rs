@@ -223,6 +223,9 @@ pub fn table_policy(table: &str) -> TablePolicy {
         "pine_alert_subscription" => {
             TablePolicy::Local("binds device-local chart and instance ids")
         }
+        "suggestion_cursor" | "suggestion_event" | "suggestion_scan_acceptance" => {
+            TablePolicy::Local("suggestion runs and decisions belong to this device")
+        }
         "mcp_client" => {
             TablePolicy::Local("security state; a verifier must not grant access elsewhere")
         }

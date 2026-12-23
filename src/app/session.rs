@@ -129,6 +129,10 @@ pub(super) struct SessionState {
     last_saved: Option<PersistedSession>,
     /// The rows found at launch that this version cannot read, written back after the open tabs.
     kept: Vec<PersistedTab>,
+    /// A suggestion toggle needs its session persisted before monitoring may use it.
+    save_requested: bool,
+    generation: u64,
+    last_save_failed: bool,
 }
 
 impl SessionState {
@@ -138,6 +142,9 @@ impl SessionState {
             last_saved_at: Instant::now(),
             last_saved: None,
             kept,
+            save_requested: false,
+            generation: 0,
+            last_save_failed: false,
         }
     }
 
@@ -147,7 +154,89 @@ impl SessionState {
 
     /// Ten seconds have passed since the last save.
     pub(super) fn is_due(&self) -> bool {
-        self.last_saved_at.elapsed() >= Duration::from_secs(10)
+        self.save_requested || self.last_saved_at.elapsed() >= Duration::from_secs(10)
+    }
+
+    /// Request the normal session save on the next app tick, without waiting for the debounce.
+    pub(super) fn request_save(&mut self) {
+        if !self.last_save_failed || self.last_saved_at.elapsed() >= Duration::from_secs(10) {
+            self.save_requested = true;
+        }
+    }
+
+    pub(super) fn generation(&self) -> u64 {
+        self.generation
+    }
+
+    /// The exact enabled state and execution context must be in the last committed tab row.
+    /// A caller must also check that the current state is enabled before starting a runner.
+    pub(super) fn suggestion_state_saved(
+        &self,
+        current: &PersistedWorkspace,
+        chart_id: u64,
+        script_id: u64,
+    ) -> bool {
+        let Some(session) = self.last_saved.as_ref() else {
+            return false;
+        };
+        let mut tabs = session.tabs.iter().filter_map(|tab| match tab {
+            PersistedTab::Chart(workspace) if workspace.id == current.id => {
+                Some(workspace.as_ref())
+            }
+            _ => None,
+        });
+        let Some(saved) = tabs.next() else {
+            return false;
+        };
+        if tabs.next().is_some() {
+            return false;
+        }
+        let Some((current_chart, current_script)) = suggestion_script(current, chart_id, script_id)
+        else {
+            return false;
+        };
+        let Some((saved_chart, saved_script)) = suggestion_script(saved, chart_id, script_id)
+        else {
+            return false;
+        };
+        if (current_script.suggestion_enabled && current_script.enabled_suggestion_id().is_none())
+            || (saved_script.suggestion_enabled && saved_script.enabled_suggestion_id().is_none())
+        {
+            return false;
+        }
+        if let Some(id) = current_script.suggestion_instance_id.as_deref() {
+            let in_current = current
+                .charts
+                .iter()
+                .flat_map(|chart| &chart.pine_instances)
+                .filter(|script| script.suggestion_instance_id.as_deref() == Some(id))
+                .count();
+            let in_saved = session
+                .tabs
+                .iter()
+                .filter_map(|tab| match tab {
+                    PersistedTab::Chart(workspace) => Some(workspace.as_ref()),
+                    _ => None,
+                })
+                .flat_map(|workspace| &workspace.charts)
+                .flat_map(|chart| &chart.pine_instances)
+                .filter(|script| script.suggestion_instance_id.as_deref() == Some(id))
+                .count();
+            if in_current != 1 || in_saved != 1 {
+                return false;
+            }
+        }
+        current_script.suggestion_instance_id == saved_script.suggestion_instance_id
+            && current_script.suggestion_enabled == saved_script.suggestion_enabled
+            && current_script.source == saved_script.source
+            && current_script.inputs == saved_script.inputs
+            && current_chart.source == saved_chart.source
+            && current_chart.symbol == saved_chart.symbol
+            && current_chart.session == saved_chart.session
+            && current_chart.card == saved_chart.card
+            && current_chart.appearance.style.chart_type == saved_chart.appearance.style.chart_type
+            && current_chart.timeframe.unwrap_or(current.timeframe)
+                == saved_chart.timeframe.unwrap_or(saved.timeframe)
     }
 
     /// Writes `session` unless it is the one written last, and remembers why that failed if it
@@ -167,20 +256,49 @@ impl SessionState {
                 .map_err(|error| error.to_string())
                 .and_then(|store| {
                     store
-                        .replace_documents("tab", &session.tabs)
-                        .map_err(|error| error.to_string())?;
-                    store
-                        .set_setting("session.next_id", &session.next_id)
-                        .map_err(|error| error.to_string())
+                        .in_transaction(|| {
+                            store.replace_documents("tab", &session.tabs)?;
+                            store.set_setting("session.next_id", &session.next_id)
+                        })
+                        .map_err(|error: rusqlite::Error| error.to_string())
                 })?;
             Ok(session)
         });
+        self.last_save_failed = result.is_err();
         self.error.set(result.as_ref().err().cloned());
         if let Ok(session) = result {
+            if self.last_saved.as_ref() != Some(&session) {
+                self.generation = self.generation.wrapping_add(1);
+            }
             self.last_saved = Some(session);
         }
         self.last_saved_at = Instant::now();
+        self.save_requested = false;
     }
+}
+
+fn suggestion_script(
+    workspace: &PersistedWorkspace,
+    chart_id: u64,
+    script_id: u64,
+) -> Option<(
+    &crate::model::PersistedChart,
+    &crate::model::pine::instance::PineInstance,
+)> {
+    let mut charts = workspace.charts.iter().filter(|chart| chart.id == chart_id);
+    let chart = charts.next()?;
+    if charts.next().is_some() {
+        return None;
+    }
+    let mut scripts = chart
+        .pine_instances
+        .iter()
+        .filter(|script| script.id == script_id);
+    let script = scripts.next()?;
+    if scripts.next().is_some() {
+        return None;
+    }
+    Some((chart, script))
 }
 
 /// What the open tabs save as: each tab's content in window order, then strip order, so a restore
@@ -245,6 +363,150 @@ mod tests {
             id,
             kind: PersistedSpecialTabKind::Portfolio,
         })
+    }
+
+    fn suggestion_workspace() -> PersistedWorkspace {
+        use crate::model::pine::instance::PineInstance;
+        use degenview_market_core::DataSource;
+        let PersistedTab::Chart(mut workspace) = decode(json!({
+            "id": 2, "timeframe": "Hour", "watchlist_visible": true,
+            "charts": [], "columns": [], "focused": null
+        })) else {
+            panic!("chart tab");
+        };
+        let mut script = PineInstance::new(4, None, "Example", "plot(close)");
+        script.set_suggestions_enabled(true).unwrap();
+        workspace.charts.push(crate::model::PersistedChart {
+            id: 7,
+            symbol: "BTCUSDT".into(),
+            source: DataSource::Binance,
+            timeframe: None,
+            log_scale: false,
+            scale_mode: None,
+            scale_inverted: false,
+            y_zoom: 1.0,
+            indicators: Default::default(),
+            appearance: Default::default(),
+            drawings: Default::default(),
+            pine_instances: vec![script],
+            candle_count: 0,
+            viewport: Default::default(),
+            title: None,
+            pm_series: Vec::new(),
+            image_url: None,
+            card: None,
+            overlays: Default::default(),
+            session: Default::default(),
+            legend_collapsed: false,
+        });
+        *workspace
+    }
+
+    fn session_with(workspace: &PersistedWorkspace) -> PersistedSession {
+        PersistedSession {
+            next_id: 3,
+            tabs: vec![PersistedTab::Chart(Box::new(workspace.clone()))],
+        }
+    }
+
+    #[test]
+    fn suggestion_confirmation_requires_a_committed_matching_execution_context() {
+        let store = Arc::new(Mutex::new(Store::open_in_memory().unwrap()));
+        let mut state = SessionState::new(Vec::new());
+        let workspace = suggestion_workspace();
+        assert!(!state.suggestion_state_saved(&workspace, 7, 4));
+        state.request_save();
+        assert!(state.is_due());
+        state.save(&store, Ok(session_with(&workspace)));
+        assert!(!state.is_due());
+        assert!(state.suggestion_state_saved(&workspace, 7, 4));
+
+        let mut changed = workspace.clone();
+        changed.charts[0].appearance.bullish = [1, 2, 3];
+        assert!(state.suggestion_state_saved(&changed, 7, 4));
+        changed.charts[0].pine_instances[0].source = "other".into();
+        assert!(!state.suggestion_state_saved(&changed, 7, 4));
+        changed = workspace.clone();
+        changed.charts[0].pine_instances[0].set_input_values(&std::collections::HashMap::from([(
+            "length".into(),
+            degenview_pine::compiler::program::InputValue::Int(7),
+        )]));
+        assert!(!state.suggestion_state_saved(&changed, 7, 4));
+        changed = workspace.clone();
+        changed.timeframe = degenview_market_core::Timeframe::MINUTE_5;
+        assert!(!state.suggestion_state_saved(&changed, 7, 4));
+        changed = workspace.clone();
+        changed.charts[0].symbol = "ETHUSDT".into();
+        assert!(!state.suggestion_state_saved(&changed, 7, 4));
+        changed = workspace.clone();
+        changed.charts[0].appearance.style.chart_type = crate::model::ChartType::Bars;
+        assert!(!state.suggestion_state_saved(&changed, 7, 4));
+        changed = workspace.clone();
+        let mut duplicate = changed.charts[0].pine_instances[0].clone();
+        duplicate.id = 5;
+        changed.charts[0].pine_instances.push(duplicate);
+        assert!(!state.suggestion_state_saved(&changed, 7, 4));
+        changed = workspace.clone();
+        changed.charts[0].pine_instances[0]
+            .set_suggestions_enabled(false)
+            .unwrap();
+        assert!(!state.suggestion_state_saved(&changed, 7, 4));
+        state.save(&store, Ok(session_with(&changed)));
+        assert!(state.suggestion_state_saved(&changed, 7, 4));
+        assert!(!state.suggestion_state_saved(&workspace, 7, 4));
+        let mut signed_zero = workspace.clone();
+        signed_zero.charts[0].pine_instances[0].set_input_values(&std::collections::HashMap::from(
+            [(
+                "level".into(),
+                degenview_pine::compiler::program::InputValue::Float(-0.0),
+            )],
+        ));
+        state.save(&store, Ok(session_with(&signed_zero)));
+        signed_zero.charts[0].pine_instances[0].set_input_values(&std::collections::HashMap::from(
+            [(
+                "level".into(),
+                degenview_pine::compiler::program::InputValue::Float(0.0),
+            )],
+        ));
+        assert!(!state.suggestion_state_saved(&signed_zero, 7, 4));
+    }
+
+    #[test]
+    fn failed_session_save_cannot_confirm_or_partially_write_an_enabled_run() {
+        let path = crate::store::other_writer::database("suggestion-session-atomic");
+        let store = Arc::new(Mutex::new(Store::open(&path).unwrap()));
+        let mut state = SessionState::new(Vec::new());
+        let mut workspace = suggestion_workspace();
+        workspace.charts[0].pine_instances[0]
+            .set_suggestions_enabled(false)
+            .unwrap();
+        state.save(&store, Ok(session_with(&workspace)));
+        let other = rusqlite::Connection::open(&path).unwrap();
+        other.execute_batch("CREATE TRIGGER reject_session_counter BEFORE INSERT ON setting WHEN NEW.key = 'session.next_id' BEGIN SELECT RAISE(FAIL, 'injected'); END;").unwrap();
+        workspace.charts[0].pine_instances[0]
+            .set_suggestions_enabled(true)
+            .unwrap();
+        state.request_save();
+        state.save(&store, Ok(session_with(&workspace)));
+        assert!(state.error().visible_message().is_some());
+        assert!(!state.suggestion_state_saved(&workspace, 7, 4));
+        let rows = degenview_market_core::lock::lock(&store)
+            .documents_strict::<PersistedTab>("tab")
+            .unwrap();
+        let PersistedTab::Chart(saved) = &rows[0] else {
+            panic!("chart tab");
+        };
+        assert!(
+            saved.charts[0].pine_instances[0]
+                .enabled_suggestion_id()
+                .is_none()
+        );
+        other
+            .execute_batch("DROP TRIGGER reject_session_counter")
+            .unwrap();
+        state.request_save();
+        state.save(&store, Ok(session_with(&workspace)));
+        assert!(state.suggestion_state_saved(&workspace, 7, 4));
     }
 
     #[test]

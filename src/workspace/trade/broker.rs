@@ -471,7 +471,10 @@ impl ChartWorkspace {
                         continue;
                     }
                     match field {
-                        None => self.trade.sheet_visible = false,
+                        None => {
+                            self.trade.sheet_visible = false;
+                            self.trade.invalidate_suggestion();
+                        }
                         Some(field) => {
                             if !self
                                 .trade

@@ -80,6 +80,9 @@ impl Session {
         if let Some(value) = self.collection_call(name, arguments, range, context)? {
             return Ok(value);
         }
+        if name == "degenview.suggest" {
+            return self.suggestion_call(arguments, range, context);
+        }
         if name == "str.split" {
             let values = self.eval_all(arguments, context)?;
             let subject = values

@@ -6,7 +6,7 @@ use degenview_brokers::{Decimal, MarketRef, Side};
 use eframe::egui::{self, vec2};
 
 use super::state::{SheetState, Stage};
-use super::{open_orders, review, status};
+use super::{SheetAction, open_orders, review, status};
 use crate::i18n::{tr, tr_c};
 use crate::model::broker::ticket::{self};
 use crate::trading::backend::TradingBackend;
@@ -42,7 +42,12 @@ pub(super) struct FormContext<'a> {
 
 /// Draws the form for the order in `state`, and moves the sheet on: the venue is asked about the
 /// order, the button sends or opens the review, and answers to sends and cancels are taken.
-pub(super) fn show(ui: &mut egui::Ui, state: &mut SheetState, context: &FormContext) {
+pub(super) fn show(
+    ui: &mut egui::Ui,
+    state: &mut SheetState,
+    context: &FormContext,
+    actions: &mut Vec<SheetAction>,
+) {
     let FormContext {
         info,
         backend,
@@ -280,8 +285,9 @@ pub(super) fn show(ui: &mut egui::Ui, state: &mut SheetState, context: &FormCont
         Side::Buy => theme::UP,
         Side::Sell => theme::DOWN,
     };
-    let sending = matches!(state.stage, Stage::Sending(_));
+    let sending = matches!(state.stage, Stage::Sending(_) | Stage::SuggestionSending);
     let can_send = check.is_complete()
+        && !state.suggestion_done
         && gate.allows_review()
         && ready
         && paused.is_none()
@@ -309,7 +315,12 @@ pub(super) fn show(ui: &mut egui::Ui, state: &mut SheetState, context: &FormCont
         response.clone().on_hover_text(reason);
     }
     if response.clicked() && can_send {
-        if confirm::needs_review(info.kind, state.draft.class, confirm_resting) {
+        if !state.permits_generic_submission() {
+            state.stage = Stage::SuggestionReviewRequested(binding.clone());
+            actions.push(SheetAction::ReviewSuggestion);
+        } else if state.historical_suggestion
+            || confirm::needs_review(info.kind, state.draft.class, confirm_resting)
+        {
             state.stage = Stage::Confirming(binding.clone());
         } else {
             state.stage = Stage::Sending(backend.submit(market, &state.draft, &binding));
@@ -320,7 +331,7 @@ pub(super) fn show(ui: &mut egui::Ui, state: &mut SheetState, context: &FormCont
     status::notice(ui, state);
 
     state.expire_review(backend, &gate);
-    review::show(ui, state, context, &check);
+    review::show(ui, state, context, &check, actions);
     state.take_send_result();
     state.poll_cancels();
 

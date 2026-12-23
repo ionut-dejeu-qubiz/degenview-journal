@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "new",
+    "rank": 8,
+    "text": {
+      "en": "Pine scripts can suggest trade setups on a chart, with a panel to review, accept or dismiss them and see their history.",
+      "de": "Pine-Skripte können auf einem Chart Handelsideen vorschlagen. In einem Bereich kannst du sie prüfen, annehmen oder verwerfen und ihren Verlauf ansehen.",
+      "es": "Los scripts Pine pueden proponer operaciones en un gráfico, con un panel para revisarlas, aceptarlas o descartarlas y consultar su historial.",
+      "ru": "Скрипты Pine могут предлагать торговые идеи на графике. В панели их можно просматривать, принимать или отклонять и изучать историю.",
+      "pl": "Skrypty Pine mogą proponować transakcje na wykresie. W panelu można je przeglądać, akceptować lub odrzucać oraz sprawdzać ich historię.",
+      "hi": "Pine स्क्रिप्ट चार्ट पर ट्रेड के सुझाव दे सकती हैं। एक पैनल में उन्हें देखें, स्वीकार या खारिज करें और उनका इतिहास देखें।",
+      "zh": "Pine 脚本可以在图表上提供交易建议，并可在面板中查看、接受或忽略建议及其历史。",
+      "zh-Hant": "Pine 腳本可以在圖表上提供交易建議，並可在面板中檢視、接受或忽略建議及其歷史紀錄。"
+    }
+  }
+]

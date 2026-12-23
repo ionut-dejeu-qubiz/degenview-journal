@@ -24,6 +24,7 @@ pub mod session_stats;
 pub mod setup;
 pub mod tab;
 pub mod timezone;
+pub mod trade_suggestion;
 pub mod tradingview;
 pub mod watchlist;
 pub mod webhook;

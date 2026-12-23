@@ -26125,3 +26125,184 @@ msgstr "Secreto API"
 #: src/ui/settings/broker_words.rs
 msgid "64 characters, from Bitvavo's API settings"
 msgstr "64 caracteres, de los ajustes de API de Bitvavo"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Trade Suggestions"
+msgstr "Sugerencias de operaciones"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Could not load suggestions. Trying again."
+msgstr "No se han podido cargar las sugerencias. Reintentando."
+
+
+#: src/ui/trade_suggestions.rs
+msgid "All charts in this workspace"
+msgstr "Todos los gráficos de este espacio"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Scripts on this chart"
+msgstr "Scripts de este gráfico"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Add a Pine script to this chart."
+msgstr "Añade un script Pine a este gráfico."
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Preparing suggestions…"
+msgstr "Preparando sugerencias…"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Monitoring"
+msgstr "Supervisando"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Monitoring paused"
+msgstr "Supervisión en pausa"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Script or storage error"
+msgstr "Error de script o almacenamiento"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Chart is not supported"
+msgstr "El gráfico no es compatible"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "No active suggestions."
+msgstr "No hay sugerencias activas."
+
+
+#: src/ui/trade_suggestions.rs
+msgid "No suggestion history."
+msgstr "No hay historial de sugerencias."
+
+
+#: src/ui/trade_suggestions.rs
+msgid "{market} · {timeframe}"
+msgstr "{market} · {timeframe}"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Entry: {price}"
+msgstr "Entrada: {price}"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Stop loss: {price}"
+msgstr "Stop loss: {price}"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Take profit: {price}"
+msgstr "Take profit: {price}"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Signal: {time}"
+msgstr "Señal: {time}"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Deadline: {time}"
+msgstr "Límite: {time}"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Bars remaining: {bars}"
+msgstr "Velas restantes: {bars}"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Dismissed"
+msgstr "Descartada"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Expired: time limit"
+msgstr "Caducada: límite de tiempo"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Expired: bar limit"
+msgstr "Caducada: límite de velas"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Expired: condition failed"
+msgstr "Caducada: condición incumplida"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Expired: monitoring interrupted"
+msgstr "Caducada: supervisión interrumpida"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Accept"
+msgstr "Aceptar"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Back to latest"
+msgstr "Volver a las recientes"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Could not enable suggestions."
+msgstr "No se han podido activar las sugerencias."
+
+
+#: src/ui/trade_suggestions.rs
+msgid "This suggestion is not available."
+msgstr "Esta sugerencia no está disponible."
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Could not save your decision."
+msgstr "No se ha podido guardar tu decisión."
+
+msgid "Current"
+msgstr "Actual"
+
+msgid "Scan"
+msgstr "Escanear"
+
+msgid "Choose Scan to find historical suggestions."
+msgstr "Pulsa Escanear para buscar sugerencias históricas."
+
+msgid "Scanning historical suggestions…"
+msgstr "Escaneando sugerencias históricas…"
+
+msgid "Requested {requested} bars · {available} available"
+msgstr "{requested} barras solicitadas · {available} disponibles"
+
+msgid "Rejected signals: {count}"
+msgstr "Señales rechazadas: {count}"
+
+msgid "Could not scan this chart and its enabled scripts."
+msgstr "No se han podido escanear este gráfico y sus scripts activados."
+
+msgid "No historical suggestions found."
+msgstr "No se han encontrado sugerencias históricas."
+
+msgid "Expiry not established"
+msgstr "Vencimiento sin determinar"
+
+
+msgid "Orders from historical suggestions are not linked to suggestion history."
+msgstr "Las órdenes de sugerencias históricas no se vinculan al historial de sugerencias."
+
+
+msgid "Scans use the selected chart."
+msgstr "Los escaneos usan el gráfico seleccionado."
+

@@ -149,6 +149,9 @@ fn constructs(statements: &[Statement], name: &str) -> bool {
 /// what the chain handles by value or one-off: `request.*`, `log.*`, `ticker.*`, `str.split`, and
 /// anything unknown.
 pub fn route_of(name: &str) -> Option<Route> {
+    if name == "degenview.suggest" {
+        return Some(Route::Suggestion);
+    }
     if is_input_call(name) {
         return Some(Route::Input);
     }

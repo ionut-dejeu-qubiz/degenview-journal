@@ -19,6 +19,7 @@ use crate::store::{SharedStore, Store};
 use std::collections::{HashMap, HashSet};
 
 pub mod background;
+pub(crate) mod linked;
 
 #[derive(Clone, Debug, PartialEq, thiserror::Error)]
 pub enum PaperHostError {
@@ -622,23 +623,14 @@ impl PaperHost {
             .and_then(|store| {
                 let persistence =
                     |error: rusqlite::Error| PaperHostError::Persistence(error.to_string());
-                let previous = match claim {
-                    Some(id) => {
-                        let key = id.to_string();
-                        let before = store.paper_owner(&key).map_err(persistence)?;
-                        store.set_paper_owner(&key, None).map_err(persistence)?;
-                        Some((key, before))
-                    }
-                    None => None,
-                };
                 store
-                    .save_paper_trading(candidate.snapshot())
-                    .map_err(|error| {
-                        if let Some((key, Some(owner))) = &previous {
-                            let _ = store.set_paper_owner(key, Some(owner));
+                    .in_transaction(|| {
+                        if let Some(id) = claim {
+                            store.set_paper_owner(&id.to_string(), None)?;
                         }
-                        persistence(error)
+                        store.save_paper_trading(candidate.snapshot())
                     })
+                    .map_err(persistence)
             });
         if let Err(error) = saved {
             self.last_error = Some(error.clone());

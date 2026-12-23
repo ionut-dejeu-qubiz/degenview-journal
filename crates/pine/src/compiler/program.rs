@@ -524,6 +524,10 @@ pub struct CompiledProgram {
 }
 
 impl CompiledProgram {
+    /// Declared suggestion rule ids in source order.
+    pub fn suggestion_rules(&self) -> Vec<String> {
+        crate::suggestion::rule_ids(&self.statements)
+    }
     pub fn is_valid(&self) -> bool {
         !self
             .diagnostics
@@ -585,6 +589,38 @@ impl CompiledProgram {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn suggestion_rules_require_unique_top_level_literal_ids() {
+        let source = "//@version=6\nindicator(\"T\")\n\
+            degenview.suggest(\"one\", \"long\", true, true, \"limit\", close, close - 1, close + 1)\n\
+            degenview.suggest(\"two\", \"short\", true, true, \"market\", close, close + 1, close - 1)";
+        let program = crate::compiler::compile(
+            source,
+            crate::Limits::default(),
+            &crate::compiler::NoLibraries,
+        );
+        assert!(program.is_valid(), "{:?}", program.diagnostics);
+        assert_eq!(program.suggestion_rules(), ["one", "two"]);
+        let duplicate = source.replace("\"two\"", "\"one\"");
+        assert!(
+            !crate::compiler::compile(
+                &duplicate,
+                crate::Limits::default(),
+                &crate::compiler::NoLibraries
+            )
+            .is_valid()
+        );
+        let nested = "//@version=6\nindicator(\"T\")\nif true\n    degenview.suggest(\"x\", \"long\", true, true, \"limit\", close, close - 1, close + 1)";
+        assert!(
+            !crate::compiler::compile(
+                nested,
+                crate::Limits::default(),
+                &crate::compiler::NoLibraries
+            )
+            .is_valid()
+        );
+    }
     use crate::outputs::{
         BoxOutput, FontFamily, LabelOutput, LabelStyle, LineExtend, LineOutput, LineStyle,
         LinefillOutput, PolylineOutput, Size, TableOutput, TablePosition, TextAlign, YLocation,

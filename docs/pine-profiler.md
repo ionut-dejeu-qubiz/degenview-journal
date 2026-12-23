@@ -272,7 +272,7 @@ The run's own slowdown is in the table above; nothing is subtracted from any fig
   themselves are not profiled.
 * **Realtime:** the preview's last bar, if still forming, runs as one tick and the run ends. The
   profile does not follow later ticks; run it again.
-* The deadline is extended by the estimated overhead of each bar; a script close to the 40 s limit may
+* The deadline is extended by the estimated overhead of each bar; a script close to the 120 s limit may
   still time out, and then the profile is partial and says so.
 * **Not exercised in a real window.** The window was run headlessly and its pictures looked at, not
   driven by hand. In particular tooltip placement near the window's edge and behaviour at other UI

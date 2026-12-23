@@ -27,6 +27,13 @@ pub(in crate::workspace) struct TradeSide {
     /// The order sheet beside the chart. Open and closed with the orders panel, and by its own ✕.
     sheet_visible: bool,
     sheet: SheetState,
+    /// Retains the immutable suggestion binding while its draft is open.
+    suggestion: Option<crate::trading::paper::suggestion::SuggestionTicket>,
+    suggestion_entry: Option<crate::model::trade_suggestion::Suggestion>,
+    suggestion_review: Option<crate::trading::paper::suggestion::SuggestionReview>,
+    suggestion_sending: Option<crate::model::trade_suggestion::SignalKey>,
+    suggestion_generation: u64,
+    queued_suggestion: Option<crate::host::trade_suggestion::PaperCommitGuard>,
     /// Where this tab's trading happens: paper, or a connected broker with real money. Not
     /// saved: a tab always starts on paper.
     venue: TradingVenue,
@@ -35,6 +42,11 @@ pub(in crate::workspace) struct TradeSide {
 }
 
 impl TradeSide {
+    pub(in crate::workspace) fn paper_enabled(&self) -> bool {
+        self.hub
+            .as_ref()
+            .is_some_and(|hub| hub.is_enabled(TradingVenue::Paper))
+    }
     /// Gives the tab the venues it can trade on; the first hub handed in stays.
     pub(in crate::workspace) fn set_hub(&mut self, hub: &Arc<TradingHub>) {
         if self.hub.is_none() {
@@ -61,6 +73,17 @@ impl TradeSide {
     pub(in crate::workspace) fn toggle_panel(&mut self) {
         self.panel_visible = !self.panel_visible;
         self.sheet_visible = self.panel_visible;
+        if !self.panel_visible {
+            self.invalidate_suggestion();
+        }
+    }
+
+    fn invalidate_suggestion(&mut self) {
+        self.suggestion_generation = self.suggestion_generation.wrapping_add(1);
+        self.suggestion = None;
+        self.suggestion_entry = None;
+        self.suggestion_review = None;
+        self.queued_suggestion = None;
     }
 
     /// Shows what paper orders placed from a chart had to say (why they failed) in the panel.
@@ -75,6 +98,29 @@ impl TradeSide {
 }
 
 impl ChartWorkspace {
+    fn poll_suggestion_ticket_submission(&mut self) {
+        let Some(key) = self.trade.suggestion_sending.clone() else {
+            return;
+        };
+        if let Some(result) = self.poll_suggestion_paper(&key) {
+            self.trade.suggestion_sending = None;
+            let success = matches!(
+                result,
+                Ok(crate::store::trade_suggestion::PaperCommit::Linked(_)
+                    | crate::store::trade_suggestion::PaperCommit::AlreadyLinked(_))
+            );
+            if self.trade.sheet.is_suggestion(&key) {
+                self.trade.sheet.finish_suggestion_send(
+                    if success {
+                        crate::i18n::tr!("Order placed.")
+                    } else {
+                        crate::i18n::tr!("This suggestion is not available.")
+                    },
+                    !success,
+                );
+            }
+        }
+    }
     /// The order sheet at the right and the orders panel at the bottom, while they are open. The
     /// paper host is locked only while the paper panel draws (see `ChartWorkspace::ui`).
     pub(in crate::workspace) fn show_trade_panels(
@@ -83,6 +129,7 @@ impl ChartWorkspace {
         paper: &Arc<Mutex<PaperHost>>,
     ) -> Vec<WorkspaceAction> {
         let mut actions = Vec::new();
+        self.poll_suggestion_ticket_submission();
         if self.trade.sheet_visible {
             let sheet_actions = egui::Panel::right(egui::Id::unique(("trade_sheet", self.id)))
                 .resizable(true)

@@ -28,6 +28,7 @@ impl ChartWorkspace {
             id: self.id,
             timeframe: self.shared_timeframe,
             watchlist_visible: self.watchlist_pane.is_visible(),
+            suggestions_visible: self.suggestion_pane.visible,
             watchlist_shows_detail: self.watchlist_pane.shows_detail(),
             charts: self.charts.iter().map(Chart::persisted).collect(),
             columns: self.columns.clone(),
@@ -425,7 +426,10 @@ impl ChartWorkspace {
         last_opened_at_ms: Option<i64>,
         autosave: Option<bool>,
     ) -> SavedView {
-        let persisted = self.persisted();
+        let mut persisted = self.persisted();
+        for chart in &mut persisted.charts {
+            chart.clear_suggestion_state();
+        }
         SavedView {
             id,
             name,
@@ -626,8 +630,10 @@ impl ChartWorkspace {
     fn restore_saved_view(&mut self, view: &SavedView, ctx: &egui::Context) {
         self.charts.clear();
         for saved in &view.charts {
+            let mut saved = saved.clone();
+            saved.clear_suggestion_state();
             self.charts
-                .push(Chart::restored(saved.clone(), view.timeframe, ctx));
+                .push(Chart::restored(saved, view.timeframe, ctx));
         }
         self.shared_timeframe = view.timeframe;
         let chart_ids: Vec<u64> = self.charts.iter().map(|chart| chart.id).collect();
@@ -868,6 +874,48 @@ mod tests {
         workspace
             .add_chart_for(&market, &eframe::egui::Context::default())
             .chart_id
+    }
+
+    #[test]
+    fn suggestion_identity_restores_with_tab_but_never_enters_a_saved_layout() {
+        let mut workspace = empty_workspace(8);
+        chart_on(&mut workspace, "BTCUSDT");
+        let script = workspace.charts[0]
+            .chart
+            .add_pine_instance(None, "script", "plot(close)");
+        workspace.mark_clean();
+        assert!(
+            workspace.charts[0]
+                .chart
+                .set_suggestions_enabled(script, true)
+                .unwrap()
+        );
+        let id = workspace.charts[0].chart.pine_instances()[0]
+            .enabled_suggestion_id()
+            .unwrap()
+            .to_owned();
+        assert!(!workspace.is_dirty());
+        let restored = restart(&workspace);
+        assert_eq!(
+            restored.charts[0].chart.pine_instances()[0].enabled_suggestion_id(),
+            Some(id.as_str())
+        );
+        let mut view = workspace.build_view(1, "Test".into(), 0, None, None);
+        assert!(
+            view.charts[0].pine_instances[0]
+                .suggestion_instance_id
+                .is_none()
+        );
+        assert!(!view.charts[0].pine_instances[0].suggestion_enabled);
+        // Even a layout imported with a foreign local identity cannot attach it to this tab.
+        view.charts[0].pine_instances[0].suggestion_instance_id = Some(id);
+        view.charts[0].pine_instances[0].suggestion_enabled = true;
+        workspace.restore_saved_view(&view, &egui::Context::default());
+        assert!(
+            workspace.charts[0].chart.pine_instances()[0]
+                .enabled_suggestion_id()
+                .is_none()
+        );
     }
 
     /// A tab with a chart removed: the id it had.

@@ -32,6 +32,14 @@ pub struct ExecutionUpdate {
     /// The `log.*()` messages written during this update; empty unless
     /// [`ExecutionController::with_logs`] was asked for.
     pub logs: LogBatch,
+    /// Ordered committed bars, present only for runs that opt in.
+    pub suggestions: Option<crate::suggestion::Batch>,
+}
+
+/// A suggestion-only update avoids materializing chart plots or a strategy report.
+pub struct SuggestionUpdate {
+    pub batch: crate::suggestion::Batch,
+    pub error: Option<Diagnostic>,
 }
 
 /// How far a catch-up reaches back: a bar that closed longer ago than this (beyond its feed's
@@ -142,6 +150,20 @@ impl ExecutionController {
     pub fn with_logs(mut self) -> Self {
         self.session.logs.enable();
         self
+    }
+
+    /// Collects committed suggestion observations. Ordinary chart and backtest runs collect none.
+    pub fn with_suggestions(mut self) -> Result<Self, Diagnostic> {
+        if let Some(range) = crate::suggestion::unsupported_input(&self.session.program) {
+            return Err(Diagnostic::error(
+                "PINE3101",
+                DiagnosticCategory::Semantic,
+                "Suggestion monitoring does not support secondary requests or viewport-dependent inputs.",
+                range,
+            ));
+        }
+        self.session.suggestions = Some(Default::default());
+        Ok(self)
     }
 
     /// Captures raw plot/marker outputs and a bounded latest-alert summary for scanner consumers.
@@ -264,6 +286,21 @@ impl ExecutionController {
         if rebuilt { Vec::new() } else { alerts }
     }
 
+    /// Advances a suggestion run using the feed's freshness and restatement information.
+    /// `None` means this controller did not opt in to suggestion observations.
+    pub fn update_suggestions(
+        &mut self,
+        bars: &[Kline],
+        now_ms: i64,
+        as_of_ms: Option<i64>,
+        replay: bool,
+    ) -> Option<SuggestionUpdate> {
+        self.session.suggestions.as_ref()?;
+        let (_, error, rebuilt) = self.advance(bars, None, now_ms, as_of_ms, replay);
+        let batch = self.session.suggestions.as_mut()?.take(rebuilt);
+        Some(SuggestionUpdate { batch, error })
+    }
+
     fn advance(
         &mut self,
         bars: &[Kline],
@@ -328,7 +365,11 @@ impl ExecutionController {
             // The window moved on: what fell out of it is no restatement, so the bars that came
             // were run as they came. The run then starts again on the window as it is now, so it
             // holds no more than the window does; that warm-up says nothing.
+            // The closes just collected belong to this update. Rebuilding the shorter history
+            // must neither clear them nor append the same bars again as warm-up observations.
+            let suggestions = self.session.suggestions.take();
             let (_, error, _) = self.rebuild(bars, clock.settle_ms);
+            self.session.suggestions = suggestions;
             return (alerts, error, false);
         }
         (alerts, error, false)
@@ -560,11 +601,20 @@ impl ExecutionController {
             return false;
         }
         let is_last = newest || phase.is_realtime();
+        let open_ms = candle.open_time;
         match self
             .session
             .execute(BarEvent { candle, phase }, is_last, None)
         {
-            Ok(_) if deliver => alerts.extend(self.session.emitted_alerts.clone()),
+            Ok(_) if deliver => {
+                alerts.extend(self.session.emitted_alerts.clone());
+                if phase.is_realtime()
+                    && phase.is_confirmed()
+                    && let Some(sink) = &mut self.session.suggestions
+                {
+                    sink.mark_live(open_ms);
+                }
+            }
             Ok(_) => {}
             Err(run_error) => *error = script_error(run_error),
         }
@@ -579,6 +629,11 @@ impl ExecutionController {
     ) -> ExecutionUpdate {
         #[cfg(not(any(test, feature = "test-support")))]
         let _ = (alerts, rebuilt);
+        let suggestions = self
+            .session
+            .suggestions
+            .as_mut()
+            .map(|sink| sink.take(rebuilt));
         ExecutionUpdate {
             output: self.session.output(),
             #[cfg(any(test, feature = "test-support"))]
@@ -587,6 +642,7 @@ impl ExecutionController {
             #[cfg(any(test, feature = "test-support"))]
             rebuilt,
             logs: self.session.logs.take(),
+            suggestions,
         }
     }
 }
@@ -665,6 +721,154 @@ mod tests {
         assert!(!second.rebuilt);
         assert_eq!(second.output.bar_count, 1);
         assert_eq!(second.output.plots[0].values.last(), Some(&Some(20.0)));
+    }
+
+    #[test]
+    fn suggestion_observations_only_leave_successful_confirmed_bars() {
+        let source = "//@version=6\nindicator(\"T\")\n\
+            degenview.suggest(\"long\", side = \"long\", trigger = close > 10, valid = true, \
+            entry_type = \"limit\", entry = close, stop_loss = close - 1, take_profit = close + 2)";
+        let mut controller = controller(source).with_suggestions().unwrap();
+        let first = controller.update(&[bar(0, 10.0)], None, 10_000);
+        assert!(first.suggestions.unwrap().bars.is_empty());
+        let tick = controller.update(&[bar(0, 11.0)], None, 20_000);
+        assert!(tick.suggestions.unwrap().bars.is_empty());
+        let close = controller.update(&[bar(0, 12.0)], None, 60_000);
+        let batch = close.suggestions.unwrap();
+        assert!(!batch.rebuilt);
+        assert_eq!(batch.bars.len(), 1);
+        assert!(batch.bars[0].eligible_live);
+        assert_eq!(batch.bars[0].rules[0].entry, Some(12.0));
+        assert_eq!(batch.bars[0].rules[0].trigger, Some(true));
+        assert_eq!(batch.bars[0].rules[0].ttl_minutes, Some(30));
+        assert!(
+            controller
+                .update(&[bar(0, 12.0)], None, 61_000)
+                .suggestions
+                .unwrap()
+                .bars
+                .is_empty()
+        );
+    }
+
+    #[test]
+    fn suggestion_batch_keeps_each_close_in_order() {
+        let source = "//@version=6\nindicator(\"T\")\n\
+            degenview.suggest(\"long\", \"long\", close > 10, true, \"market\", close, close - 1, close + 1)";
+        let mut controller = controller(source).with_suggestions().unwrap();
+        controller.update(&[bar(0, 10.0)], None, 10_000);
+        let update = controller.update(&history(3), None, 185_000);
+        let batch = update.suggestions.unwrap();
+        assert!(!batch.overflowed);
+        assert_eq!(
+            batch
+                .bars
+                .iter()
+                .map(|bar| bar.close_ms)
+                .collect::<Vec<_>>(),
+            [60_000, 120_000, 180_000]
+        );
+        assert!(batch.bars.iter().all(|bar| bar.eligible_live));
+    }
+
+    #[test]
+    fn suggestion_catch_up_survives_history_window_trim() {
+        let source = "//@version=6\nindicator(\"T\")\n\
+            degenview.suggest(\"long\", \"long\", true, true, \"market\", close, close - 1, close + 1)";
+        let mut controller = controller(source).with_suggestions().unwrap();
+        let initial = controller
+            .update(&history(3), None, 150_000)
+            .suggestions
+            .unwrap();
+        assert!(initial.rebuilt);
+        assert!(initial.bars.iter().all(|bar| !bar.eligible_live));
+        let bars = history(4);
+        let batch = controller
+            .update(&bars[1..], None, 185_000)
+            .suggestions
+            .unwrap();
+        assert!(!batch.rebuilt);
+        assert_eq!(batch.bars.len(), 1);
+        assert_eq!(batch.bars[0].close_ms, 180_000);
+        assert!(batch.bars[0].eligible_live);
+    }
+
+    #[test]
+    fn suggestions_refuse_unverified_secondary_and_viewport_data() {
+        for expression in [
+            "request.security(syminfo.tickerid, \"D\", close)",
+            "chart.left_visible_bar_time",
+        ] {
+            let source = format!("//@version=6\nindicator(\"T\")\nplot({expression})");
+            let chart = controller(&source);
+            assert!(chart.with_suggestions().is_err());
+            assert!(
+                controller(&source)
+                    .update(&history(2), None, AFTER)
+                    .error
+                    .is_none()
+            );
+        }
+    }
+
+    #[test]
+    fn suggestions_do_not_change_strategy_results() {
+        let source = "//@version=6\nstrategy(\"T\")\n\
+            strategy.entry(\"L\", strategy.long, when = close > 10)\n\
+            degenview.suggest(\"long\", \"long\", close > 10, true, \"market\", close, close - 1, close + 1)";
+        let bars = history(5);
+        let plain = controller(source).update(&bars, None, AFTER);
+        let observed = controller(source)
+            .with_suggestions()
+            .unwrap()
+            .update(&bars, None, AFTER);
+        assert!(plain.error.is_none(), "{:?}", plain.error);
+        assert!(plain.output.strategy.is_some());
+        assert_eq!(plain.error, observed.error);
+        assert_eq!(plain.output.strategy, observed.output.strategy);
+    }
+
+    #[test]
+    fn suggestion_only_updates_wait_for_feed_freshness_and_mark_replay() {
+        let source = "//@version=6\nindicator(\"T\")\n\
+            degenview.suggest(\"long\", \"long\", true, true, \"market\", close, close - 1, close + 1)";
+        let mut controller = controller(source).with_suggestions().unwrap();
+        assert!(
+            controller
+                .update_suggestions(&[bar(0, 10.0)], 10_000, Some(10_000), false)
+                .unwrap()
+                .batch
+                .rebuilt
+        );
+        assert!(
+            controller
+                .update_suggestions(&[bar(0, 10.0)], 80_000, Some(50_000), false)
+                .unwrap()
+                .batch
+                .bars
+                .is_empty()
+        );
+        let close = controller
+            .update_suggestions(&[bar(0, 10.0)], 80_001, Some(60_000), false)
+            .unwrap();
+        assert!(close.batch.bars[0].eligible_live);
+        let replay = controller
+            .update_suggestions(&history(2), 120_001, Some(120_000), true)
+            .unwrap();
+        assert!(replay.batch.rebuilt);
+        assert!(replay.batch.bars.iter().all(|bar| !bar.eligible_live));
+    }
+
+    #[test]
+    fn a_failed_bar_does_not_publish_suggestions() {
+        let source = "//@version=6\nindicator(\"T\")\n\
+            degenview.suggest(\"long\", \"long\", true, true, \"market\", close, close - 1, close + 1)\n\
+            if barstate.isrealtime and barstate.isconfirmed\n    runtime.error(\"failure\")";
+        let mut controller = controller(source).with_suggestions().unwrap();
+        controller.update(&[bar(0, 10.0)], None, 10_000);
+        let failed = controller.update(&[bar(0, 11.0)], None, 60_000);
+        assert!(failed.error.is_some());
+        assert!(failed.suggestions.unwrap().bars.is_empty());
     }
 
     #[test]

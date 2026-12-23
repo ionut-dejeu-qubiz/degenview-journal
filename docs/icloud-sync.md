@@ -45,9 +45,13 @@ Never synced: market and icon caches, portfolio valuation history, which paper a
 portfolio is selected, live paper quotes, webhook endpoints and their Keychain secrets, API keys, **live trading** (broker credentials, orders sent and not yet confirmed, and how to trade: a Mac must never act on another Mac's live orders, and a trading credential never leaves the Mac it was entered on), MCP clients/tokens/port and the MCP activity log, Pine alert subscriptions
 (they bind device-local chart ids), the open tabs and windows, alert runtime state and history,
 rectangle-alert checkpoints and trigger history (`rectangle_alert_checkpoint`, `rectangle_alert_event`),
+trade-suggestion execution cursors and history (`suggestion_cursor`, `suggestion_event`, `suggestion_scan_acceptance`),
 snapshot consent and the snapshot providers' API keys and tokens, `content.prefs` (whether a Post card may fetch a preview from X), `drawing.favoritesBar` (where the favorite tools' bar sits and whether it is hidden: it suits one screen), `chart.timezone` and `chart.dateTime` (the chart time zone and how charts write dates and times), `chart.keptTimeframes` (this Mac's record of unlinked chart timeframes, against older builds), `indicatorPicker.recents` (what was used last on this computer), `indicatorPicker.chartSection` and `indicatorPicker.editorSection` (the sidebar section each picker was left on), and `setup.seen` (which [Setup Assistant](setup-assistant.md) steps were shown on this Mac: a key or an account belongs to one computer). Every document table and `setting` key is classified in
 `src/sync/record/policy.rs`, and a test fails when one is added without a decision; unclassified means
 local.
+
+A Pine instance's local suggestion identity and enabled state, when assigned, are kept in its tab
+session, not in a saved layout. Copying a chart or opening a saved layout inherits neither.
 
 The decision applies in both directions: a `setting.<key>` record for a key this version keeps local
 (or does not know) is refused when it arrives, kept in the inbox as `invalid`, and neither applied nor

@@ -322,6 +322,49 @@ fn a_duplicate_has_the_drawings_scripts_and_scale_of_its_chart() {
 }
 
 #[test]
+fn a_duplicated_chart_does_not_inherit_suggestion_identity() {
+    let mut rig = Rig::new(&["BTCUSDT"]);
+    let card = &mut rig.workspace.charts[0].chart;
+    let script = card.add_pine_instance(None, "script", "//@version=6\nindicator(\"x\")");
+    let before_enable = card.pine_instances().to_vec();
+    assert!(card.set_suggestions_enabled(script, true).unwrap());
+    let id = card.pine_instances()[0]
+        .enabled_suggestion_id()
+        .unwrap()
+        .to_owned();
+    card.set_pine_instances(before_enable);
+    assert_eq!(
+        card.pine_instances()[0].enabled_suggestion_id(),
+        Some(id.as_str())
+    );
+    let enabled_snapshot = card.pine_instances().to_vec();
+    assert!(card.set_suggestions_enabled(script, false).unwrap());
+    card.set_pine_instances(enabled_snapshot);
+    assert!(card.pine_instances()[0].enabled_suggestion_id().is_none());
+    assert!(card.set_suggestions_enabled(script, true).unwrap());
+    assert_eq!(
+        card.pine_instances()[0].enabled_suggestion_id(),
+        Some(id.as_str())
+    );
+    let saved = rig.workspace.persisted();
+    assert_eq!(
+        saved.charts[0].pine_instances[0].enabled_suggestion_id(),
+        Some(id.as_str())
+    );
+    let ctx = rig.ctx.clone();
+    rig.workspace.duplicate_chart(rig.ids[0], &ctx);
+    assert!(
+        rig.workspace.charts[1].chart.pine_instances()[0]
+            .enabled_suggestion_id()
+            .is_none()
+    );
+    assert_eq!(
+        rig.workspace.charts[0].chart.pine_instances()[0].enabled_suggestion_id(),
+        Some(id.as_str())
+    );
+}
+
+#[test]
 fn inverting_the_scale_is_one_charts_own_and_leaves_its_mode_alone() {
     let mut rig = Rig::new(&["BTCUSDT", "ETHUSDT"]);
     rig.workspace.charts[0].scale_mode = PriceScaleMode::Logarithmic;

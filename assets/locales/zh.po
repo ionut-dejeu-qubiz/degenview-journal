@@ -25901,3 +25901,184 @@ msgstr "API Secret"
 #: src/ui/settings/broker_words.rs
 msgid "64 characters, from Bitvavo's API settings"
 msgstr "64 个字符，来自 Bitvavo 的 API 设置"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Trade Suggestions"
+msgstr "交易建议"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Could not load suggestions. Trying again."
+msgstr "无法加载建议，正在重试。"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "All charts in this workspace"
+msgstr "此工作区中的所有图表"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Scripts on this chart"
+msgstr "此图表上的脚本"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Add a Pine script to this chart."
+msgstr "向此图表添加 Pine 脚本。"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Preparing suggestions…"
+msgstr "正在准备建议…"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Monitoring"
+msgstr "正在监控"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Monitoring paused"
+msgstr "监控已暂停"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Script or storage error"
+msgstr "脚本或存储出错"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Chart is not supported"
+msgstr "不支持此图表"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "No active suggestions."
+msgstr "没有活跃的建议。"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "No suggestion history."
+msgstr "没有建议历史。"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "{market} · {timeframe}"
+msgstr "{market} · {timeframe}"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Entry: {price}"
+msgstr "入场：{price}"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Stop loss: {price}"
+msgstr "止损：{price}"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Take profit: {price}"
+msgstr "止盈：{price}"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Signal: {time}"
+msgstr "信号：{time}"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Deadline: {time}"
+msgstr "截止时间：{time}"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Bars remaining: {bars}"
+msgstr "剩余 K 线数：{bars}"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Dismissed"
+msgstr "已忽略"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Expired: time limit"
+msgstr "已过期：时间限制"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Expired: bar limit"
+msgstr "已过期：K 线数限制"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Expired: condition failed"
+msgstr "已过期：条件不满足"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Expired: monitoring interrupted"
+msgstr "已过期：监控中断"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Accept"
+msgstr "接受"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Back to latest"
+msgstr "返回最新"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Could not enable suggestions."
+msgstr "无法启用建议。"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "This suggestion is not available."
+msgstr "此建议不可用。"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Could not save your decision."
+msgstr "无法保存你的决定。"
+
+msgid "Current"
+msgstr "当前"
+
+msgid "Scan"
+msgstr "扫描"
+
+msgid "Choose Scan to find historical suggestions."
+msgstr "选择扫描以查找历史建议。"
+
+msgid "Scanning historical suggestions…"
+msgstr "正在扫描历史建议…"
+
+msgid "Requested {requested} bars · {available} available"
+msgstr "请求 {requested} 根 K 线 · 可用 {available} 根"
+
+msgid "Rejected signals: {count}"
+msgstr "已拒绝的信号：{count}"
+
+msgid "Could not scan this chart and its enabled scripts."
+msgstr "无法扫描此图表及其已启用的脚本。"
+
+msgid "No historical suggestions found."
+msgstr "未找到历史建议。"
+
+msgid "Expiry not established"
+msgstr "未确定到期状态"
+
+
+msgid "Orders from historical suggestions are not linked to suggestion history."
+msgstr "通过历史建议下达的订单不会关联到建议历史。"
+
+
+msgid "Scans use the selected chart."
+msgstr "扫描使用所选图表。"
+

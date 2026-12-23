@@ -568,7 +568,10 @@ impl ChartWorkspace {
     ) -> Result<(), String> {
         self.checked_paper_ticket_draft(paper_host, chart_id, account_id, draft_key)?;
         match field {
-            None => self.trade.sheet_visible = false,
+            None => {
+                self.trade.sheet_visible = false;
+                self.trade.invalidate_suggestion();
+            }
             Some(field) => {
                 if !self.trade.sheet.clear_chart_bracket_price(field, draft_key) {
                     return Err(tr!(

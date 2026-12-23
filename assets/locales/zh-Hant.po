@@ -26021,3 +26021,184 @@ msgstr "{size} @ {price}{note}"
 
 msgid "{symbol} · {timeframe}"
 msgstr "{symbol} · {timeframe}"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Trade Suggestions"
+msgstr "交易建議"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Could not load suggestions. Trying again."
+msgstr "無法載入建議，正在重試。"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "All charts in this workspace"
+msgstr "此工作區中的所有圖表"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Scripts on this chart"
+msgstr "此圖表上的腳本"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Add a Pine script to this chart."
+msgstr "將 Pine 腳本加入此圖表。"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Preparing suggestions…"
+msgstr "正在準備建議…"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Monitoring"
+msgstr "正在監控"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Monitoring paused"
+msgstr "監控已暫停"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Script or storage error"
+msgstr "腳本或儲存錯誤"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Chart is not supported"
+msgstr "不支援此圖表"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "No active suggestions."
+msgstr "沒有作用中的建議。"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "No suggestion history."
+msgstr "沒有建議歷史紀錄。"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "{market} · {timeframe}"
+msgstr "{market} · {timeframe}"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Entry: {price}"
+msgstr "進場：{price}"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Stop loss: {price}"
+msgstr "停損：{price}"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Take profit: {price}"
+msgstr "停利：{price}"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Signal: {time}"
+msgstr "訊號：{time}"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Deadline: {time}"
+msgstr "截止時間：{time}"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Bars remaining: {bars}"
+msgstr "剩餘 K 棒數：{bars}"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Dismissed"
+msgstr "已忽略"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Expired: time limit"
+msgstr "已過期：時間限制"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Expired: bar limit"
+msgstr "已過期：K 棒數限制"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Expired: condition failed"
+msgstr "已過期：條件不符"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Expired: monitoring interrupted"
+msgstr "已過期：監控中斷"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Accept"
+msgstr "接受"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Back to latest"
+msgstr "回到最新"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Could not enable suggestions."
+msgstr "無法啟用建議。"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "This suggestion is not available."
+msgstr "此建議無法使用。"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Could not save your decision."
+msgstr "無法儲存你的決定。"
+
+msgid "Current"
+msgstr "目前"
+
+msgid "Scan"
+msgstr "掃描"
+
+msgid "Choose Scan to find historical suggestions."
+msgstr "選擇掃描以尋找歷史建議。"
+
+msgid "Scanning historical suggestions…"
+msgstr "正在掃描歷史建議…"
+
+msgid "Requested {requested} bars · {available} available"
+msgstr "要求 {requested} 根 K 線 · 可用 {available} 根"
+
+msgid "Rejected signals: {count}"
+msgstr "已拒絕的訊號：{count}"
+
+msgid "Could not scan this chart and its enabled scripts."
+msgstr "無法掃描此圖表及其已啟用的腳本。"
+
+msgid "No historical suggestions found."
+msgstr "找不到歷史建議。"
+
+msgid "Expiry not established"
+msgstr "到期狀態未確定"
+
+
+msgid "Orders from historical suggestions are not linked to suggestion history."
+msgstr "透過歷史建議送出的委託單不會連結至建議歷史。"
+
+
+msgid "Scans use the selected chart."
+msgstr "掃描使用所選圖表。"
+

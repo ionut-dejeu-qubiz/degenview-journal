@@ -27,11 +27,17 @@ pub(super) enum Stage {
     /// The review dialog is open, for the account and connection the figures in it were worked
     /// out against. The order goes only there.
     Confirming(Binding),
+    SuggestionReviewRequested(Binding),
+    SuggestionSending,
     Sending(Task<SubmitResult>),
 }
 
 pub struct SheetState {
     pub draft: TradeDraft,
+    /// A suggestion-bound draft must never use the generic venue submission path.
+    pub(super) suggestion: Option<crate::model::trade_suggestion::SignalKey>,
+    pub(super) suggestion_done: bool,
+    pub(super) historical_suggestion: bool,
     /// The market the typed prices were for; a different chart starts the prices over.
     pub(super) market: Option<MarketRef>,
     pub(super) venue: Option<TradingVenue>,
@@ -55,6 +61,9 @@ impl Default for SheetState {
     fn default() -> Self {
         Self {
             draft: new_order_draft(Side::Buy),
+            suggestion: None,
+            suggestion_done: false,
+            historical_suggestion: false,
             market: None,
             venue: None,
             prefilled: false,
@@ -73,9 +82,27 @@ impl Default for SheetState {
 }
 
 impl SheetState {
+    pub(crate) fn resolve_suggestion_review(&mut self, accepted: bool) {
+        if let Stage::SuggestionReviewRequested(binding) = &self.stage {
+            self.stage = if accepted {
+                Stage::Confirming(binding.clone())
+            } else {
+                Stage::Editing
+            };
+        }
+    }
+
+    pub(crate) fn finish_suggestion_send(&mut self, text: &str, error: bool) {
+        self.stage = Stage::Editing;
+        self.suggestion_done = !error;
+        self.say(text, error);
+    }
     /// Starts an order from somewhere else (a header pill, a click on the chart): the side, and a
     /// price where there is one. What was typed for another order is replaced.
     pub fn start(&mut self, side: Side, class: Option<OrderClass>, price: Option<Decimal>) {
+        self.suggestion = None;
+        self.suggestion_done = false;
+        self.historical_suggestion = false;
         let class = class.unwrap_or(self.draft.class);
         self.draft = match price {
             Some(price) => TradeDraft::at_price(side, class, price),
@@ -87,6 +114,71 @@ impl SheetState {
         // A clicked price is a raw float: it goes onto the market's tick once the market is known.
         self.snap_prices = price.is_some();
         self.stage = Stage::Editing;
+    }
+
+    /// Stage the exact suggested prices without the chart-click price snapping path.
+    pub(crate) fn start_suggestion(
+        &mut self,
+        ticket: &crate::trading::paper::suggestion::SuggestionTicket,
+    ) {
+        self.draft = ticket.draft.clone();
+        self.market = Some(ticket.market().clone());
+        self.venue = Some(TradingVenue::Paper);
+        self.suggestion = Some(ticket.key().clone());
+        self.suggestion_done = false;
+        self.historical_suggestion = false;
+        self.prefilled = true;
+        self.snap_prices = false;
+        self.stage = Stage::Editing;
+    }
+
+    /// Historical signals are manually reviewed Paper drafts, not live suggestion bindings.
+    pub(crate) fn start_historical_suggestion(
+        &mut self,
+        entry: &crate::model::trade_suggestion::Suggestion,
+        market: MarketRef,
+    ) {
+        use crate::model::trade_suggestion::{EntryType, Side as SuggestionSide};
+        let side = match entry.terms.side {
+            SuggestionSide::Long => Side::Buy,
+            SuggestionSide::Short => Side::Sell,
+        };
+        let mut draft = TradeDraft::new(side);
+        draft.class = match entry.terms.entry_type {
+            EntryType::Limit => OrderClass::Limit,
+            EntryType::Market => OrderClass::Market,
+        };
+        if draft.class == OrderClass::Limit {
+            draft.price_text = entry.terms.prices.entry.to_string();
+        }
+        draft.bracket = true;
+        draft.stop_loss_text = entry.terms.prices.stop_loss.to_string();
+        draft.take_profit_text = entry.terms.prices.take_profit.to_string();
+        self.draft = draft;
+        self.market = Some(market);
+        self.venue = Some(TradingVenue::Paper);
+        self.suggestion = None;
+        self.suggestion_done = false;
+        self.historical_suggestion = true;
+        self.prefilled = true;
+        self.snap_prices = false;
+        self.stage = Stage::Editing;
+    }
+
+    pub(crate) fn permits_generic_submission(&self) -> bool {
+        self.suggestion.is_none()
+    }
+
+    pub(crate) fn is_suggestion(&self, key: &crate::model::trade_suggestion::SignalKey) -> bool {
+        self.suggestion.as_ref() == Some(key)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn bind_suggestion_for_test(
+        &mut self,
+        key: crate::model::trade_suggestion::SignalKey,
+    ) {
+        self.suggestion = Some(key);
     }
 
     pub fn chart_bracket_draft_market(&self, venue: TradingVenue) -> Option<MarketRef> {
@@ -238,6 +330,7 @@ impl SheetState {
             self.draft.take_profit_text.clear();
             self.draft.stop_loss_text.clear();
         }
+        self.historical_suggestion = false;
         self.market = Some(market.clone());
         self.venue = Some(venue);
         self.prefilled = false;
@@ -370,5 +463,24 @@ mod tests {
             !state.can_edit_chart_bracket_draft(&market, TradingVenue::Paper, &draft_key),
             "a chart event from the previous draft fingerprint is stale"
         );
+    }
+
+    #[test]
+    fn historical_order_state_ends_when_the_sheet_changes_market() {
+        let market = MarketRef {
+            source: "binance".into(),
+            symbol: "BTCUSDT".into(),
+        };
+        let other = MarketRef {
+            source: "binance".into(),
+            symbol: "ETHUSDT".into(),
+        };
+        let mut state = SheetState::default();
+        state.follow(&market, TradingVenue::Paper);
+        state.historical_suggestion = true;
+        state.follow(&market, TradingVenue::Paper);
+        assert!(state.historical_suggestion);
+        state.follow(&other, TradingVenue::Paper);
+        assert!(!state.historical_suggestion);
     }
 }

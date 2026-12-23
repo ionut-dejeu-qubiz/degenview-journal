@@ -83,7 +83,7 @@ pub const CLOSED_VALUES: &[&str] = &[
 
 /// Functions of the remaining families, which the session evaluates in `scalar_call` and
 /// `misc_call` rather than from a table of their own.
-const OTHER_FUNCTIONS: [&str; 32] = [
+const OTHER_FUNCTIONS: [&str; 33] = [
     "color.new",
     "color.rgb",
     "color.from_gradient",
@@ -116,6 +116,7 @@ const OTHER_FUNCTIONS: [&str; 32] = [
     "log.info",
     "log.warning",
     "log.error",
+    "degenview.suggest",
 ];
 
 /// `ta.*` functions the session evaluates inline, outside `ta::SUPPORTED` and `extra::FUNCTIONS`.

@@ -14,6 +14,19 @@ impl ChartCard {
         &self.instances
     }
 
+    /// Changes device-local suggestion state, without changing the saved layout.
+    pub(crate) fn set_suggestions_enabled(
+        &mut self,
+        id: u64,
+        enabled: bool,
+    ) -> Result<bool, getrandom::Error> {
+        let Some(instance) = self.instances.iter_mut().find(|instance| instance.id == id) else {
+            return Ok(false);
+        };
+        instance.set_suggestions_enabled(enabled)?;
+        Ok(true)
+    }
+
     /// An instance id this card has not given out, so a script waiting to be added, or one undo
     /// brings back, never shares another's.
     pub fn reserve_instance_id(&mut self) -> u64 {
@@ -42,7 +55,7 @@ impl ChartCard {
     /// Replaces every instance (restoring a saved chart).
     /// Replaces the chart's scripts. A script that stays as it was written keeps its run, its
     /// outputs and its logs: only those that go, or come back with another source, start over.
-    pub fn set_pine_instances(&mut self, instances: Vec<PineInstance>) {
+    pub fn set_pine_instances(&mut self, mut instances: Vec<PineInstance>) {
         let stays = |old: &PineInstance| {
             instances
                 .iter()
@@ -50,6 +63,14 @@ impl ChartCard {
         };
         for old in self.instances.iter().filter(|old| !stays(old)) {
             self.pine.remove(old.id);
+        }
+        // Undo snapshots made before suggestions were enabled do not own that local identity.
+        // Keep it when the same chart instance survives a settings or source change.
+        for instance in &mut instances {
+            if let Some(old) = self.instances.iter().find(|old| old.id == instance.id) {
+                instance.suggestion_instance_id = old.suggestion_instance_id.clone();
+                instance.suggestion_enabled = old.suggestion_enabled;
+            }
         }
         self.instances = instances;
         self.forget_absent_declarations();

@@ -5,6 +5,7 @@ use degenview_brokers::{Decimal, MarketRef, Side};
 use eframe::egui;
 
 use crate::host::trading::TradingHub;
+use crate::i18n::tr;
 use crate::model::broker::venue::TradingVenue;
 use crate::trading::model::{OrderClass, VenueInfo};
 use crate::ui::trade::order_sheet::{self, MarketFace, SheetAction, SheetInput};
@@ -13,6 +14,269 @@ use crate::ui::trade::venue_pill::PillAction;
 use crate::workspace::{ChartWorkspace, WorkspaceAction};
 
 impl ChartWorkspace {
+    pub(crate) fn stage_historical_suggestion_ticket(
+        &mut self,
+        entry: &crate::model::trade_suggestion::Suggestion,
+        paper: &crate::host::paper::PaperHost,
+    ) -> Result<(), crate::trading::paper::suggestion::SuggestionTicketError> {
+        use crate::trading::paper::suggestion::SuggestionTicketError;
+        if self.replay_blocks_trading()
+            || !self.trade.paper_enabled()
+            || paper.load_failed()
+            || paper.snapshot().selected_account_id.is_none()
+            || !entry.terms.prices.valid_for(entry.terms.side)
+        {
+            return Err(SuggestionTicketError::ContextChanged);
+        }
+        let chart = self
+            .focused_market_chart()
+            .ok_or(SuggestionTicketError::ContextChanged)?;
+        if degenview_market_core::InstrumentId::new(chart.source, &chart.symbol).key()
+            != entry.key.run.listing
+        {
+            return Err(SuggestionTicketError::ContextChanged);
+        }
+        let market = MarketRef {
+            source: chart.source.watchlist_slug().to_lowercase(),
+            symbol: chart.symbol.clone(),
+        };
+        self.trade.invalidate_suggestion();
+        self.trade.sheet.start_historical_suggestion(entry, market);
+        self.trade.venue = TradingVenue::Paper;
+        self.trade.open_panel();
+        Ok(())
+    }
+    /// Validate the draft currently visible in the order sheet before showing its review.
+    pub(crate) fn review_suggestion_ticket(
+        &mut self,
+        entry: &crate::model::trade_suggestion::Suggestion,
+        paper: &crate::host::paper::PaperHost,
+        now_ms: i64,
+    ) -> Result<
+        crate::trading::paper::suggestion::SuggestionReview,
+        crate::trading::paper::suggestion::SuggestionTicketError,
+    > {
+        use crate::trading::paper::suggestion::{SuggestionTicketError, TicketContext};
+        if !self.trade.sheet_visible
+            || !self.trade.panel_visible
+            || self.trade.suggestion_sending.is_some()
+            || !self.suggestion_can_open_ticket(&entry.key, now_ms)
+        {
+            return Err(SuggestionTicketError::ContextChanged);
+        }
+        let chart = self
+            .focused_market_chart()
+            .ok_or(SuggestionTicketError::ContextChanged)?;
+        let chart_id = chart.id;
+        let market = MarketRef {
+            source: chart.source.watchlist_slug().to_lowercase(),
+            symbol: chart.symbol.clone(),
+        };
+        let account_id = paper
+            .snapshot()
+            .selected_account_id
+            .ok_or(SuggestionTicketError::ContextChanged)?;
+        let context = TicketContext {
+            venue: self.trade.venue,
+            market: &market,
+            chart_id,
+            account_id,
+            now_ms,
+        };
+        let ticket = self
+            .trade
+            .suggestion
+            .as_mut()
+            .ok_or(SuggestionTicketError::ContextChanged)?;
+        ticket.draft = self.trade.sheet.draft.clone();
+        ticket.review(entry, &context, paper)
+    }
+
+    /// Recheck the reviewed draft and queue only the suggestion-linked Paper submission.
+    pub(crate) fn submit_suggestion_ticket(
+        &mut self,
+        entry: &crate::model::trade_suggestion::Suggestion,
+        review: &crate::trading::paper::suggestion::SuggestionReview,
+        paper: &std::sync::Arc<std::sync::Mutex<crate::host::paper::PaperHost>>,
+        now_ms: i64,
+        notify: Option<crate::service::notify::Notify>,
+    ) -> Result<(), crate::trading::paper::suggestion::SuggestionTicketError> {
+        use crate::trading::paper::suggestion::{SuggestionTicketError, TicketContext};
+        if !self.trade.sheet_visible
+            || !self.trade.panel_visible
+            || self.trade.suggestion_sending.is_some()
+            || !self.suggestion_can_open_ticket(&entry.key, now_ms)
+        {
+            return Err(SuggestionTicketError::ContextChanged);
+        }
+        let chart = self
+            .focused_market_chart()
+            .ok_or(SuggestionTicketError::ContextChanged)?;
+        let chart_id = chart.id;
+        let market = MarketRef {
+            source: chart.source.watchlist_slug().to_lowercase(),
+            symbol: chart.symbol.clone(),
+        };
+        let request = {
+            let paper = degenview_market_core::lock::lock(paper);
+            let account_id = paper
+                .snapshot()
+                .selected_account_id
+                .ok_or(SuggestionTicketError::ContextChanged)?;
+            let context = TicketContext {
+                venue: self.trade.venue,
+                market: &market,
+                chart_id,
+                account_id,
+                now_ms,
+            };
+            let ticket = self
+                .trade
+                .suggestion
+                .as_mut()
+                .ok_or(SuggestionTicketError::ContextChanged)?;
+            ticket.draft = self.trade.sheet.draft.clone();
+            ticket.submission_request(review, entry, &context, &paper)?
+        };
+        let guard = crate::host::trade_suggestion::PaperCommitGuard {
+            key: entry.key.clone(),
+            chart_id,
+            generation: self.trade.suggestion_generation,
+            draft: self.trade.sheet.draft.clone(),
+        };
+        self.start_suggestion_paper(
+            paper.clone(),
+            entry.key.clone(),
+            request,
+            Some(guard.clone()),
+            now_ms,
+            notify,
+        )
+        .map_err(|_| SuggestionTicketError::ContextChanged)?;
+        self.trade.queued_suggestion = Some(guard);
+        Ok(())
+    }
+
+    /// Once the user changes the queued ticket or its context, restoring the old values must not
+    /// resurrect the earlier review. Run after the sheet and chart have processed their input.
+    pub(crate) fn revoke_changed_suggestion_ticket(&mut self) {
+        if self
+            .trade
+            .queued_suggestion
+            .as_ref()
+            .is_some_and(|guard| !self.suggestion_ticket_matches(guard))
+        {
+            self.trade.invalidate_suggestion();
+        }
+    }
+
+    pub(crate) fn finish_suggestion_ticket_submission(
+        &mut self,
+        key: &crate::model::trade_suggestion::SignalKey,
+    ) {
+        if self
+            .trade
+            .queued_suggestion
+            .as_ref()
+            .is_some_and(|guard| &guard.key == key)
+        {
+            self.trade.queued_suggestion = None;
+        }
+    }
+
+    pub(crate) fn suggestion_ticket_matches(
+        &self,
+        guard: &crate::host::trade_suggestion::PaperCommitGuard,
+    ) -> bool {
+        self.trade.sheet_visible
+            && self.trade.panel_visible
+            && !self.replay.is_engaged()
+            && self.trade.venue == TradingVenue::Paper
+            && self
+                .trade
+                .hub
+                .as_ref()
+                .is_some_and(|hub| hub.is_enabled(TradingVenue::Paper))
+            && self
+                .focused_market_chart()
+                .is_some_and(|chart| chart.id == guard.chart_id)
+            && self.trade.suggestion_generation == guard.generation
+            && self
+                .trade
+                .suggestion
+                .as_ref()
+                .is_some_and(|ticket| ticket.key() == &guard.key)
+            && self.trade.sheet.draft == guard.draft
+    }
+
+    #[cfg(test)]
+    pub(crate) fn set_suggestion_ticket_size_for_test(&mut self, size: &str) {
+        self.trade.sheet.draft.size_text = size.to_owned();
+    }
+    #[cfg(test)]
+    pub(crate) fn suggestion_ticket_draft_for_test(
+        &self,
+    ) -> Option<&crate::trading::draft::TradeDraft> {
+        self.trade
+            .suggestion
+            .as_ref()
+            .map(|_| &self.trade.sheet.draft)
+    }
+    #[cfg(test)]
+    pub(crate) fn trade_panel_visibility_for_test(&self) -> (bool, bool) {
+        (self.trade.is_panel_open(), self.trade.is_sheet_open())
+    }
+    #[cfg(test)]
+    pub(crate) fn historical_draft_for_test(&self) -> Option<&crate::trading::draft::TradeDraft> {
+        self.trade
+            .sheet
+            .permits_generic_submission()
+            .then_some(&self.trade.sheet.draft)
+    }
+    /// Stage only a still-monitored suggestion on its focused chart and the selected Paper account.
+    pub(crate) fn stage_suggestion_ticket(
+        &mut self,
+        entry: &crate::model::trade_suggestion::Suggestion,
+        paper: &crate::host::paper::PaperHost,
+        now_ms: i64,
+    ) -> Result<(), crate::trading::paper::suggestion::SuggestionTicketError> {
+        use crate::trading::paper::suggestion::{SuggestionTicket, SuggestionTicketError};
+        if !self.suggestion_can_open_ticket(&entry.key, now_ms)
+            || !self
+                .trade
+                .hub
+                .as_ref()
+                .is_some_and(|hub| hub.is_enabled(TradingVenue::Paper))
+        {
+            return Err(SuggestionTicketError::ContextChanged);
+        }
+        if paper.load_failed() {
+            return Err(paper
+                .last_error()
+                .cloned()
+                .unwrap_or(crate::host::paper::PaperHostError::StoreUnavailable)
+                .into());
+        }
+        let account = paper
+            .snapshot()
+            .selected_account_id
+            .ok_or(SuggestionTicketError::ContextChanged)?;
+        let chart = self
+            .focused_market_chart()
+            .ok_or(SuggestionTicketError::ContextChanged)?;
+        let market = MarketRef {
+            source: chart.source.watchlist_slug().to_lowercase(),
+            symbol: chart.symbol.clone(),
+        };
+        let ticket = SuggestionTicket::prepare(entry, market, chart.id, account, now_ms)?;
+        self.trade.invalidate_suggestion();
+        self.trade.sheet.start_suggestion(&ticket);
+        self.trade.suggestion = Some(ticket);
+        self.trade.suggestion_entry = Some(entry.clone());
+        self.trade.venue = TradingVenue::Paper;
+        self.trade.open_panel();
+        Ok(())
+    }
     /// The venue this tab trades on: the one it chose while that is still enabled, else the one
     /// used last, else none (the sheet then offers the list to choose from).
     fn resolved_venue(&mut self, hub: &TradingHub) -> Option<TradingVenue> {
@@ -35,6 +299,7 @@ impl ChartWorkspace {
         class: Option<OrderClass>,
         price: Option<Decimal>,
     ) {
+        self.trade.invalidate_suggestion();
         self.trade.open_panel();
         self.trade.sheet.start(side, class, price);
     }
@@ -115,7 +380,52 @@ impl ChartWorkspace {
                     actions.push(WorkspaceAction::OpenBrokerSettings);
                 }
             }
-            SheetAction::Close => self.trade.sheet_visible = false,
+            SheetAction::Close => {
+                self.trade.sheet_visible = false;
+                self.trade.invalidate_suggestion();
+            }
+            SheetAction::ReviewSuggestion => {
+                let entry = self.trade.suggestion_entry.clone();
+                let paper = hub.paper_host().clone();
+                let review = entry.as_ref().and_then(|entry| {
+                    let paper = paper.try_lock().ok()?;
+                    self.review_suggestion_ticket(entry, &paper, crate::clock::now_ms())
+                        .ok()
+                });
+                self.trade.sheet.resolve_suggestion_review(review.is_some());
+                self.trade.suggestion_review = review;
+                if self.trade.suggestion_review.is_none() {
+                    self.trade
+                        .sheet
+                        .finish_suggestion_send(tr!("This suggestion is not available."), true);
+                }
+            }
+            SheetAction::SubmitSuggestion => {
+                let entry = self.trade.suggestion_entry.clone();
+                let review = self.trade.suggestion_review.take();
+                let paper = hub.paper_host().clone();
+                let submitted =
+                    entry
+                        .as_ref()
+                        .zip(review.as_ref())
+                        .is_some_and(|(entry, review)| {
+                            self.submit_suggestion_ticket(
+                                entry,
+                                review,
+                                &paper,
+                                crate::clock::now_ms(),
+                                None,
+                            )
+                            .is_ok()
+                        });
+                if submitted {
+                    self.trade.suggestion_sending = entry.map(|entry| entry.key);
+                } else {
+                    self.trade
+                        .sheet
+                        .finish_suggestion_send(tr!("This suggestion is not available."), true);
+                }
+            }
         }
     }
 
@@ -190,7 +500,10 @@ impl ChartWorkspace {
         actions: &mut Vec<WorkspaceAction>,
     ) {
         match event {
-            PanelEvent::Close => self.trade.panel_visible = false,
+            PanelEvent::Close => {
+                self.trade.panel_visible = false;
+                self.trade.invalidate_suggestion();
+            }
             PanelEvent::NewOrder => self.start_order(degenview_brokers::Side::Buy, None, None),
             PanelEvent::OpenSettings => actions.push(WorkspaceAction::OpenBrokerSettings),
             PanelEvent::Venue(action) => {

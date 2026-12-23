@@ -316,6 +316,7 @@ impl ChartWorkspace {
             .find(|chart| chart.id == chart_id && chart.can_copy())?
             .persisted();
         saved.id = self.fresh_id();
+        saved.clear_suggestion_state();
         saved.drawings.regroup();
         let id = saved.id;
         self.charts

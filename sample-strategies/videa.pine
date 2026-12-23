@@ -1,0 +1,300 @@
+
+ // This work is licensed under Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International
+// https://creativecommons.org/licenses/by-nc-sa/4.0/
+// Original indicator © BigBeluga
+// Modified: Multi-Band VIDYA
+
+//@version=6
+indicator("Volumatic Multi-Band VIDYA", "Multi-Band VIDYA", overlay = true, max_lines_count = 500, max_labels_count = 500)
+
+// ────────── INPUTS ──────────
+
+int vidya_length = input.int(10, "VIDYA Length", minval = 1)
+int vidya_momentum = input.int(20, "VIDYA Momentum", minval = 1)
+int smoothing_length = input.int(15, "Smoothing Length", minval = 1)
+int atr_length = input.int(200, "ATR Length", minval = 1)
+
+float band_distance = input.float(2.0, "Maximum Band Distance", minval = 0.1, step = 0.1)
+int band_count = input.int(3, "Bands Per Side", minval = 1, maxval = 3)
+
+float source = input.source(close, "Source")
+
+color up_color = input.color(#17dfad, "Lower Band Color", group = "Appearance")
+color down_color = input.color(#dd326b, "Upper Band Color", group = "Appearance")
+color middle_color = input.color(#eab308, "Middle VIDYA Color", group = "Appearance")
+
+bool shadow = input.bool(true, "Band Shading", group = "Appearance")
+bool dynamic_color = input.bool(false, "Trend-Based Middle Color", group = "Appearance")
+bool show_signals = input.bool(true, "Show Trend Signals", group = "Appearance")
+bool show_volume = input.bool(true, "Show Volume Statistics", group = "Appearance")
+bool show_liquidity = input.bool(true, "Show Liquidity Levels", group = "Appearance")
+
+float suggestion_stop_atr = input.float(1.0, "Stop distance (ATR)", minval = 0.1, step = 0.1, group = "Trade Suggestions")
+float suggestion_target_atr = input.float(2.0, "Target distance (ATR)", minval = 0.1, step = 0.1, group = "Trade Suggestions")
+int suggestion_ttl = input.int(30, "Entry window (minutes)", minval = 1, maxval = 525600, group = "Trade Suggestions")
+int suggestion_bars = input.int(0, "Entry window (bars, 0 to disable)", minval = 0, maxval = 100000, group = "Trade Suggestions")
+
+// ────────── VIDYA FUNCTION ──────────
+
+vidya_calc(src, length, momentum_length) =>
+    float momentum = ta.change(src)
+
+    float sum_pos = math.sum(
+         momentum >= 0 ? momentum : 0.0,
+         momentum_length)
+
+    float sum_neg = math.sum(
+         momentum >= 0 ? 0.0 : -momentum,
+         momentum_length)
+
+    float abs_cmo = math.abs(
+         100 * (sum_pos - sum_neg) /
+         (sum_pos + sum_neg))
+
+    float alpha = 2.0 / (length + 1)
+
+    var float vidya = 0.0
+
+    vidya := alpha * abs_cmo / 100 * src +
+         (1 - alpha * abs_cmo / 100) *
+         nz(vidya[1])
+
+    ta.sma(vidya, smoothing_length)
+
+// ────────── CALCULATIONS ──────────
+
+float vidya = vidya_calc(
+     source, vidya_length, vidya_momentum)
+
+float atr = ta.atr(atr_length)
+
+float step_distance = band_distance / band_count
+
+// Middle VIDYA: no deviation
+float middle = vidya
+
+// Outer bands
+float upper_outer = vidya + atr * band_distance
+float lower_outer = vidya - atr * band_distance
+
+// Inner bands
+float upper_inner = vidya + atr * step_distance
+float lower_inner = vidya - atr * step_distance
+
+// Intermediate bands
+float upper_intermediate = vidya + atr * step_distance * 2
+float lower_intermediate = vidya - atr * step_distance * 2
+
+// ────────── TREND DETECTION ──────────
+
+var bool is_trend_up = false
+
+if ta.crossover(source, upper_outer)
+    is_trend_up := true
+
+if ta.crossunder(source, lower_outer)
+    is_trend_up := false
+
+bool trend_cross_up = is_trend_up and not is_trend_up[1]
+bool trend_cross_down = not is_trend_up and is_trend_up[1]
+
+// Suggestions use the reversal candle's close as a market-order reference. The levels are
+// frozen when the suggestion fires; a later reversal closes its entry window.
+float suggestion_entry = math.round_to_mintick(close)
+float long_stop = math.round_to_mintick(suggestion_entry - atr * suggestion_stop_atr)
+float long_target = math.round_to_mintick(suggestion_entry + atr * suggestion_target_atr)
+float short_stop = math.round_to_mintick(suggestion_entry + atr * suggestion_stop_atr)
+float short_target = math.round_to_mintick(suggestion_entry - atr * suggestion_target_atr)
+bool long_ready = not na(atr) and not na(suggestion_entry) and long_stop > 0 and long_stop < suggestion_entry and long_target > suggestion_entry
+bool short_ready = not na(atr) and not na(suggestion_entry) and short_target > 0 and short_target < suggestion_entry and short_stop > suggestion_entry
+
+degenview.suggest("vidya-long", side = "long", trigger = trend_cross_up and long_ready,
+     valid = is_trend_up, entry_type = "market", entry = suggestion_entry,
+     stop_loss = long_stop, take_profit = long_target, ttl_minutes = suggestion_ttl,
+     max_bars = suggestion_bars, reason = "VIDYA trend turned up")
+
+degenview.suggest("vidya-short", side = "short", trigger = trend_cross_down and short_ready,
+     valid = not is_trend_up, entry_type = "market", entry = suggestion_entry,
+     stop_loss = short_stop, take_profit = short_target, ttl_minutes = suggestion_ttl,
+     max_bars = suggestion_bars, reason = "VIDYA trend turned down")
+
+color trend_color = is_trend_up ? up_color : down_color
+
+float trend_level = is_trend_up ? lower_outer : upper_outer
+
+if ta.change(is_trend_up)
+    trend_level := na
+
+// ────────── LIQUIDITY LEVELS ──────────
+
+var array<line> liquidity_low = array.new<line>()
+var array<line> liquidity_high = array.new<line>()
+
+var float volume_value = na
+
+int pivot_bars = 3
+
+method extend_liquidity(array<line> levels, float level, bool cross_down, float vol) =>
+    if levels.size() > 0 and last_bar_index - bar_index < 5000
+        for i = levels.size() - 1 to 0
+            line liquidity_line = levels.get(i)
+            float line_level = line.get_y2(liquidity_line)
+
+            bool crossed = cross_down ?
+                 level < line_level and level[1] >= line_level :
+                 level > line_level and level[1] <= line_level
+
+            bool recent = bar_index - line.get_x1(liquidity_line) < 50
+
+            if crossed and recent
+                line.set_x2(liquidity_line, bar_index)
+                levels.remove(i)
+
+                label.new(
+                     bar_index - 1, level[1],
+                     str.tostring(vol, format.volume),
+                     color = color.new(color.black, 99),
+                     textcolor = chart.fg_color,
+                     style = cross_down ?
+                         label.style_label_lower_left :
+                         label.style_label_upper_left,
+                     size = size.small)
+
+                label.new(
+                     bar_index - 1, level[1], "◉",
+                     color = color.new(color.black, 100),
+                     textcolor = cross_down ? down_color : up_color,
+                     style = label.style_label_center)
+
+bool pivot_high = not na(ta.pivothigh(pivot_bars, pivot_bars))
+bool pivot_low = not na(ta.pivotlow(close, pivot_bars, pivot_bars))
+
+float average_pivot_volume = math.sum(volume, pivot_bars * 2) / (pivot_bars * 2)
+
+if show_liquidity
+    if pivot_low and low[pivot_bars] > trend_level
+        line new_line = line.new(
+             bar_index[pivot_bars], low[pivot_bars],
+             bar_index[pivot_bars] + 5, low[pivot_bars],
+             color = color.new(up_color, 50))
+
+        liquidity_low.push(new_line)
+        volume_value := average_pivot_volume
+
+    if pivot_high and high[pivot_bars] < trend_level
+        line new_line = line.new(
+             bar_index[pivot_bars], high[pivot_bars],
+             bar_index[pivot_bars] + 5, high[pivot_bars],
+             color = color.new(down_color, 50))
+
+        liquidity_high.push(new_line)
+        volume_value := -average_pivot_volume
+
+    liquidity_high.extend_liquidity(trend_level, true, volume_value)
+    liquidity_low.extend_liquidity(trend_level, false, volume_value)
+
+// ────────── VOLUME STATISTICS ──────────
+
+var float buy_volume = 0.0
+var float sell_volume = 0.0
+
+if trend_cross_up or trend_cross_down
+    buy_volume := 0.0
+    sell_volume := 0.0
+else
+    buy_volume += close > open ? nz(volume) : 0
+    sell_volume += close < open ? nz(volume) : 0
+
+float avg_volume = (buy_volume + sell_volume) / 2
+
+float delta_volume = avg_volume > 0 ?
+     (buy_volume - sell_volume) / avg_volume : 0
+
+var label volume_label = na
+
+if barstate.islast
+    label.delete(volume_label)
+
+    if show_volume
+        volume_label := label.new(
+             bar_index, vidya,
+             "Buy: " + str.tostring(buy_volume, format.volume) +
+             "\nSell: " + str.tostring(sell_volume, format.volume) +
+             "\nDelta: " + str.tostring(delta_volume, format.percent),
+             color = color.new(trend_color, 90),
+             textcolor = chart.fg_color,
+             style = label.style_label_left)
+
+// ────────── PLOTS ──────────
+
+// Middle VIDYA
+plot(
+     middle,
+     title = "Middle VIDYA",
+     color = dynamic_color ? trend_color : middle_color,
+     linewidth = 3)
+
+// Upper bands
+p_upper = plot(
+     upper_outer,
+     title = "Upper Outer Band",
+     color = down_color,
+     linewidth = 2)
+
+plot(
+     band_count >= 2 ? upper_inner : na,
+     title = "Upper Inner Band",
+     color = color.new(down_color, 40),
+     linewidth = 1)
+
+plot(
+     band_count == 3 ? upper_intermediate : na,
+     title = "Upper Intermediate Band",
+     color = color.new(down_color, 20),
+     linewidth = 1)
+
+// Lower bands
+p_lower = plot(
+     lower_outer,
+     title = "Lower Outer Band",
+     color = up_color,
+     linewidth = 2)
+
+plot(
+     band_count >= 2 ? lower_inner : na,
+     title = "Lower Inner Band",
+     color = color.new(up_color, 40),
+     linewidth = 1)
+
+plot(
+     band_count == 3 ? lower_intermediate : na,
+     title = "Lower Intermediate Band",
+     color = color.new(up_color, 20),
+     linewidth = 1)
+
+// Band shading
+fill(
+     p_upper, p_lower,
+     color = shadow ? color.new(trend_color, 92) : na,
+     title = "Band Shading")
+
+// Trend signals
+plotshape(
+     show_signals and trend_cross_up[1] ? trend_level : na,
+     title = "Trend Up",
+     style = shape.labelup,
+     location = location.absolute,
+     color = up_color,
+     text = "▲",
+     textcolor = chart.fg_color,
+     size = size.tiny)
+
+plotshape(
+     show_signals and trend_cross_down[1] ? trend_level : na,
+     title = "Trend Down",
+     style = shape.labeldown,
+     location = location.absolute,
+     color = down_color,
+     text = "▼",
+     textcolor = chart.fg_color,
+     size = size.tiny)

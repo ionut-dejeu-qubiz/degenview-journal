@@ -18,6 +18,7 @@ pub mod snapshot;
 pub mod sync;
 pub mod tab;
 pub mod taker_flow;
+pub mod trade_suggestion;
 pub mod trading;
 pub mod tradingview;
 pub mod update;

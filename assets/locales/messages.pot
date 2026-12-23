@@ -843,7 +843,12 @@ msgstr ""
 msgid "Above Code"
 msgstr ""
 
+#: src/ui/trade_suggestions.rs
+msgid "Accept"
+msgstr ""
+
 #: src/model/paper/format.rs
+#: src/ui/trade_suggestions.rs
 msgid "Accepted"
 msgstr ""
 
@@ -910,6 +915,7 @@ msgstr ""
 #: src/ui/alert/center.rs
 #: src/ui/alert/script_list.rs
 #: src/ui/settings/provider_card.rs
+#: src/ui/trade_suggestions.rs
 msgid "Active"
 msgstr ""
 
@@ -989,6 +995,10 @@ msgstr ""
 #: src/ui/pine/logs_view/mod.rs
 msgid ""
 "Add a Pine script that calls the log functions and its messages appear here."
+msgstr ""
+
+#: src/ui/trade_suggestions.rs
+msgid "Add a Pine script to this chart."
 msgstr ""
 
 #: src/ui/portfolio/empty.rs
@@ -1530,6 +1540,10 @@ msgstr ""
 
 #: src/ui/pine/logs_view/mod.rs
 msgid "All bars"
+msgstr ""
+
+#: src/ui/trade_suggestions.rs
+msgid "All charts in this workspace"
 msgstr ""
 
 #: src/ui/mcp/activity.rs
@@ -2545,6 +2559,10 @@ msgstr ""
 msgid "Back"
 msgstr ""
 
+#: src/ui/trade_suggestions.rs
+msgid "Back to latest"
+msgstr ""
+
 #: src/ui/replay/bar.rs
 msgid "Back to start"
 msgstr ""
@@ -2678,6 +2696,10 @@ msgstr ""
 
 #: src/model/drawings/tool.rs
 msgid "Bars pattern"
+msgstr ""
+
+#: src/ui/trade_suggestions.rs
+msgid "Bars remaining: {bars}"
 msgstr ""
 
 #: src/ui/portfolio/sheets.rs
@@ -3333,6 +3355,7 @@ msgstr ""
 #: src/ui/settings/mcp/mod.rs
 #: src/ui/settings/mcp/permissions_sheet.rs
 #: src/ui/settings/pine_studio/mod.rs
+#: src/ui/trade_suggestions.rs
 #: src/ui/tradingview/choose/mod.rs
 #: src/ui/tradingview/result.rs
 #: src/ui/tradingview/welcome/mod.rs
@@ -3788,6 +3811,10 @@ msgstr ""
 msgid "Chart grid"
 msgstr ""
 
+#: src/ui/trade_suggestions.rs
+msgid "Chart is not supported"
+msgstr ""
+
 #: src/model/drawings/tool.rs
 msgid "Chart patterns"
 msgstr ""
@@ -3959,6 +3986,10 @@ msgstr ""
 #: src/ui/tradingview/choose/mod.rs
 #: src/ui/tradingview/result.rs
 msgid "Choose Folder…"
+msgstr ""
+
+#: src/ui/trade_suggestions.rs
+msgid "Choose Scan to find historical suggestions."
 msgstr ""
 
 #: src/host/tradingview/mod.rs
@@ -4343,6 +4374,7 @@ msgstr ""
 #: src/ui/settings/data_sources/words.rs
 #: src/ui/setup/mod.rs
 #: src/ui/snapshot_studio/window/mod.rs
+#: src/ui/trade_suggestions.rs
 #: src/ui/tradingview/done.rs
 #: src/ui/window/chrome.rs
 msgid "Close"
@@ -5261,6 +5293,10 @@ msgstr ""
 msgid "Could not draw the image."
 msgstr ""
 
+#: src/workspace/trade_suggestions/panel.rs
+msgid "Could not enable suggestions."
+msgstr ""
+
 #: src/service/snapshot/export.rs
 msgid "Could not find a folder to save the image in."
 msgstr ""
@@ -5285,6 +5321,10 @@ msgstr ""
 
 #: src/mcp/mod.rs
 msgid "Could not listen on port {port}: {error}"
+msgstr ""
+
+#: src/ui/trade_suggestions.rs
+msgid "Could not load suggestions. Trying again."
 msgstr ""
 
 #: src/mcp/transport/tls.rs
@@ -5452,6 +5492,10 @@ msgstr ""
 msgid "Could not save to the keyring: {reason}"
 msgstr ""
 
+#: src/workspace/trade_suggestions/panel.rs
+msgid "Could not save your decision."
+msgstr ""
+
 #: src/host/editor_theme/mod.rs
 msgid "Could not save your themes: {error}"
 msgstr ""
@@ -5462,6 +5506,10 @@ msgstr ""
 
 #: src/ui/settings/api_keys.rs
 msgid "Could not save: {error}"
+msgstr ""
+
+#: src/ui/trade_suggestions.rs
+msgid "Could not scan this chart and its enabled scripts."
 msgstr ""
 
 #: src/host/sync/mod.rs
@@ -5918,6 +5966,10 @@ msgstr ""
 msgid "Currency the alert is checked in"
 msgstr ""
 
+#: src/ui/trade_suggestions.rs
+msgid "Current"
+msgstr ""
+
 #: src/ui/chart/symbol_picker/dashboards.rs
 msgid "Current Bitcoin/Altcoin season reading"
 msgstr ""
@@ -6187,6 +6239,10 @@ msgstr ""
 
 #: src/ui/settings/data_sources/sheet/mod.rs
 msgid "Days start at midnight in"
+msgstr ""
+
+#: src/ui/trade_suggestions.rs
+msgid "Deadline: {time}"
 msgstr ""
 
 #: src/ui/fundamentals/labels.rs
@@ -6710,6 +6766,7 @@ msgid "Disable logging"
 msgstr ""
 
 #: src/mcp/state.rs
+#: src/ui/trade_suggestions.rs
 msgid "Disabled"
 msgstr ""
 
@@ -6784,11 +6841,16 @@ msgstr ""
 #: src/ui/paper/panel/mod.rs
 #: src/ui/replay/bar.rs
 #: src/ui/settings/sync.rs
+#: src/ui/trade_suggestions.rs
 msgid "Dismiss"
 msgstr ""
 
 #: src/ui/settings/sync.rs
 msgid "Dismiss All"
+msgstr ""
+
+#: src/ui/trade_suggestions.rs
+msgid "Dismissed"
 msgstr ""
 
 #: src/ui/drawing/properties/style.rs
@@ -7802,6 +7864,10 @@ msgstr ""
 msgid "Entry id: {id}"
 msgstr ""
 
+#: src/ui/trade_suggestions.rs
+msgid "Entry: {price}"
+msgstr ""
+
 #: src/ui/settings/api_keys.rs
 msgid "Environment"
 msgstr ""
@@ -8065,6 +8131,22 @@ msgstr ""
 msgid "Expired"
 msgstr ""
 
+#: src/ui/trade_suggestions.rs
+msgid "Expired: bar limit"
+msgstr ""
+
+#: src/ui/trade_suggestions.rs
+msgid "Expired: condition failed"
+msgstr ""
+
+#: src/ui/trade_suggestions.rs
+msgid "Expired: monitoring interrupted"
+msgstr ""
+
+#: src/ui/trade_suggestions.rs
+msgid "Expired: time limit"
+msgstr ""
+
 #: src/ui/chart/symbol_picker/detail/mod.rs
 msgid "Expires"
 msgstr ""
@@ -8089,6 +8171,10 @@ msgstr ""
 
 #: src/ui/chart/symbol_picker/tabs.rs
 msgid "Expiry date"
+msgstr ""
+
+#: src/ui/trade_suggestions.rs
+msgid "Expiry not established"
 msgstr ""
 
 #: src/pine_studio/ai/panel.rs
@@ -9517,6 +9603,7 @@ msgstr ""
 #: src/ui/alert/center.rs
 #: src/ui/broker/panel.rs
 #: src/ui/paper/tables.rs
+#: src/ui/trade_suggestions.rs
 msgid "History"
 msgstr ""
 
@@ -10936,6 +11023,7 @@ msgid ""
 msgstr ""
 
 #: src/model/broker/ticket.rs
+#: src/ui/trade_suggestions.rs
 msgid "Limit"
 msgstr ""
 
@@ -11500,6 +11588,7 @@ msgstr ""
 #: src/ui/drawing/layer/forecast_shapes.rs
 #: src/ui/market_flow/mod.rs
 #: src/ui/pine/report.rs
+#: src/ui/trade_suggestions.rs
 msgid "Long"
 msgstr ""
 
@@ -11749,6 +11838,7 @@ msgstr ""
 #: src/ui/market_flow/mod.rs
 #: src/ui/pine/scanner/mod.rs
 #: src/ui/trade/tables.rs
+#: src/ui/trade_suggestions.rs
 msgid "Market"
 msgstr ""
 
@@ -12089,6 +12179,14 @@ msgstr ""
 
 #: src/model/pine/bundled/mod.rs
 msgid "Money Flow Index"
+msgstr ""
+
+#: src/ui/trade_suggestions.rs
+msgid "Monitoring"
+msgstr ""
+
+#: src/ui/trade_suggestions.rs
+msgid "Monitoring paused"
 msgstr ""
 
 #: src/ui/fundamentals/labels.rs
@@ -12770,6 +12868,10 @@ msgstr ""
 msgid "No account"
 msgstr ""
 
+#: src/ui/trade_suggestions.rs
+msgid "No active suggestions."
+msgstr ""
+
 #: src/ui/pine/scanner/mod.rs
 msgid "No alert fired in evaluated history"
 msgstr ""
@@ -12927,6 +13029,10 @@ msgstr ""
 
 #: src/model/session_stats/mod.rs
 msgid "No gaps on this market"
+msgstr ""
+
+#: src/ui/trade_suggestions.rs
+msgid "No historical suggestions found."
 msgstr ""
 
 #: src/ui/chart/symbol_picker/results.rs
@@ -13156,6 +13262,10 @@ msgstr ""
 
 #: src/ui/chart/symbol_picker/results.rs
 msgid "No strike starts with “{query}”."
+msgstr ""
+
+#: src/ui/trade_suggestions.rs
+msgid "No suggestion history."
 msgstr ""
 
 #: src/ui/settings/data_sources/mod.rs
@@ -13775,6 +13885,7 @@ msgid "Oil & gold"
 msgstr ""
 
 #: src/ui/chart/session_stats_view/result.rs
+#: src/ui/trade_suggestions.rs
 msgid "Older"
 msgstr ""
 
@@ -14279,6 +14390,8 @@ msgid "Order placed"
 msgstr ""
 
 #: src/ui/trade/order_sheet/state.rs
+#: src/ui/trade_suggestions.rs
+#: src/workspace/trade/mod.rs
 msgid "Order placed."
 msgstr ""
 
@@ -14303,6 +14416,10 @@ msgstr ""
 
 #: src/ui/trade/order_sheet/mod.rs
 msgid "Orders are available as soon as it is connected."
+msgstr ""
+
+#: src/ui/trade/order_sheet/mod.rs
+msgid "Orders from historical suggestions are not linked to suggestion history."
 msgstr ""
 
 #: src/trading/broker/backend.rs
@@ -14523,6 +14640,8 @@ msgstr ""
 #: src/trading/paper/backend.rs
 #: src/ui/settings/brokers.rs
 #: src/ui/settings/window.rs
+#: src/ui/trade/order_sheet/review.rs
+#: src/ui/trade_suggestions.rs
 msgid "Paper trading"
 msgstr ""
 
@@ -14985,6 +15104,7 @@ msgid "Pivot names"
 msgstr ""
 
 #: src/model/mcp/operation.rs
+#: src/ui/trade_suggestions.rs
 msgid "Place a paper order"
 msgstr ""
 
@@ -15328,6 +15448,10 @@ msgstr ""
 
 #: src/ui/fundamentals/labels.rs
 msgid "Premiums earned"
+msgstr ""
+
+#: src/ui/trade_suggestions.rs
+msgid "Preparing suggestions…"
 msgstr ""
 
 #: src/ui/tradingview/result.rs
@@ -16237,6 +16361,10 @@ msgstr ""
 msgid "Rejected"
 msgstr ""
 
+#: src/ui/trade_suggestions.rs
+msgid "Rejected signals: {count}"
+msgstr ""
+
 #: src/model/pine/bundled/mod.rs
 msgid "Relative Strength Index, 14 periods, 0 to 100."
 msgstr ""
@@ -16782,6 +16910,10 @@ msgstr ""
 msgid "Request id: {id}"
 msgstr ""
 
+#: src/ui/trade_suggestions.rs
+msgid "Requested {requested} bars · {available} available"
+msgstr ""
+
 #: src/ui/portfolio/transaction_editor.rs
 #: src/ui/trade/order_sheet/form.rs
 msgid "Required"
@@ -17170,6 +17302,7 @@ msgid "Review or discard the other bracket change first."
 msgstr ""
 
 #: src/ui/alert/script_list.rs
+#: src/ui/trade/order_sheet/review.rs
 msgid "Review required"
 msgstr ""
 
@@ -17683,8 +17816,20 @@ msgstr ""
 msgid "Scales"
 msgstr ""
 
+#: src/ui/trade_suggestions.rs
+msgid "Scan"
+msgstr ""
+
 #: src/ui/pine/scanner/mod.rs
 msgid "Scanner settings need attention."
+msgstr ""
+
+#: src/ui/trade_suggestions.rs
+msgid "Scanning historical suggestions…"
+msgstr ""
+
+#: src/ui/trade_suggestions.rs
+msgid "Scans use the selected chart."
 msgstr ""
 
 #: src/model/drawings/mod.rs
@@ -17724,6 +17869,10 @@ msgstr ""
 msgid "Script name"
 msgstr ""
 
+#: src/ui/trade_suggestions.rs
+msgid "Script or storage error"
+msgstr ""
+
 #: src/ui/alert/script_list.rs
 msgid "Script stopped with an error"
 msgstr ""
@@ -17736,6 +17885,10 @@ msgstr ""
 #: src/ui/setup/words.rs
 #: src/ui/tradingview/preview/mod.rs
 msgid "Scripts"
+msgstr ""
+
+#: src/ui/trade_suggestions.rs
+msgid "Scripts on this chart"
 msgstr ""
 
 #: src/ui/pine/logs_view/mod.rs
@@ -18413,6 +18566,7 @@ msgstr ""
 #: src/ui/drawing/layer/forecast_shapes.rs
 #: src/ui/market_flow/mod.rs
 #: src/ui/pine/report.rs
+#: src/ui/trade_suggestions.rs
 msgid "Short"
 msgstr ""
 
@@ -18802,6 +18956,10 @@ msgstr ""
 
 #: src/ui/mcp/activity.rs
 msgid "Sign-in refused"
+msgstr ""
+
+#: src/ui/trade_suggestions.rs
+msgid "Signal: {time}"
 msgstr ""
 
 #: src/ui/settings/alpaca_sign_in.rs
@@ -19410,6 +19568,10 @@ msgstr ""
 msgid "Stop loss"
 msgstr ""
 
+#: src/ui/trade_suggestions.rs
+msgid "Stop loss: {price}"
+msgstr ""
+
 #: src/trading/confirm.rs
 #: src/trading/edit/mod.rs
 #: src/ui/trade/order_sheet/form.rs
@@ -19831,6 +19993,10 @@ msgstr ""
 
 #: src/ui/trade/order_sheet/form.rs
 msgid "Take profit / stop loss"
+msgstr ""
+
+#: src/ui/trade_suggestions.rs
+msgid "Take profit: {price}"
 msgstr ""
 
 #: src/ui/settings/data_sources/words.rs
@@ -22051,6 +22217,12 @@ msgstr ""
 msgid "This source was removed."
 msgstr ""
 
+#: src/workspace/trade/mod.rs
+#: src/workspace/trade/sheet.rs
+#: src/workspace/trade_suggestions/panel.rs
+msgid "This suggestion is not available."
+msgstr ""
+
 #: src/model/paper/mod.rs
 msgid "This symbol is not supported by Paper Trading."
 msgstr ""
@@ -22423,6 +22595,11 @@ msgstr ""
 
 #: src/ui/portfolio/statistics/mod.rs
 msgid "Tracking Since"
+msgstr ""
+
+#: src/ui/trade_suggestions.rs
+#: src/ui/workspace/toolbar.rs
+msgid "Trade Suggestions"
 msgstr ""
 
 #: src/ui/settings/data_sources/sheet/mod.rs
@@ -26337,6 +26514,10 @@ msgstr ""
 
 #: src/ui/chart/settings/mod.rs
 msgid "{market} · Changes apply as you make them"
+msgstr ""
+
+#: src/ui/trade_suggestions.rs
+msgid "{market} · {timeframe}"
 msgstr ""
 
 #: src/ui/workspace/empty_state/tiles.rs

@@ -15,7 +15,7 @@ chart, until it is a page over (`history::bound`), because cutting one for each 
 the script over on every bar. A shorter range drops the oldest candles and the pages on their way;
 scrolling never loads past the range, so a backtest does not change by looking at it. Sources that
 hold less answer less: the report prints the dates and the bar count of the run whose figures it
-shows. A script that needs more than the runtime's deadline (`Limits::deadline_seconds`, 40 s) over a long
+shows. A script that needs more than the runtime's deadline (`Limits::deadline_seconds`, 120 s) over a long
 range fails as it would on a chart. Chart and picker runs use `work_queue::SCRIPTS`, never the
 workers that fetch candles.
 

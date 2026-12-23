@@ -231,6 +231,7 @@ impl Session {
             last_committed_open_time: None,
             once_per_bar_ledger: HashSet::new(),
             emitted_alerts: Vec::new(),
+            suggestions: None,
             logs: crate::logs::LogSink::default(),
             mintick: supplied_mintick.unwrap_or(DEFAULT_MINTICK),
             footprints: Default::default(),

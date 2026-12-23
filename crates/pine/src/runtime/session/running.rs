@@ -298,6 +298,9 @@ impl Session {
             self.once_per_bar_ledger.clear();
         }
         self.emitted_alerts.clear();
+        if let Some(sink) = &mut self.suggestions {
+            sink.begin_bar();
+        }
         if is_new
             && self.known_bar_seconds().is_none()
             && let Some(previous) = self.last_open_time
@@ -392,6 +395,9 @@ impl Session {
             self.capture_intrabar_objects();
         }
         if confirmed {
+            if let Some(sink) = &mut self.suggestions {
+                sink.commit(open_time, candle.close_time, realtime);
+            }
             if self.keeps_series_bars {
                 self.series_bars.push(crate::runtime::state::LoggedBar {
                     bar: candle.clone(),

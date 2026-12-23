@@ -1,0 +1,126 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="554" viewBox="0 0 1040 554" role="img" aria-labelledby="title description">
+  <title id="title">Trade suggestions with multiple indicators on one chart</title>
+  <desc id="description">One BTC/USD chart shows two moving averages over price and separate RSI and ATR panes. The right dock shows a long suggestion from the EMA crossover strategy and a short suggestion from the range rejection strategy. Each card identifies the indicators it uses and has its own entry, stop loss, take profit, expiry, and Accept button.</desc>
+  <defs>
+    <style>
+      @font-face { font-family: Inter; src: url('../assets/fonts/Inter-Regular.ttf') format('truetype'); }
+      text { font-family: Inter, 'Segoe UI', sans-serif; font-size: 13px; fill: #ebebf0; }
+      .title { font-size: 19px; }
+      .name { font-size: 15px; }
+      .note { font-size: 12px; fill: #a4a8aa; }
+      .axis { font-size: 11px; fill: #a4a8aa; }
+      .line { fill: none; stroke: #384246; }
+      .grid { fill: none; stroke: #2c3336; }
+      .card { fill: #1b2225; stroke: #384246; }
+      .profit { fill: #7bd1b4; }
+      .loss { fill: #eda898; }
+      .expiry { font-size: 12px; fill: #e4bb83; }
+      .button-label { fill: #161a1c; }
+    </style>
+    <g id="accept">
+      <rect width="72" height="26" rx="5" fill="#e2e5e6"/>
+      <text x="36" y="17.5" class="button-label" text-anchor="middle">Accept</text>
+    </g>
+  </defs>
+
+  <rect width="1040" height="554" fill="#101416"/>
+  <rect x="16.5" y="16.5" width="1007" height="521" fill="#181d20" stroke="#384246"/>
+  <path d="M17 60.5h1006" class="line"/>
+  <text x="35" y="44" class="name">BTC/USD</text>
+  <rect x="116" y="28" width="32" height="24" rx="4" fill="#343e42"/>
+  <text x="132" y="44" text-anchor="middle">5m</text>
+  <text x="171" y="44">Indicators</text>
+  <rect x="838" y="28" width="165" height="24" rx="4" fill="#343e42"/>
+  <path d="M852 34h15v11h-15zM861 34v11" fill="none" stroke="#a4a8aa" stroke-width="1.3"/>
+  <text x="878" y="44">Trade Suggestions</text>
+
+  <g aria-label="BTC/USD chart with EMA overlays, an RSI pane and an ATR pane">
+    <rect x="17" y="61" width="631" height="476" fill="#1a1a1a"/>
+    <path d="M16 323.5h632m-632 94h632m-632 95h632" class="line"/>
+    <path d="M125.5 121v391m110-391v391m110-391v391m110-391v391m110-391v391M588.5 121v391M17 159.5h571m-571 75h571m-571 75h571" class="grid"/>
+    <text x="35" y="87" class="name">Bitcoin / US Dollar</text>
+    <text x="181" y="87" class="note">5m · Coinbase</text>
+    <path d="M35 105h13" stroke="#e1ba82" stroke-width="2"/>
+    <text x="54" y="109" class="note">EMA 9</text>
+    <path d="M118 105h13" stroke="#c6a9d8" stroke-width="2"/>
+    <text x="137" y="109" class="note">EMA 21</text>
+
+    <g fill="none" stroke="#65bd9f">
+      <path d="M38 235v37m46-50v42m46-49v47m69-22v34m23-49v39m23-62v47m46-52v41m23-64v53m69-43v43m23-56v47m46-51v49m23-62v43m23-64v48m46-54v42m23-54v45" stroke-width="1.2"/>
+      <path d="M38 260v-12m46 4v-19m46 15v-22m69 41v-19m23 9v-21m23 4v-25m46 15v-23m23 9v-28m69 24v-17m23 7v-21m46 24v-21m23 10v-27m23 13v-32m46 25v-20m23 11v-24" stroke-width="8"/>
+    </g>
+    <g fill="none" stroke="#cf8378">
+      <path d="M61 237v34m46-41v36m46-41v43m23-38v59m92-82v41m69-73v49m23-42v45m69-57v49m92-88v48" stroke-width="1.2"/>
+      <path d="M61 246v17m46-25v18m46-22v23m23-12v28m92-54v18m69-53v25m23-15v24m69-34v21m92-66v24" stroke-width="8"/>
+    </g>
+    <path d="M38 255C104 239 122 236 173 258S237 232 276 221S311 194 347 200S389 205 426 194S473 177 507 153S547 150 567 143" fill="none" stroke="#e1ba82" stroke-width="1.8"/>
+    <path d="M38 250C110 246 140 241 181 253S229 246 283 230S330 218 388 214S446 203 490 188S545 168 567 160" fill="none" stroke="#c6a9d8" stroke-width="1.8"/>
+    <g text-anchor="end">
+      <text x="634" y="163" class="axis">64,200</text>
+      <text x="634" y="238" class="axis">64,000</text>
+      <text x="634" y="313" class="axis">63,800</text>
+    </g>
+
+    <text x="35" y="346">RSI 14</text>
+    <text x="89" y="346" class="note">62.4</text>
+    <path d="M17 365.5h571m-571 32h571" stroke="#45474a" stroke-dasharray="3 4" fill="none"/>
+    <path d="M38 382l23 3 23-8 23 3 23-8 23 14 23 8 23-6 23-5 23-10 23 3 23-6 23-3 23 12 23 6 23-8 23-5 23 8 23-4 23-10 23-4 23 8 23-6 23 7" fill="none" stroke="#a9c49b" stroke-width="1.65" stroke-linejoin="round"/>
+    <text x="634" y="369" text-anchor="end" class="axis">70</text>
+    <text x="634" y="401" text-anchor="end" class="axis">30</text>
+
+    <text x="35" y="441">ATR 14</text>
+    <text x="89" y="441" class="note">130.0</text>
+    <path d="M17 459.5h571m-571 30h571" class="grid"/>
+    <path d="M38 486C68 488 89 472 115 476S145 484 171 478S216 454 248 466S292 480 321 473S359 460 386 466S423 477 448 472S472 455 504 461S541 470 567 465" fill="none" stroke="#d7a29a" stroke-width="1.65"/>
+    <text x="634" y="463" text-anchor="end" class="axis">140</text>
+    <text x="634" y="493" text-anchor="end" class="axis">100</text>
+    <text x="125" y="529" text-anchor="middle" class="axis">08:30</text>
+    <text x="345" y="529" text-anchor="middle" class="axis">09:20</text>
+    <text x="565" y="529" text-anchor="middle" class="axis">10:10</text>
+  </g>
+
+  <g aria-label="Active trade suggestions for the selected chart">
+    <rect x="649" y="61" width="374" height="476" fill="#141a1c"/>
+    <path d="M648.5 61v476" class="line"/>
+    <text x="669" y="90" class="title">Trade Suggestions</text>
+    <rect x="669" y="103" width="334" height="30" rx="8" fill="#14191b" stroke="#384246"/>
+    <rect x="672" y="106" width="164" height="24" rx="6" fill="#343e42"/>
+    <text x="754" y="122" text-anchor="middle">Active · 2</text>
+    <text x="919" y="122" text-anchor="middle" class="note">History</text>
+    <text x="669" y="153" class="note">Focused chart</text>
+    <path d="m762 148 3.5 3.5 3.5-3.5" fill="none" stroke="#a4a8aa" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="1003" y="153" text-anchor="end" class="note">BTC/USD · 5m</text>
+
+    <g aria-label="EMA crossover long suggestion">
+      <rect x="669" y="169" width="334" height="164" rx="10" class="card"/>
+      <text x="684" y="193" class="name">EMA crossover</text>
+      <text x="988" y="193" text-anchor="end" class="profit">Long</text>
+      <text x="684" y="213" class="note">Uses EMA 9, EMA 21, RSI 14 and ATR 14</text>
+      <path d="M684 223.5h304m-304 51h304" class="line"/>
+      <text x="684" y="242" class="note">Limit entry</text>
+      <text x="790" y="242" class="note">Stop loss</text>
+      <text x="896" y="242" class="note">Take profit</text>
+      <text x="684" y="262">64,240</text>
+      <text x="790" y="262" class="loss">63,980</text>
+      <text x="896" y="262" class="profit">64,760</text>
+      <text x="684" y="308" class="expiry">2 bars left · 18m time limit</text>
+      <use href="#accept" x="916" y="290"/>
+    </g>
+
+    <g aria-label="Range rejection short suggestion" transform="translate(0 178)">
+      <rect x="669" y="169" width="334" height="164" rx="10" class="card"/>
+      <text x="684" y="193" class="name">Range rejection</text>
+      <text x="988" y="193" text-anchor="end" class="loss">Short</text>
+      <text x="684" y="213" class="note">Uses price, RSI 14 and ATR 14</text>
+      <path d="M684 223.5h304m-304 51h304" class="line"/>
+      <text x="684" y="242" class="note">Limit entry</text>
+      <text x="790" y="242" class="note">Stop loss</text>
+      <text x="896" y="242" class="note">Take profit</text>
+      <text x="684" y="262">64,330</text>
+      <text x="790" y="262" class="loss">64,520</text>
+      <text x="896" y="262" class="profit">63,950</text>
+      <text x="684" y="308" class="expiry">23m left</text>
+      <use href="#accept" x="916" y="290"/>
+    </g>
+  </g>
+</svg>

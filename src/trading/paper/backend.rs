@@ -171,7 +171,7 @@ fn instrument(market: &MarketRef) -> Result<PaperInstrument, Unavailable> {
 
 /// The sheet's draft as the paper ticket reads it, with the account's figures filled in: the free
 /// funds, the leverage and commission, the open position, and the market's prices.
-fn paper_ticket(
+pub(super) fn paper_ticket(
     host: &PaperHost,
     market: &MarketRef,
     draft: &TradeDraft,

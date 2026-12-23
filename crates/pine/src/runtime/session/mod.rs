@@ -29,6 +29,7 @@ mod running;
 mod scalar;
 pub(crate) mod slice_claims;
 mod statements;
+mod suggestions;
 
 /// The `strategy.*` readings a strategy keeps a history of, so `strategy.position_size[1]` works.
 const STRATEGY_SERIES: [&str; 5] = [
@@ -160,6 +161,7 @@ pub struct Session {
     pub last_committed_open_time: Option<i64>,
     pub once_per_bar_ledger: HashSet<usize>,
     pub emitted_alerts: Vec<AlertEvent>,
+    pub(crate) suggestions: Option<crate::suggestion::Sink>,
     /// The messages of `log.*()` calls. Not part of the rolled-back state: a realtime bar's messages
     /// outlive the bar's rollback.
     pub logs: crate::logs::LogSink,
@@ -358,6 +360,9 @@ impl Session {
         self.last_committed_open_time = None;
         self.once_per_bar_ledger.clear();
         self.emitted_alerts.clear();
+        if let Some(sink) = &mut self.suggestions {
+            sink.restart();
+        }
         self.footprints.clear();
         self.series_bars.clear();
         // A rebuild is a new run: what the provider could not give is asked for again, what it

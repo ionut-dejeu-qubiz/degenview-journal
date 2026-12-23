@@ -43,6 +43,7 @@ pub struct ToolbarInput<'a> {
     pub layouts: &'a [(u64, String)],
     pub active_layout: Option<u64>,
     pub watchlist_visible: bool,
+    pub suggestions_visible: bool,
     pub market_flow_visible: bool,
     pub object_tree_visible: bool,
     /// There is a chart to list the objects of (or a tree to close).
@@ -114,6 +115,7 @@ pub enum ToolbarAction {
     ImportTradingView,
     DeleteLayout(u64),
     ToggleWatchlist,
+    ToggleSuggestions,
     ToggleMarketFlow,
     ToggleObjectTree,
     OpenPortfolio,
@@ -434,6 +436,12 @@ fn right_items(input: &ToolbarInput) -> Vec<Item> {
                 .on_click(ToolbarAction::ToggleObjectTree),
         ),
         Item::Button(
+            Button::new("suggestions", tr!("Trade Suggestions"))
+                .icon(Icon::Clipboard)
+                .active(input.suggestions_visible)
+                .on_click(ToolbarAction::ToggleSuggestions),
+        ),
+        Item::Button(
             Button::new("watchlist", watchlist_tip)
                 .icon(Icon::List)
                 .active(input.watchlist_visible)
@@ -710,6 +718,7 @@ mod tests {
             layouts,
             active_layout: None,
             watchlist_visible: true,
+            suggestions_visible: false,
             market_flow_visible: false,
             object_tree_visible: false,
             can_list_objects: focused,

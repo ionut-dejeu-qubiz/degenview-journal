@@ -22,6 +22,7 @@ pub mod shortcut;
 pub mod snapshot_studio;
 pub mod theme;
 pub mod trade;
+pub(crate) mod trade_suggestions;
 pub mod tradingview;
 pub mod watchlist;
 pub mod webhook;

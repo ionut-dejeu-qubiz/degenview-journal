@@ -264,6 +264,100 @@ fn with_nothing_enabled_the_sheet_offers_every_venue_to_choose_from() {
 }
 
 #[test]
+fn a_suggestion_ticket_requests_review_without_sending_to_the_backend() {
+    use crate::model::trade_suggestion::{RunKey, SignalKey};
+    let _restore = theme::RestoreDefaultTheme;
+    let rig = rig();
+    rig.enable_paper();
+    let venue = Some(TradingVenue::Paper);
+    let mut screen = Screen::new(Vec2::new(720.0, 900.0));
+    let mut state = SheetState::default();
+    limit_order(&mut state, "0.5", "90000");
+    state.draft.bracket = true;
+    state.draft.stop_loss_text = "80000".into();
+    state.draft.take_profit_text = "100000".into();
+    state.bind_suggestion_for_test(SignalKey {
+        run: RunKey {
+            instance_id: "instance".into(),
+            revision: "revision".into(),
+            listing: "coinbase:BTC-USD".into(),
+            timeframe: "1m".into(),
+            session: "regular".into(),
+        },
+        rule_id: "rule".into(),
+        close_ms: 0,
+    });
+    rig.until_sendable(&mut screen, &mut state, venue);
+    let at = state.button.unwrap().center();
+    let mut actions = Vec::new();
+    for pressed in [true, false] {
+        actions.extend(
+            rig.frame(
+                &mut screen,
+                &mut state,
+                venue,
+                vec![
+                    egui::Event::PointerMoved(at),
+                    egui::Event::PointerButton {
+                        pos: at,
+                        button: egui::PointerButton::Primary,
+                        pressed,
+                        modifiers: egui::Modifiers::NONE,
+                    },
+                ],
+            )
+            .1,
+        );
+    }
+    assert!(
+        actions
+            .iter()
+            .any(|action| matches!(action, SheetAction::ReviewSuggestion))
+    );
+    assert!(rig.paper.lock().unwrap().snapshot().orders.is_empty());
+    state.resolve_suggestion_review(true);
+    let output = rig.frames(&mut screen, &mut state, venue, 2);
+    assert!(state.is_reviewing());
+    let place = output
+        .shapes
+        .iter()
+        .find_map(|clipped| match &clipped.shape {
+            egui::Shape::Text(text) if text.galley.text() == "Place order" => {
+                Some(text.pos + text.galley.size() / 2.0)
+            }
+            _ => None,
+        })
+        .expect("the confirmation button");
+    screen.save("sheet-suggestion-review", output);
+    let mut actions = Vec::new();
+    for pressed in [true, false] {
+        actions.extend(
+            rig.frame(
+                &mut screen,
+                &mut state,
+                venue,
+                vec![
+                    egui::Event::PointerMoved(place),
+                    egui::Event::PointerButton {
+                        pos: place,
+                        button: egui::PointerButton::Primary,
+                        pressed,
+                        modifiers: egui::Modifiers::NONE,
+                    },
+                ],
+            )
+            .1,
+        );
+    }
+    assert!(
+        actions
+            .iter()
+            .any(|action| matches!(action, SheetAction::SubmitSuggestion))
+    );
+    assert!(rig.paper.lock().unwrap().snapshot().orders.is_empty());
+}
+
+#[test]
 fn a_paper_order_is_typed_checked_and_placed_by_the_button() {
     let _restore = theme::RestoreDefaultTheme;
     let rig = rig();

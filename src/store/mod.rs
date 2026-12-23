@@ -40,6 +40,7 @@ pub mod sync;
 pub mod synced_drawing;
 pub mod timeframe_picker;
 pub mod timezone;
+pub mod trade_suggestion;
 pub mod watchlist;
 pub mod webhook;
 
@@ -301,6 +302,7 @@ impl Store {
         )?;
 
         self.create_pine_alert_schema()?;
+        self.create_trade_suggestion_schema()?;
 
         // Webhook delivery attempts. A row is claimed (`pending`) before the request goes out,
         // and the unique key means one trigger reaches one endpoint once, even if two processes

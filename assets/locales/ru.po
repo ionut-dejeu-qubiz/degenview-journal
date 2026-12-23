@@ -27858,3 +27858,184 @@ msgstr "API-секрет"
 #: src/ui/settings/broker_words.rs
 msgid "64 characters, from Bitvavo's API settings"
 msgstr "64 символа, из настроек API Bitvavo"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Trade Suggestions"
+msgstr "Торговые предложения"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Could not load suggestions. Trying again."
+msgstr "Не удалось загрузить предложения. Повторная попытка."
+
+
+#: src/ui/trade_suggestions.rs
+msgid "All charts in this workspace"
+msgstr "Все графики в этой рабочей области"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Scripts on this chart"
+msgstr "Скрипты на этом графике"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Add a Pine script to this chart."
+msgstr "Добавьте на график скрипт Pine."
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Preparing suggestions…"
+msgstr "Подготовка предложений…"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Monitoring"
+msgstr "Отслеживание"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Monitoring paused"
+msgstr "Отслеживание приостановлено"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Script or storage error"
+msgstr "Ошибка скрипта или хранилища"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Chart is not supported"
+msgstr "График не поддерживается"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "No active suggestions."
+msgstr "Нет активных предложений."
+
+
+#: src/ui/trade_suggestions.rs
+msgid "No suggestion history."
+msgstr "История предложений пуста."
+
+
+#: src/ui/trade_suggestions.rs
+msgid "{market} · {timeframe}"
+msgstr "{market} · {timeframe}"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Entry: {price}"
+msgstr "Вход: {price}"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Stop loss: {price}"
+msgstr "Стоп-лосс: {price}"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Take profit: {price}"
+msgstr "Тейк-профит: {price}"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Signal: {time}"
+msgstr "Сигнал: {time}"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Deadline: {time}"
+msgstr "Срок: {time}"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Bars remaining: {bars}"
+msgstr "Осталось свечей: {bars}"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Dismissed"
+msgstr "Отклонено"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Expired: time limit"
+msgstr "Истекло: по времени"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Expired: bar limit"
+msgstr "Истекло: по числу свечей"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Expired: condition failed"
+msgstr "Истекло: условие не выполнено"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Expired: monitoring interrupted"
+msgstr "Истекло: отслеживание прервано"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Accept"
+msgstr "Принять"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Back to latest"
+msgstr "К последним"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Could not enable suggestions."
+msgstr "Не удалось включить предложения."
+
+
+#: src/ui/trade_suggestions.rs
+msgid "This suggestion is not available."
+msgstr "Это предложение недоступно."
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Could not save your decision."
+msgstr "Не удалось сохранить ваше решение."
+
+msgid "Current"
+msgstr "Текущие"
+
+msgid "Scan"
+msgstr "Сканировать"
+
+msgid "Choose Scan to find historical suggestions."
+msgstr "Нажмите «Сканировать», чтобы найти прошлые предложения."
+
+msgid "Scanning historical suggestions…"
+msgstr "Поиск прошлых предложений…"
+
+msgid "Requested {requested} bars · {available} available"
+msgstr "Запрошено баров: {requested} · доступно: {available}"
+
+msgid "Rejected signals: {count}"
+msgstr "Отклонено сигналов: {count}"
+
+msgid "Could not scan this chart and its enabled scripts."
+msgstr "Не удалось просканировать график и его включённые скрипты."
+
+msgid "No historical suggestions found."
+msgstr "Прошлые предложения не найдены."
+
+msgid "Expiry not established"
+msgstr "Истечение не определено"
+
+
+msgid "Orders from historical suggestions are not linked to suggestion history."
+msgstr "Ордера по прошлым предложениям не связаны с историей предложений."
+
+
+msgid "Scans use the selected chart."
+msgstr "Сканирование использует выбранный график."
+

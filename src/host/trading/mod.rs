@@ -79,6 +79,9 @@ fn paper_was_used(host: &PaperHost) -> bool {
 }
 
 impl TradingHub {
+    pub(crate) fn paper_host(&self) -> &Arc<Mutex<PaperHost>> {
+        &self.paper
+    }
     pub fn new(
         brokers: Arc<BrokerHost>,
         paper: Arc<Mutex<PaperHost>>,

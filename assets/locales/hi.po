@@ -26177,3 +26177,184 @@ msgstr "API सीक्रेट"
 #: src/ui/settings/broker_words.rs
 msgid "64 characters, from Bitvavo's API settings"
 msgstr "64 अक्षर, Bitvavo की API सेटिंग से"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Trade Suggestions"
+msgstr "ट्रेड सुझाव"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Could not load suggestions. Trying again."
+msgstr "सुझाव लोड नहीं हो सके। फिर कोशिश की जा रही है।"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "All charts in this workspace"
+msgstr "इस कार्यक्षेत्र के सभी चार्ट"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Scripts on this chart"
+msgstr "इस चार्ट की स्क्रिप्ट"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Add a Pine script to this chart."
+msgstr "इस चार्ट में Pine स्क्रिप्ट जोड़ें।"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Preparing suggestions…"
+msgstr "सुझाव तैयार किए जा रहे हैं…"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Monitoring"
+msgstr "निगरानी जारी है"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Monitoring paused"
+msgstr "निगरानी रुकी हुई है"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Script or storage error"
+msgstr "स्क्रिप्ट या संग्रहण में त्रुटि"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Chart is not supported"
+msgstr "यह चार्ट समर्थित नहीं है"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "No active suggestions."
+msgstr "कोई सक्रिय सुझाव नहीं है।"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "No suggestion history."
+msgstr "सुझावों का इतिहास नहीं है।"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "{market} · {timeframe}"
+msgstr "{market} · {timeframe}"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Entry: {price}"
+msgstr "प्रवेश: {price}"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Stop loss: {price}"
+msgstr "स्टॉप लॉस: {price}"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Take profit: {price}"
+msgstr "टेक प्रॉफिट: {price}"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Signal: {time}"
+msgstr "संकेत: {time}"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Deadline: {time}"
+msgstr "समय सीमा: {time}"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Bars remaining: {bars}"
+msgstr "शेष बार: {bars}"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Dismissed"
+msgstr "खारिज किया गया"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Expired: time limit"
+msgstr "समाप्त: समय सीमा"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Expired: bar limit"
+msgstr "समाप्त: बार सीमा"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Expired: condition failed"
+msgstr "समाप्त: शर्त पूरी नहीं हुई"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Expired: monitoring interrupted"
+msgstr "समाप्त: निगरानी बाधित हुई"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Accept"
+msgstr "स्वीकार करें"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Back to latest"
+msgstr "नवीनतम पर लौटें"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Could not enable suggestions."
+msgstr "सुझाव चालू नहीं हो सके।"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "This suggestion is not available."
+msgstr "यह सुझाव उपलब्ध नहीं है।"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Could not save your decision."
+msgstr "आपका निर्णय सहेजा नहीं जा सका।"
+
+msgid "Current"
+msgstr "वर्तमान"
+
+msgid "Scan"
+msgstr "स्कैन करें"
+
+msgid "Choose Scan to find historical suggestions."
+msgstr "पुराने सुझाव खोजने के लिए स्कैन करें।"
+
+msgid "Scanning historical suggestions…"
+msgstr "पुराने सुझाव स्कैन किए जा रहे हैं…"
+
+msgid "Requested {requested} bars · {available} available"
+msgstr "{requested} बार अनुरोधित · {available} उपलब्ध"
+
+msgid "Rejected signals: {count}"
+msgstr "अस्वीकृत संकेत: {count}"
+
+msgid "Could not scan this chart and its enabled scripts."
+msgstr "इस चार्ट और इसकी सक्षम स्क्रिप्ट को स्कैन नहीं किया जा सका।"
+
+msgid "No historical suggestions found."
+msgstr "कोई पुराना सुझाव नहीं मिला।"
+
+msgid "Expiry not established"
+msgstr "समाप्ति निर्धारित नहीं हुई"
+
+
+msgid "Orders from historical suggestions are not linked to suggestion history."
+msgstr "पुराने सुझावों से दिए गए ऑर्डर सुझाव इतिहास से जुड़े नहीं होते।"
+
+
+msgid "Scans use the selected chart."
+msgstr "स्कैन चुने गए चार्ट का उपयोग करते हैं।"
+

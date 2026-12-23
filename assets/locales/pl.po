@@ -28724,3 +28724,184 @@ msgstr "{size} @ {price}{note}"
 
 msgid "{symbol} · {timeframe}"
 msgstr "{symbol} · {timeframe}"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Trade Suggestions"
+msgstr "Propozycje transakcji"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Could not load suggestions. Trying again."
+msgstr "Nie można wczytać propozycji. Ponawianie próby."
+
+
+#: src/ui/trade_suggestions.rs
+msgid "All charts in this workspace"
+msgstr "Wszystkie wykresy w tym obszarze"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Scripts on this chart"
+msgstr "Skrypty na tym wykresie"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Add a Pine script to this chart."
+msgstr "Dodaj skrypt Pine do tego wykresu."
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Preparing suggestions…"
+msgstr "Przygotowywanie propozycji…"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Monitoring"
+msgstr "Monitorowanie"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Monitoring paused"
+msgstr "Monitorowanie wstrzymane"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Script or storage error"
+msgstr "Błąd skryptu lub zapisu"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Chart is not supported"
+msgstr "Wykres nie jest obsługiwany"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "No active suggestions."
+msgstr "Brak aktywnych propozycji."
+
+
+#: src/ui/trade_suggestions.rs
+msgid "No suggestion history."
+msgstr "Brak historii propozycji."
+
+
+#: src/ui/trade_suggestions.rs
+msgid "{market} · {timeframe}"
+msgstr "{market} · {timeframe}"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Entry: {price}"
+msgstr "Wejście: {price}"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Stop loss: {price}"
+msgstr "Stop loss: {price}"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Take profit: {price}"
+msgstr "Take profit: {price}"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Signal: {time}"
+msgstr "Sygnał: {time}"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Deadline: {time}"
+msgstr "Termin: {time}"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Bars remaining: {bars}"
+msgstr "Pozostałe świece: {bars}"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Dismissed"
+msgstr "Odrzucono"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Expired: time limit"
+msgstr "Wygasła: limit czasu"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Expired: bar limit"
+msgstr "Wygasła: limit świec"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Expired: condition failed"
+msgstr "Wygasła: warunek niespełniony"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Expired: monitoring interrupted"
+msgstr "Wygasła: przerwano monitorowanie"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Accept"
+msgstr "Akceptuj"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Back to latest"
+msgstr "Wróć do najnowszych"
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Could not enable suggestions."
+msgstr "Nie można włączyć propozycji."
+
+
+#: src/ui/trade_suggestions.rs
+msgid "This suggestion is not available."
+msgstr "Ta propozycja jest niedostępna."
+
+
+#: src/ui/trade_suggestions.rs
+msgid "Could not save your decision."
+msgstr "Nie można zapisać decyzji."
+
+msgid "Current"
+msgstr "Bieżące"
+
+msgid "Scan"
+msgstr "Skanuj"
+
+msgid "Choose Scan to find historical suggestions."
+msgstr "Wybierz Skanuj, aby znaleźć historyczne sugestie."
+
+msgid "Scanning historical suggestions…"
+msgstr "Skanowanie historycznych sugestii…"
+
+msgid "Requested {requested} bars · {available} available"
+msgstr "Żądano {requested} świec · dostępne: {available}"
+
+msgid "Rejected signals: {count}"
+msgstr "Odrzucone sygnały: {count}"
+
+msgid "Could not scan this chart and its enabled scripts."
+msgstr "Nie udało się przeskanować tego wykresu i jego włączonych skryptów."
+
+msgid "No historical suggestions found."
+msgstr "Nie znaleziono historycznych sugestii."
+
+msgid "Expiry not established"
+msgstr "Wygaśnięcie nieustalone"
+
+
+msgid "Orders from historical suggestions are not linked to suggestion history."
+msgstr "Zlecenia z historycznych sugestii nie są powiązane z historią sugestii."
+
+
+msgid "Scans use the selected chart."
+msgstr "Skanowanie dotyczy wybranego wykresu."
+

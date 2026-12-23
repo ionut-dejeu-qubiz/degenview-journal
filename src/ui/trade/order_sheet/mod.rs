@@ -70,6 +70,8 @@ pub enum SheetAction {
     OpenSettings,
     /// The sheet's ✕.
     Close,
+    ReviewSuggestion,
+    SubmitSuggestion,
 }
 
 pub fn show(ui: &mut egui::Ui, state: &mut SheetState, input: &SheetInput) -> Vec<SheetAction> {
@@ -111,6 +113,10 @@ pub fn show(ui: &mut egui::Ui, state: &mut SheetState, input: &SheetInput) -> Ve
                     ui.set_width(width - 28.0);
                     header(ui, info, &bstate, input, &mut actions);
                     ui.add_space(12.0);
+                    if state.historical_suggestion {
+                        status::note(ui, tr!("Orders from historical suggestions are not linked to suggestion history."), false);
+                        ui.add_space(12.0);
+                    }
                     body(ui, state, info, backend, &bstate, input, &mut actions);
                 });
         });
@@ -262,7 +268,7 @@ fn body(
         replay: input.replay,
         confirm_resting: input.confirm_resting,
     };
-    form::show(ui, state, &context);
+    form::show(ui, state, &context, actions);
 }
 
 /// The market in focus: logo, symbol and pair, last price and its move.
