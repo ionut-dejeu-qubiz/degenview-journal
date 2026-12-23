@@ -118,6 +118,41 @@ pub fn notify_async(
     });
 }
 
+/// The longest tag that works. Windows refuses more than 64 characters, and takes exactly 64 but
+/// then fails to read the tag back.
+#[cfg(any(windows, test))]
+const TOAST_TAG_CHARS: usize = 63;
+
+/// A toast's tag: the identifier, or a digest of one too long for Windows (a broker's partial
+/// fill), so a resend still replaces its toast and two events stay two toasts.
+#[cfg(any(windows, test))]
+fn toast_tag(identifier: &str) -> String {
+    use sha2::{Digest, Sha256};
+    if identifier.encode_utf16().count() <= TOAST_TAG_CHARS {
+        return identifier.to_owned();
+    }
+    // 16 bytes as hex: 32 characters.
+    Sha256::digest(identifier.as_bytes())[..16]
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect()
+}
+
+/// What one line of a toast may hold, cut to `limit` characters. Windows refuses the whole toast
+/// for a control character or for more than about 12 KB of XML, and shows only a few lines anyway.
+#[cfg(any(windows, test))]
+fn toast_line(text: &str, limit: usize) -> String {
+    let mut chars = text.chars().filter(|&c| {
+        matches!(c, '\t' | '\n' | '\r') || !(c.is_control() || matches!(c, '\u{FFFE}' | '\u{FFFF}'))
+    });
+    let mut line: String = chars.by_ref().take(limit).collect();
+    if chars.next().is_some() {
+        line.pop();
+        line.push('…');
+    }
+    line
+}
+
 #[cfg(target_os = "macos")]
 mod platform {
     use super::*;
@@ -506,3 +541,4 @@ mod tests {
         assert!(installer.contains(&format!("AppUserModelID: \"{WINDOWS_APP_USER_MODEL_ID}\"")));
     }
 }
+

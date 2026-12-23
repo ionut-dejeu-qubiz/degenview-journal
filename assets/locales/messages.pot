@@ -1617,7 +1617,13 @@ msgstr ""
 msgid "Alerts send their final message as the request body."
 msgstr ""
 
-#: src/ui/alert/center.rs
+#: src/platform.rs
+msgid ""
+"Alerts still fire and are logged here, but Windows will not show them. Turn on"
+" notifications for DegenView in Windows Settings."
+msgstr ""
+
+#: src/platform.rs
 msgid ""
 "Alerts still fire and are logged here, but macOS will not show them. Allow "
 "DegenView in System Settings."
@@ -4052,6 +4058,12 @@ msgstr ""
 msgid "Chart"
 msgstr ""
 
+#: src/ui/settings/window.rs
+msgid ""
+"Chart US shares and funds from Trader Workstation or IB Gateway, with the "
+"prices your Interactive Brokers account has."
+msgstr ""
+
 #: src/model/app_theme/color.rs
 msgid "Chart background"
 msgstr ""
@@ -4129,6 +4141,14 @@ msgstr ""
 #: src/model/mcp/mod.rs
 #: src/ui/tradingview/preview/mod.rs
 msgid "Charts"
+msgstr ""
+
+#: src/ui/settings/ibkr.rs
+msgid ""
+"Charts and prices come from the program's market data: real-time where your "
+"Interactive Brokers account has the subscription, delayed otherwise. US shares"
+" and funds, regular session. DegenView holds no key or password for "
+"Interactive Brokers."
 msgstr ""
 
 #: src/ui/settings/metatrader.rs
@@ -5130,6 +5150,10 @@ msgstr[1] ""
 msgid "Compiling the draft"
 msgstr ""
 
+#: src/ui/settings/ibkr.rs
+msgid "Computer"
+msgstr ""
+
 #: src/model/indicators/catalog.rs
 msgid ""
 "Computes a Supertrend with an ATR length of 10 and a multiplier of 3 and marks"
@@ -5246,6 +5270,10 @@ msgstr ""
 #: src/ui/settings/data_sources/words.rs
 #: src/ui/trade/venue_pill.rs
 msgid "Connected"
+msgstr ""
+
+#: src/ui/settings/ibkr.rs
+msgid "Connected to Trader Workstation or IB Gateway."
 msgstr ""
 
 #: src/ui/settings/brokers.rs
@@ -8292,6 +8320,10 @@ msgstr ""
 msgid "Enter a percent, for example 0.5"
 msgstr ""
 
+#: src/ui/settings/ibkr.rs
+msgid "Enter a port number between 1 and 65535, or leave it empty."
+msgstr ""
+
 #: src/model/broker/ticket.rs
 #: src/ui/trade/order_sheet/status.rs
 msgid "Enter a price."
@@ -9445,6 +9477,12 @@ msgid ""
 "Empty sends none."
 msgstr ""
 
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid ""
+"For a server that must accept the sign-in before it takes a subscription, such"
+" as {example}. Empty sends every message at once."
+msgstr ""
+
 #: src/ui/settings/data_sources/sheet/mod.rs
 msgid "For figures released late. Charts and backtests see them only from then."
 msgstr ""
@@ -9723,6 +9761,10 @@ msgstr ""
 
 #: src/ui/trade/order_sheet/mod.rs
 msgid "Getting ready"
+msgstr ""
+
+#: src/ui/settings/ibkr.rs
+msgid "Getting set up"
 msgstr ""
 
 #: src/ui/settings/api_keys.rs
@@ -10725,6 +10767,12 @@ msgstr ""
 msgid "In editor"
 msgstr ""
 
+#: src/ui/settings/ibkr.rs
+msgid ""
+"In its settings, open API ▸ Settings and turn on Enable ActiveX and Socket "
+"Clients."
+msgstr ""
+
 #: src/ui/portfolio/statistics/win_rate.rs
 msgid "In profit"
 msgstr ""
@@ -11539,13 +11587,30 @@ msgid ""
 "Layouts, drawings, watchlists and scripts the TradingView app has loaded."
 msgstr ""
 
+#: src/ui/settings/ibkr.rs
+msgid ""
+"Leave Read-Only API on: DegenView only reads prices and never places orders."
+msgstr ""
+
+#: src/ui/settings/ibkr.rs
+msgid "Leave empty for this computer."
+msgstr ""
+
 #: src/ui/settings/data_sources/sheet/mod.rs
-msgid "Leave empty to decide by the size of each value."
+msgid ""
+"Leave empty to follow the smallest price step, or the size of each value "
+"without one."
 msgstr ""
 
 #: src/ui/settings/data_sources/sheet/database.rs
 #: src/ui/settings/data_sources/sheet/request.rs
 msgid "Leave empty to keep the stored one."
+msgstr ""
+
+#: src/ui/settings/ibkr.rs
+msgid ""
+"Leave empty to look on 7496, 7497, 4001 and 4002, the ports the two programs "
+"use."
 msgstr ""
 
 #: src/ui/settings/data_sources/sheet/request.rs
@@ -12764,6 +12829,10 @@ msgstr ""
 #: src/ui/pine/logs_view/mod.rs
 msgid ""
 "Messages the script writes in realtime are not kept while logging is off."
+msgstr ""
+
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Messages to send after that reply, one a line"
 msgstr ""
 
 #: src/ui/settings/data_sources/sheet/request.rs
@@ -14548,6 +14617,7 @@ msgstr ""
 msgid "Notifications"
 msgstr ""
 
+#: src/service/alert/macos_notifications.rs
 #: src/ui/alert/center.rs
 msgid "Notifications are turned off"
 msgstr ""
@@ -16166,6 +16236,7 @@ msgstr ""
 
 #: src/ui/settings/data_sources/push.rs
 #: src/ui/settings/data_sources/sheet/database.rs
+#: src/ui/settings/ibkr.rs
 #: src/ui/settings/mcp/server.rs
 #: src/ui/settings/network/mod.rs
 msgid "Port"
@@ -17828,6 +17899,10 @@ msgstr ""
 msgid "Replay stopped: no {timeframe} history to replay."
 msgstr ""
 
+#: src/ui/settings/data_sources/sheet/request.rs
+msgid "Reply to wait for"
+msgstr ""
+
 #: src/pine_studio/drawer/mod.rs
 #: src/ui/fundamentals/event_popover.rs
 msgid "Report"
@@ -19264,7 +19339,11 @@ msgid ""
 "chat channel."
 msgstr ""
 
-#: src/ui/settings/window.rs
+#: src/platform.rs
+msgid "Send alerts as Windows notifications while DegenView is open."
+msgstr ""
+
+#: src/platform.rs
 msgid "Send alerts through Notification Center, including in the background."
 msgstr ""
 
@@ -20407,6 +20486,18 @@ msgstr ""
 msgid "Start Syncing"
 msgstr ""
 
+#: src/ui/settings/ibkr.rs
+msgid ""
+"Start Trader Workstation or IB Gateway and sign in to your Interactive Brokers"
+" account."
+msgstr ""
+
+#: src/service/provider_message.rs
+msgid ""
+"Start Trader Workstation or IB Gateway and turn on its API to use Interactive "
+"Brokers charts"
+msgstr ""
+
 #: src/ui/settings/brokers.rs
 msgid "Start a market buy as an amount to spend"
 msgstr ""
@@ -21211,6 +21302,7 @@ msgid "Test"
 msgstr ""
 
 #: src/ui/settings/api_keys.rs
+#: src/ui/settings/ibkr.rs
 msgid "Test Connection"
 msgstr ""
 
@@ -21866,6 +21958,7 @@ msgid "The connection dropped, trying again"
 msgstr ""
 
 #: src/ui/settings/api_keys.rs
+#: src/ui/settings/ibkr.rs
 msgid "The connection test stopped unexpectedly."
 msgstr ""
 
@@ -22023,6 +22116,10 @@ msgstr ""
 
 #: src/ui/settings/data_sources/words.rs
 msgid "The first page must be a whole number."
+msgstr ""
+
+#: src/ui/settings/ibkr.rs
+msgid "The first time DegenView connects, the program may ask you to accept it."
 msgstr ""
 
 #: src/model/labels.rs
@@ -23831,6 +23928,12 @@ msgstr ""
 msgid "Traded volume under the candles."
 msgstr ""
 
+#: src/service/provider_message.rs
+msgid ""
+"Trader Workstation or IB Gateway is not connected to Interactive Brokers: sign"
+" in there"
+msgstr ""
+
 #: src/pine_studio/drawer/trades.rs
 #: src/ui/paper/tables.rs
 #: src/ui/settings/data_sources/words.rs
@@ -25462,6 +25565,10 @@ msgstr ""
 msgid "Where the preview chart sits next to the code"
 msgstr ""
 
+#: src/ui/settings/ibkr.rs
+msgid "Where the program listens"
+msgstr ""
+
 #: src/pine_studio/profiler/marks.rs
 msgid "Where the time goes"
 msgstr ""
@@ -25550,6 +25657,10 @@ msgstr ""
 #: src/pine_studio/drawer/figures.rs
 #: src/ui/pine/report.rs
 msgid "Win rate"
+msgstr ""
+
+#: src/platform.rs
+msgid "Windows Notifications"
 msgstr ""
 
 #: src/mcp/transport/tls_protect.rs
@@ -25641,6 +25752,12 @@ msgstr ""
 
 #: src/model/chart/price_format.rs
 msgid "Write out the zeros"
+msgstr ""
+
+#: src/ui/settings/data_sources/words.rs
+msgid ""
+"Write the reply to wait for as a JSON Pointer, =, and a value, such as "
+"{example}, and the messages to send after it."
 msgstr ""
 
 #: src/pine_studio/library/empty_library.rs
@@ -25787,6 +25904,11 @@ msgstr ""
 
 #: src/service/provider_message.rs
 msgid "Your Alpaca plan does not include this data"
+msgstr ""
+
+#: src/service/provider_message.rs
+msgid ""
+"Your Interactive Brokers market data subscriptions do not include this data"
 msgstr ""
 
 #: src/ui/setup/words.rs
@@ -30157,4 +30279,5 @@ msgstr ""
 msgctxt "window button"
 msgid "Minimize"
 msgstr ""
+
 

@@ -3,7 +3,6 @@ use super::DegenViewApp;
 use super::alert::SharedFxRates;
 use super::mcp::McpQuestions;
 use super::now_ms;
-use super::open_system_settings;
 #[cfg(target_os = "windows")]
 use super::picture_in_picture::{PictureInPictureState, close_window};
 use super::session::SessionSaveError;
@@ -691,7 +690,7 @@ impl DegenViewApp {
                             BackgroundAlertService::open_login_items();
                         }
                         SettingsHostAction::OpenNotificationSettings => {
-                            open_system_settings("com.apple.Notifications-Settings.extension");
+                            crate::platform::open_notification_settings();
                         }
                         SettingsHostAction::RetryRegistration => {
                             registration.retry(now);
@@ -865,3 +864,4 @@ fn sync_picture_in_picture_viewport(ctx: &egui::Context, env: &WindowEnv) {
         },
     );
 }
+

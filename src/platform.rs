@@ -483,6 +483,57 @@ pub const fn has_background_alert_agent() -> bool {
     cfg!(target_os = "macos")
 }
 
+/// Whether alerts can go out as system notifications (`service::alert::macos_notifications`):
+/// the macOS notification centre or Windows notifications.
+pub const fn has_desktop_notifications() -> bool {
+    cfg!(any(target_os = "macos", windows))
+}
+
+/// The name of the system-notifications switch in Settings ▸ Notifications.
+pub fn desktop_notifications_title() -> &'static str {
+    if cfg!(windows) {
+        tr!("Windows Notifications")
+    } else {
+        tr!("macOS Notifications")
+    }
+}
+
+/// What the system-notifications switch does. Windows has no background agent: only while open.
+pub fn desktop_notifications_hint() -> &'static str {
+    if cfg!(windows) {
+        tr!("Send alerts as Windows notifications while DegenView is open.")
+    } else {
+        tr!("Send alerts through Notification Center, including in the background.")
+    }
+}
+
+/// The Alerts window's note when the system has DegenView's notifications turned off.
+pub fn desktop_notifications_denied() -> &'static str {
+    if cfg!(windows) {
+        tr!(
+            "Alerts still fire and are logged here, but Windows will not show them. Turn on notifications for DegenView in Windows Settings."
+        )
+    } else {
+        tr!(
+            "Alerts still fire and are logged here, but macOS will not show them. Allow DegenView in System Settings."
+        )
+    }
+}
+
+/// Opens the system's own notification settings, where DegenView's are turned back on.
+pub fn open_notification_settings() {
+    let mut command = if cfg!(windows) {
+        let mut command = std::process::Command::new("explorer");
+        command.arg("ms-settings:notifications");
+        command
+    } else {
+        let mut command = std::process::Command::new("/usr/bin/open");
+        command.arg("x-apple.systempreferences:com.apple.Notifications-Settings.extension");
+        command
+    };
+    let _ = command.spawn();
+}
+
 /// Opens the OS file browser on `path`, selecting it where the OS can.
 pub fn reveal_in_file_manager(path: &std::path::Path) {
     let mut command = if cfg!(target_os = "macos") {
@@ -534,6 +585,7 @@ mod tests {
             );
             assert_eq!(show_in_file_manager(), "Show in Explorer");
             assert!(has_system_notifications());
+            assert!(has_desktop_notifications());
         } else {
             assert_eq!(
                 webhook_secret_in_use(),
@@ -613,3 +665,4 @@ mod tests {
         });
     }
 }
+
