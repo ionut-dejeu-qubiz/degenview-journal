@@ -55,7 +55,7 @@ pub fn show(
     now_ms: i64,
 ) -> Option<RectangleAlertEditorOutcome> {
     let mut outcome = None;
-    let shown = egui::Modal::new(Id::new("rectangle-alert-editor"))
+    let shown = egui::Modal::new(Id::unique("rectangle-alert-editor"))
         .backdrop_color(Color32::from_black_alpha(110))
         .frame(
             egui::Frame::new()
@@ -206,7 +206,7 @@ fn form(
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             kit::segmented(
                 ui,
-                Id::new("rectangle-alert-frequency"),
+                Id::unique("rectangle-alert-frequency"),
                 &[
                     (AlertFrequency::Once, "Once"),
                     (AlertFrequency::EveryTime, "Every time"),
@@ -249,7 +249,7 @@ fn form(
     };
     if picker::send_section(
         ui,
-        Id::new("rectangle-alert-webhooks"),
+        Id::unique("rectangle-alert-webhooks"),
         &mut state.webhooks_enabled,
         &mut state.alert.webhook_endpoint_ids,
         endpoints,

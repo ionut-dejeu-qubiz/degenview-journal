@@ -40,7 +40,7 @@ pub fn show(
     notice: &mut Option<String>,
 ) -> Vec<ScannerAction> {
     let mut actions = Vec::new();
-    let panel_id = Id::new(("pine-scanner-bar", host.id()));
+    let panel_id = Id::unique(("pine-scanner-bar", host.id()));
     egui::Panel::top(panel_id)
         .exact_size(bar::HEIGHT)
         .frame(egui::Frame::new().fill(ui_theme::chrome()))
@@ -190,7 +190,7 @@ fn source_controls(ui: &mut Ui, host: &mut ScannerHost) {
         return;
     }
 
-    let script_id_id = Id::new(("pine-scanner-script-id", host.id()));
+    let script_id_id = Id::unique(("pine-scanner-script-id", host.id()));
     let mut selected_script_id = ui
         .ctx()
         .data(|data| data.get_temp::<String>(script_id_id))
@@ -246,7 +246,7 @@ fn source_controls(ui: &mut Ui, host: &mut ScannerHost) {
         return;
     }
 
-    let source_id = Id::new(("pine-scanner-source-site", host.id()));
+    let source_id = Id::unique(("pine-scanner-source-site", host.id()));
     let stored_site = ui
         .ctx()
         .data(|data| data.get_temp::<usize>(source_id))
@@ -266,7 +266,7 @@ fn source_controls(ui: &mut Ui, host: &mut ScannerHost) {
         .iter()
         .position(|source| source.site == selected_site)
         .unwrap_or(0);
-    let profile_id = Id::new(("pine-scanner-profile-id", host.id()));
+    let profile_id = Id::unique(("pine-scanner-profile-id", host.id()));
     let stored_profile = ui
         .ctx()
         .data(|data| data.get_temp::<u64>(profile_id))
@@ -376,7 +376,7 @@ fn input_profiles(ui: &mut Ui, host: &mut ScannerHost) {
             ));
         }
         ui.horizontal(|ui| {
-            let name_id = Id::new(("pine-scanner-profile-name", host.id(), profile.id.0));
+            let name_id = Id::unique(("pine-scanner-profile-name", host.id(), profile.id.0));
             let mut name = profile.name.clone();
             let response = kit::plain_field(
                 ui,
@@ -408,7 +408,7 @@ fn input_profiles(ui: &mut Ui, host: &mut ScannerHost) {
                 if has_columns {
                     ui.ctx().data_mut(|data| {
                         data.insert_temp(
-                            Id::new(("pine-scanner-remove-profile", host.id())),
+                            Id::unique(("pine-scanner-remove-profile", host.id())),
                             Some(profile.id.0),
                         )
                     });
@@ -417,7 +417,7 @@ fn input_profiles(ui: &mut Ui, host: &mut ScannerHost) {
                 }
             }
         });
-        let remove_id = Id::new(("pine-scanner-remove-profile", host.id()));
+        let remove_id = Id::unique(("pine-scanner-remove-profile", host.id()));
         let pending_remove = ui
             .ctx()
             .data(|data| data.get_temp::<Option<u64>>(remove_id).flatten());
@@ -488,7 +488,7 @@ fn input_profiles(ui: &mut Ui, host: &mut ScannerHost) {
 
 fn table(ui: &mut Ui, host: &mut ScannerHost) {
     let config = host.config().clone();
-    let table_id = Id::new(("pine-scanner-table", host.id()));
+    let table_id = Id::unique(("pine-scanner-table", host.id()));
     if config.instruments.is_empty() {
         ui.add_space(18.0);
         ui.label(tr!("No markets found"));
@@ -631,7 +631,7 @@ fn column_header(
                         .and_then(|source| source.title.clone())
                 })
                 .unwrap_or_else(|| column.source.fingerprint.clone());
-            let label_id = Id::new(("pine-scanner-column-label", host.id(), column.id.0));
+            let label_id = Id::unique(("pine-scanner-column-label", host.id(), column.id.0));
             let mut label = column.label.clone().unwrap_or(source_title.clone());
             let response = kit::plain_field(
                 ui,

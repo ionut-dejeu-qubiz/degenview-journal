@@ -1200,7 +1200,7 @@ fn bracket_pill(bracket: &PaperBracket, role: PaperOrderRole, price: f64) -> Pil
 }
 
 fn bracket_proposal_id(ui: &egui::Ui) -> egui::Id {
-    ui.id().with("paper-bracket-proposal")
+    ui.scope_id().with("paper-bracket-proposal")
 }
 
 fn bracket_proposal_belongs(edit: &PaperBracketEdit, bracket: &PaperBracket) -> bool {
@@ -2360,7 +2360,7 @@ fn show_ticket_bracket_draft(
         if !level.price.is_finite() || level.price <= 0.0 {
             continue;
         }
-        let id = ui.id().with((
+        let id = ui.scope_id().with((
             "paper-ticket-bracket-draft",
             draft.chart_id,
             revision,

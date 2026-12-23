@@ -945,7 +945,7 @@ fn rectangle_alert_row(
     alert: &RectangleAlert,
     actions: &mut Vec<AlertCenterAction>,
 ) {
-    let (rect, response) = card(ui, Id::new(("rectangle-alert-card", alert.id)));
+    let (rect, response) = card(ui, Id::unique(("rectangle-alert-card", alert.id)));
     let hovered = ui.rect_contains_pointer(rect);
     let checkpoint = input
         .rectangle_checkpoints
@@ -1015,7 +1015,7 @@ fn rectangle_alert_row(
     more_button(
         ui,
         more,
-        Id::new(("rectangle-alert-more", alert.id)),
+        Id::unique(("rectangle-alert-more", alert.id)),
         &labels,
         |ui| rectangle_alert_menu(ui, state, input, alert, phase, actions),
     );
@@ -1055,7 +1055,7 @@ fn rectangle_alert_row(
     if kit::hover_button(
         ui,
         toggle_rect,
-        Id::new(("rectangle-alert-toggle", alert.id)),
+        Id::unique(("rectangle-alert-toggle", alert.id)),
         toggle_icon,
         toggle_text,
         hovered,
@@ -1069,7 +1069,7 @@ fn rectangle_alert_row(
     if kit::hover_button(
         ui,
         edit_rect,
-        Id::new(("rectangle-alert-edit", alert.id)),
+        Id::unique(("rectangle-alert-edit", alert.id)),
         Icon::Pencil,
         "Edit",
         hovered,
@@ -1084,7 +1084,7 @@ fn rectangle_alert_row(
     let _ = ui
         .interact(
             badge,
-            Id::new(("rectangle-alert-status", alert.id)),
+            Id::unique(("rectangle-alert-status", alert.id)),
             Sense::hover(),
         )
         .on_hover_text(status_help);
@@ -1910,7 +1910,7 @@ fn rectangle_delete_dialog(
     );
     match kit::confirm(
         ctx,
-        Id::new("rectangle-alert-delete"),
+        Id::unique("rectangle-alert-delete"),
         &kit::Confirm {
             icon: Icon::Trash,
             title: "Delete this rectangle alert?",
