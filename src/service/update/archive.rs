@@ -499,7 +499,11 @@ pub(crate) mod testing {
 
 #[cfg(test)]
 mod tests {
-    use super::testing::{fake_app, fake_elf, fake_pe, make_executable};
+    #[cfg(not(windows))]
+    use super::testing::fake_app;
+    #[cfg(unix)]
+    use super::testing::make_executable;
+    use super::testing::{fake_elf, fake_pe};
     use super::*;
     use std::fs;
     use std::path::PathBuf;

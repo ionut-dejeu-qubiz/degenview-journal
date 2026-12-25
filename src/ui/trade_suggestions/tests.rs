@@ -66,6 +66,11 @@ fn accepted_history_row_requests_a_linked_paper_ticket() {
                 has_next: false,
                 has_previous: false,
                 scan_status: ScanStatus::Idle,
+                screenshot_key: None,
+                screenshot_status: None,
+                screenshot_notification_status: None,
+                screenshot_loading: false,
+                screenshot_texture: None,
             },
         ))
     };
@@ -89,6 +94,7 @@ fn accepted_history_row_requests_a_linked_paper_ticket() {
         id: 8,
         name: "EMA setup".into(),
         enabled: true,
+        alerts_enabled: false,
         status: ScriptStatus::Monitoring,
     }];
     let mut scan_state = State {
@@ -115,6 +121,11 @@ fn accepted_history_row_requests_a_linked_paper_ticket() {
                     available: 100,
                     rejected: 0,
                 },
+                screenshot_key: None,
+                screenshot_status: None,
+                screenshot_notification_status: None,
+                screenshot_loading: false,
+                screenshot_texture: None,
             },
         ));
     };
@@ -147,6 +158,11 @@ fn selecting_a_range_then_scanning_requests_a_historical_scan() {
                 has_next: false,
                 has_previous: false,
                 scan_status: ScanStatus::Idle,
+                screenshot_key: None,
+                screenshot_status: None,
+                screenshot_notification_status: None,
+                screenshot_loading: false,
+                screenshot_texture: None,
             },
         ));
     };
@@ -177,6 +193,11 @@ fn close_icon_closes_the_panel() {
                 has_next: false,
                 has_previous: false,
                 scan_status: ScanStatus::Idle,
+                screenshot_key: None,
+                screenshot_status: None,
+                screenshot_notification_status: None,
+                screenshot_loading: false,
+                screenshot_texture: None,
             },
         ));
     };
@@ -193,6 +214,7 @@ fn script_switch_requests_enabling_that_instance() {
         id: 8,
         name: "EMA setup".into(),
         enabled: false,
+        alerts_enabled: false,
         status: ScriptStatus::Disabled,
     }];
     let mut state = State::default();
@@ -212,6 +234,11 @@ fn script_switch_requests_enabling_that_instance() {
                 has_next: false,
                 has_previous: false,
                 scan_status: ScanStatus::Idle,
+                screenshot_key: None,
+                screenshot_status: None,
+                screenshot_notification_status: None,
+                screenshot_loading: false,
+                screenshot_texture: None,
             },
         ));
     };
@@ -271,6 +298,7 @@ fn gallery_of_trade_suggestions() {
         id: 1,
         name: "EMA setup".into(),
         enabled: true,
+        alerts_enabled: false,
         status: ScriptStatus::Monitoring,
     }];
     let rows = [Row {
@@ -310,6 +338,11 @@ fn gallery_of_trade_suggestions() {
                             has_next: false,
                             has_previous: false,
                             scan_status: ScanStatus::Idle,
+                            screenshot_key: None,
+                            screenshot_status: None,
+                            screenshot_notification_status: None,
+                            screenshot_loading: false,
+                            screenshot_texture: None,
                         },
                     );
                 }));
@@ -345,6 +378,11 @@ fn gallery_of_trade_suggestions() {
                             has_next: false,
                             has_previous: false,
                             scan_status: ScanStatus::Idle,
+                            screenshot_key: None,
+                            screenshot_status: None,
+                            screenshot_notification_status: None,
+                            screenshot_loading: false,
+                            screenshot_texture: None,
                         },
                     );
                 }));
@@ -383,6 +421,11 @@ fn gallery_of_trade_suggestions() {
                                 available: 75,
                                 rejected: 0,
                             },
+                            screenshot_key: None,
+                            screenshot_status: None,
+                            screenshot_notification_status: None,
+                            screenshot_loading: false,
+                            screenshot_texture: None,
                         },
                     );
                 }));

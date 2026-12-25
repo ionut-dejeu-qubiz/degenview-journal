@@ -251,6 +251,8 @@ impl PineStudio {
                 symbol_key: chart.symbol_key.clone(),
                 timeframe: chart.timeframe.clone(),
                 construction: chart.construction,
+                chart_generation: None,
+                chart_process_id: None,
             },
         );
         let state = PineAlertEditorState::from_script(

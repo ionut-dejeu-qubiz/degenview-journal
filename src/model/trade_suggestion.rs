@@ -112,11 +112,6 @@ impl TriggerState {
         self.previous = trigger;
         edge
     }
-
-    /// A gap makes the previous trigger value unsuitable as a live baseline.
-    pub fn interrupt(&mut self) {
-        self.previous = None;
-    }
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -341,14 +336,6 @@ impl RuleMonitor {
             window.confirmed_bar(close_ms, valid == Some(true));
         }
         edge
-    }
-
-    /// Call on a gap or suspension before establishing a new live baseline.
-    pub fn interrupt(&mut self, at_ms: i64, window: Option<&mut EntryWindow>) {
-        self.trigger.interrupt();
-        if let Some(window) = window {
-            window.interrupt(at_ms);
-        }
     }
 }
 

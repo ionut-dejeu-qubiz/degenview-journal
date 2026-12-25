@@ -352,12 +352,6 @@ impl Chat {
         })
     }
 
-    /// Whether the process is still running.
-    #[cfg(test)]
-    pub fn alive(&mut self) -> bool {
-        matches!(self.child.try_wait(), Ok(None))
-    }
-
     /// Sends one user message and follows the process until its turn ends. A chat that returns an
     /// error is over: the caller drops it and starts another.
     pub fn turn(

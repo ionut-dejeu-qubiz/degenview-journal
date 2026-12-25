@@ -14,9 +14,9 @@ use crate::service::notify::Notify;
 use crate::service::work_queue::{Pending, SCRIPTS};
 use crate::store::scripts::registry::LibraryRegistry;
 use degenview_market_core::{InstrumentId, Kline, Timeframe, VenueSymbol};
+use degenview_pine::Limits;
 use degenview_pine::compiler::program::{InputValue, SymbolInfo};
 use degenview_pine::runtime::execution::{ExecutionController, SuggestionUpdate};
-use degenview_pine::{Diagnostic, Limits};
 
 #[derive(Clone)]
 pub struct Configuration {
@@ -129,7 +129,7 @@ impl Configuration {
 
 #[derive(Debug)]
 pub enum Failure {
-    Compile(Diagnostic),
+    Compile,
     LibrariesChanged,
     WorkerStopped,
 }
@@ -193,7 +193,7 @@ impl Executor {
                         Some(cancellation),
                     )
                     .and_then(ExecutionController::with_suggestions)
-                    .map_err(Failure::Compile)?
+                    .map_err(|_| Failure::Compile)?
                     .with_timeframe(config.timeframe)
                     .with_settle_delay(config.market.source().settle_delay_ms())
                 }
@@ -304,7 +304,7 @@ pub(crate) fn scan_history(
         Some(Arc::clone(&cancellation)),
     )
     .and_then(ExecutionController::with_suggestions)
-    .map_err(ScanFailure::Pine)?
+    .map_err(|_| ScanFailure::Pine)?
     .with_timeframe(config.timeframe)
     .with_settle_delay(config.market.source().settle_delay_ms());
     let mut processed = 0;
@@ -321,16 +321,14 @@ pub(crate) fn scan_history(
         if cancellation.load(Ordering::Acquire) {
             return Err(ScanFailure::Cancelled);
         }
-        if let Some(error) = update.error {
-            return Err(ScanFailure::Pine(error));
+        if update.error.is_some() {
+            return Err(ScanFailure::Pine);
         }
         if update.batch.bars.len() != end - processed {
-            return Err(ScanFailure::Observations(
-                super::scan::ScanError::IncompleteObservations,
-            ));
+            return Err(ScanFailure::Observations);
         }
         scan.push(&update.batch)
-            .map_err(ScanFailure::Observations)?;
+            .map_err(|_| ScanFailure::Observations)?;
         processed = end;
     }
     if LibraryRegistry::revision() != config.library_revision {
@@ -344,8 +342,8 @@ pub(crate) enum ScanFailure {
     InvalidBars,
     Cancelled,
     LibrariesChanged,
-    Pine(Diagnostic),
-    Observations(super::scan::ScanError),
+    Pine,
+    Observations,
 }
 
 #[cfg(test)]

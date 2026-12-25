@@ -8,7 +8,7 @@ use std::sync::{
 
 use degenview_pine::suggestion::Batch;
 
-use super::execution::{Configuration, ScanFailure, scan_history};
+use super::execution::{Configuration, scan_history};
 use super::{Rejection, RunDescription, make_signal};
 use crate::model::trade_suggestion::{RuleMonitor, Suggestion};
 use crate::service::chart_series::ChartSnapshot;
@@ -33,8 +33,8 @@ pub(crate) struct ScanResult {
 pub(crate) enum JobError {
     Unavailable,
     Gap,
-    Execution(ScanFailure),
-    Storage(rusqlite::Error),
+    Execution,
+    Storage,
     WorkerStopped,
 }
 
@@ -93,13 +93,13 @@ impl ScanJob {
             }
             let (mut suggestions, rejected) =
                 scan_history(&config, description, bars, requested_bars, as_of, stop)
-                    .map_err(JobError::Execution)?;
+                    .map_err(|_| JobError::Execution)?;
             if let Some(store) = store {
                 let store = degenview_market_core::lock::lock(&store);
                 for suggestion in &mut suggestions {
                     if let Some(saved) = store
                         .scanned_acceptance(&suggestion.key)
-                        .map_err(JobError::Storage)?
+                        .map_err(|_| JobError::Storage)?
                     {
                         if saved.terms != suggestion.terms {
                             return Err(JobError::Unavailable);

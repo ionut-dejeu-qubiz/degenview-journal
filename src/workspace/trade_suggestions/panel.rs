@@ -13,6 +13,8 @@ use eframe::egui;
 #[derive(Default)]
 pub(in crate::workspace) struct Pane {
     pub visible: bool,
+    pub save_requested: bool,
+    pub alert_requests: Vec<super::SuggestionAlertRequest>,
     state: view::State,
     history: HistoryHost,
     base: Option<HistoryQuery>,
@@ -28,6 +30,17 @@ pub(in crate::workspace) struct Pane {
     scan_status: view::ScanStatus,
     scan_entries: Vec<crate::model::trade_suggestion::Suggestion>,
     scan_offset: usize,
+    screenshot_key: Option<crate::model::trade_suggestion::SignalKey>,
+    focused_key: Option<crate::model::trade_suggestion::SignalKey>,
+    screenshot_detail: Option<crate::store::trade_suggestion::SuggestionScreenshot>,
+    screenshot_pending: Option<(
+        crate::model::trade_suggestion::SignalKey,
+        Pending<rusqlite::Result<Option<crate::store::trade_suggestion::SuggestionScreenshot>>>,
+    )>,
+    screenshot_texture: Option<(
+        crate::model::trade_suggestion::SignalKey,
+        egui::TextureHandle,
+    )>,
 }
 
 #[derive(Clone, Copy)]
@@ -38,6 +51,18 @@ enum Notice {
 }
 
 impl ChartWorkspace {
+    pub(crate) fn focus_suggestion_notification(
+        &mut self,
+        key: crate::model::trade_suggestion::SignalKey,
+    ) {
+        self.suggestion_pane.visible = true;
+        self.suggestion_pane.state.view = view::View::History;
+        self.suggestion_pane.state.scan_bars = 0;
+        self.suggestion_pane.focused_key = Some(key);
+        self.suggestion_pane.base = None;
+        self.suggestion_pane.before = None;
+    }
+
     pub(in crate::workspace) fn show_suggestions_panel(
         &mut self,
         ui: &mut egui::Ui,
@@ -45,6 +70,7 @@ impl ChartWorkspace {
         paper: &Arc<Mutex<PaperHost>>,
     ) {
         self.poll_suggestion_panel(paper, ctx);
+        self.poll_suggestion_screenshot(ctx);
         self.poll_chart_scan();
         if !self.suggestion_pane.visible {
             return;
@@ -87,6 +113,9 @@ impl ChartWorkspace {
             },
             listing,
             instance_ids,
+            signal_key: (self.suggestion_pane.state.view == view::View::History)
+                .then(|| self.suggestion_pane.focused_key.clone())
+                .flatten(),
             ..Default::default()
         };
         if self.suggestion_pane.base.as_ref() != Some(&base) {
@@ -124,11 +153,11 @@ impl ChartWorkspace {
                                 .map(|runner| &runner.status)
                             {
                                 Some(Status::Monitoring) => ScriptStatus::Monitoring,
-                                Some(Status::Unavailable(_)) => ScriptStatus::Paused,
+                                Some(Status::Unavailable) => ScriptStatus::Paused,
                                 Some(
-                                    Status::ScriptFailed(_)
-                                    | Status::ExecutionFailed(_)
-                                    | Status::StoreFailed(_),
+                                    Status::ScriptFailed
+                                    | Status::ExecutionFailed
+                                    | Status::StoreFailed,
                                 ) => ScriptStatus::Error,
                                 _ => ScriptStatus::Loading,
                             }
@@ -138,6 +167,7 @@ impl ChartWorkspace {
                             id: script.id,
                             name: script.name.clone(),
                             enabled: script.suggestion_enabled,
+                            alerts_enabled: script.suggestion_alerts_enabled,
                             status,
                         }
                     })
@@ -208,6 +238,23 @@ impl ChartWorkspace {
                 self.suggestion_pane.before.is_some()
             },
             scan_status: self.suggestion_pane.scan_status,
+            screenshot_key: self.suggestion_pane.screenshot_key.as_ref(),
+            screenshot_status: self
+                .suggestion_pane
+                .screenshot_detail
+                .as_ref()
+                .map(|detail| detail.status),
+            screenshot_notification_status: self
+                .suggestion_pane
+                .screenshot_detail
+                .as_ref()
+                .map(|detail| detail.notification_status.as_str()),
+            screenshot_loading: self.suggestion_pane.screenshot_pending.is_some(),
+            screenshot_texture: self
+                .suggestion_pane
+                .screenshot_texture
+                .as_ref()
+                .map(|(_, texture)| texture),
         };
         let previous_range = self.suggestion_pane.state.scan_bars;
         let actions = egui::Panel::right(egui::Id::unique(("trade_suggestions", self.id)))
@@ -245,6 +292,17 @@ impl ChartWorkspace {
                         self.suggestion_pane.notice = Some(Notice::EnableFailed);
                     } else {
                         self.suggestion_pane.notice = None;
+                    }
+                }
+                Action::Alerts {
+                    chart,
+                    script,
+                    enabled,
+                } => {
+                    if !self.set_suggestion_alerts_enabled(chart, script, enabled) {
+                        self.suggestion_pane.notice = Some(Notice::SaveFailed);
+                    } else {
+                        self.suggestion_pane.save_requested = true;
                     }
                 }
                 Action::Accept(key) => {
@@ -324,6 +382,18 @@ impl ChartWorkspace {
                     self.suggestion_pane.scan_offset = 0;
                     self.suggestion_pane.scan_status = view::ScanStatus::Idle;
                 }
+                Action::Preview(key) => {
+                    self.suggestion_pane.screenshot_key = Some(key.clone());
+                    self.suggestion_pane.screenshot_detail = None;
+                    self.suggestion_pane.screenshot_texture = None;
+                    let store = self.store.clone();
+                    self.suggestion_pane.screenshot_pending = Some((
+                        key.clone(),
+                        work_queue::start(Some(ctx.into()), move || {
+                            lock(&store).suggestion_screenshot(&key)
+                        }),
+                    ));
+                }
                 Action::AcceptScanned(key) => {
                     if let Some(entry) = entries.iter().find(|entry| entry.key == key).cloned() {
                         let store = self.store.clone();
@@ -354,7 +424,11 @@ impl ChartWorkspace {
         {
             match result {
                 Ok(results) => {
-                    let requested = self.suggestion_pane.state.scan_bars;
+                    let requested = results
+                        .iter()
+                        .map(|result| result.requested_bars)
+                        .min()
+                        .unwrap_or(self.suggestion_pane.state.scan_bars);
                     let available = results
                         .iter()
                         .map(|result| result.available_bars)
@@ -382,6 +456,44 @@ impl ChartWorkspace {
             }
         }
         self.suggestion_pane.scan = Some(scan);
+    }
+
+    fn poll_suggestion_screenshot(&mut self, ctx: &egui::Context) {
+        let Some((key, pending)) = &mut self.suggestion_pane.screenshot_pending else {
+            return;
+        };
+        let key = key.clone();
+        let Some(answer) = pending.poll_or(|| Err(rusqlite::Error::QueryReturnedNoRows)) else {
+            return;
+        };
+        self.suggestion_pane.screenshot_pending = None;
+        if self.suggestion_pane.screenshot_key.as_ref() != Some(&key) {
+            return;
+        }
+        let Ok(Some(screenshot)) = answer else {
+            return;
+        };
+        self.suggestion_pane.screenshot_detail = Some(screenshot.clone());
+        if screenshot.status != crate::store::trade_suggestion::ScreenshotStatus::Captured {
+            return;
+        }
+        let Some(png) = screenshot.png else {
+            return;
+        };
+        let Ok(image) = image::load_from_memory_with_format(&png, image::ImageFormat::Png) else {
+            return;
+        };
+        let image = image.to_rgba8();
+        let size = [image.width() as usize, image.height() as usize];
+        let color_image = egui::ColorImage::from_rgba_unmultiplied(size, image.as_raw());
+        self.suggestion_pane.screenshot_texture = Some((
+            key,
+            ctx.load_texture(
+                "trade-suggestion-screenshot",
+                color_image,
+                egui::TextureOptions::LINEAR,
+            ),
+        ));
     }
 
     fn poll_suggestion_panel(&mut self, paper: &Arc<Mutex<PaperHost>>, ctx: &egui::Context) {

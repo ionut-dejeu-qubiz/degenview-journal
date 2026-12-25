@@ -216,6 +216,9 @@ pub fn table_policy(table: &str) -> TablePolicy {
         "rectangle_alert_event" => {
             TablePolicy::Local("rectangle alert trigger history belongs to this device")
         }
+        "alert_screenshot" | "alert_screenshot_blob" => {
+            TablePolicy::Local("alert chart screenshots contain device-local chart state")
+        }
         "tab" => {
             TablePolicy::Local("per-device session; tab and chart ids are sequential counters")
         }

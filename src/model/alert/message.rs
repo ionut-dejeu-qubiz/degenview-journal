@@ -55,6 +55,15 @@ mod tests {
 
     // 2024-05-01 13:45:30 UTC.
     const NOW: i64 = 1_714_571_130_000;
+    const BAR: i64 = NOW;
+
+    fn btc() -> AlertAsset {
+        AlertAsset::new(
+            InstrumentId::new(DataSource::Binance, "BTCUSDT"),
+            "BTC",
+            "Bitcoin",
+        )
+    }
 
     fn context() -> AlertMessageContext {
         AlertMessageContext {
@@ -208,39 +217,6 @@ mod tests {
         }
     }
 
-    fn trigger(origin: AlertEventOrigin, timestamp_ms: i64) -> AlertTriggerEvent {
-        use crate::model::alert::{
-            AlertAsset, AlertCandleSnapshot, AlertDeliveryRecord, PriceUnit,
-        };
-        use degenview_market_core::{DataSource, InstrumentId};
-        AlertTriggerEvent {
-            id: 1,
-            alert_id: 2,
-            asset: AlertAsset::new(
-                InstrumentId::new(DataSource::Binance, "BTCUSDT"),
-                "BTC",
-                "Bitcoin",
-            ),
-            observed_value: 70_050.0,
-            target: 70_000.0,
-            unit: PriceUnit::Quote,
-            timestamp_ms,
-            quote_fingerprint: "f".into(),
-            origin,
-            delivery: AlertDeliveryRecord::default(),
-            sound: None,
-            candle: Some(AlertCandleSnapshot {
-                open_time_ms: 1_714_571_130_000,
-                open: 69_900.0,
-                high: 70_100.0,
-                low: 69_800.0,
-                close: 70_020.5,
-                volume: 12.0,
-                interval: "1h".into(),
-            }),
-        }
-    }
-
     #[test]
     fn an_empty_alert_message_falls_back_to_the_default_template() {
         assert_eq!(webhook_template(None), "{{ticker}} alert: {{close}}");
@@ -284,4 +260,3 @@ mod tests {
         );
     }
 }
-

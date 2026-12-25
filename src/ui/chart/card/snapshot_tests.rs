@@ -697,7 +697,7 @@ fn draft_zones_are_behind_candles_and_never_appear_in_snapshots() {
 
     let mut harness = Harness::new(ChartCanvas::default());
     let candle = Color32::from_rgb(21, 76, 151);
-    harness.card.appearance_mut().bullish = [21, 76, 151];
+    harness.card.appearance_mut().bullish = Some([21, 76, 151]);
     let (_, rect) = settled(&mut harness);
     let before = dumped(&snapshot_shapes(&harness, rect, true));
     harness

@@ -228,6 +228,7 @@ impl SessionState {
         }
         current_script.suggestion_instance_id == saved_script.suggestion_instance_id
             && current_script.suggestion_enabled == saved_script.suggestion_enabled
+            && current_script.suggestion_alerts_enabled == saved_script.suggestion_alerts_enabled
             && current_script.source == saved_script.source
             && current_script.inputs == saved_script.inputs
             && current_chart.source == saved_chart.source
@@ -422,7 +423,7 @@ mod tests {
         assert!(state.suggestion_state_saved(&workspace, 7, 4));
 
         let mut changed = workspace.clone();
-        changed.charts[0].appearance.bullish = [1, 2, 3];
+        changed.charts[0].appearance.bullish = Some([1, 2, 3]);
         assert!(state.suggestion_state_saved(&changed, 7, 4));
         changed.charts[0].pine_instances[0].source = "other".into();
         assert!(!state.suggestion_state_saved(&changed, 7, 4));

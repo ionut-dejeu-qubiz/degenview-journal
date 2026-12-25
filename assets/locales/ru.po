@@ -28131,8 +28131,51 @@ msgid "Orders from historical suggestions are not linked to suggestion history."
 msgstr "Ордера по прошлым предложениям не связаны с историей предложений."
 
 
+#: src/ui/alert/editor.rs
+msgid "Include chart screenshot"
+msgstr "Добавить снимок графика"
+
+#: src/ui/alert/center.rs
+msgid "Open chart"
+msgstr "Открыть график"
+
+#: src/ui/alert/center.rs
+msgid "Saved locally"
+msgstr "Сохранено локально"
+
 msgid "Scans use the selected chart."
 msgstr "Сканирование использует выбранный график."
 
 
 
+
+#: src/ui/alert/center.rs
+msgid "Screenshot unavailable"
+msgstr "Скриншот недоступен"
+
+#: src/ui/alert/center.rs
+msgid "Screenshot exceeds size limits"
+msgstr "Размер скриншота превышает допустимый предел"
+
+#: src/ui/alert/center.rs
+msgid "Screenshot capture failed"
+msgstr "Не удалось сделать скриншот"
+
+
+msgid "Notification sent"
+msgstr "Уведомление отправлено"
+
+msgid "Notification delivery failed"
+msgstr "Не удалось отправить уведомление"
+
+msgid "Notification unavailable"
+msgstr "Уведомление недоступно"
+
+msgid "Screenshot pending"
+msgstr "Снимок экрана обрабатывается"
+
+msgid "Screenshot was removed to save space"
+msgstr "Снимок экрана удалён, чтобы освободить место"
+
+msgid "Send alerts"
+msgstr "Отправлять уведомления"

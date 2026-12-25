@@ -350,6 +350,7 @@ impl<'a> DrawingFrame<'a> {
         drawings
     }
 
+    #[cfg(test)]
     pub fn with_price_step(mut self, price_step: Option<f64>) -> Self {
         self.price_step = price_step;
         self
@@ -2646,4 +2647,3 @@ fn placed_card_rect(
 fn is_open(tool: Tool) -> bool {
     matches!(tool.spec().placement, Placement::Open { .. })
 }
-

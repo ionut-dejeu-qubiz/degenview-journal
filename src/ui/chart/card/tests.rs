@@ -1067,6 +1067,19 @@ fn a_removed_script_releases_what_was_compiled_for_it() {
     assert!(preview.upgrade().is_none());
 }
 
+#[test]
+fn a_script_instance_keeps_its_suggestion_alert_preference_when_replaced() {
+    let mut card = ChartCard::default();
+    let id = card.add_pine_instance(None, "A", "plot(close)");
+    assert!(card.set_suggestion_alerts_enabled(id, true));
+
+    let mut replacement = card.pine_instances().to_vec();
+    replacement[0].source = "plot(open)".into();
+    card.set_pine_instances(replacement);
+
+    assert!(card.pine_instances()[0].suggestion_alerts_enabled);
+}
+
 /// A "Latest" gauge card writes its reading itself, so only the index charts that draw a series,
 /// which have no price axis tag, write the value under their title.
 #[test]

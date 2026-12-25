@@ -9,6 +9,8 @@ use crate::model::alert::{
     AlertDeliveryRecord, AlertDeliveryState, AlertEventOrigin, AlertNotificationSettings,
     AlertTriggerEvent,
 };
+use crate::model::chart::price_format::PriceFormat;
+use crate::model::trade_suggestion::{Side, Suggestion};
 
 /// A notification attempt is abandoned after this many failures.
 pub const MAXIMUM_ATTEMPTS: u32 = 5;
@@ -24,6 +26,8 @@ pub struct NotificationContent {
     /// rather than duplicates it.
     pub identifier: String,
     pub sound: bool,
+    /// Optional local image for platforms that support notification attachments.
+    pub image_path: Option<String>,
     /// Carried through so a click can find the alert.
     pub user_info: Vec<(String, String)>,
 }
@@ -65,6 +69,7 @@ pub fn price_alert_content(
         body: price_alert_body(event),
         identifier: event.id.to_string(),
         sound: settings.sound_enabled && event.sound.is_none(),
+        image_path: None,
         user_info: vec![
             ("alertID".to_owned(), event.alert_id.to_string()),
             ("eventID".to_owned(), event.id.to_string()),
@@ -86,6 +91,7 @@ pub fn rectangle_alert_content(
         ),
         identifier: event.id.to_string(),
         sound: settings.sound_enabled,
+        image_path: None,
         user_info: vec![
             ("rectangleAlertID".to_owned(), event.alert.id.to_string()),
             ("eventID".to_owned(), event.id.to_string()),
@@ -111,10 +117,88 @@ pub fn script_alert_content(
         },
         identifier: notification_id.to_string(),
         sound: settings.sound_enabled,
+        image_path: None,
         user_info: vec![(
             "pineAlertSubscriptionID".to_owned(),
             subscription_id.to_string(),
         )],
+    }
+}
+
+/// A newly committed live trade suggestion. The SignalKey is the notification identifier, so a
+/// retry replaces the same toast; its exact chart and row identity travel with toast activation.
+pub fn trade_suggestion_content(
+    suggestion: &Suggestion,
+    settings: &AlertNotificationSettings,
+    tab_id: u64,
+    chart_id: u64,
+    chart_generation: u64,
+) -> NotificationContent {
+    let terms = &suggestion.terms;
+    let side = match terms.side {
+        Side::Long => tr!("Long"),
+        Side::Short => tr!("Short"),
+    };
+    let price = PriceFormat::AUTO;
+    let expiry = [
+        (terms.ttl_minutes > 0).then(|| format!("{}m", terms.ttl_minutes)),
+        (terms.max_bars > 0).then(|| format!("{} {}", terms.max_bars, tr!("Bars"))),
+    ]
+    .into_iter()
+    .flatten()
+    .collect::<Vec<_>>()
+    .join(" / ");
+    let expiry = if expiry.is_empty() {
+        String::new()
+    } else {
+        format!(" · {expiry}")
+    };
+    let quoted = |value| format!("{} {}", price.format(value), terms.quote_currency);
+    let body = format!(
+        "{} · {} · {} · {} · {}: {} · {}: {} · {}: {}{}",
+        terms.script_name,
+        terms.reason,
+        suggestion.key.run.listing,
+        suggestion.key.run.timeframe,
+        tr!("Entry"),
+        quoted(terms.prices.entry),
+        tr!("Stop"),
+        quoted(terms.prices.stop_loss),
+        tr!("Target"),
+        quoted(terms.prices.take_profit),
+        expiry,
+    );
+    let key = &suggestion.key;
+    NotificationContent {
+        title: tr!("Trade Suggestions").to_owned(),
+        body: format!("{side} · {body}"),
+        identifier: format!(
+            "suggestion:{}:{}:{}:{}:{}:{}:{}",
+            key.run.instance_id,
+            key.run.revision,
+            key.run.listing,
+            key.run.timeframe,
+            key.run.session,
+            key.rule_id,
+            key.close_ms,
+        ),
+        sound: settings.sound_enabled,
+        image_path: None,
+        user_info: vec![
+            ("tabID".to_owned(), tab_id.to_string()),
+            ("chartID".to_owned(), chart_id.to_string()),
+            ("chartGeneration".to_owned(), chart_generation.to_string()),
+            (
+                "suggestionInstanceID".to_owned(),
+                key.run.instance_id.clone(),
+            ),
+            ("suggestionRevision".to_owned(), key.run.revision.clone()),
+            ("suggestionListing".to_owned(), key.run.listing.clone()),
+            ("suggestionTimeframe".to_owned(), key.run.timeframe.clone()),
+            ("suggestionSession".to_owned(), key.run.session.clone()),
+            ("suggestionRuleID".to_owned(), key.rule_id.clone()),
+            ("suggestionCloseMS".to_owned(), key.close_ms.to_string()),
+        ],
     }
 }
 
@@ -193,6 +277,9 @@ pub fn failed(attempted: &AlertDeliveryRecord, error: &str, now_ms: i64) -> Aler
 mod tests {
     use super::*;
     use crate::model::alert::{AlertAsset, AlertSoundChoice, PriceUnit};
+    use crate::model::trade_suggestion::{
+        Decision, EntryType, EntryWindow, Prices, RunKey, SignalKey, SignalTerms, Suggestion,
+    };
     use degenview_market_core::{DataSource, InstrumentId};
 
     fn event(origin: AlertEventOrigin) -> AlertTriggerEvent {
@@ -212,6 +299,47 @@ mod tests {
             origin,
             delivery: AlertDeliveryRecord::default(),
             sound: None,
+            include_screenshot: false,
+        }
+    }
+
+    fn suggestion() -> Suggestion {
+        Suggestion {
+            key: SignalKey {
+                run: RunKey {
+                    instance_id: "instance".into(),
+                    revision: "revision".into(),
+                    listing: "BTCUSDT".into(),
+                    timeframe: "1h".into(),
+                    session: "regular".into(),
+                },
+                rule_id: "breakout".into(),
+                close_ms: 10_000,
+            },
+            terms: SignalTerms {
+                script_name: "Trend".into(),
+                side: crate::model::trade_suggestion::Side::Long,
+                entry_type: EntryType::Limit,
+                prices: Prices {
+                    entry: 100.0,
+                    stop_loss: 95.0,
+                    take_profit: 110.0,
+                },
+                quote_currency: "USDT".into(),
+                ttl_minutes: 20,
+                max_bars: 0,
+                reason: "Breakout".into(),
+                inputs: Default::default(),
+            },
+            observed_ms: 10_000,
+            window: EntryWindow {
+                decision: Decision::Pending,
+                expiry: None,
+                deadline_ms: Some(1_210_000),
+                bars_remaining: None,
+                last_bar_ms: 10_000,
+            },
+            paper_link: None,
         }
     }
 
@@ -295,6 +423,34 @@ mod tests {
         assert_eq!(
             script_alert_content(9, 3, "t", "Crossed!", &settings).body,
             "Crossed!"
+        );
+    }
+
+    #[test]
+    fn a_trade_suggestion_notification_has_stable_identity_and_chart_provenance() {
+        let settings = AlertNotificationSettings::default();
+        let event = suggestion();
+        let content = trade_suggestion_content(&event, &settings, 7, 11, 13);
+        let duplicate = trade_suggestion_content(&event, &settings, 7, 11, 13);
+
+        assert_eq!(content, duplicate);
+        assert!(content.identifier.contains("breakout"));
+        assert!(content.body.contains("BTCUSDT"));
+        assert!(content.body.contains("100"));
+        assert_eq!(
+            content.user_info,
+            vec![
+                ("tabID".into(), "7".into()),
+                ("chartID".into(), "11".into()),
+                ("chartGeneration".into(), "13".into()),
+                ("suggestionInstanceID".into(), "instance".into()),
+                ("suggestionRevision".into(), "revision".into()),
+                ("suggestionListing".into(), "BTCUSDT".into()),
+                ("suggestionTimeframe".into(), "1h".into()),
+                ("suggestionSession".into(), "regular".into()),
+                ("suggestionRuleID".into(), "breakout".into()),
+                ("suggestionCloseMS".into(), "10000".into()),
+            ]
         );
     }
 

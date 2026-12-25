@@ -4,6 +4,7 @@
 
 mod fx;
 mod registration;
+mod screenshots;
 #[cfg(test)]
 mod tests;
 mod window;
@@ -48,6 +49,8 @@ pub(super) struct AlertCoordinator {
     last_script_poll: i64,
     /// Keeps the system from napping this app while it has price alerts to judge.
     activity: AlertActivity,
+    screenshot_requests: Vec<crate::model::alert::AlertTriggerEvent>,
+    pine_screenshot_requests: Vec<crate::store::pine::PineAlertHistoryEvent>,
 }
 
 impl AlertCoordinator {
@@ -81,6 +84,8 @@ impl AlertCoordinator {
             script_cursor: None,
             last_script_poll: i64::MIN / 2,
             activity: AlertActivity::default(),
+            screenshot_requests: Vec::new(),
+            pine_screenshot_requests: Vec::new(),
         }
     }
 
@@ -187,6 +192,13 @@ impl AlertCoordinator {
                 rectangles: Vec::new(),
             }
         };
+        self.screenshot_requests.extend(
+            events
+                .price
+                .iter()
+                .filter(|event| event.include_screenshot)
+                .cloned(),
+        );
         let recent_rectangles = match lock(store).recent_rectangle_events_cached(now) {
             Ok(events) => events,
             Err(error) => {
@@ -216,6 +228,12 @@ impl AlertCoordinator {
                 let mut host = lock(&self.host);
                 for (id, event) in rows {
                     self.script_cursor = Some((event.timestamp_ms, id));
+                    if event.include_screenshot
+                        && event.realtime
+                        && now.abs_diff(event.timestamp_ms) <= 2_000
+                    {
+                        self.pine_screenshot_requests.push(event.clone());
+                    }
                     host.receive_script(&db, event.id, event.timestamp_ms);
                     if now.saturating_sub(event.timestamp_ms) < banner::AUTO_DISMISS_MS
                         && crate::model::alert::notification::banners_enabled(host.settings())
@@ -250,6 +268,14 @@ impl AlertCoordinator {
             }
         }
     }
+
+    fn take_screenshot_requests(&mut self) -> Vec<crate::model::alert::AlertTriggerEvent> {
+        std::mem::take(&mut self.screenshot_requests)
+    }
+
+    fn take_pine_screenshot_requests(&mut self) -> Vec<crate::store::pine::PineAlertHistoryEvent> {
+        std::mem::take(&mut self.pine_screenshot_requests)
+    }
 }
 
 impl DegenViewApp {
@@ -267,6 +293,106 @@ impl DegenViewApp {
                 })
             },
         );
+        let requests = self.alerts.take_screenshot_requests();
+        for event in requests {
+            let recent_live_event = event.origin == crate::model::alert::AlertEventOrigin::Live
+                && now_ms().abs_diff(event.timestamp_ms) <= 2_000;
+            let mut matches = Vec::new();
+            for slot in self.tabs.slots().iter().filter(|_| recent_live_event) {
+                let Ok(content) = slot.content.lock() else {
+                    continue;
+                };
+                let TabContent::Chart(workspace) = &*content else {
+                    continue;
+                };
+                for chart in workspace
+                    .chart_summaries()
+                    .into_iter()
+                    .filter(|chart| chart.instrument.is_same_market(&event.asset.instrument))
+                {
+                    matches.push((workspace.id(), Arc::clone(&slot.content), chart.id));
+                }
+            }
+            let (source, scene) = if matches.len() == 1 {
+                let (tab_id, content, chart_id) = &matches[0];
+                let frozen = content.lock().ok().and_then(|content| {
+                    let TabContent::Chart(workspace) = &*content else {
+                        return None;
+                    };
+                    Some(workspace.freeze_alert_scene(ctx, *chart_id))
+                });
+                match frozen {
+                    Some(Ok((generation, scene))) => {
+                        (Some((*tab_id, *chart_id, generation)), Ok(scene))
+                    }
+                    Some(Err(error)) => (None, Err(error)),
+                    None => (None, Err(crate::workspace::CaptureError::NoChart)),
+                }
+            } else {
+                (None, Err(crate::workspace::CaptureError::NoChart))
+            };
+            screenshots::capture(
+                Arc::clone(&self.store),
+                event.id.to_string(),
+                source,
+                event.timestamp_ms,
+                scene,
+                Some(ctx.into()),
+            );
+        }
+        for event in self.alerts.take_pine_screenshot_requests() {
+            let (source, scene) = match (
+                event.source_tab_id,
+                event.source_chart_id,
+                event.source_chart_generation,
+                event.source_chart_process_id,
+                event.source_instance_id,
+                event.source_instance_hash.as_deref(),
+            ) {
+                (
+                    Some(tab_id),
+                    Some(chart_id),
+                    Some(generation),
+                    Some(process_id),
+                    Some(instance_id),
+                    Some(source_hash),
+                ) if process_id == std::process::id() => {
+                    let mut frozen = None;
+                    for slot in self.tabs.slots() {
+                        let Ok(content) = slot.content.lock() else {
+                            continue;
+                        };
+                        let TabContent::Chart(workspace) = &*content else {
+                            continue;
+                        };
+                        if workspace.id() == tab_id {
+                            frozen = Some(workspace.freeze_pine_alert_scene(
+                                ctx,
+                                chart_id,
+                                generation,
+                                instance_id,
+                                source_hash,
+                            ));
+                            break;
+                        }
+                    }
+                    match frozen {
+                        Some(Ok(scene)) => (Some((tab_id, chart_id, generation)), Ok(scene)),
+                        Some(Err(error)) => (None, Err(error)),
+                        None => (None, Err(crate::workspace::CaptureError::NoChart)),
+                    }
+                }
+                _ => (None, Err(crate::workspace::CaptureError::NoChart)),
+            };
+            screenshots::capture(
+                Arc::clone(&self.store),
+                format!("pine:{}", event.id),
+                source,
+                event.timestamp_ms,
+                scene,
+                Some(ctx.into()),
+            );
+        }
         // The banner is painted by the tab windows, which have nothing else to wake them: keep
         // them drawing while it is up, so it appears, expires and is dismissed in all of them.
         if !self.alerts.banner().is_empty() {
@@ -289,6 +415,8 @@ impl DegenViewApp {
                         symbol_key: target.symbol_key,
                         timeframe: target.timeframe.interval().to_owned(),
                         construction: target.construction,
+                        chart_generation: None,
+                        chart_process_id: None,
                     }
                 }),
                 alert_host: Arc::clone(&alerts.host),
@@ -304,4 +432,3 @@ impl DegenViewApp {
         );
     }
 }
-

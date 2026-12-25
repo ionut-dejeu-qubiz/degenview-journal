@@ -14,7 +14,9 @@ use crate::model::alert::rectangle::{RectangleCommand, RectangleCommandPayload, 
 use crate::model::alert::{AlertRuntimeCommand, AlertRuntimeCommandPayload, AlertState, PriceUnit};
 use crate::model::watchlist::quote::Freshness;
 use crate::service::watchlist_quotes::{WatchlistQuoteBook, WatchlistQuoteCoordinator};
+use crate::service::work_queue::{self, Pending};
 use crate::store::SharedStore;
+use crate::store::alert::{AlertScreenshot, AlertScreenshotStatus};
 use crate::ui::alert::center::{
     self, AlertCenterAction, AlertCenterInput, AlertCenterState, QuoteSummary,
 };
@@ -58,6 +60,13 @@ struct AlertsWindowState {
     rectangle_editor: Option<RectangleAlertEditorState>,
     script_editor: Option<ScriptEditor>,
     action_error: Option<String>,
+    screenshot_pending: Option<(String, Pending<rusqlite::Result<Option<AlertScreenshot>>>)>,
+    screenshot_texture: Option<(String, egui::TextureHandle)>,
+    screenshot_source: Option<(String, u64, u64, u64)>,
+    screenshot_details: Option<(String, i64, u32, u32, usize)>,
+    screenshot_status: Option<(String, AlertScreenshotStatus)>,
+    screenshot_retry_after: Option<(String, std::time::Instant)>,
+    screenshot_retry_count: u8,
 }
 
 struct ScriptEditor {
@@ -206,6 +215,80 @@ fn show(ui: &mut egui::Ui, env: &AlertsWindowEnv) {
     }
     let mut window = lock(&env.window.state);
     let window = &mut *window;
+    if let Some((event_id, retry_at)) = window.screenshot_retry_after.as_ref()
+        && std::time::Instant::now() >= *retry_at
+        && window.center.screenshot_event_id.as_deref() == Some(event_id.as_str())
+    {
+        let store = Arc::clone(&env.store);
+        let event_key = event_id.clone();
+        window.screenshot_pending = Some((
+            event_key.clone(),
+            work_queue::start(Some(ui.ctx().into()), move || {
+                lock(&store).alert_screenshot(&event_key)
+            }),
+        ));
+        window.screenshot_retry_after = None;
+    }
+    if let Some((event_id, pending)) = &mut window.screenshot_pending
+        && let Some(result) = pending.poll_or(|| Err(rusqlite::Error::QueryReturnedNoRows))
+    {
+        let event_id = event_id.clone();
+        window.screenshot_pending = None;
+        if matches!(&result, Ok(None))
+            && window.center.screenshot_event_id.as_deref() == Some(event_id.as_str())
+            && window.screenshot_retry_count < 20
+        {
+            window.screenshot_retry_count += 1;
+            window.screenshot_retry_after = Some((
+                event_id.clone(),
+                std::time::Instant::now() + std::time::Duration::from_millis(100),
+            ));
+            ui.ctx()
+                .request_repaint_after(std::time::Duration::from_millis(100));
+        }
+        if window.center.screenshot_event_id.as_deref() == Some(event_id.as_str())
+            && let Ok(Some(screenshot)) = &result
+        {
+            window.screenshot_status = Some((event_id.clone(), screenshot.status));
+        } else if matches!(&result, Ok(None))
+            && window.center.screenshot_event_id.as_deref() == Some(event_id.as_str())
+            && window.screenshot_retry_after.is_none()
+        {
+            window.screenshot_status = Some((event_id.clone(), AlertScreenshotStatus::Unavailable));
+        }
+        if window.center.screenshot_event_id.as_deref() == Some(event_id.as_str())
+            && let Ok(Some(screenshot)) = result
+            && screenshot.status == AlertScreenshotStatus::Captured
+            && let Some(png) = screenshot.png
+            && let Ok(image) = image::load_from_memory_with_format(&png, image::ImageFormat::Png)
+            && let (Some(tab_id), Some(chart_id), Some(generation)) = (
+                screenshot.source_tab_id,
+                screenshot.source_chart_id,
+                screenshot.source_chart_generation,
+            )
+            && let (Some(width), Some(height)) = (screenshot.width, screenshot.height)
+        {
+            window.screenshot_source = Some((event_id.clone(), tab_id, chart_id, generation));
+            window.screenshot_details = Some((
+                event_id.clone(),
+                screenshot.captured_at_ms,
+                width,
+                height,
+                screenshot.byte_count,
+            ));
+            let image = image.to_rgba8();
+            let size = [image.width() as usize, image.height() as usize];
+            let image = egui::ColorImage::from_rgba_unmultiplied(size, image.as_raw());
+            window.screenshot_texture = Some((
+                event_id.clone(),
+                ui.ctx().load_texture(
+                    "alert-event-screenshot",
+                    image,
+                    egui::TextureOptions::LINEAR,
+                ),
+            ));
+        }
+    }
     // With the editor open this window waits for it, as it did when the editor was a sheet over
     // it: coming back to this window brings the editor to the front again.
     let editor_open = window.script_editor.is_some();
@@ -291,6 +374,39 @@ fn show(ui: &mut egui::Ui, env: &AlertsWindowEnv) {
             sync_enabled,
             now_ms: now_ms(),
             utc_offset_secs: crate::service::system::timezone::local_utc_offset_secs(now_ms()),
+            screenshot_event_id: window.center.screenshot_event_id.clone(),
+            screenshot_loading: window.screenshot_pending.is_some()
+                || window.screenshot_retry_after.is_some(),
+            screenshot_texture: window
+                .screenshot_texture
+                .as_ref()
+                .filter(|(event_id, _)| {
+                    Some(event_id.as_str()) == window.center.screenshot_event_id.as_deref()
+                })
+                .map(|(_, texture)| texture),
+            screenshot_source: window
+                .screenshot_source
+                .as_ref()
+                .filter(|(event_id, _, _, _)| {
+                    Some(event_id.as_str()) == window.center.screenshot_event_id.as_deref()
+                })
+                .map(|(_, tab_id, chart_id, generation)| (*tab_id, *chart_id, *generation)),
+            screenshot_details: window
+                .screenshot_details
+                .as_ref()
+                .filter(|(event_id, _, _, _, _)| {
+                    Some(event_id.as_str()) == window.center.screenshot_event_id.as_deref()
+                })
+                .map(|(_, captured_at_ms, width, height, byte_count)| {
+                    (*captured_at_ms, *width, *height, *byte_count)
+                }),
+            screenshot_status: window
+                .screenshot_status
+                .as_ref()
+                .filter(|(event_id, _)| {
+                    Some(event_id.as_str()) == window.center.screenshot_event_id.as_deref()
+                })
+                .map(|(_, status)| *status),
         };
         ui.add_enabled_ui(!editor_open, |ui| {
             center::show(ui, &mut window.center, &input)
@@ -320,6 +436,34 @@ fn show(ui: &mut egui::Ui, env: &AlertsWindowEnv) {
                 if let Err(error) = result {
                     window.action_error = Some(error.to_string());
                 }
+            }
+            AlertCenterAction::PreviewScreenshot(event_id) => {
+                window.center.screenshot_event_id = Some(event_id.clone());
+                window.screenshot_texture = None;
+                window.screenshot_source = None;
+                window.screenshot_details = None;
+                window.screenshot_status = None;
+                window.screenshot_retry_after = None;
+                window.screenshot_retry_count = 0;
+                let store = Arc::clone(&env.store);
+                let event_key = event_id.clone();
+                window.screenshot_pending = Some((
+                    event_id,
+                    work_queue::start(Some(ui.ctx().into()), move || {
+                        lock(&store).alert_screenshot(&event_key)
+                    }),
+                ));
+            }
+            AlertCenterAction::OpenScreenshotChart {
+                tab_id,
+                chart_id,
+                chart_generation,
+            } => {
+                lock(&env.app_actions).push(AppAction::OpenAlertChart {
+                    tab_id,
+                    chart_id,
+                    chart_generation,
+                });
             }
             AlertCenterAction::SetEvaluateHere(id, watch) => {
                 let store = lock(&env.store);

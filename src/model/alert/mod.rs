@@ -516,6 +516,9 @@ pub struct PriceAlert {
     /// `sound_repeat` still opens, silent, instead of failing to decode.
     #[serde(default)]
     pub sound_choice: Option<AlertSoundChoice>,
+    /// Ask for a chart image when this alert fires. Existing alerts stay off on upgrade.
+    #[serde(default)]
+    pub include_screenshot: bool,
 }
 
 fn yes() -> bool {
@@ -542,6 +545,7 @@ impl PriceAlert {
             webhook_endpoint_ids: Vec::new(),
             webhook_message: None,
             sound_choice: None,
+            include_screenshot: false,
         }
     }
 
@@ -556,6 +560,7 @@ impl PriceAlert {
         copy.webhook_endpoint_ids = self.webhook_endpoint_ids.clone();
         copy.webhook_message = self.webhook_message.clone();
         copy.sound_choice = self.sound_choice;
+        copy.include_screenshot = self.include_screenshot;
         copy
     }
 
@@ -579,6 +584,7 @@ impl PriceAlert {
             && self.webhook_endpoint_ids == other.webhook_endpoint_ids
             && self.webhook_message == other.webhook_message
             && self.sound_choice == other.sound_choice
+            && self.include_screenshot == other.include_screenshot
     }
 }
 
@@ -633,6 +639,9 @@ pub struct AlertTriggerEvent {
     /// the two are never heard together whatever happens to the alert or the switch afterwards.
     #[serde(default)]
     pub sound: Option<AlertSoundChoice>,
+    /// Definition preference captured with the trigger so later edits cannot change its intent.
+    #[serde(default)]
+    pub include_screenshot: bool,
 }
 
 impl AlertTriggerEvent {

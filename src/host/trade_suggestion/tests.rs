@@ -635,12 +635,9 @@ fn warmup_seeds_then_live_closes_create_and_expire_in_one_transaction() {
     let store = Store::open_in_memory().unwrap();
     let run = description();
     let initial = batch(vec![bar(60_000, false, true, false)], true);
-    assert_eq!(
-        apply(&store, &run, &initial, Continuity::Verified, 60_001)
-            .unwrap()
-            .created,
-        0
-    );
+    let warmed = apply(&store, &run, &initial, Continuity::Verified, 60_001).unwrap();
+    assert_eq!(warmed.created, 0);
+    assert!(warmed.published.is_empty());
     let closes = batch(
         vec![
             bar(120_000, true, true, true),
@@ -648,12 +645,13 @@ fn warmup_seeds_then_live_closes_create_and_expire_in_one_transaction() {
         ],
         false,
     );
-    assert_eq!(
-        apply(&store, &run, &closes, Continuity::Verified, 180_001)
-            .unwrap()
-            .created,
-        1
-    );
+    let applied = apply(&store, &run, &closes, Continuity::Verified, 180_001).unwrap();
+    assert_eq!(applied.created, 1);
+    assert_eq!(applied.published.len(), 1);
+    assert_eq!(applied.published[0].key.close_ms, 120_000);
+    let duplicate = apply(&store, &run, &closes, Continuity::Verified, 180_001).unwrap();
+    assert_eq!(duplicate.created, 0);
+    assert!(duplicate.published.is_empty());
     let history = store.suggestion_history(10).unwrap();
     assert_eq!(history.len(), 1);
     assert_eq!(history[0].window.decision, Decision::Pending);

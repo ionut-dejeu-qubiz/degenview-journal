@@ -367,6 +367,7 @@ impl AlertEngine {
                             sound: alert
                                 .sound_choice
                                 .filter(|_| self.snapshot.settings.sound_enabled),
+                            include_screenshot: alert.include_screenshot,
                         };
                         self.snapshot.history.push(event.clone());
                         events.push(event);

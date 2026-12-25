@@ -286,7 +286,23 @@ impl Store {
                 created_at INTEGER NOT NULL,
                 payload TEXT NOT NULL
             );
-            CREATE INDEX IF NOT EXISTS alert_command_on_created_at ON alert_command (created_at);",
+            CREATE INDEX IF NOT EXISTS alert_command_on_created_at ON alert_command (created_at);
+            CREATE TABLE IF NOT EXISTS alert_screenshot (
+                event_id TEXT PRIMARY KEY,
+                source_tab_id INTEGER,
+                source_chart_id INTEGER,
+                source_chart_generation INTEGER,
+                captured_at_ms INTEGER NOT NULL,
+                status TEXT NOT NULL,
+                width INTEGER,
+                height INTEGER,
+                byte_count INTEGER NOT NULL DEFAULT 0,
+                error TEXT
+            );
+            CREATE TABLE IF NOT EXISTS alert_screenshot_blob (
+                event_id TEXT PRIMARY KEY,
+                png BLOB NOT NULL
+            );",
         )?;
         self.connection.execute_batch(
             "CREATE TABLE IF NOT EXISTS rectangle_alert_command (
@@ -862,4 +878,3 @@ mod tests {
         );
     }
 }
-

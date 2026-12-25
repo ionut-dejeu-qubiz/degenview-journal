@@ -5,6 +5,17 @@ use crate::model::alert::AlertNotificationPermission;
 use crate::model::alert::notification::NotificationContent;
 use std::sync::Arc;
 
+#[cfg(target_os = "windows")]
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct NotificationActivation {
+    pub user_info: Vec<(String, String)>,
+}
+
+#[cfg(target_os = "windows")]
+pub fn take_notification_activations() -> Vec<NotificationActivation> {
+    platform_windows::take_activations()
+}
+
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub const SOUND_NAME: &str = "Glass";
 
@@ -65,6 +76,26 @@ fn escape_xml(value: &str) -> String {
         }
     }
     escaped
+}
+
+#[cfg(windows)]
+fn file_uri(path: &str) -> String {
+    let path = path.replace('\\', "/");
+    let path = if path.starts_with('/') {
+        path
+    } else {
+        format!("/{path}")
+    };
+    let mut uri = String::from("file://");
+    for byte in path.bytes() {
+        match byte {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'/' | b':' | b'-' | b'_' | b'.' | b'~' => {
+                uri.push(byte as char)
+            }
+            _ => uri.push_str(&format!("%{byte:02X}")),
+        }
+    }
+    uri
 }
 
 pub fn default_notifier() -> Arc<dyn Notifier> {
@@ -354,11 +385,31 @@ mod platform {
 mod platform_windows {
     use super::*;
     use windows::Data::Xml::Dom::XmlDocument;
+    use windows::Foundation::TypedEventHandler;
     use windows::UI::Notifications::{
-        NotificationSetting, ToastNotification, ToastNotificationManager,
+        NotificationSetting, ToastActivatedEventArgs, ToastNotification, ToastNotificationManager,
     };
     use windows::Win32::System::WinRT::{RO_INIT_MULTITHREADED, RoInitialize, RoUninitialize};
-    use windows::core::HSTRING;
+    use windows::core::{HSTRING, Interface};
+
+    static ACTIVATIONS: std::sync::OnceLock<std::sync::Mutex<Vec<NotificationActivation>>> =
+        std::sync::OnceLock::new();
+    static ACTIVE_TOASTS: std::sync::OnceLock<std::sync::Mutex<Vec<ToastNotification>>> =
+        std::sync::OnceLock::new();
+
+    pub(super) fn take_activations() -> Vec<NotificationActivation> {
+        ACTIVATIONS
+            .get_or_init(Default::default)
+            .lock()
+            .map(|mut activations| std::mem::take(&mut *activations))
+            .unwrap_or_default()
+    }
+
+    pub(super) fn queue_activation(user_info: Vec<(String, String)>) {
+        if let Ok(mut activations) = ACTIVATIONS.get_or_init(Default::default).lock() {
+            activations.push(NotificationActivation { user_info });
+        }
+    }
 
     struct WinRtApartment {
         initialized: bool,
@@ -400,6 +451,75 @@ mod platform_windows {
         }
     }
 
+    fn toast_xml(value: &NotificationContent, include_image: bool) -> String {
+        let audio = if value.sound {
+            "<audio src=\"ms-winsoundevent:Notification.Default\"/>"
+        } else {
+            ""
+        };
+        let image = if include_image {
+            value
+                .image_path
+                .as_deref()
+                .map(file_uri)
+                .map(|uri| format!("<image placement=\"hero\" src=\"{}\"/>", escape_xml(&uri)))
+                .unwrap_or_default()
+        } else {
+            String::new()
+        };
+        let launch = serde_json::to_string(&value.user_info)
+            .map(|value| format!(" launch=\"{}\"", escape_xml(&value)))
+            .unwrap_or_default();
+        format!(
+            "<toast{launch}><visual><binding template=\"ToastGeneric\"><text>{}</text><text>{}</text>{image}</binding></visual>{audio}</toast>",
+            escape_xml(&toast_line(&value.title, 120)),
+            escape_xml(&toast_line(&value.body, 1_500))
+        )
+    }
+
+    fn show_toast(
+        notifier: &windows::UI::Notifications::ToastNotifier,
+        value: &NotificationContent,
+        include_image: bool,
+    ) -> Result<(), String> {
+        let document = XmlDocument::new()
+            .map_err(|error| format!("Windows notification XML could not be created: {error}"))?;
+        document
+            .LoadXml(&HSTRING::from(toast_xml(value, include_image)))
+            .map_err(|error| format!("Windows notification XML was rejected: {error}"))?;
+        let toast = ToastNotification::CreateToastNotification(&document)
+            .map_err(|error| format!("Windows notification could not be created: {error}"))?;
+        toast
+            .SetTag(&HSTRING::from(toast_tag(&value.identifier)))
+            .map_err(|error| format!("Windows notification tag could not be set: {error}"))?;
+        toast
+            .SetGroup(&HSTRING::from("degenview-alerts"))
+            .map_err(|error| format!("Windows notification group could not be set: {error}"))?;
+        let handler =
+            TypedEventHandler::<ToastNotification, windows::core::IInspectable>::new(|_, args| {
+                if let Some(args) = args.to_owned()
+                    && let Ok(activated) = args.cast::<ToastActivatedEventArgs>()
+                    && let Ok(arguments) = activated.Arguments()
+                    && let Ok(user_info) =
+                        serde_json::from_str::<Vec<(String, String)>>(&arguments.to_string())
+                {
+                    queue_activation(user_info);
+                }
+                Ok(())
+            });
+        let _activation_registration = toast.Activated(&handler);
+        if let Ok(mut active) = ACTIVE_TOASTS.get_or_init(Default::default).lock() {
+            active.push(toast.clone());
+            let excess = active.len().saturating_sub(256);
+            if excess > 0 {
+                active.drain(..excess);
+            }
+        }
+        notifier
+            .Show(&toast)
+            .map_err(|error| format!("Windows could not display the notification: {error}"))
+    }
+
     #[derive(Default)]
     pub struct NativeNotifier {
         permission: std::sync::Mutex<AlertNotificationPermission>,
@@ -421,37 +541,18 @@ mod platform_windows {
                 );
             }
 
-            let audio = if value.sound {
-                "<audio src=\"ms-winsoundevent:Notification.Default\"/>"
-            } else {
-                ""
-            };
-            let xml = format!(
-                "<toast><visual><binding template=\"ToastGeneric\"><text>{}</text><text>{}</text></binding></visual>{audio}</toast>",
-                escape_xml(&value.title),
-                escape_xml(&value.body)
-            );
-            let document = XmlDocument::new().map_err(|error| {
-                format!("Windows notification XML could not be created: {error}")
-            })?;
-            document
-                .LoadXml(&HSTRING::from(xml))
-                .map_err(|error| format!("Windows notification XML was rejected: {error}"))?;
-            let toast = ToastNotification::CreateToastNotification(&document)
-                .map_err(|error| format!("Windows notification could not be created: {error}"))?;
-            let identifier = value
-                .identifier
-                .parse::<u64>()
-                .map_err(|error| format!("Invalid notification identifier: {error}"))?;
-            toast
-                .SetTag(&HSTRING::from(format!("{identifier:016x}")))
-                .map_err(|error| format!("Windows notification tag could not be set: {error}"))?;
-            toast
-                .SetGroup(&HSTRING::from("degenview-alerts"))
-                .map_err(|error| format!("Windows notification group could not be set: {error}"))?;
-            notifier
-                .Show(&toast)
-                .map_err(|error| format!("Windows could not display the notification: {error}"))
+            let image_requested = value
+                .image_path
+                .as_ref()
+                .is_some_and(|path| std::path::Path::new(path).is_file());
+            match show_toast(&notifier, value, image_requested) {
+                Err(image_error) if image_requested => {
+                    show_toast(&notifier, value, false).map_err(|text_error| {
+                        format!("{text_error} (image toast failed: {image_error})")
+                    })
+                }
+                result => result,
+            }
         }
 
         fn permission(&self) -> AlertNotificationPermission {
@@ -459,6 +560,32 @@ mod platform_windows {
                 .lock()
                 .map(|permission| *permission)
                 .unwrap_or(AlertNotificationPermission::Unknown)
+        }
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        #[test]
+        fn toast_xml_keeps_the_text_action_when_an_image_is_omitted() {
+            let value = NotificationContent {
+                title: "Trade Suggestions".into(),
+                body: "Long · BTCUSDT".into(),
+                identifier: "suggestion:stable-key".into(),
+                sound: false,
+                image_path: Some(r"C:\temp\chart & levels.png".into()),
+                user_info: vec![("tabID".into(), "7".into())],
+            };
+            let with_image = toast_xml(&value, true);
+            assert!(with_image.contains("<image placement=\"hero\""));
+            assert!(with_image.contains("chart%20%26%20levels.png"));
+            assert!(with_image.contains("launch=\"[[&quot;tabID&quot;,&quot;7&quot;]]\""));
+
+            let text_only = toast_xml(&value, false);
+            assert!(!text_only.contains("<image"));
+            assert!(text_only.contains("Trade Suggestions"));
+            assert!(text_only.contains("tabID"));
         }
     }
 }
@@ -475,6 +602,7 @@ mod tests {
             body: "Reached $70,000.00".into(),
             identifier: "42".into(),
             sound,
+            image_path: None,
             user_info: vec![("alertID".into(), "7".into())],
         }
     }
@@ -527,6 +655,15 @@ mod tests {
     }
 
     #[test]
+    fn long_stable_identifiers_are_compacted_for_windows_toast_tags() {
+        let identifier = format!("suggestion:{}", "x".repeat(128));
+        let tag = toast_tag(&identifier);
+        assert_eq!(tag, toast_tag(&identifier));
+        assert!(tag.encode_utf16().count() <= TOAST_TAG_CHARS);
+        assert_ne!(tag, toast_tag(&(identifier + "other")));
+    }
+
+    #[test]
     fn xml_text_is_escaped_and_invalid_controls_are_removed() {
         assert_eq!(
             escape_xml("<A&B \"price\">\u{1}"),
@@ -541,4 +678,3 @@ mod tests {
         assert!(installer.contains(&format!("AppUserModelID: \"{WINDOWS_APP_USER_MODEL_ID}\"")));
     }
 }
-

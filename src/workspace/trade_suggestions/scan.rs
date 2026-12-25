@@ -1,7 +1,7 @@
 //! Owns one selected chart's historical scan and rejects results after context changes.
 
 use super::*;
-use crate::host::trade_suggestion::scan::{JobError, ScanJob, ScanResult};
+use crate::host::trade_suggestion::scan::{ScanJob, ScanResult};
 use crate::service::chart_series::Reader;
 
 pub(super) struct ChartScan {
@@ -16,7 +16,7 @@ pub(super) enum ScanError {
     NoScripts,
     Unavailable,
     Changed,
-    Job(JobError),
+    Job,
 }
 
 impl ChartScan {
@@ -119,7 +119,7 @@ impl ChartScan {
                 *pending = None;
                 match result {
                     Ok(result) => self.results.push(result),
-                    Err(error) => return Some(Err(ScanError::Job(error))),
+                    Err(_) => return Some(Err(ScanError::Job)),
                 }
             }
         }

@@ -36,6 +36,36 @@ pub enum LedgerError {
     InvalidBatch,
 }
 
+const MAX_SUGGESTION_SCREENSHOT_BYTES: usize = 8 * 1024 * 1024;
+const MAX_SUGGESTION_SCREENSHOT_PIXELS: u64 = 32 * 1024 * 1024;
+const MAX_SUGGESTION_SCREENSHOT_STORAGE: i64 = 128 * 1024 * 1024;
+const SUGGESTION_SCREENSHOT_RETENTION_MS: i64 = 30 * 24 * 60 * 60 * 1_000;
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum ScreenshotStatus {
+    Pending,
+    Captured,
+    Unavailable,
+    TooLarge,
+    Failed,
+    Pruned,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct SuggestionScreenshot {
+    pub status: ScreenshotStatus,
+    pub source_tab_id: u64,
+    pub source_chart_id: u64,
+    pub source_chart_generation: u64,
+    pub captured_at_ms: i64,
+    pub width: Option<u32>,
+    pub height: Option<u32>,
+    pub byte_count: usize,
+    pub png: Option<Vec<u8>>,
+    pub notification_status: String,
+    pub notification_error: Option<String>,
+}
+
 /// A conditional update protects decisions from an older worker result.
 pub struct WindowUpdate {
     pub key: SignalKey,
@@ -66,6 +96,7 @@ pub(crate) enum PaperCommit {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct HistoryQuery {
     pub view: HistoryView,
+    pub signal_key: Option<SignalKey>,
     pub instance_id: Option<String>,
     pub instance_ids: Option<Vec<String>>,
     pub listing: Option<String>,
@@ -80,6 +111,7 @@ impl Default for HistoryQuery {
     fn default() -> Self {
         Self {
             view: HistoryView::History,
+            signal_key: None,
             instance_id: None,
             instance_ids: None,
             listing: None,
@@ -97,9 +129,8 @@ pub(crate) enum HistoryView {
     Active,
     #[default]
     History,
+    #[cfg(test)]
     Accepted,
-    Dismissed,
-    Expired,
 }
 
 #[derive(Debug)]
@@ -113,12 +144,15 @@ impl Store {
     /// Strict, stable pages for the suggestions panel. The extra row detects another page; a
     /// malformed selected row is an error rather than an incomplete or misleading history.
     pub(crate) fn query_suggestions(&self, query: &HistoryQuery) -> rusqlite::Result<HistoryPage> {
-        let statuses = match query.view {
-            HistoryView::Active => ("active", "active", "active"),
-            HistoryView::History => ("accepted", "dismissed", "expired"),
-            HistoryView::Accepted => ("accepted", "accepted", "accepted"),
-            HistoryView::Dismissed => ("dismissed", "dismissed", "dismissed"),
-            HistoryView::Expired => ("expired", "expired", "expired"),
+        let statuses = if query.signal_key.is_some() {
+            ("active", "accepted", "dismissed")
+        } else {
+            match query.view {
+                HistoryView::Active => ("active", "active", "active"),
+                HistoryView::History => ("accepted", "dismissed", "expired"),
+                #[cfg(test)]
+                HistoryView::Accepted => ("accepted", "accepted", "accepted"),
+            }
         };
         let before = query.before.as_ref().map(encode).transpose()?;
         let limit = query.limit.clamp(1, 500) as usize;
@@ -148,7 +182,9 @@ impl Store {
         };
         let sql = format!(
             "SELECT signal_key, run_key, instance_id, listing, signal_close_ms, status, payload
-             FROM {source} WHERE status IN (?1, ?2, ?3)
+             FROM {source} WHERE (status IN (?1, ?2, ?3)
+               OR (?14 IS NOT NULL AND status = 'expired'))
+               AND (?14 IS NULL OR signal_key = ?14)
                AND (?4 IS NULL OR instance_id = ?4)
                AND (?12 IS NULL OR instance_id IN (SELECT value FROM json_each(?12)))
                AND (?5 IS NULL OR listing = ?5)
@@ -175,7 +211,8 @@ impl Store {
                 limit as i64 + 1,
                 query.timeframe,
                 query.instance_ids.as_ref().map(encode).transpose()?,
-                before_deadline
+                before_deadline,
+                query.signal_key.as_ref().map(encode).transpose()?
             ],
             |row| {
                 Ok((
@@ -333,6 +370,24 @@ impl Store {
                 signal_close_ms INTEGER NOT NULL, status TEXT NOT NULL,
                 payload TEXT NOT NULL
             );
+            CREATE TABLE IF NOT EXISTS suggestion_screenshot (
+                signal_key TEXT PRIMARY KEY,
+                source_tab_id INTEGER NOT NULL,
+                source_chart_id INTEGER NOT NULL,
+                source_chart_generation INTEGER NOT NULL,
+                captured_at_ms INTEGER NOT NULL,
+                status TEXT NOT NULL,
+                width INTEGER,
+                height INTEGER,
+                byte_count INTEGER NOT NULL DEFAULT 0,
+                error TEXT,
+                notification_status TEXT NOT NULL DEFAULT 'pending',
+                notification_error TEXT
+            );
+            CREATE TABLE IF NOT EXISTS suggestion_screenshot_blob (
+                signal_key TEXT PRIMARY KEY,
+                png BLOB NOT NULL
+            );
             CREATE INDEX IF NOT EXISTS suggestion_scan_acceptance_recent
                 ON suggestion_scan_acceptance (signal_close_ms DESC, signal_key);
             CREATE INDEX IF NOT EXISTS suggestion_event_recent
@@ -348,7 +403,28 @@ impl Store {
             CREATE INDEX IF NOT EXISTS suggestion_event_deadline
                 ON suggestion_event ({DEADLINE_EXPRESSION}, signal_key)
                 WHERE status IN ('active', 'accepted');",
-        ))
+        ))?;
+        // Existing local databases predate delivery outcome tracking.
+        let mut columns = self
+            .connection
+            .prepare("PRAGMA table_info(suggestion_screenshot)")?;
+        let names = columns
+            .query_map([], |row| row.get::<_, String>(1))?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        drop(columns);
+        if !names.iter().any(|name| name == "notification_status") {
+            self.connection.execute(
+                "ALTER TABLE suggestion_screenshot ADD COLUMN notification_status TEXT NOT NULL DEFAULT 'pending'",
+                [],
+            )?;
+        }
+        if !names.iter().any(|name| name == "notification_error") {
+            self.connection.execute(
+                "ALTER TABLE suggestion_screenshot ADD COLUMN notification_error TEXT",
+                [],
+            )?;
+        }
+        Ok(())
     }
 
     /// Record a manual acceptance of a reconstructed signal without changing a live run or its cursor.
@@ -451,6 +527,7 @@ impl Store {
     }
 
     /// Reads newest first; an unreadable row is an error, never an empty history.
+    #[cfg(test)]
     pub fn suggestion_history(&self, limit: u32) -> rusqlite::Result<Vec<Suggestion>> {
         let mut query = self.connection.prepare(
             "SELECT payload FROM suggestion_event ORDER BY signal_close_ms DESC, signal_key LIMIT ?1",
@@ -514,6 +591,7 @@ impl Store {
 
     /// Advances a deadline even when no new candle arrives. The decision and frozen terms stay as
     /// stored, and the same transaction serializes this with confirmed-bar updates.
+    #[cfg(test)]
     pub fn expire_suggestion_by_time(
         &self,
         key: &SignalKey,
@@ -791,6 +869,218 @@ impl Store {
             return Err(rusqlite::Error::QueryReturnedNoRows);
         }
         Ok(())
+    }
+
+    pub(crate) fn begin_suggestion_screenshot(
+        &self,
+        key: &SignalKey,
+        tab_id: u64,
+        chart_id: u64,
+        chart_generation: u64,
+        captured_at_ms: i64,
+    ) -> rusqlite::Result<()> {
+        self.connection.execute(
+            "INSERT INTO suggestion_screenshot
+             (signal_key, source_tab_id, source_chart_id, source_chart_generation,
+              captured_at_ms, status, byte_count)
+             VALUES (?1, ?2, ?3, ?4, ?5, 'pending', 0)
+             ON CONFLICT(signal_key) DO NOTHING",
+            params![
+                encode(key)?,
+                screenshot_sql_u64(tab_id)?,
+                screenshot_sql_u64(chart_id)?,
+                screenshot_sql_u64(chart_generation)?,
+                captured_at_ms
+            ],
+        )?;
+        Ok(())
+    }
+
+    pub(crate) fn fail_suggestion_screenshot(
+        &self,
+        key: &SignalKey,
+        status: ScreenshotStatus,
+        error: Option<&str>,
+    ) -> rusqlite::Result<()> {
+        let key = encode(key)?;
+        self.in_transaction(|| {
+            self.connection.execute(
+                "UPDATE suggestion_screenshot SET status = ?2, error = ?3, width = NULL,
+                    height = NULL, byte_count = 0
+                 WHERE signal_key = ?1",
+                params![key, screenshot_status(status), error],
+            )?;
+            self.connection.execute(
+                "DELETE FROM suggestion_screenshot_blob WHERE signal_key = ?1",
+                [&key],
+            )?;
+            Ok(())
+        })
+    }
+
+    pub(crate) fn finish_suggestion_notification(
+        &self,
+        key: &SignalKey,
+        outcome: Option<Result<(), &str>>,
+    ) -> rusqlite::Result<()> {
+        let (status, error) = match outcome {
+            Some(Ok(())) => ("delivered", None),
+            Some(Err(error)) => ("failed", Some(error)),
+            None => ("unavailable", None),
+        };
+        self.connection.execute(
+            "UPDATE suggestion_screenshot SET notification_status = ?2, notification_error = ?3
+             WHERE signal_key = ?1",
+            params![encode(key)?, status, error],
+        )?;
+        Ok(())
+    }
+
+    pub(crate) fn save_suggestion_screenshot(
+        &self,
+        key: &SignalKey,
+        width: u32,
+        height: u32,
+        png: &[u8],
+    ) -> rusqlite::Result<ScreenshotStatus> {
+        let valid_header = png.len() >= 24
+            && png.starts_with(b"\x89PNG\r\n\x1a\n")
+            && &png[12..16] == b"IHDR"
+            && u32::from_be_bytes(png[16..20].try_into().unwrap()) == width
+            && u32::from_be_bytes(png[20..24].try_into().unwrap()) == height;
+        if !valid_header || width == 0 || height == 0 {
+            return Ok(ScreenshotStatus::Failed);
+        }
+        if png.len() > MAX_SUGGESTION_SCREENSHOT_BYTES
+            || width > 8_192
+            || height > 8_192
+            || u64::from(width) * u64::from(height) > MAX_SUGGESTION_SCREENSHOT_PIXELS
+        {
+            self.fail_suggestion_screenshot(key, ScreenshotStatus::TooLarge, None)?;
+            return Ok(ScreenshotStatus::TooLarge);
+        }
+        let key = encode(key)?;
+        self.in_transaction(|| {
+            let changed = self.connection.execute(
+                "UPDATE suggestion_screenshot SET status = 'captured', error = NULL,
+                    width = ?2, height = ?3, byte_count = ?4 WHERE signal_key = ?1",
+                params![key, i64::from(width), i64::from(height), png.len() as i64],
+            )?;
+            if changed == 0 {
+                return Err(rusqlite::Error::QueryReturnedNoRows);
+            }
+            self.connection.execute(
+                "INSERT INTO suggestion_screenshot_blob (signal_key, png) VALUES (?1, ?2)
+                 ON CONFLICT(signal_key) DO UPDATE SET png = excluded.png",
+                params![key, png],
+            )?;
+
+            let cutoff = crate::clock::now_ms().saturating_sub(SUGGESTION_SCREENSHOT_RETENTION_MS);
+            self.connection.execute(
+                "UPDATE suggestion_screenshot SET status = 'pruned', byte_count = 0,
+                    error = 'retention limit'
+                 WHERE status = 'captured' AND captured_at_ms < ?1",
+                [cutoff],
+            )?;
+            self.connection.execute(
+                "DELETE FROM suggestion_screenshot_blob WHERE signal_key IN
+                 (SELECT signal_key FROM suggestion_screenshot WHERE status = 'pruned')",
+                [],
+            )?;
+
+            loop {
+                let total: i64 = self.connection.query_row(
+                    "SELECT COALESCE(SUM(byte_count), 0) FROM suggestion_screenshot
+                     WHERE status = 'captured'",
+                    [],
+                    |row| row.get(0),
+                )?;
+                if total <= MAX_SUGGESTION_SCREENSHOT_STORAGE {
+                    break;
+                }
+                let oldest: Option<String> = self
+                    .connection
+                    .query_row(
+                        "SELECT signal_key FROM suggestion_screenshot
+                         WHERE status = 'captured' ORDER BY captured_at_ms, signal_key LIMIT 1",
+                        [],
+                        |row| row.get(0),
+                    )
+                    .optional()?;
+                let Some(oldest) = oldest else {
+                    break;
+                };
+                self.connection.execute(
+                    "DELETE FROM suggestion_screenshot_blob WHERE signal_key = ?1",
+                    [&oldest],
+                )?;
+                self.connection.execute(
+                    "UPDATE suggestion_screenshot SET status = 'pruned', byte_count = 0,
+                        error = 'storage limit' WHERE signal_key = ?1",
+                    [&oldest],
+                )?;
+            }
+            Ok(ScreenshotStatus::Captured)
+        })
+    }
+
+    /// Reads image bytes only for an event detail, never in the paginated history query.
+    pub(crate) fn suggestion_screenshot(
+        &self,
+        key: &SignalKey,
+    ) -> rusqlite::Result<Option<SuggestionScreenshot>> {
+        self.connection
+            .query_row(
+                "SELECT e.status, e.source_tab_id, e.source_chart_id,
+                        e.source_chart_generation, e.captured_at_ms, e.width, e.height,
+                        e.byte_count, b.png, e.notification_status, e.notification_error
+                 FROM suggestion_screenshot e LEFT JOIN suggestion_screenshot_blob b
+                    ON b.signal_key = e.signal_key WHERE e.signal_key = ?1",
+                [encode(key)?],
+                |row| {
+                    let status: String = row.get(0)?;
+                    Ok(SuggestionScreenshot {
+                        status: parse_screenshot_status(&status),
+                        source_tab_id: row.get::<_, i64>(1)?.max(0) as u64,
+                        source_chart_id: row.get::<_, i64>(2)?.max(0) as u64,
+                        source_chart_generation: row.get::<_, i64>(3)?.max(0) as u64,
+                        captured_at_ms: row.get(4)?,
+                        width: row.get(5)?,
+                        height: row.get(6)?,
+                        byte_count: row.get::<_, i64>(7)?.max(0) as usize,
+                        png: row.get(8)?,
+                        notification_status: row.get(9)?,
+                        notification_error: row.get(10)?,
+                    })
+                },
+            )
+            .optional()
+    }
+}
+
+fn screenshot_status(status: ScreenshotStatus) -> &'static str {
+    match status {
+        ScreenshotStatus::Pending => "pending",
+        ScreenshotStatus::Captured => "captured",
+        ScreenshotStatus::Unavailable => "unavailable",
+        ScreenshotStatus::TooLarge => "too_large",
+        ScreenshotStatus::Failed => "failed",
+        ScreenshotStatus::Pruned => "pruned",
+    }
+}
+
+fn screenshot_sql_u64(value: u64) -> rusqlite::Result<i64> {
+    i64::try_from(value).map_err(|error| rusqlite::Error::ToSqlConversionFailure(Box::new(error)))
+}
+
+fn parse_screenshot_status(status: &str) -> ScreenshotStatus {
+    match status {
+        "pending" => ScreenshotStatus::Pending,
+        "captured" => ScreenshotStatus::Captured,
+        "too_large" => ScreenshotStatus::TooLarge,
+        "pruned" => ScreenshotStatus::Pruned,
+        "failed" => ScreenshotStatus::Failed,
+        _ => ScreenshotStatus::Unavailable,
     }
 }
 

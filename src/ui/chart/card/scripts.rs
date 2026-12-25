@@ -27,6 +27,14 @@ impl ChartCard {
         Ok(true)
     }
 
+    pub(crate) fn set_suggestion_alerts_enabled(&mut self, id: u64, enabled: bool) -> bool {
+        let Some(instance) = self.instances.iter_mut().find(|instance| instance.id == id) else {
+            return false;
+        };
+        instance.suggestion_alerts_enabled = enabled;
+        true
+    }
+
     /// An instance id this card has not given out, so a script waiting to be added, or one undo
     /// brings back, never shares another's.
     pub fn reserve_instance_id(&mut self) -> u64 {
@@ -70,6 +78,7 @@ impl ChartCard {
             if let Some(old) = self.instances.iter().find(|old| old.id == instance.id) {
                 instance.suggestion_instance_id = old.suggestion_instance_id.clone();
                 instance.suggestion_enabled = old.suggestion_enabled;
+                instance.suggestion_alerts_enabled = old.suggestion_alerts_enabled;
             }
         }
         self.instances = instances;

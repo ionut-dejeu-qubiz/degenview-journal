@@ -271,6 +271,13 @@ fn form(
     sound_section(ui, &mut state.draft, &mut state.sound_open);
     ui.add_space(18.0);
 
+    kit::switch_row(
+        ui,
+        tr!("Include chart screenshot"),
+        &mut state.draft.include_screenshot,
+    );
+    ui.add_space(18.0);
+
     let context = state.draft.example_context(now_ms);
     let mut message = std::mem::take(&mut state.draft.webhook_message);
     let open_settings = picker::send_section(

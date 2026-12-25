@@ -26339,8 +26339,51 @@ msgid "Orders from historical suggestions are not linked to suggestion history."
 msgstr "透過歷史建議送出的委託單不會連結至建議歷史。"
 
 
+#: src/ui/alert/editor.rs
+msgid "Include chart screenshot"
+msgstr "包含圖表截圖"
+
+#: src/ui/alert/center.rs
+msgid "Open chart"
+msgstr "開啟圖表"
+
+#: src/ui/alert/center.rs
+msgid "Saved locally"
+msgstr "已儲存在本機"
+
 msgid "Scans use the selected chart."
 msgstr "掃描使用所選圖表。"
 
 
 
+
+#: src/ui/alert/center.rs
+msgid "Screenshot unavailable"
+msgstr "螢幕截圖無法使用"
+
+#: src/ui/alert/center.rs
+msgid "Screenshot exceeds size limits"
+msgstr "螢幕截圖超出大小限制"
+
+#: src/ui/alert/center.rs
+msgid "Screenshot capture failed"
+msgstr "螢幕截圖擷取失敗"
+
+
+msgid "Notification sent"
+msgstr "通知已傳送"
+
+msgid "Notification delivery failed"
+msgstr "通知傳送失敗"
+
+msgid "Notification unavailable"
+msgstr "通知無法使用"
+
+msgid "Screenshot pending"
+msgstr "螢幕截圖處理中"
+
+msgid "Screenshot was removed to save space"
+msgstr "螢幕截圖已刪除以釋出空間"
+
+msgid "Send alerts"
+msgstr "傳送提醒"

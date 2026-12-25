@@ -45,6 +45,8 @@ pub struct PineAlertMarket {
     pub symbol_key: String,
     pub timeframe: String,
     pub construction: Option<Construction>,
+    pub chart_generation: Option<u64>,
+    pub chart_process_id: Option<u32>,
 }
 
 impl Default for PineAlertMarket {
@@ -53,6 +55,8 @@ impl Default for PineAlertMarket {
             symbol_key: String::new(),
             timeframe: Timeframe::HOUR_1.interval().to_owned(),
             construction: None,
+            chart_generation: None,
+            chart_process_id: None,
         }
     }
 }
@@ -154,6 +158,8 @@ impl PineAlertEditorState {
             webhook_endpoint_ids: Vec::new(),
             snapshot: Some(PineAlertSnapshot {
                 construction: market.construction,
+                source_chart_generation: market.chart_generation,
+                source_chart_process_id: market.chart_process_id,
                 ..PineAlertSnapshot::default()
             }),
         };
@@ -1804,6 +1810,11 @@ fn delivery(
                             kit::switch_row(ui, tr!("Play sound"), &mut state.snapshot.sound);
                         });
                 });
+                kit::switch_row(
+                    ui,
+                    tr!("Include chart screenshot"),
+                    &mut state.snapshot.include_screenshot,
+                );
                 ui.add_space(4.0);
                 kit::divider(ui);
                 ui.add_space(4.0);
@@ -1877,6 +1888,8 @@ mod tests {
                 symbol_key: "BINANCE:BTCUSDT".to_owned(),
                 timeframe: "60m".to_owned(),
                 construction: Some(Construction::HeikinAshi),
+                chart_generation: None,
+                chart_process_id: None,
             }),
         );
         state.needs_compile = false;

@@ -864,4 +864,3 @@ fn sync_picture_in_picture_viewport(ctx: &egui::Context, env: &WindowEnv) {
         },
     );
 }
-

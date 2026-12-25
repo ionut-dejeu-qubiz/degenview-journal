@@ -28978,8 +28978,51 @@ msgid "Orders from historical suggestions are not linked to suggestion history."
 msgstr "Zlecenia z historycznych sugestii nie są powiązane z historią sugestii."
 
 
+#: src/ui/alert/editor.rs
+msgid "Include chart screenshot"
+msgstr "Dołącz zrzut ekranu wykresu"
+
+#: src/ui/alert/center.rs
+msgid "Open chart"
+msgstr "Otwórz wykres"
+
+#: src/ui/alert/center.rs
+msgid "Saved locally"
+msgstr "Zapisano lokalnie"
+
 msgid "Scans use the selected chart."
 msgstr "Skanowanie dotyczy wybranego wykresu."
 
 
 
+
+#: src/ui/alert/center.rs
+msgid "Screenshot unavailable"
+msgstr "Zrzut ekranu jest niedostępny"
+
+#: src/ui/alert/center.rs
+msgid "Screenshot exceeds size limits"
+msgstr "Zrzut ekranu przekracza limit rozmiaru"
+
+#: src/ui/alert/center.rs
+msgid "Screenshot capture failed"
+msgstr "Nie udało się wykonać zrzutu ekranu"
+
+
+msgid "Notification sent"
+msgstr "Powiadomienie wysłane"
+
+msgid "Notification delivery failed"
+msgstr "Nie udało się wysłać powiadomienia"
+
+msgid "Notification unavailable"
+msgstr "Powiadomienie niedostępne"
+
+msgid "Screenshot pending"
+msgstr "Zrzut ekranu oczekuje na zapisanie"
+
+msgid "Screenshot was removed to save space"
+msgstr "Zrzut ekranu usunięto, aby zwolnić miejsce"
+
+msgid "Send alerts"
+msgstr "Wysyłaj alerty"

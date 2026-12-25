@@ -26436,8 +26436,51 @@ msgid "Orders from historical suggestions are not linked to suggestion history."
 msgstr "Las órdenes de sugerencias históricas no se vinculan al historial de sugerencias."
 
 
+#: src/ui/alert/editor.rs
+msgid "Include chart screenshot"
+msgstr "Incluir captura de pantalla del gráfico"
+
+#: src/ui/alert/center.rs
+msgid "Open chart"
+msgstr "Abrir gráfico"
+
+#: src/ui/alert/center.rs
+msgid "Saved locally"
+msgstr "Guardado localmente"
+
 msgid "Scans use the selected chart."
 msgstr "Los escaneos usan el gráfico seleccionado."
 
 
 
+
+#: src/ui/alert/center.rs
+msgid "Screenshot unavailable"
+msgstr "Captura de pantalla no disponible"
+
+#: src/ui/alert/center.rs
+msgid "Screenshot exceeds size limits"
+msgstr "La captura supera los límites de tamaño"
+
+#: src/ui/alert/center.rs
+msgid "Screenshot capture failed"
+msgstr "Error al capturar la pantalla"
+
+
+msgid "Notification sent"
+msgstr "Notificación enviada"
+
+msgid "Notification delivery failed"
+msgstr "No se pudo enviar la notificación"
+
+msgid "Notification unavailable"
+msgstr "Notificación no disponible"
+
+msgid "Screenshot pending"
+msgstr "Captura de pantalla pendiente"
+
+msgid "Screenshot was removed to save space"
+msgstr "Se eliminó la captura para liberar espacio"
+
+msgid "Send alerts"
+msgstr "Enviar alertas"

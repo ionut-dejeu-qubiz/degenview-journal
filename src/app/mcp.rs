@@ -430,6 +430,7 @@ impl DegenViewApp {
                     body: view.summary.line(),
                     identifier: format!("mcp-confirmation-{}", view.id),
                     sound: false,
+                    image_path: None,
                     user_info: Vec::new(),
                 },
                 |_, _| {},

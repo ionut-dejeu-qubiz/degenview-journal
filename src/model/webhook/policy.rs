@@ -1246,6 +1246,7 @@ mod tests {
             origin,
             delivery: AlertDeliveryRecord::default(),
             sound: None,
+            include_screenshot: false,
         }
     }
 

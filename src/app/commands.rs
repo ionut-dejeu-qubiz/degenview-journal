@@ -20,6 +20,68 @@ use degenview_market_core::lock::lock;
 use eframe::egui;
 
 impl DegenViewApp {
+    #[cfg(target_os = "windows")]
+    pub(super) fn process_notification_activations(&mut self) {
+        for activation in
+            crate::service::alert::macos_notifications::take_notification_activations()
+        {
+            let value = |name: &str| {
+                activation
+                    .user_info
+                    .iter()
+                    .find(|(key, _)| key == name)
+                    .map(|(_, value)| value.as_str())
+            };
+            let Some(tab_id) = value("tabID").and_then(|value| value.parse().ok()) else {
+                continue;
+            };
+            let Some(chart_id) = value("chartID").and_then(|value| value.parse().ok()) else {
+                continue;
+            };
+            let Some(chart_generation) =
+                value("chartGeneration").and_then(|value| value.parse().ok())
+            else {
+                continue;
+            };
+            let (
+                Some(instance_id),
+                Some(revision),
+                Some(listing),
+                Some(timeframe),
+                Some(session),
+                Some(rule_id),
+                Some(close_ms),
+            ) = (
+                value("suggestionInstanceID"),
+                value("suggestionRevision"),
+                value("suggestionListing"),
+                value("suggestionTimeframe"),
+                value("suggestionSession"),
+                value("suggestionRuleID"),
+                value("suggestionCloseMS").and_then(|value| value.parse().ok()),
+            )
+            else {
+                continue;
+            };
+            lock(&self.actions).push(AppAction::OpenSuggestionNotification {
+                tab_id,
+                chart_id,
+                chart_generation,
+                key: crate::model::trade_suggestion::SignalKey {
+                    run: crate::model::trade_suggestion::RunKey {
+                        instance_id: instance_id.to_owned(),
+                        revision: revision.to_owned(),
+                        listing: listing.to_owned(),
+                        timeframe: timeframe.to_owned(),
+                        session: session.to_owned(),
+                    },
+                    rule_id: rule_id.to_owned(),
+                    close_ms,
+                },
+            });
+        }
+    }
+
     pub(super) fn process_commands(&mut self, ctx: &egui::Context) {
         native_bridge::follow_language();
         native_bridge::set_edit_menu(
@@ -262,6 +324,58 @@ impl DegenViewApp {
                     symbol_key,
                     timeframe,
                 } => self.open_alert_chart(&symbol_key, &timeframe, ctx),
+                AppAction::OpenAlertChart {
+                    tab_id,
+                    chart_id,
+                    chart_generation,
+                } => {
+                    let focused = self
+                        .tabs
+                        .slots()
+                        .iter()
+                        .find(|slot| slot.id() == tab_id)
+                        .is_some_and(|slot| {
+                            let Ok(mut content) = slot.content.lock() else {
+                                return false;
+                            };
+                            let TabContent::Chart(workspace) = &mut *content else {
+                                return false;
+                            };
+                            workspace.focus_alert_chart(chart_id, chart_generation)
+                        });
+                    if focused {
+                        self.tabs.show(ctx, tab_id);
+                    }
+                }
+                #[cfg(target_os = "windows")]
+                AppAction::OpenSuggestionNotification {
+                    tab_id,
+                    chart_id,
+                    chart_generation,
+                    key,
+                } => {
+                    let focused = self
+                        .tabs
+                        .slots()
+                        .iter()
+                        .find(|slot| slot.id() == tab_id)
+                        .is_some_and(|slot| {
+                            let Ok(mut content) = slot.content.lock() else {
+                                return false;
+                            };
+                            let TabContent::Chart(workspace) = &mut *content else {
+                                return false;
+                            };
+                            if !workspace.focus_alert_chart(chart_id, chart_generation) {
+                                return false;
+                            }
+                            workspace.focus_suggestion_notification(key);
+                            true
+                        });
+                    if focused {
+                        self.tabs.show(ctx, tab_id);
+                    }
+                }
                 AppAction::SavePineAlert(subscription) => {
                     let result = degenview_market_core::lock::lock(&self.store)
                         .insert_pine_alert(&subscription);
@@ -329,4 +443,3 @@ impl DegenViewApp {
         }
     }
 }
-

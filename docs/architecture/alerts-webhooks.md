@@ -122,3 +122,34 @@ claim left pending by a process that quit is marked failed (`interrupted`) by th
 never resent, since the request may have reached the server; if the earlier process is still
 finishing it, its real outcome replaces that mark. The Keychain secret is resolved only during request construction,
 percent-encoded in URLs and raw in headers. Delivery records exclude the resolved URL and headers.
+
+## Chart screenshots
+
+Price alerts store an optional screenshot preference with the alert definition. Trigger screenshots
+and PNG bytes stay in local SQLite tables and are classified local-only by sync policy. The store
+validates PNG dimensions and bytes, caps each image at 8 MiB and 32 megapixels, keeps at most 128
+MiB of screenshot data, and prunes screenshots after 30 days. Pruning keeps the trigger history.
+The Alerts window reads image bytes only after Preview is selected and loads them as an egui texture
+on the UI thread. A preview distinguishes an unavailable chart, a size rejection and a capture
+failure; its Open chart action checks that the saved tab, chart and generation still match.
+
+The screenshot request is frozen on the UI thread and rasterized by the bounded snapshot worker.
+For a price trigger, the GUI currently requires a recent live event and exactly one open chart with
+the same market. Ambiguous matches, events handled by the background owner while the GUI is away,
+and independent script alerts without a chart are recorded without an image. Quote evaluation and
+the existing notification attempt do not wait for screenshot capture, so the price alert's toast
+does not carry this later-produced image.
+
+Trade suggestion notifications use the source chart and generation carried with the committed
+suggestion request. Their PNG is rasterized before notification delivery; on Windows a managed
+temporary file supplies the toast hero image, while the history screenshot remains in local SQLite.
+The per-instance notification preference is independent of suggestion evaluation and is not part of
+the Pine execution context.
+
+Independent Pine alert definitions also carry a default-off screenshot preference, and the trigger
+history snapshots that choice and the originating chart generation. When a recent live trigger
+reaches the same GUI process, and that exact chart generation still contains the same indicator
+instance with the source and input identity that armed the alert, the GUI freezes and stores its
+scene under a namespaced Pine event key. Independent alerts, stale generations and events delivered
+while the GUI was away show unavailable in history. Pine notifications are sent before this UI
+capture, so the screenshot is available in history rather than attached to the notification.

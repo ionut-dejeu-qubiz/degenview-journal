@@ -25,6 +25,8 @@ impl PreviewState {
             .key(),
             timeframe: self.timeframe.interval().to_owned(),
             construction: self.card.construction(self.market.source),
+            chart_generation: None,
+            chart_process_id: None,
         }
     }
 

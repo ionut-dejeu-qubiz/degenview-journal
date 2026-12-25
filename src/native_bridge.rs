@@ -1476,7 +1476,7 @@ mod menu_title_tests {
     use crate::i18n::{Locale, with_locale};
 
     /// Every action the menus send, as `install_menus` builds them.
-    const ACTIONS: [&str; 28] = [
+    const ACTIONS: [&str; 29] = [
         "openSettings:",
         "hide:",
         "hideOtherApplications:",
@@ -1568,4 +1568,3 @@ mod menu_title_tests {
         });
     }
 }
-

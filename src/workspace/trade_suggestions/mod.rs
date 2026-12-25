@@ -13,7 +13,7 @@ use crate::host::trade_suggestion::execution::{Configuration, ConfigurationError
 use crate::host::trade_suggestion::runner::Runner;
 use crate::model::paper::PaperOrderRequest;
 use crate::model::pine::instance::StoredInput;
-use crate::model::trade_suggestion::{DecisionCommand, DecisionOutcome, SignalKey};
+use crate::model::trade_suggestion::{DecisionCommand, DecisionOutcome, SignalKey, Suggestion};
 use crate::service::notify::Notify;
 use crate::store::scripts::registry::LibraryRegistry;
 use crate::store::trade_suggestion::PaperCommit;
@@ -23,10 +23,12 @@ use degenview_market_core::{Timeframe, VenueSymbol};
 
 type SlotId = (u64, u64);
 const RETRY_DELAY: Duration = Duration::from_secs(1);
+const MAX_PENDING_ALERT_REQUESTS: usize = 64;
 
 #[derive(Clone, PartialEq)]
 struct Signature {
     instance_id: String,
+    chart_generation: u64,
     enabled: bool,
     source: Arc<str>,
     inputs: HashMap<String, StoredInput>,
@@ -41,6 +43,15 @@ struct Candidate {
     id: SlotId,
     signature: Signature,
     name: String,
+    alerts_enabled: bool,
+}
+
+/// A durable suggestion commit paired with its exact local source chart generation.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct SuggestionAlertRequest {
+    pub suggestion: Suggestion,
+    pub chart_id: u64,
+    pub chart_generation: u64,
 }
 
 /// A worker's immutable execution context, checked again under the workspace lock at commit.
@@ -85,6 +96,10 @@ pub(super) struct Runs {
 }
 
 impl ChartWorkspace {
+    pub(crate) fn take_suggestion_alert_requests(&mut self) -> Vec<SuggestionAlertRequest> {
+        std::mem::take(&mut self.suggestion_pane.alert_requests)
+    }
+
     /// A Paper handoff must originate from the focused chart's currently monitored run.
     pub(crate) fn suggestion_can_open_ticket(&self, key: &SignalKey, now_ms: i64) -> bool {
         let Some(chart) = self.focused_market_chart() else {
@@ -236,6 +251,20 @@ impl ChartWorkspace {
         chart.chart.set_suggestions_enabled(script_id, enabled)
     }
 
+    pub(crate) fn set_suggestion_alerts_enabled(
+        &mut self,
+        chart_id: u64,
+        script_id: u64,
+        enabled: bool,
+    ) -> bool {
+        let Some(chart) = self.charts.iter_mut().find(|chart| chart.id == chart_id) else {
+            return false;
+        };
+        chart
+            .chart
+            .set_suggestion_alerts_enabled(script_id, enabled)
+    }
+
     #[cfg(test)]
     pub(crate) fn suggestion_context_for_test(
         &self,
@@ -291,6 +320,7 @@ impl ChartWorkspace {
                     id: (chart.id, script.id),
                     signature: Signature {
                         instance_id: instance_id.clone(),
+                        chart_generation: chart.generation,
                         enabled: script.suggestion_enabled,
                         source: script.source.clone(),
                         inputs: script.inputs.clone(),
@@ -303,6 +333,7 @@ impl ChartWorkspace {
                         library_revision: revision,
                     },
                     name: script.name.clone(),
+                    alerts_enabled: script.suggestion_alerts_enabled,
                 });
             }
         }
@@ -332,7 +363,7 @@ impl ChartWorkspace {
         });
         // A tab snapshot can contain drawings; take it only when a run or saved session changed.
         let snapshot = requires_check.then(|| self.persisted());
-        let mut needs_save = false;
+        let mut needs_save = std::mem::take(&mut self.suggestion_pane.save_requested);
         let retained: HashSet<_> = candidates.iter().map(|candidate| candidate.id).collect();
         let removed: Vec<_> = self
             .suggestion_runs
@@ -443,6 +474,20 @@ impl ChartWorkspace {
                     self.replay.is_engaged(),
                     notify.clone(),
                 );
+                let published = runner.take_published();
+                if candidate.alerts_enabled {
+                    for suggestion in published {
+                        if self.suggestion_pane.alert_requests.len() < MAX_PENDING_ALERT_REQUESTS {
+                            self.suggestion_pane
+                                .alert_requests
+                                .push(SuggestionAlertRequest {
+                                    suggestion,
+                                    chart_id: candidate.id.0,
+                                    chart_generation: slot.signature.chart_generation,
+                                });
+                        }
+                    }
+                }
             }
         }
         needs_save

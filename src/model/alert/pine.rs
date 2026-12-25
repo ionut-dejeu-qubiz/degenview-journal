@@ -82,6 +82,14 @@ pub struct PineAlertSnapshot {
     pub name: String,
     pub desktop: bool,
     pub sound: bool,
+    /// Ask the GUI to capture the chart when it can resolve the source chart.
+    pub include_screenshot: bool,
+    /// Runtime identity of the originating chart, when armed from an open chart.
+    #[serde(default)]
+    pub source_chart_generation: Option<u64>,
+    /// Process that owned the source chart; generations are process-local.
+    #[serde(default)]
+    pub source_chart_process_id: Option<u32>,
     /// An override of a named condition's message.
     pub message: Option<String>,
     /// Updated when the definition is explicitly edited.
@@ -100,6 +108,9 @@ impl Default for PineAlertSnapshot {
             name: String::new(),
             desktop: true,
             sound: true,
+            include_screenshot: false,
+            source_chart_generation: None,
+            source_chart_process_id: None,
             message: None,
             revision: 0,
             expires_at_ms: None,
@@ -152,6 +163,17 @@ pub struct PineAlertSubscription {
     pub snapshot: Option<PineAlertSnapshot>,
 }
 
+/// Hashes the script source and its input overrides so a screenshot cannot be taken from a
+/// same-id instance that was edited after this alert was armed.
+pub fn pine_source_identity_hash(
+    source_hash: &str,
+    inputs: &HashMap<String, StoredInput>,
+) -> String {
+    let inputs = inputs.iter().collect::<BTreeMap<_, _>>();
+    let identity = serde_json::to_vec(&(source_hash, inputs)).expect("serializable Pine inputs");
+    crate::model::encoding::sha256_hex(&identity)
+}
+
 impl PineAlertSubscription {
     pub fn is_active(&self) -> bool {
         self.state == PineAlertState::Active
@@ -202,6 +224,10 @@ impl PineAlertSubscription {
             .iter()
             .map(|(id, value)| (id.clone(), value.clone().into()))
             .collect()
+    }
+
+    pub fn source_instance_hash(&self) -> String {
+        pine_source_identity_hash(&self.source_hash, &self.inputs)
     }
 }
 
@@ -277,6 +303,9 @@ mod tests {
             name: "One signal".into(),
             desktop: false,
             sound: false,
+            include_screenshot: false,
+            source_chart_generation: None,
+            source_chart_process_id: None,
             message: Some("Close: {{close}}".into()),
             revision: 7,
             expires_at_ms: Some(120_000),

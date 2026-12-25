@@ -110,6 +110,7 @@ pub struct PriceAlertDraft {
     /// switch back on finds what was picked.
     pub sound_enabled: bool,
     pub picked_sound: AlertSoundChoice,
+    pub include_screenshot: bool,
     /// The price a percentage alert counts from; fixed when the sheet opens (or kept from
     /// the saved alert).
     reference: Option<f64>,
@@ -133,6 +134,7 @@ impl PriceAlertDraft {
             webhook_message: String::new(),
             sound_enabled: false,
             picked_sound: AlertSoundChoice::default(),
+            include_screenshot: false,
             reference: None,
             current_price: None,
             existing: None,
@@ -146,6 +148,7 @@ impl PriceAlertDraft {
             state.webhook_message = alert.webhook_message.clone().unwrap_or_default();
             state.sound_enabled = alert.sound_choice.is_some();
             state.picked_sound = alert.sound_choice.unwrap_or_default();
+            state.include_screenshot = alert.include_screenshot;
             match &alert.condition {
                 AlertCondition::CrossesAbove { target } => state.target = plain(*target),
                 AlertCondition::CrossesBelow { target } => {
@@ -459,6 +462,7 @@ impl PriceAlertDraft {
         let message = self.webhook_message.trim();
         alert.webhook_message = (!message.is_empty()).then(|| self.webhook_message.clone());
         alert.sound_choice = self.sound_enabled.then_some(self.picked_sound);
+        alert.include_screenshot = self.include_screenshot;
         alert.state = AlertState::Active;
         Some(alert)
     }

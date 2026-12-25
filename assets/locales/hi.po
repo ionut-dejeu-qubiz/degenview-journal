@@ -26496,8 +26496,51 @@ msgid "Orders from historical suggestions are not linked to suggestion history."
 msgstr "पुराने सुझावों से दिए गए ऑर्डर सुझाव इतिहास से जुड़े नहीं होते।"
 
 
+#: src/ui/alert/editor.rs
+msgid "Include chart screenshot"
+msgstr "चार्ट का स्क्रीनशॉट शामिल करें"
+
+#: src/ui/alert/center.rs
+msgid "Open chart"
+msgstr "चार्ट खोलें"
+
+#: src/ui/alert/center.rs
+msgid "Saved locally"
+msgstr "स्थानीय रूप से सहेजा गया"
+
 msgid "Scans use the selected chart."
 msgstr "स्कैन चुने गए चार्ट का उपयोग करते हैं।"
 
 
 
+
+#: src/ui/alert/center.rs
+msgid "Screenshot unavailable"
+msgstr "स्क्रीनशॉट उपलब्ध नहीं है"
+
+#: src/ui/alert/center.rs
+msgid "Screenshot exceeds size limits"
+msgstr "स्क्रीनशॉट आकार सीमा से बड़ा है"
+
+#: src/ui/alert/center.rs
+msgid "Screenshot capture failed"
+msgstr "स्क्रीनशॉट कैप्चर विफल हुआ"
+
+
+msgid "Notification sent"
+msgstr "सूचना भेजी गई"
+
+msgid "Notification delivery failed"
+msgstr "सूचना भेजने में विफल"
+
+msgid "Notification unavailable"
+msgstr "सूचना उपलब्ध नहीं है"
+
+msgid "Screenshot pending"
+msgstr "स्क्रीनशॉट लंबित है"
+
+msgid "Screenshot was removed to save space"
+msgstr "जगह खाली करने के लिए स्क्रीनशॉट हटाया गया"
+
+msgid "Send alerts"
+msgstr "अलर्ट भेजें"

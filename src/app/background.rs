@@ -74,6 +74,7 @@ impl DegenViewApp {
                     body: text.body,
                     identifier: text.identifier,
                     sound: false,
+                    image_path: None,
                     user_info: Vec::new(),
                 },
                 |_, _| {},

@@ -39,6 +39,7 @@ pub(crate) struct Script {
     pub id: u64,
     pub name: String,
     pub enabled: bool,
+    pub alerts_enabled: bool,
     pub status: ScriptStatus,
 }
 
@@ -68,11 +69,21 @@ pub(crate) struct Input<'a> {
     pub has_next: bool,
     pub has_previous: bool,
     pub scan_status: ScanStatus,
+    pub screenshot_key: Option<&'a SignalKey>,
+    pub screenshot_status: Option<crate::store::trade_suggestion::ScreenshotStatus>,
+    pub screenshot_notification_status: Option<&'a str>,
+    pub screenshot_loading: bool,
+    pub screenshot_texture: Option<&'a egui::TextureHandle>,
 }
 
 pub(crate) enum Action {
     Close,
     Enable {
+        chart: u64,
+        script: u64,
+        enabled: bool,
+    },
+    Alerts {
         chart: u64,
         script: u64,
         enabled: bool,
@@ -84,6 +95,7 @@ pub(crate) enum Action {
     First,
     Scan,
     CancelScan,
+    Preview(SignalKey),
     AcceptScanned(SignalKey),
 }
 
@@ -228,6 +240,18 @@ pub(crate) fn show(ui: &mut Ui, state: &mut State, input: Input<'_>) -> Vec<Acti
                                 enabled,
                             });
                         }
+                        if script.enabled || script.alerts_enabled {
+                            let mut alerts_enabled = script.alerts_enabled;
+                            if kit::switch_row(ui, tr!("Send alerts"), &mut alerts_enabled)
+                                .clicked()
+                            {
+                                actions.push(Action::Alerts {
+                                    chart: script.chart,
+                                    script: script.id,
+                                    enabled: alerts_enabled,
+                                });
+                            }
+                        }
                         if script.enabled {
                             ui.label(match script.status {
                                 ScriptStatus::Disabled => tr!("Disabled"),
@@ -351,6 +375,46 @@ pub(crate) fn show(ui: &mut Ui, state: &mut State, input: Input<'_>) -> Vec<Acti
                                 }
                                 if entry.paper_link.is_some() {
                                     ui.label(tr!("Order placed."));
+                                }
+                                if state.view == View::History && !historical {
+                                    if kit::sheet_button(ui, tr!("Preview"), false, true).clicked()
+                                    {
+                                        actions.push(Action::Preview(entry.key.clone()));
+                                    }
+                                    if input.screenshot_key == Some(&entry.key) {
+                                        match input.screenshot_notification_status {
+                                            Some("delivered") => {
+                                                ui.label(tr!("Notification sent"));
+                                            }
+                                            Some("failed") => {
+                                                ui.label(tr!("Notification delivery failed"));
+                                            }
+                                            Some("unavailable") => {
+                                                ui.label(tr!("Notification unavailable"));
+                                            }
+                                            _ => {}
+                                        };
+                                        if let Some(texture) = input.screenshot_texture {
+                                            ui.add(
+                                                egui::Image::new(texture)
+                                                    .max_width(ui.available_width())
+                                                    .max_height(240.0),
+                                            );
+                                        } else if input.screenshot_loading {
+                                            ui.add(
+                                                crate::ui::kit::loading::LoadingIndicator::new()
+                                                    .size(16.0),
+                                            );
+                                        } else {
+                                            ui.label(match input.screenshot_status {
+                                                Some(crate::store::trade_suggestion::ScreenshotStatus::Pending) => tr!("Screenshot pending"),
+                                                Some(crate::store::trade_suggestion::ScreenshotStatus::TooLarge) => tr!("Screenshot exceeds size limits"),
+                                                Some(crate::store::trade_suggestion::ScreenshotStatus::Failed) => tr!("Screenshot capture failed"),
+                                                Some(crate::store::trade_suggestion::ScreenshotStatus::Pruned) => tr!("Screenshot was removed to save space"),
+                                                Some(crate::store::trade_suggestion::ScreenshotStatus::Captured | crate::store::trade_suggestion::ScreenshotStatus::Unavailable) | None => tr!("Screenshot unavailable"),
+                                            });
+                                        }
+                                    }
                                 }
                                 if !historical
                                     && matches!(entry.window.decision, Decision::Accepted { .. })

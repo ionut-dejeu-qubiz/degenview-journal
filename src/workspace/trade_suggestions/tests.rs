@@ -168,3 +168,31 @@ fn saved_visible_runs_retire_before_a_replacement_can_read_the_chart() {
     workspace.tick_suggestions(now, 92_000, false, 2, |_, _, _| true, permit, None);
     assert!(!publisher.has_readers());
 }
+
+#[test]
+fn a_chart_generation_change_revokes_the_suggestion_commit_context() {
+    let mut workspace = empty_workspace(125);
+    let ctx = eframe::egui::Context::default();
+    let chart = workspace
+        .add_chart_for(
+            &InstrumentId::new(DataSource::Binance, "SUGGESTIONGENERATIONUSDT"),
+            &ctx,
+        )
+        .chart_id;
+    let script =
+        workspace.charts[0]
+            .chart
+            .add_pine_instance(None, "T", "//@version=6\nindicator(\"T\")");
+    workspace.charts[0]
+        .chart
+        .set_suggestions_enabled(script, true)
+        .unwrap();
+
+    let context = workspace
+        .suggestion_context_for_test(chart, script)
+        .expect("enabled script has a commit context");
+    assert!(workspace.suggestion_context_is_current(&context));
+
+    workspace.charts[0].generation += 1;
+    assert!(!workspace.suggestion_context_is_current(&context));
+}

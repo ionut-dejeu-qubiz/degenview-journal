@@ -152,6 +152,18 @@ enum AppAction {
         symbol_key: String,
         timeframe: String,
     },
+    OpenAlertChart {
+        tab_id: u64,
+        chart_id: u64,
+        chart_generation: u64,
+    },
+    #[cfg(target_os = "windows")]
+    OpenSuggestionNotification {
+        tab_id: u64,
+        chart_id: u64,
+        chart_generation: u64,
+        key: crate::model::trade_suggestion::SignalKey,
+    },
 }
 
 pub struct DegenViewApp {
@@ -560,6 +572,8 @@ impl eframe::App for DegenViewApp {
 
     fn logic(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
         crate::ui::theme::sync(ctx);
+        #[cfg(target_os = "windows")]
+        self.process_notification_activations();
         self.process_commands(ctx);
         crate::graphics::apply_surface(frame, self.graphics_prefs);
         self.sync_viewports(ctx);

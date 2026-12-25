@@ -260,6 +260,8 @@ impl ChartWorkspace {
                 .interval()
                 .to_owned(),
             construction: chart.chart.construction(chart.source),
+            chart_generation: Some(chart.generation),
+            chart_process_id: Some(std::process::id()),
         };
         self.alerts.pine_editor = Some(PineAlertEditorState::from_chart(
             self.store.clone(),

@@ -414,6 +414,80 @@ impl ChartWorkspace {
             .map_err(CaptureError::Scene)
     }
 
+    /// Freezes the exact live chart generation that produced a suggestion, honoring the chart
+    /// snapshot privacy and scale preferences. A reused chart ID cannot satisfy this request.
+    pub(crate) fn freeze_suggestion_scene(
+        &self,
+        ctx: &Context,
+        chart_id: u64,
+        chart_generation: u64,
+    ) -> Result<raster::Scene, CaptureError> {
+        let index = self
+            .chart_index(chart_id)
+            .filter(|&index| self.charts[index].generation == chart_generation)
+            .ok_or(CaptureError::NoChart)?;
+        if !self.charts[index].is_market() {
+            return Err(CaptureError::NoMarketChart);
+        }
+        self.capture_scene(ctx, chart_id, self.snapshot_prefs().options())
+            .map(|(scene, _)| scene)
+    }
+
+    /// Freezes a uniquely resolved source chart for an alert event and returns its generation.
+    pub(crate) fn freeze_alert_scene(
+        &self,
+        ctx: &Context,
+        chart_id: u64,
+    ) -> Result<(u64, raster::Scene), CaptureError> {
+        let index = self.chart_index(chart_id).ok_or(CaptureError::NoChart)?;
+        if !self.charts[index].is_market() {
+            return Err(CaptureError::NoMarketChart);
+        }
+        let generation = self.charts[index].generation;
+        self.capture_scene(ctx, chart_id, self.snapshot_prefs().options())
+            .map(|(scene, _)| (generation, scene))
+    }
+
+    /// Freezes the chart generation and Pine instance that originally armed an independent alert.
+    pub(crate) fn freeze_pine_alert_scene(
+        &self,
+        ctx: &Context,
+        chart_id: u64,
+        chart_generation: u64,
+        instance_id: u64,
+        source_instance_hash: &str,
+    ) -> Result<raster::Scene, CaptureError> {
+        let index = self
+            .chart_index(chart_id)
+            .filter(|&index| self.charts[index].generation == chart_generation)
+            .ok_or(CaptureError::NoChart)?;
+        let chart = &self.charts[index];
+        if !chart.is_market() {
+            return Err(CaptureError::NoMarketChart);
+        }
+        if !chart.chart.pine_instances().iter().any(|instance| {
+            instance.id == instance_id
+                && crate::model::alert::pine::pine_source_identity_hash(
+                    &crate::model::encoding::sha256_hex(instance.source.as_bytes()),
+                    &instance.inputs,
+                ) == source_instance_hash
+        }) {
+            return Err(CaptureError::NoChart);
+        }
+        self.capture_scene(ctx, chart_id, self.snapshot_prefs().options())
+            .map(|(scene, _)| scene)
+    }
+
+    pub(crate) fn focus_alert_chart(&mut self, chart_id: u64, generation: u64) -> bool {
+        if !self.charts.iter().any(|chart| {
+            chart.id == chart_id && chart.generation == generation && chart.is_market()
+        }) {
+            return false;
+        }
+        self.focus_chart(chart_id);
+        true
+    }
+
     /// Starts a picture of chart `chart_id` for an agent: the scene is frozen now, on the UI
     /// thread, and the rasterizing and PNG run on the snapshot worker. The PNG comes back through
     /// the receiver; nothing is saved, copied or uploaded, and no notice is shown. It is drawn
@@ -1632,4 +1706,3 @@ mod tests {
         );
     }
 }
-

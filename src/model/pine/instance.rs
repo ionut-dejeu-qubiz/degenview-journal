@@ -107,6 +107,9 @@ pub struct PineInstance {
         deserialize_with = "suggestions_enabled"
     )]
     pub(crate) suggestion_enabled: bool,
+    /// Local notification preference for newly committed live suggestions.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) suggestion_alerts_enabled: bool,
     /// The saved script it came from, when it came from one.
     #[serde(default)]
     pub script_id: Option<String>,
@@ -151,6 +154,7 @@ impl PineInstance {
             id,
             suggestion_instance_id: None,
             suggestion_enabled: false,
+            suggestion_alerts_enabled: false,
             script_id,
             name: name.to_owned(),
             source: source.into(),
@@ -169,6 +173,7 @@ impl PineInstance {
             pane: PaneLayout::default(),
             suggestion_instance_id: None,
             suggestion_enabled: false,
+            suggestion_alerts_enabled: false,
             ..self.clone()
         }
     }
@@ -280,6 +285,7 @@ mod tests {
             serde_json::from_str(r#"{"id":1,"name":"x","source":"plot(close)"}"#).unwrap();
         assert!(minimal.visible && minimal.inputs.is_empty() && minimal.script_id.is_none());
         assert!(minimal.style_overrides.is_empty());
+        assert!(!minimal.suggestion_alerts_enabled);
 
         instance
             .style_overrides
@@ -319,6 +325,21 @@ mod tests {
         malformed["suggestion_enabled"] = serde_json::json!("true");
         let decoded: PineInstance = serde_json::from_value(malformed).unwrap();
         assert!(decoded.enabled_suggestion_id().is_none());
+    }
+
+    #[test]
+    fn suggestion_alert_preference_is_saved_and_not_part_of_layout_state() {
+        let mut instance = PineInstance::new(1, None, "A", "plot(close)");
+        let layout = instance.without_pane_layout();
+        instance.suggestion_alerts_enabled = true;
+        let encoded = serde_json::to_string(&instance).unwrap();
+        let restored: PineInstance = serde_json::from_str(&encoded).unwrap();
+        assert!(restored.suggestion_alerts_enabled);
+        assert_eq!(restored.without_pane_layout(), layout);
+
+        let legacy: PineInstance =
+            serde_json::from_str(r#"{"id":1,"name":"A","source":"plot(close)"}"#).unwrap();
+        assert!(!legacy.suggestion_alerts_enabled);
     }
 
     #[test]

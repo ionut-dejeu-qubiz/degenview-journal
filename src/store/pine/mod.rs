@@ -40,6 +40,20 @@ pub struct PineAlertHistoryEvent {
     pub confirmed: bool,
     pub realtime: bool,
     pub desktop_delivery: AlertDeliveryState,
+    #[serde(default)]
+    pub include_screenshot: bool,
+    #[serde(default)]
+    pub source_tab_id: Option<u64>,
+    #[serde(default)]
+    pub source_chart_id: Option<u64>,
+    #[serde(default)]
+    pub source_chart_generation: Option<u64>,
+    #[serde(default)]
+    pub source_chart_process_id: Option<u32>,
+    #[serde(default)]
+    pub source_instance_id: Option<u64>,
+    #[serde(default)]
+    pub source_instance_hash: Option<String>,
     pub webhook_endpoint_ids: Vec<u64>,
     #[serde(skip)]
     pub webhook_deliveries: Vec<WebhookDeliveryRecord>,
@@ -111,6 +125,15 @@ impl PineAlertHistoryEvent {
             } else {
                 AlertDeliveryState::Suppressed
             },
+            include_screenshot: snapshot.is_some_and(|snapshot| snapshot.include_screenshot),
+            source_tab_id: subscription.workspace_id,
+            source_chart_id: subscription.workspace_id.map(|_| subscription.chart_id),
+            source_chart_generation: snapshot.and_then(|snapshot| snapshot.source_chart_generation),
+            source_chart_process_id: snapshot.and_then(|snapshot| snapshot.source_chart_process_id),
+            source_instance_id: subscription.instance_id,
+            source_instance_hash: subscription
+                .workspace_id
+                .map(|_| subscription.source_instance_hash()),
             webhook_endpoint_ids: subscription.webhook_endpoint_ids.clone(),
             webhook_deliveries: Vec::new(),
         }
@@ -377,6 +400,15 @@ impl Store {
             };
             let mut event = event.clone();
             event.id = id;
+            event.include_screenshot = snapshot.include_screenshot;
+            event.source_tab_id = subscription.workspace_id;
+            event.source_chart_id = subscription.workspace_id.map(|_| subscription.chart_id);
+            event.source_chart_generation = snapshot.source_chart_generation;
+            event.source_chart_process_id = snapshot.source_chart_process_id;
+            event.source_instance_id = subscription.instance_id;
+            event.source_instance_hash = subscription
+                .workspace_id
+                .map(|_| subscription.source_instance_hash());
             event.webhook_endpoint_ids = recorded.webhook_endpoint_ids.clone();
             if !recorded.desktop {
                 event.desktop_delivery = AlertDeliveryState::Suppressed;
@@ -386,6 +418,16 @@ impl Store {
                 params![id.to_string(), event.timestamp_ms, json(&event)?],
             )?;
             let oldest_row = self.connection.last_insert_rowid() - PINE_ALERT_HISTORY_LIMIT;
+            self.connection.execute(
+                "DELETE FROM alert_screenshot_blob WHERE event_id IN
+                 (SELECT 'pine:' || id FROM pine_alert_history WHERE rowid <= ?1)",
+                [oldest_row],
+            )?;
+            self.connection.execute(
+                "DELETE FROM alert_screenshot WHERE event_id IN
+                 (SELECT 'pine:' || id FROM pine_alert_history WHERE rowid <= ?1)",
+                [oldest_row],
+            )?;
             self.connection.execute(
                 "DELETE FROM pine_alert_history WHERE rowid <= ?1",
                 [oldest_row],
@@ -464,6 +506,14 @@ impl Store {
     }
 
     pub fn clear_pine_alert_history(&self) -> rusqlite::Result<()> {
+        self.connection.execute(
+            "DELETE FROM alert_screenshot_blob WHERE event_id LIKE 'pine:%'",
+            [],
+        )?;
+        self.connection.execute(
+            "DELETE FROM alert_screenshot WHERE event_id LIKE 'pine:%'",
+            [],
+        )?;
         self.connection
             .execute("DELETE FROM pine_alert_history", [])?;
         Ok(())

@@ -65,10 +65,6 @@ impl SuggestionTicket {
         &self.key
     }
 
-    pub(crate) fn original_terms(&self) -> &SignalTerms {
-        &self.original
-    }
-
     pub(crate) fn market(&self) -> &MarketRef {
         &self.market
     }

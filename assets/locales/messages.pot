@@ -30280,4 +30280,47 @@ msgctxt "window button"
 msgid "Minimize"
 msgstr ""
 
+#: src/ui/alert/editor.rs
+msgid "Include chart screenshot"
+msgstr ""
 
+#: src/ui/alert/center.rs
+msgid "Open chart"
+msgstr ""
+
+#: src/ui/alert/center.rs
+msgid "Saved locally"
+msgstr ""
+
+
+
+#: src/ui/alert/center.rs
+msgid "Screenshot unavailable"
+msgstr ""
+
+#: src/ui/alert/center.rs
+msgid "Screenshot exceeds size limits"
+msgstr ""
+
+#: src/ui/alert/center.rs
+msgid "Screenshot capture failed"
+msgstr ""
+
+
+msgid "Notification sent"
+msgstr ""
+
+msgid "Notification delivery failed"
+msgstr ""
+
+msgid "Notification unavailable"
+msgstr ""
+
+msgid "Screenshot pending"
+msgstr ""
+
+msgid "Screenshot was removed to save space"
+msgstr ""
+
+msgid "Send alerts"
+msgstr ""

@@ -16,6 +16,7 @@ use crate::model::alert::{
     AlertRuntimeHealth, AlertServiceState, AlertState, AlertTriggerEvent, PriceAlert, PriceUnit,
 };
 use crate::model::webhook::WebhookDeliveryState;
+use crate::store::alert::AlertScreenshotStatus;
 use crate::store::pine::PineAlertHistoryEvent;
 use crate::ui::alert::script_list::{self, ScriptAlertRow};
 use crate::ui::icons::{self, Icon};
@@ -113,6 +114,12 @@ pub enum AlertCenterAction {
     OpenScriptChart(u64),
     DeleteScript(u64, Option<u64>),
     DismissError,
+    PreviewScreenshot(String),
+    OpenScreenshotChart {
+        tab_id: u64,
+        chart_id: u64,
+        chart_generation: u64,
+    },
 }
 
 pub struct AlertCenterInput<'a> {
@@ -137,6 +144,12 @@ pub struct AlertCenterInput<'a> {
     pub sync_enabled: bool,
     pub now_ms: i64,
     pub utc_offset_secs: i64,
+    pub screenshot_event_id: Option<String>,
+    pub screenshot_loading: bool,
+    pub screenshot_texture: Option<&'a egui::TextureHandle>,
+    pub screenshot_source: Option<(u64, u64, u64)>,
+    pub screenshot_details: Option<(i64, u32, u32, usize)>,
+    pub screenshot_status: Option<AlertScreenshotStatus>,
 }
 
 #[derive(Default)]
@@ -146,6 +159,7 @@ pub struct AlertCenterState {
     pending_rectangle_delete: Option<u64>,
     pending_delete: Option<AlertToDelete>,
     confirming_clear: bool,
+    pub screenshot_event_id: Option<String>,
 }
 
 #[derive(Clone, Copy)]
@@ -542,7 +556,7 @@ pub fn show(
     }
 
     match state.tab {
-        AlertTab::History => history_view(ui, state, input),
+        AlertTab::History => history_view(ui, state, input, &mut actions),
         AlertTab::Rectangles => {
             rectangle_alerts_view(ui, state, input, &mut actions);
         }
@@ -1543,7 +1557,12 @@ fn rule_row(
     });
 }
 
-fn history_view(ui: &mut egui::Ui, state: &mut AlertCenterState, input: &AlertCenterInput) {
+fn history_view(
+    ui: &mut egui::Ui,
+    state: &mut AlertCenterState,
+    input: &AlertCenterInput,
+    actions: &mut Vec<AlertCenterAction>,
+) {
     enum Event<'a> {
         Price(&'a AlertTriggerEvent),
         Script(&'a PineAlertHistoryEvent),
@@ -1591,9 +1610,15 @@ fn history_view(ui: &mut egui::Ui, state: &mut AlertCenterState, input: &AlertCe
                     for event in section.items {
                         match event {
                             Event::Price(event) => {
-                                history_row(ui, input, event, rules.get(&event.alert_id).copied());
+                                history_row(
+                                    ui,
+                                    input,
+                                    event,
+                                    rules.get(&event.alert_id).copied(),
+                                    actions,
+                                );
                             }
-                            Event::Script(event) => script_history_row(ui, input, event),
+                            Event::Script(event) => script_history_row(ui, input, event, actions),
                         }
                     }
                 }
@@ -1637,6 +1662,7 @@ fn history_row(
     input: &AlertCenterInput,
     event: &AlertTriggerEvent,
     rule: Option<&PriceAlert>,
+    actions: &mut Vec<AlertCenterAction>,
 ) {
     let (rect, _) = card(ui, Id::unique(("alert-event", event.id)));
     let center_y = rect.center().y;
@@ -1750,9 +1776,17 @@ fn history_row(
             width + 6.0
         },
     );
+    if event.include_screenshot {
+        screenshot_preview(ui, input, &event.id.to_string(), actions);
+    }
 }
 
-fn script_history_row(ui: &mut egui::Ui, input: &AlertCenterInput, event: &PineAlertHistoryEvent) {
+fn script_history_row(
+    ui: &mut egui::Ui,
+    input: &AlertCenterInput,
+    event: &PineAlertHistoryEvent,
+    actions: &mut Vec<AlertCenterAction>,
+) {
     let (rect, response) = card(ui, Id::unique(("script-alert-event", event.id)));
     let center_y = rect.center().y;
     let icon = icon_rect(rect);
@@ -1830,8 +1864,62 @@ fn script_history_row(ui: &mut egui::Ui, input: &AlertCenterInput, event: &PineA
         &detail,
         |_, _, _| 0.0,
     );
+    if event.include_screenshot {
+        screenshot_preview(ui, input, &format!("pine:{}", event.id), actions);
+    }
     if !event.message.is_empty() {
         response.on_hover_text(&event.message);
+    }
+}
+
+fn screenshot_preview(
+    ui: &mut egui::Ui,
+    input: &AlertCenterInput,
+    event_key: &str,
+    actions: &mut Vec<AlertCenterAction>,
+) {
+    if kit::sheet_button(ui, tr!("Preview"), false, true).clicked() {
+        actions.push(AlertCenterAction::PreviewScreenshot(event_key.to_owned()));
+    }
+    if input.screenshot_event_id.as_deref() != Some(event_key) {
+        return;
+    }
+    if let Some(texture) = input.screenshot_texture {
+        ui.add(
+            egui::Image::new(texture)
+                .max_width(ui.available_width())
+                .max_height(280.0),
+        );
+        if let Some((captured_at_ms, width, height, byte_count)) = input.screenshot_details {
+            ui.label(tr!("Saved locally"));
+            ui.label(format!(
+                "{width} × {height} · {byte_count} B · {}",
+                crate::ui::kit::time_text::compact_text(captured_at_ms)
+            ));
+        }
+        if let Some((tab_id, chart_id, chart_generation)) = input.screenshot_source
+            && kit::sheet_button(ui, tr!("Open chart"), false, true).clicked()
+        {
+            actions.push(AlertCenterAction::OpenScreenshotChart {
+                tab_id,
+                chart_id,
+                chart_generation,
+            });
+        }
+    } else if input.screenshot_loading {
+        ui.add(crate::ui::kit::loading::LoadingIndicator::new().size(16.0));
+    } else {
+        let message = match input.screenshot_status {
+            Some(AlertScreenshotStatus::TooLarge) => tr!("Screenshot exceeds size limits"),
+            Some(AlertScreenshotStatus::Failed) => tr!("Screenshot capture failed"),
+            Some(AlertScreenshotStatus::Unavailable | AlertScreenshotStatus::Pruned) | None => {
+                tr!("Screenshot unavailable")
+            }
+            Some(AlertScreenshotStatus::Pending | AlertScreenshotStatus::Captured) => {
+                tr!("Screenshot unavailable")
+            }
+        };
+        ui.label(message);
     }
 }
 
@@ -1990,6 +2078,7 @@ mod tests {
             origin: AlertEventOrigin::Live,
             delivery: AlertDeliveryRecord::default(),
             sound: None,
+            include_screenshot: false,
         }
     }
 
@@ -2019,6 +2108,12 @@ mod tests {
             sync_enabled: false,
             now_ms: 10_000_000,
             utc_offset_secs: 0,
+            screenshot_event_id: None,
+            screenshot_loading: false,
+            screenshot_texture: None,
+            screenshot_source: None,
+            screenshot_details: None,
+            screenshot_status: None,
         }
     }
 
@@ -2176,6 +2271,13 @@ mod tests {
             confirmed: true,
             realtime: true,
             desktop_delivery: AlertDeliveryState::Delivered,
+            include_screenshot: false,
+            source_tab_id: None,
+            source_chart_id: None,
+            source_chart_generation: None,
+            source_chart_process_id: None,
+            source_instance_id: None,
+            source_instance_hash: None,
             webhook_endpoint_ids: vec![],
             webhook_deliveries: vec![],
         }];
@@ -2270,6 +2372,12 @@ mod tests {
                 sync_enabled: false,
                 now_ms: 0,
                 utc_offset_secs: 0,
+                screenshot_event_id: None,
+                screenshot_loading: false,
+                screenshot_texture: None,
+                screenshot_source: None,
+                screenshot_details: None,
+                screenshot_status: None,
             };
             let mut state = AlertCenterState::default();
             let mut screen = Screen::new(egui::vec2(720.0, 480.0));

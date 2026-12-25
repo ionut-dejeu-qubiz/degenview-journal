@@ -52,6 +52,37 @@ fn signal(close_ms: i64) -> Suggestion {
 }
 
 #[test]
+fn suggestion_screenshots_store_local_metadata_and_load_the_blob_on_demand() {
+    let store = Store::open_in_memory().unwrap();
+    let key = signal(1_000).key;
+    let captured_at = crate::clock::now_ms();
+    let png = include_bytes!("../../../assets/brand/DegenView-512-rounded.png");
+    store
+        .begin_suggestion_screenshot(&key, 7, 11, 13, captured_at)
+        .unwrap();
+    assert_eq!(
+        store
+            .save_suggestion_screenshot(&key, 512, 512, png)
+            .unwrap(),
+        ScreenshotStatus::Captured
+    );
+
+    let saved = store.suggestion_screenshot(&key).unwrap().unwrap();
+    assert_eq!(saved.status, ScreenshotStatus::Captured);
+    assert_eq!(
+        (
+            saved.source_tab_id,
+            saved.source_chart_id,
+            saved.source_chart_generation,
+        ),
+        (7, 11, 13)
+    );
+    assert_eq!((saved.width, saved.height), (Some(512), Some(512)));
+    assert_eq!(saved.byte_count, png.len());
+    assert_eq!(saved.png.as_deref(), Some(png.as_slice()));
+}
+
+#[test]
 fn accepted_scan_is_in_history_without_changing_the_live_signal() {
     let store = Store::open_in_memory().unwrap();
     let live = signal(1_000);
@@ -116,7 +147,14 @@ fn panel_history_filters_and_pages_equal_timestamps_without_losing_rows() {
             ..Default::default()
         })
         .unwrap();
-    assert_eq!(active.entries, vec![latest]);
+    assert_eq!(active.entries, vec![latest.clone()]);
+    let opened_from_notification = store
+        .query_suggestions(&HistoryQuery {
+            signal_key: Some(latest.key.clone()),
+            ..Default::default()
+        })
+        .unwrap();
+    assert_eq!(opened_from_notification.entries, vec![latest.clone()]);
     let other = store
         .query_suggestions(&HistoryQuery {
             view: HistoryView::Active,

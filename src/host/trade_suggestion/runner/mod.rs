@@ -5,18 +5,19 @@ use std::time::{Duration, Instant};
 
 use crate::host::paper::{PaperHost, linked::LinkedSubmissionError};
 use crate::host::trade_suggestion::execution::{
-    Configuration, ConfigurationError, Executor, Failure, Output,
+    Configuration, ConfigurationError, Executor, Output,
 };
-use crate::host::trade_suggestion::feed::{ChartFeed, Frame, Read, Unavailable};
+use crate::host::trade_suggestion::feed::{ChartFeed, Frame, Read};
 use crate::host::trade_suggestion::{
-    CommitPermit, Continuity, FeedFreshness, Monitor, MonitorError, RejectedSignal, RunDescription,
+    CommitPermit, Continuity, FeedFreshness, Monitor, MonitorError, RunDescription,
 };
 use crate::model::paper::PaperOrderRequest;
-use crate::model::trade_suggestion::{DecisionCommand, DecisionOutcome, RunKey, SignalKey};
+use crate::model::trade_suggestion::{
+    DecisionCommand, DecisionOutcome, RunKey, SignalKey, Suggestion,
+};
 use crate::service::notify::Notify;
 use crate::store::SharedStore;
 use crate::store::trade_suggestion::PaperCommit;
-use degenview_pine::Diagnostic;
 use degenview_pine::suggestion::Batch;
 
 const RETRY_DELAY: Duration = Duration::from_secs(1);
@@ -25,10 +26,10 @@ const WORKSPACE_RETRY_DELAY: Duration = Duration::from_millis(25);
 pub enum Status {
     Loading,
     Monitoring,
-    Unavailable(Unavailable),
-    ScriptFailed(Diagnostic),
-    ExecutionFailed(Failure),
-    StoreFailed(MonitorError),
+    Unavailable,
+    ScriptFailed,
+    ExecutionFailed,
+    StoreFailed,
 }
 
 enum Work {
@@ -57,7 +58,7 @@ pub struct Runner {
     decision_key: Option<SignalKey>,
     paper_key: Option<SignalKey>,
     pub status: Status,
-    pub rejected: Vec<RejectedSignal>,
+    published: Vec<Suggestion>,
 }
 
 impl Runner {
@@ -103,8 +104,13 @@ impl Runner {
             decision_key: None,
             paper_key: None,
             status: Status::Loading,
-            rejected: Vec::new(),
+            published: Vec::new(),
         })
+    }
+
+    /// Signals committed by the latest monitor pass, drained once by the owning workspace.
+    pub(crate) fn take_published(&mut self) -> Vec<Suggestion> {
+        std::mem::take(&mut self.published)
     }
 
     /// Stops acquisition and schedules closure of open windows even if this runner is dropped.
@@ -250,7 +256,8 @@ impl Runner {
             && let Err(error) = result
             && !matches!(error, MonitorError::Obsolete)
         {
-            self.status = Status::StoreFailed(error);
+            let _ = error;
+            self.status = Status::StoreFailed;
             self.suspended = false;
         }
         if self.draining {
@@ -266,8 +273,9 @@ impl Runner {
         let offered = match self.feed.read(now, now_ms, visible, replay) {
             Read::Unavailable(reason) => {
                 self.suspend_monitor(now_ms, notify);
-                if !matches!(self.status, Status::StoreFailed(_)) {
-                    self.status = Status::Unavailable(reason);
+                if !matches!(self.status, Status::StoreFailed) {
+                    let _ = reason;
+                    self.status = Status::Unavailable;
                 }
                 return;
             }
@@ -299,7 +307,8 @@ impl Runner {
                 Some(Err(error)) => {
                     self.suspend(now_ms, notify);
                     self.terminal = true;
-                    self.status = Status::ExecutionFailed(error);
+                    let _ = error;
+                    self.status = Status::ExecutionFailed;
                     Work::Idle
                 }
                 Some(Ok(Output { frame, update })) => {
@@ -307,7 +316,8 @@ impl Runner {
                         self.feed.finish(&frame, false, now_ms);
                         self.suspend(now_ms, notify);
                         self.terminal = true;
-                        self.status = Status::ScriptFailed(error);
+                        let _ = error;
+                        self.status = Status::ScriptFailed;
                         Work::Idle
                     } else if !self.feed.is_current(&frame, now_ms) {
                         self.suspend(now_ms, notify);
@@ -333,7 +343,7 @@ impl Runner {
                     running = false;
                     match result {
                         Ok(applied) => {
-                            self.rejected = applied.rejected;
+                            self.published.extend(applied.published);
                             if self.feed.finish(&frame, true, now_ms) {
                                 self.status = Status::Monitoring;
                                 return;
@@ -351,7 +361,8 @@ impl Runner {
                             retry_at = now + WORKSPACE_RETRY_DELAY;
                         }
                         Err(error) => {
-                            self.status = Status::StoreFailed(error);
+                            let _ = error;
+                            self.status = Status::StoreFailed;
                             retry_at = now + RETRY_DELAY;
                         }
                     }

@@ -47,9 +47,9 @@ pub struct FeedFreshness {
     pub fresh_until_ms: i64,
 }
 
+#[cfg(test)]
 #[derive(Debug)]
 pub struct RejectedSignal {
-    pub close_ms: i64,
     pub observation: Observation,
     pub reason: Rejection,
 }
@@ -66,6 +66,9 @@ pub enum Rejection {
 #[derive(Default)]
 pub struct AppliedBatch {
     pub created: usize,
+    /// Signals that crossed live eligibility and were committed in this batch.
+    pub published: Vec<Suggestion>,
+    #[cfg(test)]
     pub rejected: Vec<RejectedSignal>,
     pub interrupted: bool,
     cursor: Option<RunCursor>,
@@ -217,6 +220,7 @@ impl Monitor {
     pub fn set_commit_permit(&mut self, permit: Arc<dyn CommitPermit>) {
         self.commit_permit = Some(permit);
     }
+    #[cfg(test)]
     pub fn start(
         &mut self,
         store: SharedStore,
@@ -727,6 +731,7 @@ fn apply_at(
                         ) {
                             Ok(entry) => {
                                 result.created += 1;
+                                result.published.push(entry.clone());
                                 open_rules.insert(observation.id.clone(), entries.len());
                                 entries.push(Tracked {
                                     original: entry.window.clone(),
@@ -734,11 +739,13 @@ fn apply_at(
                                     new: true,
                                 });
                             }
+                            #[cfg(test)]
                             Err(reason) => result.rejected.push(RejectedSignal {
-                                close_ms: bar.close_ms,
                                 observation: observation.clone(),
                                 reason,
                             }),
+                            #[cfg(not(test))]
+                            Err(_) => {}
                         }
                     }
                 }
