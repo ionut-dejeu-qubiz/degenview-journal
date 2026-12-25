@@ -115,6 +115,7 @@ pub(super) fn show(
     let draft_class = state.draft.class;
     let side = state.draft.side;
     let quote_unit = rules.quote_asset.as_str();
+    let price_unit = rules.price_unit.as_str();
     let start = quote.as_ref().and_then(|quote| quote.reference(side));
     // The first price row says where the market is: the last price, else what an order meets.
     let mut price_hint = quote.as_ref().and_then(|quote| {
@@ -144,7 +145,7 @@ pub(super) fn show(
             &NumberInput {
                 scope: "stop",
                 placeholder: "0.00",
-                unit: quote_unit,
+                unit: price_unit,
                 step: Some(rules.price_increment),
                 start,
             },
@@ -161,7 +162,7 @@ pub(super) fn show(
             &NumberInput {
                 scope: "price",
                 placeholder: "0.00",
-                unit: quote_unit,
+                unit: price_unit,
                 step: Some(rules.price_increment),
                 start,
             },
@@ -507,7 +508,7 @@ fn options(ui: &mut egui::Ui, state: &mut SheetState, rules: &MarketRules, check
             || matches!(state.draft.class, OrderClass::Market | OrderClass::Limit))
         && state.draft.bracket
     {
-        let unit = rules.quote_asset.as_str();
+        let unit = rules.price_unit.as_str();
         ui.add_space(2.0);
         for (text, field, scope, icon, tint, label) in [
             (
@@ -602,4 +603,3 @@ fn available_line(ui: &mut egui::Ui, backend: &dyn TradingBackend, market: &Mark
         theme::text_primary(),
     );
 }
-

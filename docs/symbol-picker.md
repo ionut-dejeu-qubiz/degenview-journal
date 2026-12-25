@@ -13,6 +13,8 @@ prediction market, a CoinMarketCap index or a view of the user's portfolios. It 
 - Pine Studio's market button and a script alert's market field: **Script** mode
   (`symbol_picker::script`), a pick is the market a script runs on. Both take whatever a chart takes
   a script on (`DataSource::takes_indicators`), formulas included. Neither keeps a list of its own.
+  The highlighted market is priced as on a workspace (`SymbolPicker::highlighted_quote`); having no
+  workspace, these pickers find the feed `install_quotes` left on the egui context.
 
 The workspace side (`src/workspace/chart/symbol_picker.rs`) opens it, keeps the highlighted market
 priced, feeds it the watchlists and portfolios while their tabs show, and applies a pick. The
@@ -74,7 +76,7 @@ menu offers them: not for a market already on the chart, nor for an add that Ret
   Dashboards the portfolio ("All Portfolios"), or in an option chain the expiry date. With venues of several categories the venue list is headed
   "Crypto exchanges", "DEX & aggregators", "Stocks & forex" and "Synthetic indices" (Deriv alone, on All and Indices; `search::venue_group`). All is every
   spot and index market together; prediction markets and CoinMarketCap's gauges never appear in All
-  or Watchlists. Yahoo's few futures have their own tab, and its currency pairs are under Forex.
+  or Watchlists. The few futures of Yahoo and Vietcap have their own tab, and Yahoo's currency pairs are under Forex.
   - **ETFs** lists the funds of Alpaca, Yahoo and Interactive Brokers (`SearchResult::etf`; [Market data](agent-guides/market-data.md)
     says where the flag comes from) and Stocks the rest: `Scope::shows` splits them, All keeps
     both (Options lists only US listings, `is_us_stock`), the venue pull-down offers Alpaca, Yahoo and Interactive Brokers (biquote has no ETFs), and the Venue column says
@@ -116,12 +118,14 @@ menu offers them: not for a market already on the chart, nor for an add that Ret
   - **Forex** lists Oanda's and Tiingo's currency pairs, metals and index CFDs and Yahoo's own list of
     currency pairs (`EURUSD=X`), from `market::contract` (found by `EURUSD` too). Yahoo's rows say
     "Forex". With the box empty, and nothing recent, the tab lists Yahoo's pairs
-    (`search::yahoo_contracts`).
-  - **Futures** lists Yahoo's own list of futures (metals and energy such as `GC=F` gold and `CL=F` WTI,
+    (`search::contracts`).
+  - **Futures** lists the futures of the fixed list, `market::contract`. Yahoo's (metals and energy such as `GC=F` gold and `CL=F` WTI,
     the equity indices `ES=F`, `NQ=F`, `YM=F`, `RTY=F`, and the grains `ZC=F` corn, `ZW=F`, `KE=F`,
-    `ZS=F`, `ZM=F`, `ZL=F`; found by `GOLD`, `BRENT`, `CORN` too) and nothing else: the venue pull-down offers only Yahoo, and Oanda's and
-    Tiingo's metal and oil CFDs stay under Forex. Rows say "Futures". With the box empty, and
-    nothing recent, all of them are listed. Neither tab's Yahoo rows are under Stocks.
+    `ZS=F`, `ZM=F`, `ZL=F`; found by `GOLD`, `BRENT`, `CORN` too), then Vietcap's index futures
+    (`VN30F1M`, `F2M`, `F1Q`, `F2Q` and the VN100's four), and nothing else: the venue pull-down
+    offers only Yahoo and Vietcap, and Oanda's and Tiingo's metal and oil CFDs stay under Forex.
+    Rows say "Futures". With the box empty, and nothing recent, all of them are listed. No row of
+    either tab is under Stocks.
   - **Watchlists** lists the markets of the user's watchlists, one captioned group per list in the
     list's own order (`watchlists.rs`); nothing is searched, the box filters by ticker, asset or
     company, and the venue filter applies. Lists holding only prediction markets, indices or portfolio
@@ -147,8 +151,8 @@ menu offers them: not for a market already on the chart, nor for an add that Ret
     a check marks a card or index already on the tab (`Env::cards_on_tab`). Without a portfolio the
     cards are not offered and a note says where they come from (`wants_portfolios` feeds the list
     while the tab shows). Nothing here has a price to fetch.
-  - **Options** (`options/`) charts one option contract of a US stock or ETF, from Yahoo Finance or
-    Alpaca. It takes two steps. First the stock: the box searches both sources' shares and funds
+  - **Options** (`options/`) charts one option contract of a US stock or ETF, from Yahoo Finance,
+    Alpaca or Interactive Brokers. It takes two steps. First the stock: the box searches both sources' shares and funds
     (Alpaca's need its keys), the pull-down narrows to one, and the row chosen says who lists the
     chain. Empty, it lists contracts picked lately and the well-known stocks, Yahoo's unless Alpaca
     is chosen. Return or a click on a stock opens its

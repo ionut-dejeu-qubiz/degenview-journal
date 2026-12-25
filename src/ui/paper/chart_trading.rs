@@ -2638,7 +2638,21 @@ fn paint_pending_bracket(
     }
 }
 
-/// Draws the markers as they rest, with nothing to point at: what a snapshot shows.
+/// One marker as it rests, with nothing to point at.
+pub(in crate::ui) fn paint_resting_marker(
+    painter: &egui::Painter,
+    plot: Rect,
+    y: f32,
+    pill: &Pill,
+    text_color: Color32,
+) {
+    let layout = layout_pill(painter, plot, y, pill, text_color, true);
+    paint_rule(painter, plot, &layout, pill);
+    paint_pill(painter, layout, pill, false);
+}
+
+/// Draws the markers as they rest, with nothing to point at: what a snapshot shows, and the
+/// chart while a drawing is being placed.
 pub(in crate::ui) fn paint_markers(
     painter: &egui::Painter,
     plot: Rect,

@@ -246,7 +246,7 @@ fn instrument(market: &MarketRef) -> Result<PaperInstrument, Unavailable> {
     };
     let source = DataSource::from_watchlist_slug(&market.source)
         .ok_or_else(|| not_here(tr!("Paper trading has no price for this chart.")))?;
-    if !source.has_tradable_price() {
+    if !source.has_tradable_price_of(&market.symbol) {
         return Err(not_here(match source {
             DataSource::CryptoCap => {
                 tr!("Crypto market caps have no tradable price, so paper trading skips them.")
@@ -450,7 +450,8 @@ impl TradingBackend for PaperBackend {
         MarketAccess::Ready(Box::new(MarketRules {
             name: instrument.display_name.clone(),
             base_asset: crate::model::paper::ticket::base_symbol(&instrument),
-            quote_asset: instrument.quote_currency(),
+            quote_asset: instrument.money_currency(),
+            price_unit: instrument.price_unit(),
             price_increment: dec(instrument.tick_size),
             price_precision: dec(crate::model::paper::format::price_precision(&instrument)),
             size_increment: dec(instrument.quantity_increment),

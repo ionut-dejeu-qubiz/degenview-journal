@@ -81,7 +81,7 @@ impl ChartScan {
                 .describe(
                     signature.instance_id.clone(),
                     candidate.name,
-                    instrument.quote_currency(),
+                    instrument.money_currency(),
                     instrument.tick_size,
                 )
                 .map_err(|_| ScanError::Unavailable)?;

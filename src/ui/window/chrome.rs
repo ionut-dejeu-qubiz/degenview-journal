@@ -760,4 +760,3 @@ mod tests {
         assert!(!ctx.has_requested_repaint());
     }
 }
-

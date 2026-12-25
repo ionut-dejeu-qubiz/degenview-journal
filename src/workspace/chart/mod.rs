@@ -142,7 +142,7 @@ pub(super) struct Chart {
     /// accounts for what the break missed: the gap stands until one arrives.
     series_gap_since_ms: Option<i64>,
     /// Whether the provider's latest quote says the market is trading, asked for the sources
-    /// whose countdown needs it ([`market_state`]).
+    /// that publish no hours ([`market_state`]).
     said_open: bool,
     /// The newest bar the live feed delivered: a refresh begun before it keeps it.
     pub(super) live: Option<LiveMark>,
@@ -356,6 +356,7 @@ impl Chart {
             | DataSource::Oanda
             | DataSource::Tiingo
             | DataSource::TwelveData
+            | DataSource::DxFeed
             | DataSource::Biquote
             | DataSource::MetaTrader
             | DataSource::Deriv

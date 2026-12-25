@@ -148,6 +148,7 @@ impl ChartWorkspace {
         let mut drawing_select: Option<(u64, Vec<u64>)> = None;
         let mut drawing_rectangle_alert: Option<(u64, crate::model::Anchor, crate::model::Anchor)> =
             None;
+        let plus_held = self.open_plus_level();
         let mut drawing_put_down = false;
         let mut pressed_chart: Option<u64> = None;
         let picture_work = self.content.work_snapshot(self.focused);
@@ -424,32 +425,42 @@ impl ChartWorkspace {
                             .map(|(_, drawings)| drawings.clone())
                             .unwrap_or_default();
                         let (pending, place_now, replace_with) = picture_work.for_chart(chart_id);
-                        let mut frame = DrawingFrame::new(
-                            &chart.drawings,
-                            active_tool,
-                            None,
-                            chart.drawings.next_id(),
-                        )
-                        .with_own_ids(chart.drawings.own_next_id())
-                        .with_pending_content(pending)
-                        .with_picture_work(place_now, replace_with)
-                        .with_selection(selected)
-                        .with_view(timeframe, hide_all_drawings)
-                        .with_behavior(magnet, keep_drawing)
-                        .with_rectangle_alerts_available(
-                            crate::ui::supports_alerts(chart.source) && !replay_active,
-                        )
-                        .with_style_clipboard(style_clipboard)
-                        .with_keys_blocked(dialog_open)
-                        .with_cursor(cursor)
-                        .with_defaults(&drawing_defaults)
-                        .with_preview(
-                            drawing_preview
-                                .as_ref()
-                                .filter(|(preview_chart, _)| *preview_chart == chart_id)
-                                .map(|(_, draft)| draft),
-                        );
+                        let mut frame =
+                            DrawingFrame::new(
+                                &chart.drawings,
+                                active_tool,
+                                None,
+                                chart.drawings.next_id(),
+                            )
+                            .with_own_ids(chart.drawings.own_next_id())
+                            .with_pending_content(pending)
+                            .with_picture_work(place_now, replace_with)
+                            .with_selection(selected)
+                            .with_view(timeframe, hide_all_drawings)
+                            .with_behavior(magnet, keep_drawing)
+                            .with_price_step(chart.candles.last().and_then(|last| {
+                                chart.source.price_step(&chart.symbol, last.close)
+                            }))
+                            .with_rectangle_alerts_available(
+                                crate::ui::supports_alerts(chart.source) && !replay_active,
+                            )
+                            .with_style_clipboard(style_clipboard)
+                            .with_keys_blocked(dialog_open)
+                            .with_cursor(cursor)
+                            .with_defaults(&drawing_defaults)
+                            .with_preview(
+                                drawing_preview
+                                    .as_ref()
+                                    .filter(|(preview_chart, _)| *preview_chart == chart_id)
+                                    .map(|(_, draft)| draft),
+                            );
                         chart.chart.set_zoom_armed(zoom_armed);
+                        chart.chart.set_plus_held(
+                            plus_held
+                                .clone()
+                                .filter(|(chart, _)| *chart == chart_id)
+                                .map(|(_, spot)| spot),
+                        );
                         let cursor = if asking_chart == Some(chart_id) {
                             CursorMode::Cross
                         } else {
@@ -988,7 +999,9 @@ impl ChartWorkspace {
 
     /// Whether a menu or popover is up, which the next press outside it only shuts.
     fn menu_over_charts(&self, ctx: &egui::Context) -> bool {
-        egui::Popup::is_any_open(ctx) || ui::kit::popover::is_open(ctx) || self.context_menu_open()
+        ui::kit::focus::any_menu_open(ctx)
+            || ui::kit::popover::is_open(ctx)
+            || self.context_menu_open()
     }
 
     /// Whether something lies over the charts that a plain key press is for, Esc or typing: any

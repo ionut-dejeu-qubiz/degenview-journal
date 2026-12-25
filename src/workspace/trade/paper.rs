@@ -462,7 +462,7 @@ impl ChartWorkspace {
         for chart in &mut self.charts {
             if only.is_some_and(|chart_id| chart.id != chart_id)
                 || !chart.is_market()
-                || !Self::supports_paper_trading(chart.source)
+                || !chart.source.has_tradable_price_of(&chart.symbol)
                 || replaying
             {
                 continue;
@@ -582,8 +582,9 @@ impl ChartWorkspace {
         for chart in &mut self.charts {
             let instrument = Self::paper_instrument(chart);
             let key = instrument.key.clone();
-            let chart_enabled =
-                controls_enabled && chart.is_market() && Self::supports_paper_trading(chart.source);
+            let chart_enabled = controls_enabled
+                && chart.is_market()
+                && chart.source.has_tradable_price_of(&chart.symbol);
             let market = MarketRef {
                 source: chart.source.watchlist_slug().to_lowercase(),
                 symbol: chart.symbol.clone(),

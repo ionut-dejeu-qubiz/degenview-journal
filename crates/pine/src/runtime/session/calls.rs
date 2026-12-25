@@ -503,7 +503,7 @@ impl Session {
                     &full,
                     &args,
                     &mut self.working,
-                    &context.bar,
+                    context,
                     &self.drawing_limits,
                     range,
                 );

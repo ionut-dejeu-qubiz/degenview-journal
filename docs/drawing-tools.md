@@ -153,9 +153,11 @@ same text.
   it measures the market it was drawn on. Saved, a chart's drawings are still one flat array
   (`model::drawings::market::MarketDrawings`): each drawing's body names its `market` and carries
   `"since": 2` (`DRAWING_FORMAT`), so the layout's drawing records, their keys and ids are as before.
-  A drawing that names no market (saved by a build before this one) is dropped when read. Ids stay
-  unique per chart across markets, and one counter (`ChartDrawings::next_id`) serves them all; when another Mac's layout is
-  merged into an open tab, a drawing made here that takes an id of another market is renumbered.
+  A drawing that names no market (saved by a build before this one) is dropped when read. Ids are
+  unique per chart across markets and random (`model::drawings::own`), so two Macs do not give
+  their drawings one; `ChartDrawings::next_id` holds the next. When another Mac's layout is merged
+  into an open tab, a drawing made here that takes the id of another (only ids counted by an older
+  build do) is renumbered.
   Changing the symbol also drops what is in progress on the old market (`DrawingLayer::abandon`: a
   gesture, an inline text draft, a table cell, the open menu).
 - The app has not shipped with the older forms, so nothing is kept for them: the trend line is a
@@ -266,7 +268,12 @@ without a command, so a cancelled drawing is never an undo entry. A press and re
 pixels of each other makes no shape. Only the primary button draws and pans.
 
 A draft holds the pointer only while a press is held on the plot (`Gesture::holds_press`, which is
-what `claims_drag` asks). Between two clicks the price axis, the time axis and the script panes are
+what `claims_drag` asks). What is drawn over the plot (the indicator legend's rows, the event markers, the
+price axis's plus button) takes the pointer by a press made on it (`PressClaim`), never because a drag
+crosses it, and gives way while a drawing or a measurement waits for its next point; so do the alert
+lines, the paper and live order lines and the card of compared markets, which only paint then. A card
+whose layer is skipped for a frame drops its gesture, so anything new over the plot must follow this.
+Between two clicks the price axis, the time axis and the script panes are
 dragged as ever and the draft stays. A drag begun off the plot is the chart's even when it ends on
 the plot: it places no point. Measured on TradingView (web, signed in, 2026-12-05): with a trend
 line half placed, both axes scale and the line stays half placed. **Different here:** there a drag

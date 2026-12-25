@@ -415,6 +415,15 @@ fn instrument_from(token: &str, us_stocks: DataSource) -> Result<WatchlistInstru
             }
             Ok(item(source, &symbol, &symbol, &symbol))
         }
+        DataSource::DxFeed => {
+            let symbol = source.display_symbol(&rest);
+            if symbol.chars().any(|c| c.is_whitespace() || c.is_control()) {
+                return Err(
+                    tr!("dxFeed symbols are written like AAPL, SPX or BTC/USD:CXDXF").to_owned(),
+                );
+            }
+            Ok(item(source, &symbol, &symbol, &symbol))
+        }
         DataSource::Biquote => {
             let symbol = source.display_symbol(&rest);
             if !symbol
@@ -593,7 +602,7 @@ fn stock_index(symbol: &str) -> Result<WatchlistInstrument, String> {
 
 /// `GC=F`, `EURUSD=X`: one of the futures and currency pairs Yahoo charts here.
 fn yahoo_contract(symbol: &str) -> Result<WatchlistInstrument, String> {
-    let contract = contract::find(symbol)
+    let contract = contract::find(DataSource::Yahoo, symbol)
         .ok_or_else(|| tr!("Not a future or currency pair DegenView charts").to_owned())?;
     Ok(item(
         DataSource::Yahoo,

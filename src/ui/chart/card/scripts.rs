@@ -91,6 +91,20 @@ impl ChartCard {
             .retain(|id| self.instances.iter().any(|instance| instance.id == id));
     }
 
+    /// Lets `update` change the scripts where they are; returns whether it changed any. The next
+    /// frame runs a changed script again, keeping what it drew until then and its logging switch:
+    /// unlike [`Self::set_pine_instances`], nothing is taken off the chart.
+    pub fn update_pine_instances(
+        &mut self,
+        mut update: impl FnMut(&mut PineInstance) -> bool,
+    ) -> bool {
+        let mut changed = false;
+        for instance in &mut self.instances {
+            changed |= update(instance);
+        }
+        changed
+    }
+
     /// Applies a script to the chart, after the ones already there. Returns the new instance's id.
     pub fn add_pine_instance(
         &mut self,
@@ -333,6 +347,14 @@ impl ChartCard {
         }
     }
 
+    /// What `chart.bg_color` and `chart.fg_color` read: the background this chart is drawn with,
+    /// its own or the theme's, and a foreground readable on it.
+    pub fn script_theme(&self) -> ChartTheme {
+        CanvasStyle::resolve(&self.appearance.canvas)
+            .fill
+            .script_theme(theme::background())
+    }
+
     /// The visible instances' outputs in order, from the runs the host keeps for them: this frame
     /// hands them the bars it draws, so a run starts again when what the script reads changed.
     pub(super) fn pine_outputs(
@@ -344,12 +366,7 @@ impl ChartCard {
         let chart = ChartFrame {
             bars,
             series,
-            // What `chart.bg_color` and `chart.fg_color` read: the colours the chart is drawn on.
-            theme: if theme::is_light() {
-                ChartTheme::LIGHT
-            } else {
-                ChartTheme::DARK
-            },
+            theme: self.script_theme(),
             visible_range: self.visible_open_range(bars),
         };
         let outputs = self.pine.update(ctx, &chart, &self.instances);

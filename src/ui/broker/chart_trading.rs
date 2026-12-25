@@ -31,7 +31,7 @@ use crate::ui::broker::badge::LIVE;
 use crate::ui::chart::card::PriceScale;
 use crate::ui::paper::chart_trading::{
     Drag, MarkerLevel, PILL_HEIGHT, Pill, marker_action, marker_level, paint_read_only_level,
-    paint_rule_at, paint_zone,
+    paint_resting_marker, paint_rule_at, paint_zone,
 };
 use crate::ui::theme;
 use std::collections::BTreeSet;
@@ -885,6 +885,23 @@ impl BrokerCardState {
     fn price_text(&self, price: Decimal) -> String {
         self.price_increment
             .map_or_else(|| display(price), |increment| price_at(price, increment))
+    }
+
+    /// The lines as they rest, with nothing to point at.
+    pub(in crate::ui) fn paint_markers(
+        &self,
+        painter: &egui::Painter,
+        plot: Rect,
+        scale: &PriceScale,
+        text_color: Color32,
+    ) {
+        if !self.show_lines {
+            return;
+        }
+        for line in &self.lines {
+            let pill = line_pill(line, &line.price_text);
+            paint_resting_marker(painter, plot, scale.y(line.price), &pill, text_color);
+        }
     }
 
     /// Where a dragged line would land: the pointer's price on the chart's scale, on the market's
@@ -2028,4 +2045,3 @@ mod tests {
         }
     }
 }
-

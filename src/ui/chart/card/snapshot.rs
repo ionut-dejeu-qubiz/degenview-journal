@@ -540,4 +540,3 @@ fn scripts_in_price_plot(
         .collect();
     (outputs, pane_scale_overlays, pane_scripts_in_price)
 }
-

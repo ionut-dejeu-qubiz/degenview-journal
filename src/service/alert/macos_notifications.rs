@@ -169,6 +169,29 @@ fn toast_tag(identifier: &str) -> String {
         .collect()
 }
 
+/// The URL protocol a click on a toast opens. Windows starts the registered program with
+/// [`FROM_NOTIFICATION`], which works after the program that showed the toast has quit.
+#[cfg(any(windows, test))]
+const TOAST_PROTOCOL: &str = "degenview-notification";
+
+/// The argument of a start that a clicked notification asked for.
+#[cfg(windows)]
+pub const FROM_NOTIFICATION: &str = "--from-notification";
+
+/// The toast, its two lines empty: [`platform`] fills them with text nodes, so a title or message
+/// needs no escaping. `sound` off is for a trigger that plays its own: no system chime.
+#[cfg(test)]
+fn toast_xml(sound: bool) -> String {
+    let audio = if sound {
+        ""
+    } else {
+        r#"<audio silent="true"/>"#
+    };
+    format!(
+        r#"<toast activationType="protocol" launch="{TOAST_PROTOCOL}:"><visual><binding template="ToastGeneric"><text/><text/></binding></visual>{audio}</toast>"#
+    )
+}
+
 /// What one line of a toast may hold, cut to `limit` characters. Windows refuses the whole toast
 /// for a control character or for more than about 12 KB of XML, and shows only a few lines anyway.
 #[cfg(any(windows, test))]
@@ -318,6 +341,16 @@ mod platform {
         }
     }
 
+    impl Default for NativeNotifier {
+        fn default() -> Self {
+            register_app_id();
+            register_protocol();
+            Self {
+                permission: std::sync::Mutex::new(AlertNotificationPermission::Unknown),
+            }
+        }
+    }
+
     impl Notifier for NativeNotifier {
         fn deliver(&self, value: &NotificationContent) -> Result<(), String> {
             let content = UNMutableNotificationContent::new();
@@ -411,6 +444,61 @@ mod platform_windows {
         }
     }
 
+    /// A program no installer registered shows toasts under [`WINDOWS_APP_USER_MODEL_ID`] only once the id has a name
+    /// (and an icon) under `HKCU\Software\Classes\AppUserModelId`. Written at each start, so the
+    /// icon follows a move of the data folder.
+    fn register_app_id() {
+        let key = format!(r"Software\Classes\AppUserModelId\{WINDOWS_APP_USER_MODEL_ID}");
+        set_value(&key, "DisplayName", "DegenView");
+        if let Some(icon) = icon_path() {
+            set_value(&key, "IconUri", &icon.to_string_lossy());
+        }
+    }
+
+    /// Makes [`TOAST_PROTOCOL`] start this program. Written at each start, so it follows the
+    /// program to wherever an update or a move put it.
+    fn register_protocol() {
+        let Ok(program) = std::env::current_exe() else {
+            return;
+        };
+        let key = format!(r"Software\Classes\{TOAST_PROTOCOL}");
+        set_value(&key, "", "URL:DegenView");
+        set_value(&key, "URL Protocol", "");
+        set_value(
+            &format!(r"{key}\shell\open\command"),
+            "",
+            &format!(r#""{}" {FROM_NOTIFICATION}"#, program.display()),
+        );
+    }
+
+    /// The registry takes an icon by file path, so the embedded icon is written to the data folder.
+    fn icon_path() -> Option<std::path::PathBuf> {
+        let path = crate::paths::data_dir()?.join("notification-icon.png");
+        let current = std::fs::metadata(&path).ok().map(|meta| meta.len());
+        if current != Some(crate::build_info::APP_ICON_PNG.len() as u64) {
+            std::fs::write(&path, crate::build_info::APP_ICON_PNG).ok()?;
+        }
+        Some(path)
+    }
+
+    fn set_value(key: &str, name: &str, value: &str) {
+        use windows_sys::Win32::System::Registry::{HKEY_CURRENT_USER, REG_SZ, RegSetKeyValueW};
+        let wide = |text: &str| text.encode_utf16().chain(Some(0)).collect::<Vec<u16>>();
+        let (key, name, value) = (wide(key), wide(name), wide(value));
+        // SAFETY: all three are NUL-terminated UTF-16 strings alive for the call; the byte count
+        // includes the trailing NUL.
+        unsafe {
+            RegSetKeyValueW(
+                HKEY_CURRENT_USER,
+                key.as_ptr(),
+                name.as_ptr(),
+                REG_SZ,
+                value.as_ptr().cast(),
+                (value.len() * 2) as u32,
+            );
+        }
+    }
+
     struct WinRtApartment {
         initialized: bool,
     }
@@ -467,9 +555,13 @@ mod platform_windows {
         } else {
             String::new()
         };
-        let launch = serde_json::to_string(&value.user_info)
-            .map(|value| format!(" launch=\"{}\"", escape_xml(&value)))
-            .unwrap_or_default();
+        let launch = if value.user_info.is_empty() {
+            format!(" activationType=\"protocol\" launch=\"{TOAST_PROTOCOL}:\"")
+        } else {
+            serde_json::to_string(&value.user_info)
+                .map(|value| format!(" launch=\"{}\"", escape_xml(&value)))
+                .unwrap_or_default()
+        };
         format!(
             "<toast{launch}><visual><binding template=\"ToastGeneric\"><text>{}</text><text>{}</text>{image}</binding></visual>{audio}</toast>",
             escape_xml(&toast_line(&value.title, 120)),
@@ -520,9 +612,18 @@ mod platform_windows {
             .map_err(|error| format!("Windows could not display the notification: {error}"))
     }
 
-    #[derive(Default)]
     pub struct NativeNotifier {
         permission: std::sync::Mutex<AlertNotificationPermission>,
+    }
+
+    impl Default for NativeNotifier {
+        fn default() -> Self {
+            register_app_id();
+            register_protocol();
+            Self {
+                permission: std::sync::Mutex::new(AlertNotificationPermission::Unknown),
+            }
+        }
     }
 
     impl Notifier for NativeNotifier {
@@ -604,6 +705,15 @@ mod tests {
             sound,
             image_path: None,
             user_info: vec![("alertID".into(), "7".into())],
+        }
+    }
+
+    #[test]
+    fn a_clicked_toast_starts_the_app_and_only_a_quiet_one_is_silent() {
+        for sound in [true, false] {
+            let xml = toast_xml(sound);
+            assert!(xml.contains(r#"activationType="protocol" launch="degenview-notification:""#));
+            assert_eq!(xml.contains("silent"), !sound);
         }
     }
 

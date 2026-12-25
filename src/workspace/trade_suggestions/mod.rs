@@ -452,7 +452,7 @@ impl ChartWorkspace {
                         self.store.clone(),
                         slot.signature.instance_id.clone(),
                         candidate.name.clone(),
-                        instrument.quote_currency(),
+                        instrument.money_currency(),
                         instrument.tick_size,
                         config,
                         permit(CommitContext {

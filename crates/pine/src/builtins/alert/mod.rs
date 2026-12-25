@@ -62,6 +62,7 @@ pub fn call(
     mintick: f64,
     bar_seconds: f64,
     bar: &Kline,
+    time: i64,
 ) -> Result<AlertCallResult, Diagnostic> {
     if name == "alert" {
         let b = bind(args, &["message", "freq"]);
@@ -92,7 +93,7 @@ pub fn call(
             .and_then(RuntimeValue::text_value)
             .or_else(|| b.get("title").and_then(RuntimeValue::text_value))
             .unwrap_or("");
-        let context = message_context(symbol, bar, flags, bar_seconds);
+        let context = message_context(symbol, bar, time, flags, bar_seconds);
         let message = render(template, &context);
         Ok(AlertCallResult::from_recorded(record(
             state,
@@ -163,6 +164,7 @@ fn allocate(state: &mut RuntimeState) -> usize {
 fn message_context(
     symbol: &SymbolInfo,
     bar: &Kline,
+    time: i64,
     flags: &BarFlags,
     bar_seconds: f64,
 ) -> AlertMessageContext {
@@ -175,15 +177,11 @@ fn message_context(
         low: Some(bar.low),
         close: Some(bar.close),
         volume: Some(bar.volume),
-        time_ms: Some(bar.open_time),
+        time_ms: Some(time),
         price: Some(bar.close),
         zone_low: None,
         zone_high: None,
-        now_ms: if flags.is_realtime {
-            now_ms()
-        } else {
-            bar.open_time
-        },
+        now_ms: if flags.is_realtime { now_ms() } else { time },
     }
 }
 
@@ -284,6 +282,7 @@ mod tests {
             0.01,
             3600.0,
             &bar(),
+            bar().open_time,
         )
     }
 
