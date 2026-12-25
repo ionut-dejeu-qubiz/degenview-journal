@@ -500,7 +500,7 @@ impl ChartWorkspace {
         if !self.replay.paper_setup_open {
             return;
         }
-        let host = lock(paper);
+        let mut host = lock(paper);
         let profiles = host
             .replay_paper()
             .map(|replay| replay.state().profiles.clone())
@@ -546,12 +546,24 @@ impl ChartWorkspace {
                                 }
                             }
                         }
+                        egui::CollapsingHeader::new(tr!("Replay run and profile settings"))
+                            .id_salt(("replay_setup_profile_settings", self.id))
+                            .show(ui, |ui| {
+                                egui::ScrollArea::vertical()
+                                    .max_height(240.0)
+                                    .show(ui, |ui| self.show_replay_profile_settings(ui, &mut host));
+                            });
                         ui.horizontal(|ui| {
                             start = ui.button(tr!("Enable paper")).clicked();
                             close = ui.button(tr!("Cancel")).clicked();
                         });
                     });
             });
+        if let Ok(replay) = host.replay_paper() {
+            self.replay.selected_paper_profiles.retain(|id| {
+                replay.state().profiles.iter().any(|profile| profile.id == *id)
+            });
+        }
         drop(host);
         if close {
             self.replay.paper_setup_open = false;

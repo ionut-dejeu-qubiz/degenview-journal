@@ -60,8 +60,6 @@ impl ChartWorkspace {
         run_id: crate::model::paper::replay::ReplayPaperRunId,
         bar: &crate::ui::trade::panel_header::VenueBar,
     ) -> Vec<crate::ui::trade::panel_header::PanelEvent> {
-        use crate::model::paper::replay::ReplayStrategyIdentity;
-
         // The shared Paper tables reserve the remaining height for their footer.
         // Extra vertical item spacing would overflow that reservation on every frame.
         ui.spacing_mut().item_spacing = egui::Vec2::ZERO;
@@ -155,6 +153,47 @@ impl ChartWorkspace {
             }
         });
 
+        self.show_replay_profile_settings(ui, host);
+
+        ui.add_space(8.0);
+        if self.trade.replay_run_delete_confirm == Some(run_id) {
+            ui.horizontal(|ui| {
+                ui.label(tr!("Delete this run and its replay paper history?"));
+                if ui.button(tr!("Delete run")).clicked() {
+                    if let Ok(replay) = host.replay_paper_mut() {
+                        let _ = replay.delete_run(run_id);
+                    }
+                    self.trade.replay_run_delete_confirm = None;
+                    self.trade.replay_history_run_id = None;
+                    self.replay.end_paper_run();
+                }
+                if ui.button(tr!("Cancel")).clicked() {
+                    self.trade.replay_run_delete_confirm = None;
+                }
+            });
+        } else if ui.button(tr!("Delete replay run…")).clicked() {
+            self.trade.replay_run_delete_confirm = Some(run_id);
+        }
+                    });
+            });
+        let panel_events = match host.replay_paper_mut() {
+            Ok(replay) => self.trade.paper_panel.replay_ui(
+                ui,
+                replay,
+                run_id,
+                self.replay.paper_run_id() == Some(run_id),
+                bar,
+            ),
+            Err(error) => {
+                ui.label(error.to_string());
+                Vec::new()
+            }
+        };
+        panel_events
+    }
+
+    pub(in crate::workspace) fn show_replay_profile_settings(&mut self, ui: &mut egui::Ui, host: &mut PaperHost) {
+        use crate::model::paper::replay::ReplayStrategyIdentity;
         ui.add_space(8.0);
         ui.label(kit::text(
             tr!("Registered profiles for future runs"),
@@ -204,10 +243,26 @@ impl ChartWorkspace {
                         profile.settings.leverage.prediction.to_string(),
                     ];
                 }
-                if ui.small_button(tr!("Remove")).clicked() {
-                    if let Ok(replay) = host.replay_paper_mut() {
-                        let _ = replay.remove_profile(profile.id);
+                if self.trade.replay_profile_remove == Some(profile.id) {
+                    ui.label(crate::ui::paper::header::delete_title(&profile.name));
+                    if ui.small_button(tr!("Delete")).clicked() {
+                        match host.replay_paper_mut().and_then(|replay| replay.remove_profile(profile.id)) {
+                            Ok(()) => {
+                                if self.trade.replay_profile_edit == Some(profile.id) {
+                                    self.trade.replay_profile_edit = None;
+                                    self.trade.replay_profile_name.clear();
+                                }
+                                self.trade.replay_profile_remove = None;
+                                self.trade.replay_profile_error = None;
+                            }
+                            Err(error) => self.trade.replay_profile_error = Some(error.to_string()),
+                        }
                     }
+                    if ui.small_button(tr!("Cancel")).clicked() {
+                        self.trade.replay_profile_remove = None;
+                    }
+                } else if ui.small_button(tr!("Remove")).clicked() {
+                    self.trade.replay_profile_remove = Some(profile.id);
                 }
             });
         }
@@ -377,14 +432,26 @@ impl ChartWorkspace {
                                 )
                                 .map(drop)
                         };
-                        if result.is_ok() {
-                            self.trade.replay_profile_edit = None;
-                            self.trade.replay_profile_name.clear();
+                        match result {
+                            Ok(()) => {
+                                self.trade.replay_profile_edit = None;
+                                self.trade.replay_profile_name.clear();
+                                self.trade.replay_profile_error = None;
+                            }
+                            Err(error) => self.trade.replay_profile_error = Some(error.to_string()),
                         }
                     }
                 }
             }
+            if self.trade.replay_profile_edit.is_some() && ui.button(tr!("Cancel")).clicked() {
+                self.trade.replay_profile_edit = None;
+                self.trade.replay_profile_name.clear();
+                self.trade.replay_profile_error = None;
+            }
         });
+        if let Some(error) = &self.trade.replay_profile_error {
+            ui.label(error);
+        }
         ui.label(kit::text(
             tr!("Profile changes apply to future runs. Existing run history keeps its saved assumptions."),
             kit::size::CAPTION,
@@ -392,41 +459,6 @@ impl ChartWorkspace {
             crate::ui::theme::text_secondary(),
         ));
 
-        ui.add_space(8.0);
-        if self.trade.replay_run_delete_confirm == Some(run_id) {
-            ui.horizontal(|ui| {
-                ui.label(tr!("Delete this run and its replay paper history?"));
-                if ui.button(tr!("Delete run")).clicked() {
-                    if let Ok(replay) = host.replay_paper_mut() {
-                        let _ = replay.delete_run(run_id);
-                    }
-                    self.trade.replay_run_delete_confirm = None;
-                    self.trade.replay_history_run_id = None;
-                    self.replay.end_paper_run();
-                }
-                if ui.button(tr!("Cancel")).clicked() {
-                    self.trade.replay_run_delete_confirm = None;
-                }
-            });
-        } else if ui.button(tr!("Delete replay run…")).clicked() {
-            self.trade.replay_run_delete_confirm = Some(run_id);
-        }
-                    });
-            });
-        let panel_events = match host.replay_paper_mut() {
-            Ok(replay) => self.trade.paper_panel.replay_ui(
-                ui,
-                replay,
-                run_id,
-                self.replay.paper_run_id() == Some(run_id),
-                bar,
-            ),
-            Err(error) => {
-                ui.label(error.to_string());
-                Vec::new()
-            }
-        };
-        panel_events
     }
 
     /// Hands each market chart's latest price to the paper host. Runs whether or not the Paper
