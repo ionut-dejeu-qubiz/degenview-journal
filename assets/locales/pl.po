@@ -29026,3 +29026,75 @@ msgstr "Zrzut ekranu usunięto, aby zwolnić miejsce"
 
 msgid "Send alerts"
 msgstr "Wysyłaj alerty"
+
+msgid "Could not enable replay paper trading."
+msgstr "Nie udało się włączyć Paper Trading w Replay."
+
+msgid "Delete replay run…"
+msgstr "Usuń sesję Replay…"
+
+msgid "Delete run"
+msgstr "Usuń sesję"
+
+msgid "Delete this run and its replay paper history?"
+msgstr "Usunąć tę sesję i jej historię Paper Trading w Replay?"
+
+msgid "Enable paper"
+msgstr "Włącz Paper"
+
+msgid "Execution: market orders fill at the next candle open; when both bracket exits touch in one candle, the stop fills first."
+msgstr "Wykonanie: zlecenia rynkowe są realizowane na otwarciu następnej świecy; gdy świeca dotknie obu poziomów bracket, najpierw realizowany jest stop."
+
+msgid "Historical candles only"
+msgstr "Tylko historyczne świece"
+
+msgid "Paper fills use replay candles"
+msgstr "Transakcje Paper korzystają ze świec Replay"
+
+msgid "Paper on"
+msgstr "Paper włączony"
+
+msgid "Profile changes apply to future runs. Existing run history keeps its saved assumptions."
+msgstr "Zmiany profilu dotyczą przyszłych sesji. Historia istniejącej sesji zachowuje zapisane ustawienia."
+
+msgid "Profiles in this run"
+msgstr "Profile w tej sesji"
+
+msgid "Registered profiles for future runs"
+msgstr "Profile dla przyszłych sesji"
+
+msgid "Replay paper processing stopped."
+msgstr "Przetwarzanie Paper Trading w Replay zostało zatrzymane."
+
+msgid "Replay paper trading"
+msgstr "Paper Trading w Replay"
+
+msgid "The replay paper run was not found."
+msgstr "Nie znaleziono sesji Paper Trading w Replay."
+
+msgid "This replay paper action is unavailable."
+msgstr "Ta czynność Paper Trading w Replay jest niedostępna."
+
+msgid "{source} · {symbol} · {timeframe}"
+msgstr "{source} · {symbol} · {timeframe}"
+
+msgid "Balance: {balance} {currency}"
+msgstr "Saldo: {balance} {currency}"
+
+msgid "{orders} orders · {trades} closed trades"
+msgstr "Zlecenia: {orders} · zamknięte transakcje: {trades}"
+msgid "Add profile"
+msgstr "Dodaj profil"
+
+msgid "Save profile"
+msgstr "Zapisz profil"
+msgid "Replay paper stopped because a candle is missing."
+msgstr "Handel symulowany w Replay zatrzymano z powodu brakującej świecy."
+msgid "{symbol}: {quantity} from {entry} to {exit}, net {pnl}."
+msgstr "{symbol}: {quantity} od {entry} do {exit}, wynik netto {pnl}."
+
+msgid "Slippage (ticks)"
+msgstr "Poślizg (ticki)"
+
+msgid "Replay run and profile settings"
+msgstr "Sesja Replay i ustawienia profilu"

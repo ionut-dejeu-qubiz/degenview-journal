@@ -1314,8 +1314,10 @@ Price alerts follow the same rule through `model::alert::PriceUnit`
 - Quote timestamp = candle arrival (`Chart::last_data_ms`), never read time. Prices older than
   `watchlist_quote::maximum_age_secs` are withheld; Alpaca prices outside US hours carry
   `is_market_open = false`, so an old close cannot fill.
-- In replay the quote stays live; the ticket's reference follows the replay slice. Unresolved: should
-  replay block paper orders?
+- Bar Replay uses a separate local paper host. Its ticket reference follows the replay cursor, and
+  replay orders only fill as subsequent candles are revealed. Live chart and background quotes do
+  not feed replay runs; ordinary Paper remains independent. Replay-run ledgers and their copied
+  profile settings persist locally under `paper.replay.local` and are excluded from sync.
 
 ## Alpaca sign-in
 

@@ -4,12 +4,14 @@ use crate::host::paper::PaperHost;
 use crate::i18n::tr;
 use crate::model::broker::venue::TradingVenue;
 use crate::model::paper::{
-    PaperBracketEdit, PaperCurrency, PaperInstrument, PaperOrderRole, PaperOrderSide,
+    PaperAccountSettings, PaperBracketEdit, PaperCommissionConfiguration, PaperCurrency,
+    PaperInstrument, PaperLeverageConfiguration, PaperOrderRole, PaperOrderSide,
     PaperPendingBracketEdit, PaperQuote,
 };
 use crate::model::watchlist::quote::{Freshness, WatchlistQuote, evaluate_freshness, is_shut};
 use crate::trading::draft::{DraftField, TradeDraft};
 use crate::trading::model::OrderClass;
+use crate::ui::kit;
 use crate::ui::paper::chart_trading::{
     PaperBracketDraft, PaperBracketDraftLevel, PaperOverlayAction,
 };
@@ -28,7 +30,9 @@ fn snapshot_quote(
     now_ms: i64,
 ) -> Option<PaperQuote> {
     let snapshot = snapshot?;
-    let last = snapshot.last.filter(|price| price.is_finite() && *price > 0.0)?;
+    let last = snapshot
+        .last
+        .filter(|price| price.is_finite() && *price > 0.0)?;
     let is_market_open = match snapshot.freshness {
         Freshness::Live => !is_shut((symbol, source), now_ms),
         Freshness::MarketClosed => false,
@@ -49,6 +53,382 @@ fn snapshot_quote(
 }
 
 impl ChartWorkspace {
+    pub(in crate::workspace) fn show_replay_paper_panel(
+        &mut self,
+        ui: &mut egui::Ui,
+        host: &mut PaperHost,
+        run_id: crate::model::paper::replay::ReplayPaperRunId,
+        bar: &crate::ui::trade::panel_header::VenueBar,
+    ) -> Vec<crate::ui::trade::panel_header::PanelEvent> {
+        use crate::model::paper::replay::ReplayStrategyIdentity;
+
+        // The shared Paper tables reserve the remaining height for their footer.
+        // Extra vertical item spacing would overflow that reservation on every frame.
+        ui.spacing_mut().item_spacing = egui::Vec2::ZERO;
+        let run = host.replay_paper().ok().and_then(|replay| {
+            replay
+                .state()
+                .runs
+                .iter()
+                .find(|run| run.context.id == run_id)
+                .cloned()
+        });
+        let Some(run) = run else {
+            ui.label(tr!("The replay paper run was not found."));
+            return Vec::new();
+        };
+        egui::CollapsingHeader::new(tr!("Replay run and profile settings"))
+            .id_salt(("replay_run_profile_settings", self.id, run_id.0))
+            .default_open(false)
+            .show(ui, |ui| {
+                egui::ScrollArea::vertical()
+                    .max_height(140.0)
+                    .show(ui, |ui| {
+                ui.label(kit::text(
+                    tr!("Historical candles only"),
+                    kit::size::SUBHEADLINE,
+                    kit::REGULAR,
+                    crate::ui::theme::text_secondary(),
+                ));
+        ui.label(tr!(
+            "{source} · {symbol} · {timeframe}",
+            source = run.context.source.display_name(),
+            symbol = run.context.symbol,
+            timeframe = run.context.timeframe.label()
+        ));
+        ui.label(tr!(
+            "Execution: market orders fill at the next candle open; when both bracket exits touch in one candle, the stop fills first."
+        ));
+
+        ui.add_space(6.0);
+        ui.label(kit::text(
+            tr!("Profiles in this run"),
+            kit::size::SUBHEADLINE,
+            kit::SEMIBOLD,
+            crate::ui::theme::text_primary(),
+        ));
+        ui.horizontal_wrapped(|ui| {
+            for profile in &run.context.profiles {
+                let Some(ledger) = run
+                    .ledgers
+                    .iter()
+                    .find(|ledger| ledger.profile_id == profile.id)
+                else {
+                    continue;
+                };
+                let account = ledger.snapshot.accounts.first();
+                let balance = account.map_or(0.0, |account| account.cash_balance);
+                let currency = account.map_or(PaperCurrency::Usd, |account| account.base_currency);
+                egui::Frame::new()
+                    .fill(crate::ui::theme::surface())
+                    .stroke(egui::Stroke::new(1.0, crate::ui::theme::separator()))
+                    .inner_margin(egui::Margin::symmetric(10, 7))
+                    .show(ui, |ui| {
+                        ui.set_min_width(170.0);
+                        ui.label(kit::text(
+                            profile.name.clone(),
+                            kit::size::SUBHEADLINE,
+                            kit::SEMIBOLD,
+                            crate::ui::theme::text_primary(),
+                        ));
+                        ui.label(tr!(
+                            "Balance: {balance} {currency}",
+                            balance = format!("{balance:.2}"),
+                            currency = currency.code()
+                        ));
+                        ui.label(tr!(
+                            "{orders} orders · {trades} closed trades",
+                            orders = ledger.snapshot.orders.len(),
+                            trades = ledger.snapshot.closed_trades.len()
+                        ));
+                        for trade in ledger.snapshot.closed_trades.iter().rev().take(3) {
+                            ui.label(tr!(
+                                "{symbol}: {quantity} from {entry} to {exit}, net {pnl}.",
+                                symbol = trade.instrument.symbol,
+                                quantity = format!("{:.8}", trade.quantity),
+                                entry = format!("{:.4}", trade.entry_price),
+                                exit = format!("{:.4}", trade.exit_price),
+                                pnl = format!("{:+.2} {}", trade.net_pnl(), currency.code())
+                            ));
+                        }
+                    });
+            }
+        });
+
+        ui.add_space(8.0);
+        ui.label(kit::text(
+            tr!("Registered profiles for future runs"),
+            kit::size::SUBHEADLINE,
+            kit::SEMIBOLD,
+            crate::ui::theme::text_primary(),
+        ));
+        let profiles = host
+            .replay_paper()
+            .map(|replay| replay.state().profiles.clone())
+            .unwrap_or_default();
+        for profile in profiles
+            .iter()
+            .filter(|profile| profile.strategy == ReplayStrategyIdentity::manual())
+        {
+            ui.horizontal(|ui| {
+                ui.label(format!(
+                    "{} · {} {}",
+                    profile.name,
+                    profile.starting_balance,
+                    profile.base_currency.code()
+                ));
+                if ui.small_button(tr!("Edit")).clicked() {
+                    self.trade.replay_profile_edit = Some(profile.id);
+                    self.trade.replay_profile_name = profile.name.clone();
+                    self.trade.replay_profile_balance = profile.starting_balance.to_string();
+                    self.trade.replay_profile_currency = profile.base_currency;
+                    self.trade.replay_profile_commission_kind = match profile.settings.commission {
+                        PaperCommissionConfiguration::None => 0,
+                        PaperCommissionConfiguration::FixedPerOrder { .. } => 1,
+                        PaperCommissionConfiguration::Percentage { .. } => 2,
+                        PaperCommissionConfiguration::PerContract { .. } => 3,
+                    };
+                    self.trade.replay_profile_commission_value = match profile.settings.commission {
+                        PaperCommissionConfiguration::None => "0".to_owned(),
+                        PaperCommissionConfiguration::FixedPerOrder { value }
+                        | PaperCommissionConfiguration::Percentage { value }
+                        | PaperCommissionConfiguration::PerContract { value } => value.to_string(),
+                    };
+                    self.trade.replay_profile_slippage_ticks =
+                        profile.settings.slippage_ticks.to_string();
+                    self.trade.replay_profile_leverage = [
+                        profile.settings.leverage.stocks.to_string(),
+                        profile.settings.leverage.crypto.to_string(),
+                        profile.settings.leverage.forex.to_string(),
+                        profile.settings.leverage.futures.to_string(),
+                        profile.settings.leverage.prediction.to_string(),
+                    ];
+                }
+                if ui.small_button(tr!("Remove")).clicked() {
+                    if let Ok(replay) = host.replay_paper_mut() {
+                        let _ = replay.remove_profile(profile.id);
+                    }
+                }
+            });
+        }
+        ui.horizontal_wrapped(|ui| {
+            ui.label(tr!("Name"));
+            ui.add(
+                crate::ui::kit::TextEdit::singleline(&mut self.trade.replay_profile_name)
+                    .desired_width(140.0),
+            );
+            ui.label(tr!("Starting balance"));
+            ui.add(
+                crate::ui::kit::TextEdit::singleline(&mut self.trade.replay_profile_balance)
+                    .desired_width(90.0),
+            );
+            egui::ComboBox::from_id_salt(("replay_paper_currency", self.id))
+                .selected_text(self.trade.replay_profile_currency.code())
+                .show_ui(ui, |ui| {
+                    for currency in [
+                        PaperCurrency::Usd,
+                        PaperCurrency::Eur,
+                        PaperCurrency::Gbp,
+                        PaperCurrency::Jpy,
+                        PaperCurrency::Vnd,
+                        PaperCurrency::Usdt,
+                        PaperCurrency::Usdc,
+                    ] {
+                        ui.selectable_value(
+                            &mut self.trade.replay_profile_currency,
+                            currency,
+                            currency.code(),
+                        );
+                    }
+                });
+            ui.label(tr!("Commission"));
+            egui::ComboBox::from_id_salt(("replay_paper_commission", self.id))
+                .selected_text(match self.trade.replay_profile_commission_kind {
+                    1 => tr!("Fixed"),
+                    2 => tr!("Percent"),
+                    3 => tr!("Per contract"),
+                    _ => tr!("None"),
+                })
+                .show_ui(ui, |ui| {
+                    for (kind, label) in [
+                        (0, tr!("None")),
+                        (1, tr!("Fixed")),
+                        (2, tr!("Percent")),
+                        (3, tr!("Per contract")),
+                    ] {
+                        ui.selectable_value(
+                            &mut self.trade.replay_profile_commission_kind,
+                            kind,
+                            label,
+                        );
+                    }
+                });
+            if self.trade.replay_profile_commission_kind != 0 {
+                ui.add(
+                    crate::ui::kit::TextEdit::singleline(
+                        &mut self.trade.replay_profile_commission_value,
+                    )
+                    .desired_width(70.0),
+                );
+            }
+        });
+        ui.horizontal_wrapped(|ui| {
+            ui.label(tr!("Leverage"));
+            for (index, label) in [
+                tr!("Stocks"),
+                tr!("Crypto"),
+                tr!("Forex"),
+                tr!("Futures"),
+                tr!("Prediction"),
+            ]
+            .into_iter()
+            .enumerate()
+            {
+                ui.vertical(|ui| {
+                    ui.label(label);
+                    ui.add(
+                        crate::ui::kit::TextEdit::singleline(
+                            &mut self.trade.replay_profile_leverage[index],
+                        )
+                        .desired_width(45.0),
+                    );
+                });
+            }
+        });
+        ui.horizontal(|ui| {
+            ui.label(tr!("Slippage (ticks)"));
+            ui.add(
+                crate::ui::kit::TextEdit::singleline(&mut self.trade.replay_profile_slippage_ticks)
+                    .desired_width(70.0),
+            );
+        });
+        ui.horizontal(|ui| {
+            let label = if self.trade.replay_profile_edit.is_some() {
+                tr!("Save profile")
+            } else {
+                tr!("Add profile")
+            };
+            if ui.button(label).clicked() {
+                let balance = self.trade.replay_profile_balance.parse::<f64>().ok();
+                let commission_value = self
+                    .trade
+                    .replay_profile_commission_value
+                    .parse::<f64>()
+                    .ok();
+                let slippage_ticks = self.trade.replay_profile_slippage_ticks.parse::<f64>().ok();
+                let leverage: Option<Vec<f64>> = self
+                    .trade
+                    .replay_profile_leverage
+                    .iter()
+                    .map(|value| value.parse::<f64>().ok())
+                    .collect();
+                let valid_leverage = leverage.as_ref().is_some_and(|values| {
+                    values
+                        .iter()
+                        .all(|value| value.is_finite() && *value >= 1.0 && *value <= 1000.0)
+                });
+                let commission = match self.trade.replay_profile_commission_kind {
+                    1 => commission_value
+                        .map(|value| PaperCommissionConfiguration::FixedPerOrder { value }),
+                    2 => commission_value
+                        .map(|value| PaperCommissionConfiguration::Percentage { value }),
+                    3 => commission_value
+                        .map(|value| PaperCommissionConfiguration::PerContract { value }),
+                    _ => Some(PaperCommissionConfiguration::None),
+                };
+                if let (Some(balance), Some(commission), Some(leverage), Some(slippage_ticks)) = (
+                    balance,
+                    commission,
+                    leverage.filter(|_| valid_leverage),
+                    slippage_ticks,
+                ) && balance.is_finite()
+                    && balance > 0.0
+                    && commission_value.is_none_or(|value| value.is_finite() && value >= 0.0)
+                    && slippage_ticks.is_finite()
+                    && (0.0..=1000.0).contains(&slippage_ticks)
+                {
+                    let mut settings = PaperAccountSettings::default();
+                    settings.commission = commission;
+                    settings.slippage_ticks = slippage_ticks;
+                    settings.leverage = PaperLeverageConfiguration {
+                        stocks: leverage[0],
+                        crypto: leverage[1],
+                        forex: leverage[2],
+                        futures: leverage[3],
+                        prediction: leverage[4],
+                    };
+                    if let Ok(replay) = host.replay_paper_mut() {
+                        let result = if let Some(id) = self.trade.replay_profile_edit {
+                            replay.update_profile(
+                                id,
+                                self.trade.replay_profile_name.clone(),
+                                self.trade.replay_profile_currency,
+                                balance,
+                                settings.clone(),
+                            )
+                        } else {
+                            replay
+                                .register_profile(
+                                    ReplayStrategyIdentity::manual(),
+                                    self.trade.replay_profile_name.clone(),
+                                    self.trade.replay_profile_currency,
+                                    balance,
+                                    settings,
+                                )
+                                .map(drop)
+                        };
+                        if result.is_ok() {
+                            self.trade.replay_profile_edit = None;
+                            self.trade.replay_profile_name.clear();
+                        }
+                    }
+                }
+            }
+        });
+        ui.label(kit::text(
+            tr!("Profile changes apply to future runs. Existing run history keeps its saved assumptions."),
+            kit::size::CAPTION,
+            kit::REGULAR,
+            crate::ui::theme::text_secondary(),
+        ));
+
+        ui.add_space(8.0);
+        if self.trade.replay_run_delete_confirm == Some(run_id) {
+            ui.horizontal(|ui| {
+                ui.label(tr!("Delete this run and its replay paper history?"));
+                if ui.button(tr!("Delete run")).clicked() {
+                    if let Ok(replay) = host.replay_paper_mut() {
+                        let _ = replay.delete_run(run_id);
+                    }
+                    self.trade.replay_run_delete_confirm = None;
+                    self.trade.replay_history_run_id = None;
+                    self.replay.end_paper_run();
+                }
+                if ui.button(tr!("Cancel")).clicked() {
+                    self.trade.replay_run_delete_confirm = None;
+                }
+            });
+        } else if ui.button(tr!("Delete replay run…")).clicked() {
+            self.trade.replay_run_delete_confirm = Some(run_id);
+        }
+                    });
+            });
+        let panel_events = match host.replay_paper_mut() {
+            Ok(replay) => self.trade.paper_panel.replay_ui(
+                ui,
+                replay,
+                run_id,
+                self.replay.paper_run_id() == Some(run_id),
+                bar,
+            ),
+            Err(error) => {
+                ui.label(error.to_string());
+                Vec::new()
+            }
+        };
+        panel_events
+    }
+
     /// Hands each market chart's latest price to the paper host. Runs whether or not the Paper
     /// Trading panel is open, so a working order keeps filling while any chart for its instrument
     /// is on screen. With the panel closed only instruments the host holds an order or a position
@@ -77,11 +457,13 @@ impl ChartWorkspace {
         let now = Instant::now();
         let wall_clock = crate::clock::now_ms();
         let shared_timeframe = self.shared_timeframe;
+        let replaying = self.replay.is_engaged();
         let mut snapshot_demand = Vec::new();
         for chart in &mut self.charts {
             if only.is_some_and(|chart_id| chart.id != chart_id)
                 || !chart.is_market()
                 || !Self::supports_paper_trading(chart.source)
+                || replaying
             {
                 continue;
             }
@@ -147,13 +529,23 @@ impl ChartWorkspace {
     }
 
     pub(in crate::workspace) fn configure_paper_cards(&mut self, host: &PaperHost) {
-        let account_id = host.snapshot().selected_account_id;
-        let account = account_id.and_then(|id| {
-            host.snapshot()
-                .accounts
+        let replay_snapshot = self.replay.paper_run_id().and_then(|run_id| {
+            host.replay_paper()
+                .ok()?
+                .state()
+                .runs
                 .iter()
-                .find(|account| account.id == id)
+                .find(|run| run.context.id == run_id)?
+                .ledgers
+                .first()
+                .map(|ledger| &ledger.snapshot)
         });
+        let snapshot = replay_snapshot.unwrap_or_else(|| host.snapshot());
+        let replay_engine = replay_snapshot
+            .map(|snapshot| crate::model::paper::engine::PaperTradingEngine::new(snapshot.clone()));
+        let account_id = snapshot.selected_account_id;
+        let account =
+            account_id.and_then(|id| snapshot.accounts.iter().find(|account| account.id == id));
         let controls_enabled = self.trade.panel_visible && !self.trade.venue.is_live();
         let markers_enabled = controls_enabled
             && self.trade.paper_panel.show_trading_on_charts()
@@ -182,7 +574,6 @@ impl ChartWorkspace {
                 account.settings.show_positions_on_chart && account.settings.show_orders_on_chart
             })
             .map(|account| {
-                let snapshot = host.snapshot();
                 let mut brackets = snapshot.working_brackets(account.id);
                 brackets.extend(snapshot.unprotected_brackets(account.id));
                 brackets
@@ -202,8 +593,7 @@ impl ChartWorkspace {
                 .filter(|(ticket_market, _, _, _)| ticket_market == &market)
                 .filter(|_| chart_enabled)
                 .and_then(|(_, draft, draft_key, _)| {
-                    let reference_price = host
-                        .snapshot()
+                    let reference_price = snapshot
                         .quotes
                         .get(&key)
                         .and_then(|quote| match draft.side {
@@ -247,18 +637,18 @@ impl ChartWorkspace {
                     });
             chart.chart.paper.trading_enabled = chart_enabled;
             chart.chart.paper.show_markers = chart_enabled && markers_enabled;
-            let paper_edits_allowed =
-                chart_enabled && account.is_some() && !self.replay.is_engaged();
+            let paper_edits_allowed = chart_enabled
+                && account.is_some()
+                && (!self.replay.is_engaged() || self.replay.paper_run_id().is_some());
             chart.chart.paper.bracket_edit_allowed = paper_edits_allowed;
-            chart.chart.paper.order_edit_allowed = paper_edits_allowed;
+            chart.chart.paper.order_edit_allowed = chart_enabled && account.is_some();
             chart.chart.paper.ticket_draft_edit_allowed = ticket_draft_edit_allowed;
             chart
                 .chart
                 .paper
                 .set_ticket_bracket_draft(ticket_bracket_draft);
             chart.chart.paper.currency = currency;
-            chart.chart.paper.positions = host
-                .snapshot()
+            chart.chart.paper.positions = snapshot
                 .positions
                 .iter()
                 .filter(|position| {
@@ -266,7 +656,13 @@ impl ChartWorkspace {
                         && Some(position.account_id) == account_id
                         && position.instrument.key == key
                 })
-                .map(|position| (position.clone(), host.unrealized_pnl(position)))
+                .map(|position| {
+                    let pnl = replay_engine.as_ref().map_or_else(
+                        || host.unrealized_pnl(position),
+                        |engine| engine.unrealized_pnl(position),
+                    );
+                    (position.clone(), pnl)
+                })
                 .collect();
             let chart_brackets: Vec<crate::model::paper::PaperBracket> = brackets
                 .iter()
@@ -275,7 +671,7 @@ impl ChartWorkspace {
                 .collect();
             let pending_brackets: Vec<crate::model::paper::PaperPendingBracket> = account
                 .filter(|account| account.settings.show_orders_on_chart)
-                .map(|account| host.snapshot().pending_brackets(account.id))
+                .map(|account| snapshot.pending_brackets(account.id))
                 .unwrap_or_default()
                 .into_iter()
                 .filter(|bracket| bracket.parent.instrument.key == key)
@@ -828,9 +1224,38 @@ impl ChartWorkspace {
         host: &mut PaperHost,
         actions: Vec<PaperOverlayAction>,
         replay_active: bool,
+        replay_run_id: Option<crate::model::paper::replay::ReplayPaperRunId>,
     ) -> Vec<String> {
         let mut failures = Vec::new();
         for action in actions {
+            if replay_active && replay_run_id.is_none() {
+                failures.push(tr!("Paper orders are not available during replay.").to_owned());
+                continue;
+            }
+            if let Some(run_id) = replay_run_id {
+                let result = match action {
+                    PaperOverlayAction::ClosePosition { instrument_key, .. } => {
+                        replay_overlay(host, run_id, |replay, profile| {
+                            replay.close_position(run_id, profile, &instrument_key)
+                        })
+                    }
+                    PaperOverlayAction::CancelOrder(order_id) => {
+                        replay_overlay_one(host, run_id, |replay, profile| {
+                            replay.cancel(run_id, profile, order_id)
+                        })
+                    }
+                    PaperOverlayAction::ModifyOrder { order_id, price } => {
+                        replay_overlay_one(host, run_id, |replay, profile| {
+                            replay.move_order(run_id, profile, order_id, price)
+                        })
+                    }
+                    _ => Err(tr!("This replay paper action is unavailable.").to_owned()),
+                };
+                if let Err(error) = result {
+                    failures.push(error);
+                }
+                continue;
+            }
             let result = match action {
                 PaperOverlayAction::ClosePosition {
                     account_id,
@@ -876,6 +1301,54 @@ impl ChartWorkspace {
         }
         failures
     }
+}
+
+fn replay_overlay(
+    host: &mut PaperHost,
+    run_id: crate::model::paper::replay::ReplayPaperRunId,
+    mut apply: impl FnMut(
+        &mut crate::host::paper::replay::ReplayPaperHost,
+        crate::model::paper::replay::ReplayPaperProfileId,
+    ) -> Result<(), crate::host::paper::replay::ReplayPaperError>,
+) -> Result<(), String> {
+    let replay = host.replay_paper_mut().map_err(|error| error.to_string())?;
+    let profiles: Vec<_> = replay
+        .state()
+        .runs
+        .iter()
+        .find(|run| run.context.id == run_id)
+        .ok_or_else(|| tr!("The replay paper run was not found.").to_owned())?
+        .ledgers
+        .iter()
+        .map(|ledger| ledger.profile_id)
+        .collect();
+    let mut first_error = None;
+    for profile in profiles {
+        if let Err(error) = apply(replay, profile) {
+            first_error.get_or_insert_with(|| error.to_string());
+        }
+    }
+    first_error.map_or(Ok(()), Err)
+}
+
+fn replay_overlay_one(
+    host: &mut PaperHost,
+    run_id: crate::model::paper::replay::ReplayPaperRunId,
+    apply: impl FnOnce(
+        &mut crate::host::paper::replay::ReplayPaperHost,
+        crate::model::paper::replay::ReplayPaperProfileId,
+    ) -> Result<(), crate::host::paper::replay::ReplayPaperError>,
+) -> Result<(), String> {
+    let replay = host.replay_paper_mut().map_err(|error| error.to_string())?;
+    let profile = replay
+        .state()
+        .runs
+        .iter()
+        .find(|run| run.context.id == run_id)
+        .and_then(|run| run.ledgers.first())
+        .map(|ledger| ledger.profile_id)
+        .ok_or_else(|| tr!("The replay paper run was not found.").to_owned())?;
+    apply(replay, profile).map_err(|error| error.to_string())
 }
 
 fn ticket_price(text: &str) -> Option<f64> {
@@ -949,6 +1422,113 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "writes pictures for visual review"]
+    fn gallery_of_replay_paper_setup_and_review() {
+        use crate::model::paper::replay::ReplayStrategyIdentity;
+        use crate::ui::render_tests::Screen;
+
+        let _restore = crate::ui::theme::RestoreDefaultTheme;
+        let mut workspace = workspace_with_alpaca_chart(Timeframe::MINUTE_1, 200.0);
+        let mut host = PaperHost::load(workspace.store.clone());
+        let strategy = ReplayStrategyIdentity::manual();
+        let first = host
+            .replay_paper_mut()
+            .unwrap()
+            .register_profile(
+                strategy.clone(),
+                "Baseline".to_owned(),
+                PaperCurrency::Usd,
+                100_000.0,
+                PaperAccountSettings::default(),
+            )
+            .unwrap();
+        host.replay_paper_mut()
+            .unwrap()
+            .register_profile(
+                strategy.clone(),
+                "Higher fees".to_owned(),
+                PaperCurrency::Usd,
+                50_000.0,
+                PaperAccountSettings {
+                    commission: PaperCommissionConfiguration::FixedPerOrder { value: 2.0 },
+                    ..PaperAccountSettings::default()
+                },
+            )
+            .unwrap();
+        let run = host
+            .replay_paper_mut()
+            .unwrap()
+            .start_run(
+                DataSource::Alpaca,
+                "AAPL".to_owned(),
+                Timeframe::MINUTE_1,
+                &candle(1_000, 200.0),
+                strategy,
+                &[first],
+            )
+            .unwrap();
+        let shared = std::sync::Arc::new(std::sync::Mutex::new(host));
+
+        workspace
+            .replay
+            .start(1_000, "AAPL", vec![1_000, 61_000], None);
+        workspace.replay.paper_setup_open = true;
+        workspace.replay.selected_paper_profiles = vec![first];
+        let paper_info = crate::trading::model::VenueInfo {
+            venue: TradingVenue::Paper,
+            name: tr!("Paper Trading").to_owned(),
+            kind: crate::trading::model::VenueKind::Simulated,
+            summary: String::new(),
+            needs_no_credentials: true,
+        };
+        let paper_bar = crate::ui::trade::panel_header::VenueBar {
+            info: paper_info.clone(),
+            state: crate::trading::model::BackendState::Ready,
+            enabled: vec![paper_info],
+        };
+        for (name, size) in [
+            ("narrow", egui::vec2(760.0, 540.0)),
+            ("wide", egui::vec2(1280.0, 720.0)),
+        ] {
+            let mut setup_screen = Screen::new(size);
+            let mut output = None;
+            for _ in 0..3 {
+                output = Some(setup_screen.run(vec![], |ui| {
+                    crate::ui::theme::sync(ui.ctx());
+                    workspace.show_replay_bar(ui, &shared);
+                }));
+            }
+            let output = output.expect("one frame was drawn");
+            assert!(
+                crate::ui::render_tests::Screen::words(&output)
+                    .iter()
+                    .any(|word| word == tr!("Enable paper")),
+                "the profile setup dialog is visible"
+            );
+            setup_screen.save(&format!("replay-paper-profile-selection-{name}"), output);
+
+            let mut review_screen = Screen::new(size);
+            let output = review_screen.run(vec![], |ui| {
+                crate::ui::theme::sync(ui.ctx());
+                workspace.show_replay_paper_panel(ui, &mut shared.lock().unwrap(), run, &paper_bar);
+            });
+            let words = Screen::words(&output);
+            for tab in crate::ui::paper::tables::PaperTab::ALL {
+                assert!(
+                    words.iter().any(|word| word == tab.title()),
+                    "replay Paper view shows the {} tab",
+                    tab.title()
+                );
+            }
+            assert!(
+                words.iter().any(|word| word == tr!("Equity")),
+                "replay Paper view shows account metrics"
+            );
+            review_screen.save(&format!("replay-paper-review-{name}"), output);
+        }
+    }
+
+    #[test]
     fn paper_chart_entry_controls_are_visible_while_the_panel_is_open_without_an_account() {
         let store = std::sync::Arc::new(std::sync::Mutex::new(
             crate::store::Store::open_in_memory().unwrap(),
@@ -970,7 +1550,7 @@ mod tests {
     }
 
     #[test]
-    fn replay_prices_never_replace_the_current_paper_quote() {
+    fn replay_prices_never_enter_the_ordinary_paper_quote_book() {
         let mut workspace = workspace_with_alpaca_chart(Timeframe::MINUTE_1, 200.0);
         let chart = workspace.charts.last_mut().unwrap();
         chart.candles = vec![candle(1_000, 100.0), candle(2_000, 200.0)];
@@ -989,10 +1569,9 @@ mod tests {
         workspace.sync_paper_quotes(&mut host);
 
         let instrument = ChartWorkspace::paper_instrument(&workspace.charts[0]);
-        assert_eq!(
-            host.snapshot().quotes[&instrument.key].last,
-            Some(200.0),
-            "the persistent Paper engine is still priced from the current market feed"
+        assert!(
+            !host.snapshot().quotes.contains_key(&instrument.key),
+            "replay candles are owned by the separate replay paper host"
         );
     }
 
@@ -1220,11 +1799,12 @@ mod tests {
                 },
             }],
             true,
+            None,
         );
 
         assert_eq!(
             failures,
-            vec![crate::model::paper::PaperTradingError::InvalidTransition.text()]
+            vec![tr!("Paper orders are not available during replay.").to_owned()]
         );
         let order_failures = ChartWorkspace::apply_paper_overlay_actions(
             &mut host,
@@ -1233,10 +1813,11 @@ mod tests {
                 price: 99.0,
             }],
             true,
+            None,
         );
         assert_eq!(
             order_failures,
-            vec![crate::model::paper::PaperTradingError::InvalidTransition.text()]
+            vec![tr!("Paper orders are not available during replay.").to_owned()]
         );
         assert_eq!(host.snapshot(), &before);
     }
@@ -1829,4 +2410,3 @@ mod tests {
         assert!(displayed_candles(&candles, Some(500)).is_empty());
     }
 }
-

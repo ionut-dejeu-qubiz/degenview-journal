@@ -30324,3 +30324,99 @@ msgstr ""
 
 msgid "Send alerts"
 msgstr ""
+
+#: src/workspace/trade/paper.rs
+msgid "Could not enable replay paper trading."
+msgstr ""
+
+#: src/workspace/trade/paper.rs
+msgid "Delete replay run…"
+msgstr ""
+
+#: src/workspace/trade/paper.rs
+msgid "Delete run"
+msgstr ""
+
+#: src/workspace/trade/paper.rs
+msgid "Delete this run and its replay paper history?"
+msgstr ""
+
+#: src/ui/replay/bar.rs
+msgid "Enable paper"
+msgstr ""
+
+#: src/workspace/trade/paper.rs
+msgid "Execution: market orders fill at the next candle open; when both bracket exits touch in one candle, the stop fills first."
+msgstr ""
+
+#: src/workspace/trade/paper.rs
+msgid "Historical candles only"
+msgstr ""
+
+#: src/ui/replay/bar.rs
+msgid "Paper fills use replay candles"
+msgstr ""
+
+#: src/ui/replay/bar.rs
+msgid "Paper on"
+msgstr ""
+
+#: src/workspace/trade/paper.rs
+msgid "Profile changes apply to future runs. Existing run history keeps its saved assumptions."
+msgstr ""
+
+#: src/workspace/trade/paper.rs
+msgid "Profiles in this run"
+msgstr ""
+
+#: src/workspace/trade/paper.rs
+msgid "Registered profiles for future runs"
+msgstr ""
+
+#: src/workspace/replay.rs
+msgid "Replay paper processing stopped."
+msgstr ""
+
+#: src/workspace/trade/paper.rs
+msgid "Replay paper trading"
+msgstr ""
+
+#: src/workspace/trade/paper.rs
+msgid "The replay paper run was not found."
+msgstr ""
+
+#: src/workspace/trade/paper.rs
+msgid "This replay paper action is unavailable."
+msgstr ""
+
+#: src/workspace/trade/paper.rs
+msgid "{source} · {symbol} · {timeframe}"
+msgstr ""
+
+#: src/workspace/trade/paper.rs
+msgid "Balance: {balance} {currency}"
+msgstr ""
+
+#: src/workspace/trade/paper.rs
+msgid "{orders} orders · {trades} closed trades"
+msgstr ""
+
+#: src/workspace/trade/paper.rs
+msgid "Add profile"
+msgstr ""
+
+#: src/workspace/trade/paper.rs
+msgid "Save profile"
+msgstr ""
+msgid "Replay paper stopped because a candle is missing."
+msgstr ""
+msgid "{symbol}: {quantity} from {entry} to {exit}, net {pnl}."
+msgstr ""
+
+#: src/workspace/trade/paper.rs
+msgid "Slippage (ticks)"
+msgstr ""
+
+#: src/workspace/trade/paper.rs
+msgid "Replay run and profile settings"
+msgstr ""

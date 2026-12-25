@@ -26546,3 +26546,75 @@ msgstr "Screenshot wurde entfernt, um Speicherplatz freizugeben"
 
 msgid "Send alerts"
 msgstr "Benachrichtigungen senden"
+
+msgid "Could not enable replay paper trading."
+msgstr "Replay-Paper-Trading konnte nicht aktiviert werden."
+
+msgid "Delete replay run…"
+msgstr "Replay-Lauf löschen …"
+
+msgid "Delete run"
+msgstr "Lauf löschen"
+
+msgid "Delete this run and its replay paper history?"
+msgstr "Diesen Lauf und seinen Replay-Paper-Verlauf löschen?"
+
+msgid "Enable paper"
+msgstr "Paper aktivieren"
+
+msgid "Execution: market orders fill at the next candle open; when both bracket exits touch in one candle, the stop fills first."
+msgstr "Ausführung: Market-Orders werden zur Eröffnung der nächsten Kerze ausgeführt; berührt eine Kerze beide Bracket-Ausgänge, wird zuerst der Stop ausgeführt."
+
+msgid "Historical candles only"
+msgstr "Nur historische Kerzen"
+
+msgid "Paper fills use replay candles"
+msgstr "Paper-Ausführungen verwenden Replay-Kerzen"
+
+msgid "Paper on"
+msgstr "Paper aktiv"
+
+msgid "Profile changes apply to future runs. Existing run history keeps its saved assumptions."
+msgstr "Profiländerungen gelten für zukünftige Läufe. Der Verlauf bestehender Läufe behält seine gespeicherten Einstellungen."
+
+msgid "Profiles in this run"
+msgstr "Profile in diesem Lauf"
+
+msgid "Registered profiles for future runs"
+msgstr "Profile für zukünftige Läufe"
+
+msgid "Replay paper processing stopped."
+msgstr "Die Replay-Paper-Ausführung wurde angehalten."
+
+msgid "Replay paper trading"
+msgstr "Replay-Paper-Trading"
+
+msgid "The replay paper run was not found."
+msgstr "Der Replay-Paper-Lauf wurde nicht gefunden."
+
+msgid "This replay paper action is unavailable."
+msgstr "Diese Replay-Paper-Aktion ist nicht verfügbar."
+
+msgid "{source} · {symbol} · {timeframe}"
+msgstr "{source} · {symbol} · {timeframe}"
+
+msgid "Balance: {balance} {currency}"
+msgstr "Kontostand: {balance} {currency}"
+
+msgid "{orders} orders · {trades} closed trades"
+msgstr "{orders} Orders · {trades} geschlossene Trades"
+msgid "Add profile"
+msgstr "Profil hinzufügen"
+
+msgid "Save profile"
+msgstr "Profil speichern"
+msgid "Replay paper stopped because a candle is missing."
+msgstr "Replay-Paper wurde angehalten, weil eine Kerze fehlt."
+msgid "{symbol}: {quantity} from {entry} to {exit}, net {pnl}."
+msgstr "{symbol}: {quantity} von {entry} bis {exit}, netto {pnl}."
+
+msgid "Slippage (ticks)"
+msgstr "Slippage (Ticks)"
+
+msgid "Replay run and profile settings"
+msgstr "Replay-Lauf und Profileinstellungen"

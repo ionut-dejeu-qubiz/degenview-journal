@@ -28179,3 +28179,75 @@ msgstr "Снимок экрана удалён, чтобы освободить 
 
 msgid "Send alerts"
 msgstr "Отправлять уведомления"
+
+msgid "Could not enable replay paper trading."
+msgstr "Не удалось включить бумажную торговлю в Replay."
+
+msgid "Delete replay run…"
+msgstr "Удалить запуск Replay…"
+
+msgid "Delete run"
+msgstr "Удалить запуск"
+
+msgid "Delete this run and its replay paper history?"
+msgstr "Удалить этот запуск и его историю бумажной торговли в Replay?"
+
+msgid "Enable paper"
+msgstr "Включить Paper"
+
+msgid "Execution: market orders fill at the next candle open; when both bracket exits touch in one candle, the stop fills first."
+msgstr "Исполнение: рыночные ордера исполняются на открытии следующей свечи; если свеча касается обоих уровней bracket, первым срабатывает стоп."
+
+msgid "Historical candles only"
+msgstr "Только исторические свечи"
+
+msgid "Paper fills use replay candles"
+msgstr "Исполнения Paper используют свечи Replay"
+
+msgid "Paper on"
+msgstr "Paper включён"
+
+msgid "Profile changes apply to future runs. Existing run history keeps its saved assumptions."
+msgstr "Изменения профиля применяются к будущим запускам. История существующих запусков сохраняет прежние настройки."
+
+msgid "Profiles in this run"
+msgstr "Профили в этом запуске"
+
+msgid "Registered profiles for future runs"
+msgstr "Профили для будущих запусков"
+
+msgid "Replay paper processing stopped."
+msgstr "Обработка бумажной торговли Replay остановлена."
+
+msgid "Replay paper trading"
+msgstr "Бумажная торговля Replay"
+
+msgid "The replay paper run was not found."
+msgstr "Запуск бумажной торговли Replay не найден."
+
+msgid "This replay paper action is unavailable."
+msgstr "Это действие бумажной торговли Replay недоступно."
+
+msgid "{source} · {symbol} · {timeframe}"
+msgstr "{source} · {symbol} · {timeframe}"
+
+msgid "Balance: {balance} {currency}"
+msgstr "Баланс: {balance} {currency}"
+
+msgid "{orders} orders · {trades} closed trades"
+msgstr "Ордеров: {orders} · закрытых сделок: {trades}"
+msgid "Add profile"
+msgstr "Добавить профиль"
+
+msgid "Save profile"
+msgstr "Сохранить профиль"
+msgid "Replay paper stopped because a candle is missing."
+msgstr "Бумажная торговля в Replay остановлена: отсутствует свеча."
+msgid "{symbol}: {quantity} from {entry} to {exit}, net {pnl}."
+msgstr "{symbol}: {quantity} от {entry} до {exit}, результат {pnl}."
+
+msgid "Slippage (ticks)"
+msgstr "Проскальзывание (тики)"
+
+msgid "Replay run and profile settings"
+msgstr "Сеанс Replay и настройки профиля"

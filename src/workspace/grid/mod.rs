@@ -825,7 +825,40 @@ impl ChartWorkspace {
                     chart_id,
                     edit,
                 } => {
-                    if let Err(message) =
+                    if let Some(run_id) = self.replay.paper_run_id() {
+                        let profiles = paper_host
+                            .replay_paper()
+                            .ok()
+                            .and_then(|replay| {
+                                replay
+                                    .state()
+                                    .runs
+                                    .iter()
+                                    .find(|run| run.context.id == run_id)
+                            })
+                            .map(|run| {
+                                run.ledgers
+                                    .iter()
+                                    .map(|ledger| ledger.profile_id)
+                                    .collect::<Vec<_>>()
+                            })
+                            .unwrap_or_default();
+                        let mut first_error = None;
+                        if let Ok(replay) = paper_host.replay_paper_mut() {
+                            for profile in profiles {
+                                let mut profile_edit = edit.clone();
+                                profile_edit.account_id = profile.0;
+                                if let Err(error) =
+                                    replay.modify_bracket(run_id, profile, profile_edit)
+                                {
+                                    first_error.get_or_insert_with(|| error.to_string());
+                                }
+                            }
+                        }
+                        if let Some(message) = first_error {
+                            self.say(message, true);
+                        }
+                    } else if let Err(message) =
                         self.apply_paper_bracket_review(paper_host, chart_id, edit)
                     {
                         self.say(message, true);
@@ -860,6 +893,7 @@ impl ChartWorkspace {
             paper_host,
             paper_host_actions,
             self.replay.is_engaged(),
+            self.replay.paper_run_id(),
         );
         self.trade.report_paper_messages(&paper_failures);
         if let Some((_, side, _)) = quick_trade {
@@ -1103,4 +1137,3 @@ mod freeze_tests {
         assert!(freeze(Some(frozen), 3).is_some_and(|again| again.frozen));
     }
 }
-

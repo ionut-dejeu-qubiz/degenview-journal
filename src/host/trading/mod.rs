@@ -22,6 +22,7 @@ use super::paper::PaperHost;
 use crate::model::broker::prefs::BrokerPrefs;
 use crate::model::broker::venue::TradingVenue;
 use crate::model::paper::prefs::PaperPrefs;
+use crate::model::paper::replay::ReplayPaperRunId;
 use crate::store::{SharedStore, Store};
 use crate::trading::backend::TradingBackend;
 use crate::trading::broker::backend::BrokerBackend;
@@ -164,6 +165,25 @@ impl TradingHub {
             .iter()
             .find(|(known, _)| *known == venue)
             .map(|(_, backend)| Arc::clone(backend))
+    }
+
+    /// Builds a Paper backend scoped to one replay run and its selected simulated profiles.
+    pub fn replay_backend(&self, run_id: ReplayPaperRunId) -> Option<Arc<dyn TradingBackend>> {
+        let host = lock(&self.paper);
+        let run = host
+            .replay_paper()
+            .ok()?
+            .state()
+            .runs
+            .iter()
+            .find(|run| run.context.id == run_id)?;
+        let profiles = run.ledgers.iter().map(|ledger| ledger.profile_id).collect();
+        drop(host);
+        Some(Arc::new(PaperBackend::replay(
+            Arc::clone(&self.paper),
+            run_id,
+            profiles,
+        )))
     }
 
     /// Every venue this build has, paper first, then the brokers in registry order.

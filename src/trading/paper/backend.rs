@@ -12,10 +12,11 @@ use crate::host::paper::PaperHost;
 use crate::i18n::{tr, tr_c};
 use crate::model::broker::ticket::display;
 use crate::model::broker::venue::TradingVenue;
+use crate::model::paper::replay::{ReplayPaperProfileId, ReplayPaperRunId};
 use crate::model::paper::ticket::{TicketDraft as PaperTicket, TicketField};
 use crate::model::paper::{
     PaperCurrency, PaperInstrument, PaperOrder, PaperOrderRole, PaperOrderSide, PaperOrderStatus,
-    PaperOrderType, PaperTimeInForce,
+    PaperOrderType, PaperTimeInForce, PaperTradingSnapshot,
 };
 use crate::trading::backend::TradingBackend;
 use crate::trading::draft::{
@@ -33,15 +34,112 @@ use degenview_market_core::lock::lock;
 
 pub struct PaperBackend {
     host: Arc<Mutex<PaperHost>>,
+    replay: Option<(ReplayPaperRunId, Vec<ReplayPaperProfileId>)>,
 }
 
 impl PaperBackend {
     pub fn new(host: Arc<Mutex<PaperHost>>) -> Self {
-        Self { host }
+        Self { host, replay: None }
+    }
+
+    pub fn replay(
+        host: Arc<Mutex<PaperHost>>,
+        run_id: ReplayPaperRunId,
+        profiles: Vec<ReplayPaperProfileId>,
+    ) -> Self {
+        Self {
+            host,
+            replay: Some((run_id, profiles)),
+        }
     }
 
     fn host(&self) -> MutexGuard<'_, PaperHost> {
         lock(&self.host)
+    }
+
+    fn snapshot(&self, host: &PaperHost) -> Option<PaperTradingSnapshot> {
+        let Some((run_id, profiles)) = &self.replay else {
+            return Some(host.snapshot().clone());
+        };
+        let profile_id = *profiles.first()?;
+        host.replay_paper()
+            .ok()?
+            .state()
+            .runs
+            .iter()
+            .find(|run| run.context.id == *run_id)?
+            .ledgers
+            .iter()
+            .find(|ledger| ledger.profile_id == profile_id)
+            .map(|ledger| ledger.snapshot.clone())
+    }
+
+    fn metrics(
+        &self,
+        host: &PaperHost,
+        snapshot: &PaperTradingSnapshot,
+        account_id: u64,
+    ) -> crate::model::paper::PaperAccountMetrics {
+        if self.replay.is_some() {
+            crate::model::paper::engine::PaperTradingEngine::new(snapshot.clone())
+                .metrics(account_id)
+        } else {
+            host.metrics(account_id)
+        }
+    }
+
+    fn ticket(
+        &self,
+        host: &PaperHost,
+        market: &MarketRef,
+        draft: &TradeDraft,
+    ) -> Option<(PaperTicket, u64)> {
+        if self.replay.is_none() {
+            return paper_ticket(host, market, draft);
+        }
+        let snapshot = self.snapshot(host)?;
+        let account = snapshot
+            .selected_account_id
+            .and_then(|id| snapshot.accounts.iter().find(|account| account.id == id))
+            .or_else(|| snapshot.accounts.first())?;
+        let instrument = instrument(market).ok()?;
+        let mut ticket = PaperTicket::new(instrument.clone());
+        ticket.leverage = account.settings.leverage.leverage(instrument.asset_class);
+        ticket.commission = account.settings.commission;
+        let quote = snapshot.quotes.get(&instrument.key);
+        ticket.bid = quote.and_then(|quote| quote.bid);
+        ticket.ask = quote.and_then(|quote| quote.ask);
+        ticket.last = quote.and_then(|quote| quote.last);
+        ticket.available_funds = Some(self.metrics(host, &snapshot, account.id).available_funds);
+        ticket.existing_signed_quantity = snapshot
+            .positions
+            .iter()
+            .find(|position| {
+                position.account_id == account.id && position.instrument.key == instrument.key
+            })
+            .map_or(0.0, |position| position.signed_quantity);
+        ticket.side = match draft.side {
+            Side::Buy => PaperOrderSide::Buy,
+            Side::Sell => PaperOrderSide::Sell,
+        };
+        ticket.kind = match draft.class {
+            OrderClass::Market => PaperOrderType::Market,
+            OrderClass::Limit => PaperOrderType::Limit,
+            OrderClass::Stop => PaperOrderType::Stop,
+            OrderClass::StopLimit => PaperOrderType::StopLimit,
+        };
+        ticket.time_in_force = match draft.tif {
+            TimeInForce::Day => PaperTimeInForce::Day,
+            _ => PaperTimeInForce::GoodTilCanceled,
+        };
+        ticket.quantity_text = draft.size_text.clone();
+        ticket.limit_price_text = draft.price_text.clone();
+        ticket.stop_price_text = draft.stop_text.clone();
+        if draft.bracket {
+            ticket.take_profit_text = draft.take_profit_text.clone();
+            ticket.stop_loss_text = draft.stop_loss_text.clone();
+        }
+        Some((ticket, account.id))
     }
 }
 
@@ -260,7 +358,10 @@ impl TradingBackend for PaperBackend {
                     .to_owned(),
             );
         }
-        if host.snapshot().accounts.is_empty() {
+        if self
+            .snapshot(&host)
+            .is_none_or(|snapshot| snapshot.accounts.is_empty())
+        {
             BackendState::NotConnected
         } else {
             BackendState::Ready
@@ -269,12 +370,14 @@ impl TradingBackend for PaperBackend {
 
     fn account(&self) -> Option<AccountStrip> {
         let host = self.host();
-        let snapshot = host.snapshot();
+        let Some(snapshot) = self.snapshot(&host) else {
+            return None;
+        };
         let account = snapshot
             .selected_account_id
             .and_then(|id| snapshot.accounts.iter().find(|a| a.id == id))
             .or_else(|| snapshot.accounts.first())?;
-        let metrics = host.metrics(account.id);
+        let metrics = self.metrics(&host, &snapshot, account.id);
         Some(AccountStrip {
             label: account.name.clone(),
             equity: Some(Amount::new(
@@ -286,23 +389,27 @@ impl TradingBackend for PaperBackend {
 
     fn stats(&self) -> Option<AccountStats> {
         let host = self.host();
-        let snapshot = host.snapshot();
+        let Some(snapshot) = self.snapshot(&host) else {
+            return None;
+        };
         let account = snapshot
             .selected_account_id
             .and_then(|id| snapshot.accounts.iter().find(|a| a.id == id))
             .or_else(|| snapshot.accounts.first())?;
-        let metrics = host.metrics(account.id);
+        let metrics = self.metrics(&host, &snapshot, account.id);
         Some(super::stats::stats(Some(&metrics), account.base_currency))
     }
 
     fn available(&self, _market: &MarketRef, _side: Side) -> Option<Amount> {
         let host = self.host();
-        let snapshot = host.snapshot();
+        let Some(snapshot) = self.snapshot(&host) else {
+            return None;
+        };
         let account = snapshot
             .selected_account_id
             .and_then(|id| snapshot.accounts.iter().find(|a| a.id == id))
             .or_else(|| snapshot.accounts.first())?;
-        let metrics = host.metrics(account.id);
+        let metrics = self.metrics(&host, &snapshot, account.id);
         Some(Amount::new(
             dec(metrics.available_funds),
             code(account.base_currency),
@@ -322,7 +429,12 @@ impl TradingBackend for PaperBackend {
         }
         let refused = {
             let host = self.host();
-            let snapshot = host.snapshot();
+            let Some(snapshot) = self.snapshot(&host) else {
+                return MarketAccess::Unavailable(Unavailable {
+                    kind: UnavailableKind::Waiting,
+                    text: no_account().to_owned(),
+                });
+            };
             snapshot
                 .selected_account_id
                 .and_then(|id| snapshot.accounts.iter().find(|a| a.id == id))
@@ -367,7 +479,8 @@ impl TradingBackend for PaperBackend {
     fn quote(&self, market: &MarketRef) -> Option<QuoteView> {
         let instrument = instrument(market).ok()?;
         let host = self.host();
-        let quote = host.snapshot().quotes.get(&instrument.key)?;
+        let snapshot = self.snapshot(&host)?;
+        let quote = snapshot.quotes.get(&instrument.key)?;
         Some(QuoteView {
             bid: quote.bid.map(dec),
             ask: quote.ask.map(dec),
@@ -377,7 +490,9 @@ impl TradingBackend for PaperBackend {
 
     fn orders(&self) -> Vec<OrderRow> {
         let host = self.host();
-        let snapshot = host.snapshot();
+        let Some(snapshot) = self.snapshot(&host) else {
+            return Vec::new();
+        };
         let Some(account) = snapshot
             .selected_account_id
             .or_else(|| snapshot.accounts.first().map(|a| a.id))
@@ -397,7 +512,7 @@ impl TradingBackend for PaperBackend {
     fn check(&self, market: &MarketRef, draft: &TradeDraft) -> DraftCheck {
         let missing = draft.missing();
         let host = self.host();
-        let Some((ticket, _)) = paper_ticket(&host, market, draft) else {
+        let Some((ticket, _)) = self.ticket(&host, market, draft) else {
             return DraftCheck {
                 issues: vec![DraftIssue::new(DraftField::Order, no_account())],
                 missing,
@@ -443,7 +558,7 @@ impl TradingBackend for PaperBackend {
         if let Some(price) = price {
             draft.price_text = price.to_string();
         }
-        let (mut ticket, _) = paper_ticket(&host, market, &draft)?;
+        let (mut ticket, _) = self.ticket(&host, market, &draft)?;
         if price.is_none() {
             ticket.kind = PaperOrderType::Market;
         }
@@ -452,7 +567,12 @@ impl TradingBackend for PaperBackend {
 
     fn binding(&self) -> Binding {
         let host = self.host();
-        let snapshot = host.snapshot();
+        let Some(snapshot) = self.snapshot(&host) else {
+            return Binding {
+                account: String::new(),
+                generation: 0,
+            };
+        };
         let account = snapshot
             .selected_account_id
             .and_then(|id| snapshot.accounts.iter().find(|a| a.id == id))
@@ -470,7 +590,7 @@ impl TradingBackend for PaperBackend {
         binding: &Binding,
     ) -> Task<Result<PreviewResult, String>> {
         let host = self.host();
-        let Some((ticket, account)) = paper_ticket(&host, market, draft) else {
+        let Some((ticket, account)) = self.ticket(&host, market, draft) else {
             return Task::ready(Err(no_account().to_owned()));
         };
         if binding.account != account.to_string() {
@@ -480,7 +600,48 @@ impl TradingBackend for PaperBackend {
             return Task::ready(Err(tr!("The order is not complete.").to_owned()));
         };
         // The engine decides on a throwaway copy: nothing is saved or recorded.
-        let answer = match host.check_order(request) {
+        let result = match self.replay.as_ref() {
+            Some((run_id, profiles)) => {
+                let result = profiles
+                    .first()
+                    .ok_or_else(|| tr!("There is no paper account yet.").to_owned())
+                    .and_then(|profile| {
+                        host.replay_paper()
+                            .map_err(|error| error.to_string())?
+                            .state()
+                            .runs
+                            .iter()
+                            .find(|run| run.context.id == *run_id)
+                            .and_then(|run| {
+                                run.ledgers
+                                    .iter()
+                                    .find(|ledger| ledger.profile_id == *profile)
+                            })
+                            .ok_or_else(|| account_changed().to_owned())
+                    })
+                    .and_then(|ledger| {
+                        let mut engine = crate::model::paper::engine::PaperTradingEngine::new(
+                            ledger.snapshot.clone(),
+                        );
+                        engine.set_execution_time(Some(
+                            ledger
+                                .snapshot
+                                .quotes
+                                .values()
+                                .map(|quote| quote.timestamp)
+                                .max()
+                                .unwrap_or_default(),
+                        ));
+                        engine
+                            .submit(request.clone())
+                            .map(|_| ())
+                            .map_err(|error| error.text())
+                    });
+                result
+            }
+            None => host.check_order(request).map_err(|error| error.to_string()),
+        };
+        let answer = match result {
             Ok(()) => PreviewResult {
                 accepted: true,
                 total: ticket.notional().map(dec),
@@ -491,7 +652,7 @@ impl TradingBackend for PaperBackend {
             },
             Err(error) => PreviewResult {
                 accepted: false,
-                problems: vec![error.to_string()],
+                problems: vec![error],
                 ..PreviewResult::default()
             },
         };
@@ -505,7 +666,7 @@ impl TradingBackend for PaperBackend {
         binding: &Binding,
     ) -> Task<SubmitResult> {
         let mut host = self.host();
-        let Some((ticket, account)) = paper_ticket(&host, market, draft) else {
+        let Some((ticket, account)) = self.ticket(&host, market, draft) else {
             return Task::ready(Err(no_account().to_owned()));
         };
         // Another paper account was chosen since the order was reviewed: not sent to that one.
@@ -515,17 +676,50 @@ impl TradingBackend for PaperBackend {
         let Some(request) = ticket.request(account) else {
             return Task::ready(Err(tr!("The order is not complete.").to_owned()));
         };
-        Task::ready(
+        let submitted = if let Some((run_id, profiles)) = &self.replay {
+            let mut first = None;
+            let mut rejection = None;
+            for profile in profiles {
+                match host
+                    .replay_paper_mut()
+                    .and_then(|replay| replay.submit(*run_id, *profile, request.clone()))
+                {
+                    Ok(id) => {
+                        first.get_or_insert(id);
+                    }
+                    Err(error) => {
+                        rejection.get_or_insert_with(|| error.to_string());
+                    }
+                };
+            }
+            first
+                .map(|id| Submitted { id: id.to_string() })
+                .ok_or_else(|| rejection.unwrap_or_else(|| no_account().to_owned()))
+        } else {
             host.submit(request)
                 .map(|id| Submitted { id: id.to_string() })
-                .map_err(|error| error.to_string()),
-        )
+                .map_err(|error| error.to_string())
+        };
+        Task::ready(submitted)
     }
 
     fn cancel(&self, order_id: &str) -> Task<CancelResult> {
         let Ok(id) = order_id.parse::<u64>() else {
             return Task::ready(Err(tr!("That is not a paper order.").to_owned()));
         };
-        Task::ready(self.host().cancel(id).map_err(|error| error.to_string()))
+        let mut host = self.host();
+        let result = if let Some((run_id, profiles)) = &self.replay {
+            profiles
+                .first()
+                .ok_or_else(|| no_account().to_owned())
+                .and_then(|profile| {
+                    host.replay_paper_mut()
+                        .and_then(|replay| replay.cancel(*run_id, *profile, id))
+                        .map_err(|error| error.to_string())
+                })
+        } else {
+            host.cancel(id).map_err(|error| error.to_string())
+        };
+        Task::ready(result)
     }
 }

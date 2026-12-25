@@ -45,6 +45,7 @@ pub struct ReplayBarInput<'a> {
     /// What Auto resolved to for the primary chart, when it has granular data.
     pub resolved_interval: Option<ReplayInterval>,
     pub available_intervals: &'a [ReplayInterval],
+    pub paper_enabled: bool,
 }
 
 /// The height the bar needs: one row, or two when the timeline wraps, and a notice below.
@@ -77,6 +78,7 @@ pub enum ReplayBarAction {
     SetSpeed(ReplaySpeed),
     SetInterval(ReplayInterval),
     DismissNotice,
+    TogglePaperTrading,
 }
 
 // MARK: Pure helpers
@@ -296,6 +298,7 @@ fn wide_row(ui: &mut egui::Ui, input: &ReplayBarInput, actions: &mut Vec<ReplayB
             scrubber(ui, input, timeline, actions);
         },
         |ui, actions| {
+            paper_button(ui, input, actions);
             close_button(ui, actions);
             live_button(ui, actions);
             change_start_button(ui, actions);
@@ -315,6 +318,7 @@ fn narrow_rows(ui: &mut egui::Ui, input: &ReplayBarInput, actions: &mut Vec<Repl
             transport(ui, input, actions);
         },
         |ui, actions| {
+            paper_button(ui, input, actions);
             close_button(ui, actions);
             live_button(ui, actions);
             change_start_button(ui, actions);
@@ -332,6 +336,20 @@ fn narrow_rows(ui: &mut egui::Ui, input: &ReplayBarInput, actions: &mut Vec<Repl
     pickers(&mut lane, input, actions);
     let timeline = (lane.available_width() - GAP).max(60.0);
     scrubber(&mut lane, input, timeline, actions);
+}
+
+fn paper_button(ui: &mut egui::Ui, input: &ReplayBarInput, actions: &mut Vec<ReplayBarAction>) {
+    if !input.engine.is_active() {
+        return;
+    }
+    let label = if input.paper_enabled {
+        tr!("Paper on")
+    } else {
+        tr!("Enable paper")
+    };
+    if pill_button(ui, label, tr!("Paper fills use replay candles")).clicked() {
+        actions.push(ReplayBarAction::TogglePaperTrading);
+    }
 }
 
 fn ready_row(ui: &mut egui::Ui, input: &ReplayBarInput, actions: &mut Vec<ReplayBarAction>) {
@@ -1595,6 +1613,7 @@ mod tests {
                             notice: *notice,
                             resolved_interval: Some(ReplayInterval::FiveMinutes),
                             available_intervals: &available,
+                            paper_enabled: false,
                         };
                         egui::Panel::top(egui::Id::unique(("bar", index)))
                             .exact_size(preferred_height(engine.status, width, notice.is_some()))
@@ -1652,6 +1671,7 @@ mod tests {
                         notice: None,
                         resolved_interval: Some(ReplayInterval::FiveMinutes),
                         available_intervals: &available,
+                        paper_enabled: false,
                     };
                     egui::Panel::top("bar")
                         .exact_size(ROW)

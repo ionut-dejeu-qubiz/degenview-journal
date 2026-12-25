@@ -4,6 +4,7 @@
 
 use crate::host::paper::PaperHost;
 use crate::host::trading::TradingHub;
+use crate::i18n::tr;
 use crate::model::broker::venue::TradingVenue;
 use crate::ui;
 use crate::ui::broker::panel::BrokerPanelState;
@@ -18,7 +19,6 @@ pub(in crate::workspace) mod broker;
 pub(in crate::workspace) mod paper;
 pub(in crate::workspace) mod sheet;
 
-#[derive(Default)]
 pub(in crate::workspace) struct TradeSide {
     /// The venues this tab can trade on, handed in by the window.
     hub: Option<Arc<TradingHub>>,
@@ -39,6 +39,46 @@ pub(in crate::workspace) struct TradeSide {
     venue: TradingVenue,
     broker_panel: BrokerPanelState,
     paper_panel: PaperPanel,
+    replay_profile_name: String,
+    replay_profile_balance: String,
+    replay_profile_edit: Option<crate::model::paper::replay::ReplayPaperProfileId>,
+    replay_profile_currency: crate::model::paper::PaperCurrency,
+    replay_profile_commission_kind: u8,
+    replay_profile_commission_value: String,
+    replay_profile_slippage_ticks: String,
+    replay_profile_leverage: [String; 5],
+    replay_run_delete_confirm: Option<crate::model::paper::replay::ReplayPaperRunId>,
+    replay_history_run_id: Option<crate::model::paper::replay::ReplayPaperRunId>,
+}
+
+impl Default for TradeSide {
+    fn default() -> Self {
+        Self {
+            hub: None,
+            panel_visible: false,
+            sheet_visible: false,
+            sheet: SheetState::default(),
+            suggestion: None,
+            suggestion_entry: None,
+            suggestion_review: None,
+            suggestion_sending: None,
+            suggestion_generation: 0,
+            queued_suggestion: None,
+            venue: TradingVenue::Paper,
+            broker_panel: BrokerPanelState::default(),
+            paper_panel: PaperPanel::default(),
+            replay_profile_name: String::new(),
+            replay_profile_balance: "100000".to_owned(),
+            replay_profile_edit: None,
+            replay_profile_currency: crate::model::paper::PaperCurrency::Usd,
+            replay_profile_commission_kind: 0,
+            replay_profile_commission_value: "0".to_owned(),
+            replay_profile_slippage_ticks: "0".to_owned(),
+            replay_profile_leverage: std::array::from_fn(|_| "1".to_owned()),
+            replay_run_delete_confirm: None,
+            replay_history_run_id: None,
+        }
+    }
 }
 
 impl TradeSide {
@@ -174,7 +214,64 @@ impl ChartWorkspace {
                                 stats.as_ref(),
                             )
                         }
-                        _ => self.trade.paper_panel.ui(ui, &mut lock(paper), &bar),
+                        _ => {
+                            let mut paper = lock(paper);
+                            if let Some(run_id) = self.replay.paper_run_id() {
+                                self.show_replay_paper_panel(ui, &mut paper, run_id, &bar)
+                            } else {
+                                let runs = paper
+                                    .replay_paper()
+                                    .map(|replay| replay.state().runs.clone())
+                                    .unwrap_or_default();
+                                if !runs.is_empty() {
+                                    ui.horizontal(|ui| {
+                                        egui::ComboBox::from_id_salt((
+                                            "replay_paper_history",
+                                            self.id,
+                                        ))
+                                        .selected_text(
+                                            self.trade
+                                                .replay_history_run_id
+                                                .and_then(|id| {
+                                                    runs.iter().find(|run| run.context.id == id)
+                                                })
+                                                .map(|run| {
+                                                    format!(
+                                                        "#{} · {}",
+                                                        run.context.id.0, run.context.symbol
+                                                    )
+                                                })
+                                                .unwrap_or_else(|| tr!("Paper trading").to_owned()),
+                                        )
+                                        .show_ui(
+                                            ui,
+                                            |ui| {
+                                                ui.selectable_value(
+                                                    &mut self.trade.replay_history_run_id,
+                                                    None,
+                                                    tr!("Paper trading"),
+                                                );
+                                                for run in &runs {
+                                                    ui.selectable_value(
+                                                        &mut self.trade.replay_history_run_id,
+                                                        Some(run.context.id),
+                                                        format!(
+                                                            "#{} · {}",
+                                                            run.context.id.0, run.context.symbol
+                                                        ),
+                                                    );
+                                                }
+                                            },
+                                        );
+                                    });
+                                }
+                                if let Some(run_id) = self.trade.replay_history_run_id {
+                                    self.show_replay_paper_panel(ui, &mut paper, run_id, &bar)
+                                } else {
+                                    self.trade.paper_panel.ui(ui, &mut paper, &bar)
+                                }
+                            }
+                        }
                     }
                 })
                 .inner;
@@ -186,3 +283,4 @@ impl ChartWorkspace {
         actions
     }
 }
+

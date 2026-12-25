@@ -366,7 +366,10 @@ pub struct ChartWorkspace {
 }
 
 impl ChartWorkspace {
-    pub(crate) fn set_doji(&mut self, host: &std::sync::Arc<std::sync::Mutex<crate::host::doji::DojiHost>>) {
+    pub(crate) fn set_doji(
+        &mut self,
+        host: &std::sync::Arc<std::sync::Mutex<crate::host::doji::DojiHost>>,
+    ) {
         self.doji = Some(std::sync::Arc::clone(host));
     }
     #[allow(clippy::too_many_arguments)]
@@ -733,6 +736,7 @@ impl ChartWorkspace {
         self.handle_clipboard(ui);
         self.tick_content(&ctx);
         self.tick_replay();
+        self.process_replay_paper(paper);
 
         ctx.request_repaint_after(Duration::from_millis(250));
 
@@ -754,7 +758,7 @@ impl ChartWorkspace {
                         .fill(ui::theme::chrome())
                         .inner_margin(egui::Margin::ZERO),
                 )
-                .show(ui, |ui| self.show_replay_bar(ui));
+                .show(ui, |ui| self.show_replay_bar(ui, paper));
         }
 
         let rail_actions = egui::Panel::left("tool_rail")
@@ -1774,4 +1778,3 @@ mod tests {
         }
     }
 }
-

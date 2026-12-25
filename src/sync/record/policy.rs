@@ -306,6 +306,7 @@ pub fn setting_policy(key: &str) -> SettingPolicy {
         | "timeframePicker.hidden"
         | "chart.defaultTemplate" => SettingPolicy::Portable(Merge::LastWriterWins),
         "watchlist.flags" | "watchlist.symbolDisplay" => SettingPolicy::Portable(Merge::ThreeWay),
+        "paper.replay.local" => SettingPolicy::Local,
         _ => SettingPolicy::Local,
     }
 }
@@ -417,6 +418,8 @@ mod tests {
             "indicatorPicker.chartSection",
             "indicatorPicker.editorSection",
             "paper.selectedAccountID",
+            // Replay ledgers contain a device-local execution cursor and independent paper state.
+            "paper.replay.local",
             // Whether this Mac plays a sound on a paper fill.
             "paper.prefs",
             // Live trading: orders sent and not yet confirmed at one broker on this Mac, and

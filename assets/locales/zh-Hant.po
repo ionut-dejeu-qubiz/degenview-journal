@@ -26387,3 +26387,75 @@ msgstr "螢幕截圖已刪除以釋出空間"
 
 msgid "Send alerts"
 msgstr "傳送提醒"
+
+msgid "Could not enable replay paper trading."
+msgstr "無法啟用 Replay 模擬交易。"
+
+msgid "Delete replay run…"
+msgstr "刪除 Replay 執行記錄…"
+
+msgid "Delete run"
+msgstr "刪除執行記錄"
+
+msgid "Delete this run and its replay paper history?"
+msgstr "要刪除此執行記錄及其 Replay 模擬交易歷史嗎？"
+
+msgid "Enable paper"
+msgstr "啟用模擬交易"
+
+msgid "Execution: market orders fill at the next candle open; when both bracket exits touch in one candle, the stop fills first."
+msgstr "執行方式：市價單在下一根 K 線開盤時成交；同一根 K 線觸及 bracket 兩個出場價位時，先按停損價成交。"
+
+msgid "Historical candles only"
+msgstr "僅使用歷史 K 線"
+
+msgid "Paper fills use replay candles"
+msgstr "模擬成交使用 Replay K 線"
+
+msgid "Paper on"
+msgstr "模擬交易已啟用"
+
+msgid "Profile changes apply to future runs. Existing run history keeps its saved assumptions."
+msgstr "設定變更僅用於後續執行。現有執行歷史保留已儲存的假設。"
+
+msgid "Profiles in this run"
+msgstr "本次執行的設定"
+
+msgid "Registered profiles for future runs"
+msgstr "供後續執行使用的設定"
+
+msgid "Replay paper processing stopped."
+msgstr "Replay 模擬交易處理已停止。"
+
+msgid "Replay paper trading"
+msgstr "Replay 模擬交易"
+
+msgid "The replay paper run was not found."
+msgstr "找不到 Replay 模擬交易執行記錄。"
+
+msgid "This replay paper action is unavailable."
+msgstr "此 Replay 模擬交易操作無法使用。"
+
+msgid "{source} · {symbol} · {timeframe}"
+msgstr "{source} · {symbol} · {timeframe}"
+
+msgid "Balance: {balance} {currency}"
+msgstr "餘額：{balance} {currency}"
+
+msgid "{orders} orders · {trades} closed trades"
+msgstr "{orders} 筆委託 · {trades} 筆已平倉交易"
+msgid "Add profile"
+msgstr "新增設定檔"
+
+msgid "Save profile"
+msgstr "儲存設定檔"
+msgid "Replay paper stopped because a candle is missing."
+msgstr "回放模擬交易已停止，因為缺少一根 K 線。"
+msgid "{symbol}: {quantity} from {entry} to {exit}, net {pnl}."
+msgstr "{symbol}：{quantity}，從 {entry} 到 {exit}，淨收益 {pnl}。"
+
+msgid "Slippage (ticks)"
+msgstr "滑價（跳動點）"
+
+msgid "Replay run and profile settings"
+msgstr "Replay 執行階段與設定檔設定"

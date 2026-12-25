@@ -805,6 +805,7 @@ impl ChartWorkspace {
                     host,
                     vec![PaperOverlayAction::CancelOrder(id)],
                     self.replay.is_engaged(),
+                    self.replay.paper_run_id(),
                 );
                 self.trade.report_paper_messages(&failures);
             }
@@ -824,6 +825,7 @@ impl ChartWorkspace {
                             instrument_key: key,
                         }],
                         self.replay.is_engaged(),
+                        self.replay.paper_run_id(),
                     );
                     self.trade.report_paper_messages(&failures);
                 }

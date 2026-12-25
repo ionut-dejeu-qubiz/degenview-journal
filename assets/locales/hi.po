@@ -26544,3 +26544,75 @@ msgstr "जगह खाली करने के लिए स्क्री�
 
 msgid "Send alerts"
 msgstr "अलर्ट भेजें"
+
+msgid "Could not enable replay paper trading."
+msgstr "Replay में Paper Trading चालू नहीं हो सका।"
+
+msgid "Delete replay run…"
+msgstr "Replay रन मिटाएँ…"
+
+msgid "Delete run"
+msgstr "रन मिटाएँ"
+
+msgid "Delete this run and its replay paper history?"
+msgstr "क्या यह रन और इसका Replay Paper इतिहास मिटाना है?"
+
+msgid "Enable paper"
+msgstr "Paper चालू करें"
+
+msgid "Execution: market orders fill at the next candle open; when both bracket exits touch in one candle, the stop fills first."
+msgstr "निष्पादन: मार्केट ऑर्डर अगली कैंडल के खुलने पर भरते हैं; एक कैंडल में bracket के दोनों स्तर छूने पर stop पहले भरता है।"
+
+msgid "Historical candles only"
+msgstr "केवल ऐतिहासिक कैंडल"
+
+msgid "Paper fills use replay candles"
+msgstr "Paper निष्पादन में Replay कैंडल इस्तेमाल होती हैं"
+
+msgid "Paper on"
+msgstr "Paper चालू"
+
+msgid "Profile changes apply to future runs. Existing run history keeps its saved assumptions."
+msgstr "प्रोफ़ाइल में बदलाव आगे के रन पर लागू होंगे। पुराने रन का इतिहास उसकी सहेजी सेटिंग रखेगा।"
+
+msgid "Profiles in this run"
+msgstr "इस रन की प्रोफ़ाइल"
+
+msgid "Registered profiles for future runs"
+msgstr "आगे के रन की प्रोफ़ाइल"
+
+msgid "Replay paper processing stopped."
+msgstr "Replay Paper प्रक्रिया रुक गई।"
+
+msgid "Replay paper trading"
+msgstr "Replay Paper Trading"
+
+msgid "The replay paper run was not found."
+msgstr "Replay Paper रन नहीं मिला।"
+
+msgid "This replay paper action is unavailable."
+msgstr "यह Replay Paper कार्रवाई उपलब्ध नहीं है।"
+
+msgid "{source} · {symbol} · {timeframe}"
+msgstr "{source} · {symbol} · {timeframe}"
+
+msgid "Balance: {balance} {currency}"
+msgstr "बैलेंस: {balance} {currency}"
+
+msgid "{orders} orders · {trades} closed trades"
+msgstr "{orders} ऑर्डर · {trades} बंद ट्रेड"
+msgid "Add profile"
+msgstr "प्रोफ़ाइल जोड़ें"
+
+msgid "Save profile"
+msgstr "प्रोफ़ाइल सहेजें"
+msgid "Replay paper stopped because a candle is missing."
+msgstr "कैंडल न मिलने के कारण रीप्ले पेपर ट्रेडिंग रोक दी गई।"
+msgid "{symbol}: {quantity} from {entry} to {exit}, net {pnl}."
+msgstr "{symbol}: {quantity}, {entry} से {exit} तक, शुद्ध {pnl}।"
+
+msgid "Slippage (ticks)"
+msgstr "स्लिपेज (टिक्स)"
+
+msgid "Replay run and profile settings"
+msgstr "Replay रन और प्रोफ़ाइल सेटिंग"

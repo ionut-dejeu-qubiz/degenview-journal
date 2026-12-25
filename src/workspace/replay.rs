@@ -2,7 +2,10 @@
 
 use super::ChartWorkspace;
 use super::chart::Chart;
+use crate::host::paper::PaperHost;
 use crate::i18n::tr;
+use crate::model::paper::PaperAccountSettings;
+use crate::model::paper::replay::{ReplayPaperProfileId, ReplayPaperRunId, ReplayStrategyIdentity};
 use crate::model::{
     ClockCommand, ReplayCommand, ReplayEngine, ReplayError, ReplayInterval, ReplayStart,
     ReplayStatus, ReplayView,
@@ -11,6 +14,7 @@ use crate::ui::ReplayGap;
 use crate::ui::replay::bar::{self, ReplayBarAction, ReplayBarInput};
 use crate::ui::replay::date_sheet::{self, ReplayDateSheetState};
 use degenview_market_core::Timeframe;
+use degenview_market_core::lock::lock;
 use degenview_market_core::market::bucket::Grid;
 use eframe::egui;
 use std::time::{Duration, Instant};
@@ -45,6 +49,9 @@ pub(super) struct ReplayState {
     /// The chart whose bars the replay steps through.
     source: Option<ReplaySource>,
     date_sheet: ReplayDateSheetState,
+    paper_run_id: Option<ReplayPaperRunId>,
+    pub(super) paper_setup_open: bool,
+    pub(super) selected_paper_profiles: Vec<ReplayPaperProfileId>,
 }
 
 impl Default for ReplayState {
@@ -55,11 +62,22 @@ impl Default for ReplayState {
             rebase: false,
             source: None,
             date_sheet: ReplayDateSheetState::default(),
+            paper_run_id: None,
+            paper_setup_open: false,
+            selected_paper_profiles: Vec::new(),
         }
     }
 }
 
 impl ReplayState {
+    pub(super) fn paper_run_id(&self) -> Option<ReplayPaperRunId> {
+        self.paper_run_id
+    }
+
+    pub(super) fn end_paper_run(&mut self) {
+        self.paper_run_id = None;
+    }
+
     pub(super) fn status(&self) -> ReplayStatus {
         self.engine.status
     }
@@ -104,6 +122,9 @@ impl ReplayState {
         source: Option<ReplaySource>,
     ) {
         self.source = source;
+        self.paper_run_id = None;
+        self.paper_setup_open = false;
+        self.selected_paper_profiles.clear();
         self.engine.start(ms, symbol, timeline);
     }
 
@@ -275,6 +296,15 @@ impl ChartWorkspace {
             ReplayCommand::SetSpeed(speed) => ClockCommand::SetSpeed(speed),
             ReplayCommand::Stop => ClockCommand::Stop,
         };
+        if matches!(
+            clock,
+            ClockCommand::StepBack(_)
+                | ClockCommand::Restart
+                | ClockCommand::Seek(_)
+                | ClockCommand::Stop
+        ) {
+            self.replay.end_paper_run();
+        }
         if !self.replay.engine.apply(clock) {
             return Err(ReplayError::NotRunning);
         }
@@ -443,7 +473,11 @@ impl ChartWorkspace {
         }
     }
 
-    pub(super) fn show_replay_bar(&mut self, ui: &mut egui::Ui) {
+    pub(super) fn show_replay_bar(
+        &mut self,
+        ui: &mut egui::Ui,
+        paper: &std::sync::Arc<std::sync::Mutex<PaperHost>>,
+    ) {
         let available = [ReplayInterval::Automatic, ReplayInterval::ChartBar];
         let input = ReplayBarInput {
             engine: &self.replay.engine,
@@ -451,20 +485,192 @@ impl ChartWorkspace {
             notice: None,
             resolved_interval: None,
             available_intervals: &available,
+            paper_enabled: self.replay.paper_run_id.is_some(),
         };
         let actions = bar::show(ui, &input);
-        self.apply_replay_actions(actions);
+        self.apply_replay_actions(actions, paper);
+        self.show_replay_paper_setup(ui.ctx(), paper);
     }
 
-    fn apply_replay_actions(&mut self, actions: Vec<ReplayBarAction>) {
+    fn show_replay_paper_setup(
+        &mut self,
+        ctx: &egui::Context,
+        paper: &std::sync::Arc<std::sync::Mutex<PaperHost>>,
+    ) {
+        if !self.replay.paper_setup_open {
+            return;
+        }
+        let host = lock(paper);
+        let profiles = host
+            .replay_paper()
+            .map(|replay| replay.state().profiles.clone())
+            .unwrap_or_default();
+        let profiles: Vec<_> = profiles
+            .into_iter()
+            .filter(|profile| profile.strategy == ReplayStrategyIdentity::manual())
+            .collect();
+        let mut start = false;
+        let mut close = false;
+        egui::Area::new(egui::Id::unique(("replay_paper_setup", self.id)))
+            .order(egui::Order::Foreground)
+            .fixed_pos(egui::pos2(40.0, 70.0))
+            .show(ctx, |ui| {
+                egui::Frame::new()
+                    .fill(crate::ui::theme::chrome())
+                    .stroke(egui::Stroke::new(1.0, crate::ui::theme::separator()))
+                    .inner_margin(egui::Margin::same(12))
+                    .show(ui, |ui| {
+                        ui.set_max_width(420.0);
+                        ui.heading(tr!("Enable paper"));
+                        for profile in &profiles {
+                            let mut selected =
+                                self.replay.selected_paper_profiles.contains(&profile.id);
+                            if ui
+                                .checkbox(
+                                    &mut selected,
+                                    format!(
+                                        "{} · {:.2} {}",
+                                        profile.name,
+                                        profile.starting_balance,
+                                        profile.base_currency.code()
+                                    ),
+                                )
+                                .changed()
+                            {
+                                if selected {
+                                    self.replay.selected_paper_profiles.push(profile.id);
+                                } else {
+                                    self.replay
+                                        .selected_paper_profiles
+                                        .retain(|id| *id != profile.id);
+                                }
+                            }
+                        }
+                        ui.horizontal(|ui| {
+                            start = ui.button(tr!("Enable paper")).clicked();
+                            close = ui.button(tr!("Cancel")).clicked();
+                        });
+                    });
+            });
+        drop(host);
+        if close {
+            self.replay.paper_setup_open = false;
+        }
+        if start {
+            let mut host = lock(paper);
+            if self
+                .enable_replay_paper(&mut host, &self.replay.selected_paper_profiles.clone())
+                .is_ok()
+            {
+                self.replay.paper_setup_open = false;
+            } else {
+                self.say(
+                    tr!("Could not enable replay paper trading.").to_owned(),
+                    true,
+                );
+            }
+        }
+    }
+
+    pub(super) fn process_replay_paper(
+        &mut self,
+        paper: &std::sync::Arc<std::sync::Mutex<PaperHost>>,
+    ) {
+        let Some(run_id) = self.replay.paper_run_id else {
+            return;
+        };
+        let Some(session) = self.replay.engine.session.as_ref() else {
+            self.replay.paper_run_id = None;
+            return;
+        };
+        let Some(chart) = self
+            .replay
+            .source
+            .and_then(|source| source.chart_id)
+            .and_then(|id| self.charts.iter().find(|chart| chart.id == id))
+        else {
+            return;
+        };
+        let through = session.current_ms;
+        let candles: Vec<_> = chart
+            .candles
+            .iter()
+            .filter(|candle| candle.open_time <= through)
+            .cloned()
+            .collect();
+        let mut host = lock(paper);
+        let Ok(replay) = host.replay_paper_mut() else {
+            self.replay.paper_run_id = None;
+            return;
+        };
+        let Some(run) = replay
+            .state()
+            .runs
+            .iter()
+            .find(|run| run.context.id == run_id)
+        else {
+            self.replay.paper_run_id = None;
+            return;
+        };
+        let checkpoint = run.checkpoint.processed_through_ms;
+        let run_timeframe = run.context.timeframe;
+        if checkpoint.is_some_and(|processed| through < processed) {
+            // Seeking behind the durable execution cursor ends this run. Its ledger stays
+            // available for review; executing again requires an explicit new run.
+            self.replay.end_paper_run();
+            return;
+        }
+        let mut previous = checkpoint;
+        for candle in candles {
+            if checkpoint.is_some_and(|processed| candle.open_time <= processed) {
+                continue;
+            }
+            if let Some(previous) = previous {
+                let expected = chart.grid().next_bucket_start_ms(run_timeframe, previous);
+                if candle.open_time != expected {
+                    self.replay.end_paper_run();
+                    self.say(
+                        tr!("Replay paper stopped because a candle is missing.").to_owned(),
+                        true,
+                    );
+                    return;
+                }
+            }
+            if replay.process_bar(run_id, &candle).is_err() {
+                self.replay.paper_run_id = None;
+                self.say(tr!("Replay paper processing stopped.").to_owned(), true);
+                return;
+            }
+            previous = Some(candle.open_time);
+        }
+    }
+
+    fn apply_replay_actions(
+        &mut self,
+        actions: Vec<ReplayBarAction>,
+        paper: &std::sync::Arc<std::sync::Mutex<PaperHost>>,
+    ) {
         for action in actions {
             match action {
-                ReplayBarAction::SelectOnChart => self.replay.engine.begin_selecting(),
+                ReplayBarAction::SelectOnChart => {
+                    self.replay.end_paper_run();
+                    self.replay.engine.begin_selecting();
+                }
                 ReplayBarAction::CancelSelection => self.replay.engine.cancel_selection(),
-                ReplayBarAction::ReturnToLive => self.replay.engine.stop(),
-                ReplayBarAction::ChangeStart => self.replay.engine.begin_selecting(),
-                ReplayBarAction::Restart => self.replay.engine.restart(),
+                ReplayBarAction::ReturnToLive => {
+                    self.replay.engine.stop();
+                    self.replay.end_paper_run();
+                }
+                ReplayBarAction::ChangeStart => {
+                    self.replay.end_paper_run();
+                    self.replay.engine.begin_selecting();
+                }
+                ReplayBarAction::Restart => {
+                    self.replay.end_paper_run();
+                    self.replay.engine.restart();
+                }
                 ReplayBarAction::StepBack => {
+                    self.replay.end_paper_run();
                     self.replay.engine.step_backward();
                 }
                 ReplayBarAction::StepForward => {
@@ -477,18 +683,100 @@ impl ChartWorkspace {
                         self.replay.engine.play();
                     }
                 }
-                ReplayBarAction::Seek(fraction) => self.replay.engine.seek(fraction),
+                ReplayBarAction::Seek(fraction) => {
+                    self.replay.end_paper_run();
+                    self.replay.engine.seek(fraction);
+                }
                 ReplayBarAction::SetSpeed(speed) => self.replay.engine.set_speed(speed),
                 ReplayBarAction::SetInterval(interval) => self.replay.engine.set_interval(interval),
-                ReplayBarAction::FirstBar => self.start_replay_first(),
-                ReplayBarAction::RandomBar => self.start_replay_random(),
+                ReplayBarAction::FirstBar => {
+                    self.replay.end_paper_run();
+                    self.start_replay_first();
+                }
+                ReplayBarAction::RandomBar => {
+                    self.replay.end_paper_run();
+                    self.start_replay_random();
+                }
                 ReplayBarAction::ChooseDate => {
+                    self.replay.end_paper_run();
                     let timeline = self.replay_timeline();
                     self.replay.date_sheet.open(&timeline);
                 }
                 ReplayBarAction::DismissNotice => {}
+                ReplayBarAction::TogglePaperTrading => {
+                    if self.replay.paper_run_id.is_some() {
+                        self.replay.paper_run_id = None;
+                    } else {
+                        let mut host = lock(paper);
+                        if let Ok(replay) = host.replay_paper_mut() {
+                            if replay.state().profiles.is_empty() {
+                                if let Err(error) = replay.register_profile(
+                                    ReplayStrategyIdentity::manual(),
+                                    tr!("Paper trading").to_owned(),
+                                    crate::model::paper::PaperCurrency::Usd,
+                                    100_000.0,
+                                    PaperAccountSettings::default(),
+                                ) {
+                                    self.say(
+                                        tr!("Could not enable replay paper trading.").to_owned(),
+                                        true,
+                                    );
+                                    let _ = error;
+                                    continue;
+                                }
+                            }
+                            self.replay.selected_paper_profiles.clear();
+                            self.replay.paper_setup_open = true;
+                        } else {
+                            self.say(
+                                tr!("Could not enable replay paper trading.").to_owned(),
+                                true,
+                            );
+                        }
+                    }
+                }
             }
         }
+    }
+
+    fn enable_replay_paper(
+        &mut self,
+        host: &mut PaperHost,
+        selected: &[ReplayPaperProfileId],
+    ) -> Result<(), crate::host::paper::replay::ReplayPaperError> {
+        let session = self
+            .replay
+            .engine
+            .session
+            .as_ref()
+            .ok_or(crate::host::paper::replay::ReplayPaperError::RunNotFound)?;
+        let source = self
+            .replay
+            .source
+            .ok_or(crate::host::paper::replay::ReplayPaperError::RunNotFound)?;
+        let chart = source
+            .chart_id
+            .and_then(|id| self.charts.iter().find(|chart| chart.id == id))
+            .ok_or(crate::host::paper::replay::ReplayPaperError::RunNotFound)?;
+        if !Self::supports_paper_trading(chart.source) {
+            return Err(crate::host::paper::replay::ReplayPaperError::WrongInstrument);
+        }
+        let candle = chart
+            .candles
+            .iter()
+            .find(|candle| candle.open_time == session.current_ms)
+            .ok_or(crate::host::paper::replay::ReplayPaperError::InvalidCandle)?;
+        let strategy = ReplayStrategyIdentity::manual();
+        let replay = host.replay_paper_mut()?;
+        self.replay.paper_run_id = Some(replay.start_run(
+            chart.source,
+            chart.symbol.clone(),
+            source.timeframe,
+            candle,
+            strategy,
+            selected,
+        )?);
+        Ok(())
     }
 }
 
@@ -536,6 +824,7 @@ mod tests {
         assert_eq!(view.current_ms, Some(1_200));
         assert_eq!(view.bars_total, 10);
         assert_eq!(view.symbol.as_deref(), Some("BTCUSDT"));
+        workspace.replay.paper_run_id = Some(ReplayPaperRunId(1));
 
         let view = workspace
             .replay_command(ReplayCommand::StepForward(3))
@@ -545,6 +834,7 @@ mod tests {
             .replay_command(ReplayCommand::StepBack(2))
             .unwrap();
         assert_eq!(view.bar_index, Some(3));
+        assert_eq!(workspace.replay.paper_run_id, None);
         // Stepping stops at the end rather than running past it.
         let view = workspace
             .replay_command(ReplayCommand::StepForward(500))
@@ -552,17 +842,21 @@ mod tests {
         assert_eq!(view.bar_index, Some(9));
         assert_eq!(view.status, ReplayStatus::Completed);
 
+        workspace.replay.paper_run_id = Some(ReplayPaperRunId(3));
         let view = workspace
             .replay_command(ReplayCommand::Seek(1_410))
             .unwrap();
         assert_eq!(view.bar_index, Some(4));
         assert_eq!(view.status, ReplayStatus::Paused);
+        assert_eq!(workspace.replay.paper_run_id, None);
+        workspace.replay.paper_run_id = Some(ReplayPaperRunId(2));
         let view = workspace.replay_command(ReplayCommand::Restart).unwrap();
         assert_eq!(
             view.bar_index,
             Some(2),
             "back to the chosen start, not the first bar"
         );
+        assert_eq!(workspace.replay.paper_run_id, None);
 
         let view = workspace
             .replay_command(ReplayCommand::SetSpeed(ReplaySpeed::Ten))

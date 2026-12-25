@@ -20,6 +20,7 @@ use std::collections::{HashMap, HashSet};
 
 pub mod background;
 pub(crate) mod linked;
+pub mod replay;
 
 #[derive(Clone, Debug, PartialEq, thiserror::Error)]
 pub enum PaperHostError {
@@ -52,6 +53,8 @@ pub struct PaperHost {
     /// Fills this Mac made since [`Self::drain_fills`] last ran: from its own quotes and the
     /// user's own actions, never from a reload of what another Mac or the background agent wrote.
     unheard_fills: usize,
+    replay_paper: Option<replay::ReplayPaperHost>,
+    replay_paper_error: Option<replay::ReplayPaperError>,
 }
 
 /// Whether two snapshots hold the same accounts and history, ignoring the transient quotes.
@@ -96,6 +99,11 @@ fn check_integrity(snapshot: &PaperTradingSnapshot) -> Result<(), PaperHostError
 
 impl PaperHost {
     pub fn load(store: SharedStore) -> Self {
+        let replay_paper = replay::ReplayPaperHost::load(store.clone());
+        let (replay_paper, replay_paper_error) = match replay_paper {
+            Ok(host) => (Some(host), None),
+            Err(error) => (None, Some(error)),
+        };
         let prefs = store
             .lock()
             .ok()
@@ -124,6 +132,8 @@ impl PaperHost {
                     revision: 0,
                     prefs,
                     unheard_fills: 0,
+                    replay_paper,
+                    replay_paper_error,
                 };
                 host.refresh_ownership();
                 host.retire_unbookable();
@@ -138,8 +148,28 @@ impl PaperHost {
                 revision: 0,
                 prefs,
                 unheard_fills: 0,
+                replay_paper,
+                replay_paper_error,
             },
         }
+    }
+
+    pub fn replay_paper(&self) -> Result<&replay::ReplayPaperHost, replay::ReplayPaperError> {
+        self.replay_paper.as_ref().ok_or_else(|| {
+            self.replay_paper_error.clone().unwrap_or_else(|| {
+                replay::ReplayPaperError::Store("replay paper is unavailable".to_owned())
+            })
+        })
+    }
+
+    pub fn replay_paper_mut(
+        &mut self,
+    ) -> Result<&mut replay::ReplayPaperHost, replay::ReplayPaperError> {
+        self.replay_paper.as_mut().ok_or_else(|| {
+            self.replay_paper_error.clone().unwrap_or_else(|| {
+                replay::ReplayPaperError::Store("replay paper is unavailable".to_owned())
+            })
+        })
     }
 
     fn refresh_ownership(&mut self) {

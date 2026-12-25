@@ -26258,3 +26258,75 @@ msgstr "截图已删除以释放空间"
 
 msgid "Send alerts"
 msgstr "发送提醒"
+
+msgid "Could not enable replay paper trading."
+msgstr "无法启用 Replay 模拟交易。"
+
+msgid "Delete replay run…"
+msgstr "删除 Replay 运行记录…"
+
+msgid "Delete run"
+msgstr "删除运行记录"
+
+msgid "Delete this run and its replay paper history?"
+msgstr "要删除此运行记录及其 Replay 模拟交易历史吗？"
+
+msgid "Enable paper"
+msgstr "启用模拟交易"
+
+msgid "Execution: market orders fill at the next candle open; when both bracket exits touch in one candle, the stop fills first."
+msgstr "执行方式：市价单在下一根 K 线开盘时成交；同一根 K 线触及 bracket 两个退出价位时，先按止损价成交。"
+
+msgid "Historical candles only"
+msgstr "仅使用历史 K 线"
+
+msgid "Paper fills use replay candles"
+msgstr "模拟成交使用 Replay K 线"
+
+msgid "Paper on"
+msgstr "模拟交易已启用"
+
+msgid "Profile changes apply to future runs. Existing run history keeps its saved assumptions."
+msgstr "配置更改仅用于后续运行。现有运行历史保留已保存的假设。"
+
+msgid "Profiles in this run"
+msgstr "本次运行的配置"
+
+msgid "Registered profiles for future runs"
+msgstr "供后续运行使用的配置"
+
+msgid "Replay paper processing stopped."
+msgstr "Replay 模拟交易处理已停止。"
+
+msgid "Replay paper trading"
+msgstr "Replay 模拟交易"
+
+msgid "The replay paper run was not found."
+msgstr "找不到 Replay 模拟交易运行记录。"
+
+msgid "This replay paper action is unavailable."
+msgstr "此 Replay 模拟交易操作不可用。"
+
+msgid "{source} · {symbol} · {timeframe}"
+msgstr "{source} · {symbol} · {timeframe}"
+
+msgid "Balance: {balance} {currency}"
+msgstr "余额：{balance} {currency}"
+
+msgid "{orders} orders · {trades} closed trades"
+msgstr "{orders} 个订单 · {trades} 笔已平仓交易"
+msgid "Add profile"
+msgstr "添加档案"
+
+msgid "Save profile"
+msgstr "保存档案"
+msgid "Replay paper stopped because a candle is missing."
+msgstr "回放模拟交易已停止，因为缺少一根蜡烛。"
+msgid "{symbol}: {quantity} from {entry} to {exit}, net {pnl}."
+msgstr "{symbol}：{quantity}，从 {entry} 到 {exit}，净收益 {pnl}。"
+
+msgid "Slippage (ticks)"
+msgstr "滑点（跳动点）"
+
+msgid "Replay run and profile settings"
+msgstr "Replay 运行和配置设置"

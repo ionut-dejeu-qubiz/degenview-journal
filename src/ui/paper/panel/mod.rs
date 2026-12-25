@@ -2,7 +2,7 @@
 //! app-wide `PaperHost`, plus the account sheets. The panel keeps only presentation state; every
 //! change to an account goes through the host.
 
-use crate::host::paper::{PaperHost, PaperHostError, owner_text};
+use crate::host::paper::{PaperHost, PaperHostError, owner_text, replay::ReplayPaperHost};
 use crate::i18n::{tr, tr_n};
 use crate::model::paper;
 use crate::model::paper::{
@@ -23,7 +23,9 @@ use crate::ui::paper::tables::{
     self, Context as TableContext, FooterFacts, PaperTab, PaperTableAction, PositionsInput,
     PositionsState,
 };
-use crate::ui::trade::panel_header::{self, ChipPick, Header, HeaderEvent, PanelEvent, VenueBar};
+use crate::ui::trade::panel_header::{
+    self, ChipPick, Header, HeaderEvent, MoreItem, PanelEvent, VenueBar,
+};
 use crate::ui::trade::stats_strip;
 use eframe::egui;
 
@@ -146,6 +148,8 @@ pub struct PaperPanel {
     export_job: Option<crate::service::work_queue::Pending<ExportOutcome>>,
     /// Set by the header menu and the footer; taken at the end of the frame.
     export_requested: bool,
+    /// Profile shown by the Paper tabs while reviewing a replay run.
+    replay_profile_id: Option<u64>,
 }
 
 impl Default for PaperPanel {
@@ -162,6 +166,7 @@ impl Default for PaperPanel {
             cached_view: None,
             export_job: None,
             export_requested: false,
+            replay_profile_id: None,
         }
     }
 }
@@ -332,9 +337,311 @@ impl PaperPanel {
         panel_actions
     }
 
+    /// Draws a replay ledger with the same Paper panel header, metrics, tables and footer used by
+    /// the live Paper account. Selecting a profile changes only which independent replay ledger
+    /// these tabs inspect.
+    pub fn replay_ui(
+        &mut self,
+        ui: &mut egui::Ui,
+        host: &mut ReplayPaperHost,
+        run_id: crate::model::paper::replay::ReplayPaperRunId,
+        can_order: bool,
+        bar: &VenueBar,
+    ) -> Vec<PanelEvent> {
+        let Some(run) = host
+            .state()
+            .runs
+            .iter()
+            .find(|run| run.context.id == run_id)
+            .cloned()
+        else {
+            ui.label(tr!("The replay paper run was not found."));
+            return Vec::new();
+        };
+        let choices: Vec<AccountChoice> = run
+            .context
+            .profiles
+            .iter()
+            .map(|profile| AccountChoice {
+                id: profile.id.0,
+                name: profile.name.clone(),
+            })
+            .collect();
+        let selected = self
+            .replay_profile_id
+            .filter(|id| choices.iter().any(|choice| choice.id == *id))
+            .or_else(|| choices.first().map(|choice| choice.id));
+        self.replay_profile_id = selected;
+        let Some(profile_id) = selected else {
+            ui.label(tr!(
+                "Choose at least one replay paper profile for this run."
+            ));
+            return Vec::new();
+        };
+        let Some(ledger) = run
+            .ledgers
+            .iter()
+            .find(|ledger| ledger.profile_id.0 == profile_id)
+        else {
+            ui.label(tr!(
+                "The replay paper profile was not selected for this run."
+            ));
+            return Vec::new();
+        };
+
+        let snapshot = ledger.snapshot.clone();
+        let account = snapshot
+            .accounts
+            .iter()
+            .find(|account| account.id == profile_id);
+        let currency = account.map_or(PaperCurrency::Usd, |account| account.base_currency);
+        let account_id = Some(profile_id);
+        let positions: Vec<_> = snapshot
+            .positions
+            .iter()
+            .filter(|position| position.account_id == profile_id)
+            .cloned()
+            .collect();
+        let working_orders: Vec<_> = snapshot
+            .orders
+            .iter()
+            .filter(|order| order.account_id == profile_id && order.status.is_working())
+            .cloned()
+            .collect();
+        let events: Vec<_> = snapshot
+            .order_events
+            .iter()
+            .filter(|event| event.account_id == profile_id)
+            .cloned()
+            .collect();
+        let trades: Vec<_> = snapshot
+            .closed_trades
+            .iter()
+            .filter(|trade| trade.account_id == profile_id)
+            .cloned()
+            .collect();
+        let journal: Vec<_> = snapshot
+            .journal
+            .iter()
+            .filter(|entry| entry.account_id == profile_id)
+            .cloned()
+            .collect();
+        let engine = crate::model::paper::engine::PaperTradingEngine::new(snapshot.clone());
+        let metrics = engine.metrics(profile_id);
+        let unrealized_total: f64 = positions
+            .iter()
+            .map(|position| engine.unrealized_pnl(position))
+            .sum();
+        let context = TableContext {
+            currency,
+            utc_offset_secs: crate::service::system::timezone::local_utc_offset_secs(
+                crate::clock::now_ms(),
+            ),
+        };
+        let input = PaperHeaderInput {
+            accounts: &choices,
+            selected: account_id,
+            currency: Some(currency),
+            position_count: positions.len(),
+            working_order_count: working_orders.len(),
+        };
+        let mut parts = header::header_parts(&input);
+        parts.chip.add = None;
+        parts.more = vec![MoreItem {
+            icon: Icon::ShareUp,
+            label: tr!("Export Trading Data\u{2026}").to_owned(),
+            danger: false,
+            rule_above: false,
+        }];
+        parts.more_actions = vec![PaperHeaderAction::ExportData];
+        let header_events = panel_header::show(
+            ui,
+            &Header {
+                bar,
+                chip: &parts.chip,
+                tabs: &parts.tabs,
+                overlay: Some(self.show_trading_on_charts),
+                can_order: can_order && account.is_some(),
+                more: &parts.more,
+                settings_tip: tr!("Paper trading settings"),
+            },
+            &mut self.header.tab,
+        );
+        let mut panel_events = Vec::new();
+        for event in header_events {
+            match event {
+                HeaderEvent::Panel(event) => panel_events.push(event),
+                HeaderEvent::Chip(ChipPick::Row(index)) => {
+                    self.replay_profile_id = choices.get(index).map(|choice| choice.id);
+                }
+                HeaderEvent::Chip(ChipPick::Add) => {}
+                HeaderEvent::ToggleOverlay => {
+                    self.show_trading_on_charts = !self.show_trading_on_charts;
+                }
+                HeaderEvent::More(0) => {
+                    self.begin_export_snapshot(ui.ctx(), &snapshot, account_id);
+                }
+                HeaderEvent::More(_) => {}
+            }
+        }
+        kit::panel_divider(ui);
+        self.poll_export();
+        self.show_notice(ui);
+        let stats = crate::trading::paper::stats::stats(Some(&metrics), currency);
+        stats_strip::show(ui, Some(&stats));
+        kit::panel_divider(ui);
+
+        let mut table_actions = Vec::new();
+        match self.header.tab {
+            PaperTab::Positions => {
+                table_actions = tables::positions_table(
+                    ui,
+                    &mut self.positions,
+                    &PositionsInput {
+                        positions: &positions,
+                        ctx: context,
+                        mark: &|position| {
+                            snapshot
+                                .quotes
+                                .get(&position.instrument.key)
+                                .and_then(|quote| {
+                                    if position.signed_quantity >= 0.0 {
+                                        quote.bid.or(quote.last)
+                                    } else {
+                                        quote.ask.or(quote.last)
+                                    }
+                                })
+                        },
+                        unrealized_pnl: &|position| engine.unrealized_pnl(position),
+                        return_ratio: &|position| {
+                            let cost = position.average_entry_price
+                                * position.quantity()
+                                * position.instrument.point_value;
+                            (cost > 0.0).then(|| engine.unrealized_pnl(position) / cost)
+                        },
+                    },
+                );
+            }
+            PaperTab::Orders => {
+                let rows: Vec<crate::trading::model::OrderRow> = working_orders
+                    .iter()
+                    .map(crate::trading::paper::backend::order_row)
+                    .collect();
+                table_actions = crate::ui::trade::tables::orders(
+                    ui,
+                    "paper-orders",
+                    &rows,
+                    &mut self.selected_orders,
+                    false,
+                )
+                .into_iter()
+                .filter_map(|action| match action {
+                    crate::ui::trade::tables::OrderAction::Cancel(id) => {
+                        id.parse().ok().map(PaperTableAction::CancelOrder)
+                    }
+                    _ => None,
+                })
+                .collect();
+            }
+            PaperTab::History => tables::history_table(ui, &events, context),
+            PaperTab::Trades => tables::trades_table(ui, &trades, context),
+            PaperTab::Journal => tables::journal_table(ui, &journal, context),
+        }
+        let footer_actions = header::footer(
+            ui,
+            &mut self.footer,
+            self.header.tab,
+            &FooterFacts {
+                positions: &positions,
+                unrealized_total,
+                working_orders: working_orders.len(),
+                events: events.len(),
+                trades: &trades,
+                journal_entries: journal.len(),
+                currency,
+            },
+            self.selected_orders.len(),
+        );
+
+        for action in table_actions {
+            let result = match action {
+                PaperTableAction::ClosePosition { instrument_key, .. } => host.close_position(
+                    run_id,
+                    crate::model::paper::replay::ReplayPaperProfileId(profile_id),
+                    &instrument_key,
+                ),
+                PaperTableAction::ReversePosition { instrument_key, .. } => host.reverse_position(
+                    run_id,
+                    crate::model::paper::replay::ReplayPaperProfileId(profile_id),
+                    &instrument_key,
+                ),
+                PaperTableAction::CancelOrder(id) => host.cancel(
+                    run_id,
+                    crate::model::paper::replay::ReplayPaperProfileId(profile_id),
+                    id,
+                ),
+            };
+            if let Err(error) = result {
+                self.notice = Some(PanelNotice::error(error.to_string()));
+            }
+        }
+        for action in footer_actions {
+            match action {
+                PaperFooterAction::CloseAllPositions => {
+                    for position in &positions {
+                        if let Err(error) = host.close_position(
+                            run_id,
+                            crate::model::paper::replay::ReplayPaperProfileId(profile_id),
+                            &position.instrument.key,
+                        ) {
+                            self.notice = Some(PanelNotice::error(error.to_string()));
+                        }
+                    }
+                }
+                PaperFooterAction::CancelAllOrders => {
+                    for order in &working_orders {
+                        if let Err(error) = host.cancel(
+                            run_id,
+                            crate::model::paper::replay::ReplayPaperProfileId(profile_id),
+                            order.id,
+                        ) {
+                            self.notice = Some(PanelNotice::error(error.to_string()));
+                        }
+                    }
+                }
+                PaperFooterAction::CancelSelectedOrders => {
+                    for id in std::mem::take(&mut self.selected_orders) {
+                        if let Ok(id) = id.parse() {
+                            if let Err(error) = host.cancel(
+                                run_id,
+                                crate::model::paper::replay::ReplayPaperProfileId(profile_id),
+                                id,
+                            ) {
+                                self.notice = Some(PanelNotice::error(error.to_string()));
+                            }
+                        }
+                    }
+                }
+                PaperFooterAction::Export => {
+                    self.begin_export_snapshot(ui.ctx(), &snapshot, account_id);
+                }
+            }
+        }
+        panel_events
+    }
+
     /// "Export Trading Data": with nothing to write, say so instead of opening a dialog; otherwise
     /// ask for a folder and write the three CSV files there, off the UI thread.
     fn begin_export(&mut self, ctx: &egui::Context, host: &PaperHost, account_id: Option<u64>) {
+        self.begin_export_snapshot(ctx, host.snapshot(), account_id);
+    }
+
+    fn begin_export_snapshot(
+        &mut self,
+        ctx: &egui::Context,
+        snapshot: &paper::PaperTradingSnapshot,
+        account_id: Option<u64>,
+    ) {
         if self.export_job.is_some() {
             return;
         }
@@ -344,7 +651,7 @@ impl PaperPanel {
             )));
             return;
         };
-        let export = paper::export::export_account(host.snapshot(), account_id);
+        let export = paper::export::export_account(snapshot, account_id);
         if export.is_empty() {
             self.notice = Some(PanelNotice::info(tr!(
                 "Nothing to export yet. Orders, fills and closed trades show up here once you trade."
