@@ -1,8 +1,9 @@
 //! Local replay-only Paper profiles and independent per-run ledgers.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
+use std::sync::{Arc, Weak};
 
-use degenview_market_core::{DataSource, Kline, Timeframe};
+use degenview_market_core::{Kline, Timeframe, VenueSymbol};
 
 use crate::model::paper::engine::PaperTradingEngine;
 use crate::model::paper::replay::{
@@ -81,6 +82,7 @@ pub enum ReplayPaperError {
 pub struct ReplayPaperHost {
     store: SharedStore,
     state: ReplayPaperState,
+    attached: HashMap<ReplayPaperRunId, Weak<()>>,
 }
 
 impl ReplayPaperHost {
@@ -91,11 +93,30 @@ impl ReplayPaperHost {
             .setting_strict(STATE_KEY)
             .map_err(|error| ReplayPaperError::Store(error.to_string()))?
             .unwrap_or_default();
-        Ok(Self { store, state })
+        Ok(Self {
+            store,
+            state,
+            attached: HashMap::new(),
+        })
     }
 
     pub fn state(&self) -> &ReplayPaperState {
         &self.state
+    }
+
+    pub fn is_attached(&self, id: ReplayPaperRunId) -> bool {
+        self.attached
+            .get(&id)
+            .is_some_and(|owner| owner.strong_count() > 0)
+    }
+
+    pub fn attach(&mut self, id: ReplayPaperRunId) -> Option<Arc<()>> {
+        if self.is_attached(id) || !self.state.runs.iter().any(|run| run.context.id == id) {
+            return None;
+        }
+        let owner = Arc::new(());
+        self.attached.insert(id, Arc::downgrade(&owner));
+        Some(owner)
     }
 
     fn save(&mut self, candidate: ReplayPaperState) -> Result<(), ReplayPaperError> {
@@ -202,8 +223,7 @@ impl ReplayPaperHost {
 
     pub fn start_run(
         &mut self,
-        source: DataSource,
-        symbol: String,
+        market: VenueSymbol,
         timeframe: Timeframe,
         reference_candle: &Kline,
         strategy: ReplayStrategyIdentity,
@@ -241,7 +261,7 @@ impl ReplayPaperHost {
                 .saturating_add(1),
         );
         let id = ReplayPaperRunId(next_id);
-        let instrument_key = format!("{}:{symbol}", source.display_name());
+        let instrument_key = format!("{}:{}", market.source().display_name(), market.as_str());
         let ledgers = profiles
             .iter()
             .map(|profile| {
@@ -281,9 +301,10 @@ impl ReplayPaperHost {
         let run = ReplayPaperRun {
             context: ReplayPaperRunContext {
                 id,
-                source,
-                symbol,
+                source: market.source(),
+                symbol: market.as_str().to_owned(),
                 timeframe,
+                session: market.session(),
                 start_ms,
                 strategy,
                 policy: ReplayPaperExecutionPolicy {
@@ -315,7 +336,9 @@ impl ReplayPaperHost {
         if candidate.selected_run_id == Some(id) {
             candidate.selected_run_id = None;
         }
-        self.save(candidate)
+        self.save(candidate)?;
+        self.attached.remove(&id);
+        Ok(())
     }
 
     pub fn submit(
@@ -650,6 +673,7 @@ mod tests {
     use super::*;
     use crate::model::paper::{PaperInstrument, PaperOrderSide, PaperOrderType, PaperTimeInForce};
     use crate::store::Store;
+    use degenview_market_core::DataSource;
     use std::sync::{Arc, Mutex};
 
     fn host() -> ReplayPaperHost {
@@ -682,8 +706,7 @@ mod tests {
             .unwrap();
         let run = host
             .start_run(
-                DataSource::Binance,
-                "BTCUSDT".to_owned(),
+                VenueSymbol::new(DataSource::Binance, "BTCUSDT"),
                 Timeframe::MINUTE_1,
                 &candle(1_000, 100.0, 101.0, 99.0, 100.5),
                 strategy,
@@ -840,8 +863,7 @@ mod tests {
             .unwrap();
         let run = host
             .start_run(
-                DataSource::Binance,
-                "BTCUSDT".to_owned(),
+                VenueSymbol::new(DataSource::Binance, "BTCUSDT"),
                 Timeframe::MINUTE_1,
                 &candle(1_000, 100.0, 101.0, 99.0, 100.5),
                 strategy,

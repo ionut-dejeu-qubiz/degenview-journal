@@ -280,6 +280,9 @@ impl ChartWorkspace {
     /// The venue this tab trades on: the one it chose while that is still enabled, else the one
     /// used last, else none (the sheet then offers the list to choose from).
     fn resolved_venue(&mut self, hub: &TradingHub) -> Option<TradingVenue> {
+        if self.replay.paper_run_id().is_some() {
+            return Some(TradingVenue::Paper);
+        }
         let venue = if hub.is_enabled(self.trade.venue) {
             Some(self.trade.venue)
         } else {
@@ -321,10 +324,10 @@ impl ChartWorkspace {
         let venue = self.resolved_venue(&hub);
         let backend = venue.and_then(|venue| {
             if venue == TradingVenue::Paper {
-                self.replay
-                    .paper_run_id()
-                    .and_then(|run_id| hub.replay_backend(run_id))
-                    .or_else(|| hub.backend(venue))
+                match self.replay.paper_run_id() {
+                    Some(run_id) => hub.replay_backend(run_id),
+                    None => hub.backend(venue),
+                }
             } else {
                 hub.backend(venue)
             }
@@ -447,7 +450,10 @@ impl ChartWorkspace {
         ui: &mut egui::Ui,
         actions: &mut Vec<WorkspaceAction>,
     ) -> Option<(TradingVenue, VenueBar)> {
-        let Some(hub) = self.trade.hub.clone() else {
+        if self.trade.replay_history_is_open()
+            || self.replay.paper_run_id().is_some()
+            || self.trade.hub.is_none()
+        {
             return Some((
                 TradingVenue::Paper,
                 VenueBar {
@@ -462,7 +468,8 @@ impl ChartWorkspace {
                     enabled: Vec::new(),
                 },
             ));
-        };
+        }
+        let hub = self.trade.hub.clone()?;
         let all: Vec<VenueInfo> = hub.infos();
         let enabled: Vec<VenueInfo> = all
             .iter()

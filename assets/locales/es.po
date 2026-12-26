@@ -28147,3 +28147,15 @@ msgstr "{orders} órdenes · {trades} operaciones cerradas"
 
 msgid "{symbol}: {quantity} from {entry} to {exit}, net {pnl}."
 msgstr "{symbol}: {quantity} desde {entry} hasta {exit}, neto {pnl}."
+
+msgid "Replay scenarios"
+msgstr "Escenarios de repetici?n"
+
+msgid "Enable paper in Bar Replay to save a scenario."
+msgstr "Activa el trading simulado en Bar Replay para guardar un escenario."
+
+msgid "Could not delete the replay scenario."
+msgstr "No se pudo eliminar el escenario de repetici?n."
+
+msgid "Could not resume the replay scenario at its saved candle."
+msgstr "No se pudo reanudar el escenario de repetici?n en la vela guardada."

@@ -3,14 +3,14 @@
     "kind": "new",
     "rank": 7,
     "text": {
-      "en": "Bar Replay has separate paper trading profiles and run history, with orders filled from replay candles.",
-      "de": "Bar Replay bietet eigene Paper-Trading-Profile und einen Verlauf pro Durchlauf; Orders werden anhand der Replay-Kerzen ausgeführt.",
-      "es": "Bar Replay tiene perfiles de trading simulado e historial propios para cada sesión; las órdenes se ejecutan según las velas reproducidas.",
-      "hi": "Bar Replay में अलग पेपर ट्रेडिंग प्रोफ़ाइल और हर रन का इतिहास है; ऑर्डर रीप्ले कैंडल के आधार पर भरते हैं।",
-      "pl": "Bar Replay ma osobne profile handlu symulowanego i historię każdej sesji, a zlecenia są realizowane na podstawie świec odtwarzania.",
-      "ru": "В Bar Replay есть отдельные профили бумажной торговли и история запусков; ордера исполняются по свечам воспроизведения.",
-      "zh": "Bar Replay 提供独立的模拟交易档案和每次运行的历史记录，订单根据回放蜡烛成交。",
-      "zh-Hant": "Bar Replay 提供獨立的模擬交易設定檔與每次執行的歷程，訂單依回放 K 線成交。"
+      "en": "Bar Replay has separate paper trading profiles and run history, with orders filled from replay candles. The Replay scenarios sidebar lets you resume a saved run at its last candle.",
+      "de": "Bar Replay bietet eigene Paper-Trading-Profile und einen Verlauf pro Durchlauf; Orders werden anhand der Replay-Kerzen ausgeführt. In der Seitenleiste der Replay-Szenarien kannst du einen gespeicherten Durchlauf an seiner letzten Kerze fortsetzen.",
+      "es": "Bar Replay tiene perfiles de trading simulado e historial propios para cada sesión; las órdenes se ejecutan según las velas reproducidas. La barra lateral de escenarios permite reanudar una sesi?n guardada en su ?ltima vela.",
+      "hi": "Bar Replay में अलग पेपर ट्रेडिंग प्रोफ़ाइल और हर रन का इतिहास है; ऑर्डर रीप्ले कैंडल के आधार पर भरते हैं। ?????? ???????? ??????? ?? ????? ??? ?? ???? ????? ????? ?? ??? ???? ???? ?? ???? ???",
+      "pl": "Bar Replay ma osobne profile handlu symulowanego i historię każdej sesji, a zlecenia są realizowane na podstawie świec odtwarzania. Panel scenariuszy pozwala wznowi? zapisan? sesj? od ostatniej ?wiecy.",
+      "ru": "В Bar Replay есть отдельные профили бумажной торговли и история запусков; ордера исполняются по свечам воспроизведения. ? ??????? ?????? ????????? ????? ?????????? ??????????? ?????? ? ??? ????????? ?????.",
+      "zh": "Bar Replay 提供独立的模拟交易档案和每次运行的历史记录，订单根据回放蜡烛成交。 ??????????????? K ??????????",
+      "zh-Hant": "Bar Replay 提供獨立的模擬交易設定檔與每次執行的歷程，訂單依回放 K 線成交。 ??????????????? K ??????????"
     }
   }
 ]

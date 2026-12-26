@@ -49,7 +49,6 @@ pub(in crate::workspace) struct TradeSide {
     replay_profile_commission_value: String,
     replay_profile_slippage_ticks: String,
     replay_profile_leverage: [String; 5],
-    replay_run_delete_confirm: Option<crate::model::paper::replay::ReplayPaperRunId>,
     replay_history_run_id: Option<crate::model::paper::replay::ReplayPaperRunId>,
 }
 
@@ -79,7 +78,6 @@ impl Default for TradeSide {
             replay_profile_commission_value: "0".to_owned(),
             replay_profile_slippage_ticks: "0".to_owned(),
             replay_profile_leverage: std::array::from_fn(|_| "1".to_owned()),
-            replay_run_delete_confirm: None,
             replay_history_run_id: None,
         }
     }
@@ -111,6 +109,27 @@ impl TradeSide {
     pub(in crate::workspace) fn open_panel(&mut self) {
         self.panel_visible = true;
         self.sheet_visible = true;
+    }
+
+    pub(in crate::workspace) fn show_replay_history(
+        &mut self,
+        run: Option<crate::model::paper::replay::ReplayPaperRunId>,
+    ) {
+        self.replay_history_run_id = run;
+        self.panel_visible = true;
+    }
+
+    pub(in crate::workspace) fn replay_history_is_open(&self) -> bool {
+        self.replay_history_run_id.is_some()
+    }
+
+    pub(in crate::workspace) fn clear_replay_history(
+        &mut self,
+        run: crate::model::paper::replay::ReplayPaperRunId,
+    ) {
+        if self.replay_history_run_id == Some(run) {
+            self.replay_history_run_id = None;
+        }
     }
 
     /// The tool rail's trading button: the orders and the order sheet open and close together.
@@ -220,60 +239,23 @@ impl ChartWorkspace {
                         }
                         _ => {
                             let mut paper = lock(paper);
-                            if let Some(run_id) = self.replay.paper_run_id() {
-                                self.show_replay_paper_panel(ui, &mut paper, run_id, &bar)
-                            } else {
-                                let runs = paper
-                                    .replay_paper()
-                                    .map(|replay| replay.state().runs.clone())
-                                    .unwrap_or_default();
-                                if !runs.is_empty() {
-                                    ui.horizontal(|ui| {
-                                        egui::ComboBox::from_id_salt((
-                                            "replay_paper_history",
-                                            self.id,
-                                        ))
-                                        .selected_text(
-                                            self.trade
-                                                .replay_history_run_id
-                                                .and_then(|id| {
-                                                    runs.iter().find(|run| run.context.id == id)
-                                                })
-                                                .map(|run| {
-                                                    format!(
-                                                        "#{} · {}",
-                                                        run.context.id.0, run.context.symbol
-                                                    )
-                                                })
-                                                .unwrap_or_else(|| tr!("Paper trading").to_owned()),
-                                        )
-                                        .show_ui(
-                                            ui,
-                                            |ui| {
-                                                ui.selectable_value(
-                                                    &mut self.trade.replay_history_run_id,
-                                                    None,
-                                                    tr!("Paper trading"),
-                                                );
-                                                for run in &runs {
-                                                    ui.selectable_value(
-                                                        &mut self.trade.replay_history_run_id,
-                                                        Some(run.context.id),
-                                                        format!(
-                                                            "#{} · {}",
-                                                            run.context.id.0, run.context.symbol
-                                                        ),
-                                                    );
-                                                }
-                                            },
-                                        );
-                                    });
-                                }
-                                if let Some(run_id) = self.trade.replay_history_run_id {
-                                    self.show_replay_paper_panel(ui, &mut paper, run_id, &bar)
+                            if let Some(run_id) = self
+                                .replay
+                                .paper_run_id()
+                                .or(self.trade.replay_history_run_id)
+                            {
+                                if self.replay.paper_run_id().is_none()
+                                    && paper
+                                        .replay_paper()
+                                        .is_ok_and(|replay| replay.is_attached(run_id))
+                                {
+                                    ui.label(tr!("Active"));
+                                    Vec::new()
                                 } else {
-                                    self.trade.paper_panel.ui(ui, &mut paper, &bar)
+                                    self.show_replay_paper_panel(ui, &mut paper, run_id, &bar)
                                 }
+                            } else {
+                                self.trade.paper_panel.ui(ui, &mut paper, &bar)
                             }
                         }
                     }

@@ -27915,3 +27915,15 @@ msgstr "{orders} 个订单 · {trades} 笔已平仓交易"
 
 msgid "{symbol}: {quantity} from {entry} to {exit}, net {pnl}."
 msgstr "{symbol}：{quantity}，从 {entry} 到 {exit}，净收益 {pnl}。"
+
+msgid "Replay scenarios"
+msgstr "????"
+
+msgid "Enable paper in Bar Replay to save a scenario."
+msgstr "? Bar Replay ?????????????"
+
+msgid "Could not delete the replay scenario."
+msgstr "?????????"
+
+msgid "Could not resume the replay scenario at its saved candle."
+msgstr "?????? K ????????"

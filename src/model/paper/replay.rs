@@ -59,6 +59,8 @@ pub struct ReplayPaperRunContext {
     pub source: DataSource,
     pub symbol: String,
     pub timeframe: Timeframe,
+    #[serde(default)]
+    pub session: degenview_market_core::market::session::SessionMode,
     pub start_ms: i64,
     pub strategy: ReplayStrategyIdentity,
     pub policy: ReplayPaperExecutionPolicy,

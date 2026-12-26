@@ -153,27 +153,7 @@ impl ChartWorkspace {
             }
         });
 
-        self.show_replay_profile_settings(ui, host);
-
-        ui.add_space(8.0);
-        if self.trade.replay_run_delete_confirm == Some(run_id) {
-            ui.horizontal(|ui| {
-                ui.label(tr!("Delete this run and its replay paper history?"));
-                if ui.button(tr!("Delete run")).clicked() {
-                    if let Ok(replay) = host.replay_paper_mut() {
-                        let _ = replay.delete_run(run_id);
-                    }
-                    self.trade.replay_run_delete_confirm = None;
-                    self.trade.replay_history_run_id = None;
-                    self.replay.end_paper_run();
-                }
-                if ui.button(tr!("Cancel")).clicked() {
-                    self.trade.replay_run_delete_confirm = None;
-                }
-            });
-        } else if ui.button(tr!("Delete replay run…")).clicked() {
-            self.trade.replay_run_delete_confirm = Some(run_id);
-        }
+                        self.show_replay_profile_settings(ui, host);
                     });
             });
         let panel_events = match host.replay_paper_mut() {
@@ -1492,8 +1472,7 @@ mod tests {
             .replay_paper_mut()
             .unwrap()
             .start_run(
-                DataSource::Alpaca,
-                "AAPL".to_owned(),
+                degenview_market_core::VenueSymbol::new(DataSource::Alpaca, "AAPL"),
                 Timeframe::MINUTE_1,
                 &candle(1_000, 200.0),
                 strategy,

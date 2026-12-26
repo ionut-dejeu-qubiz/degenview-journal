@@ -28209,3 +28209,15 @@ msgstr "{orders} Orders · {trades} geschlossene Trades"
 
 msgid "{symbol}: {quantity} from {entry} to {exit}, net {pnl}."
 msgstr "{symbol}: {quantity} von {entry} bis {exit}, netto {pnl}."
+
+msgid "Replay scenarios"
+msgstr "Replay-Szenarien"
+
+msgid "Enable paper in Bar Replay to save a scenario."
+msgstr "Aktiviere Paper-Trading in Bar Replay, um ein Szenario zu speichern."
+
+msgid "Could not delete the replay scenario."
+msgstr "Das Replay-Szenario konnte nicht gel?scht werden."
+
+msgid "Could not resume the replay scenario at its saved candle."
+msgstr "Das Replay-Szenario konnte an der gespeicherten Kerze nicht fortgesetzt werden."

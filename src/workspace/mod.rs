@@ -736,6 +736,7 @@ impl ChartWorkspace {
         self.handle_keyboard(ui);
         self.handle_clipboard(ui);
         self.tick_content(&ctx);
+        self.poll_replay_resume(paper);
         self.tick_replay();
         self.process_replay_paper(paper);
 
@@ -780,6 +781,7 @@ impl ChartWorkspace {
 
         self.show_suggestions_panel(ui, &ctx, paper);
 
+        self.show_replay_scenarios(ui, paper);
         actions.extend(self.show_trade_panels(ui, paper));
 
         self.show_broker_dialogs(&ctx);

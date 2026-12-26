@@ -1,5 +1,7 @@
 //! Replay: the bar, its timeline, and starting, stepping and stopping it.
 
+mod scenarios;
+
 use super::ChartWorkspace;
 use super::chart::Chart;
 use crate::host::paper::PaperHost;
@@ -50,6 +52,8 @@ pub(super) struct ReplayState {
     source: Option<ReplaySource>,
     date_sheet: ReplayDateSheetState,
     paper_run_id: Option<ReplayPaperRunId>,
+    paper_run_owner: Option<std::sync::Arc<()>>,
+    scenarios: scenarios::ScenarioPanel,
     pub(super) paper_setup_open: bool,
     pub(super) selected_paper_profiles: Vec<ReplayPaperProfileId>,
 }
@@ -63,6 +67,8 @@ impl Default for ReplayState {
             source: None,
             date_sheet: ReplayDateSheetState::default(),
             paper_run_id: None,
+            paper_run_owner: None,
+            scenarios: Default::default(),
             paper_setup_open: false,
             selected_paper_profiles: Vec::new(),
         }
@@ -74,8 +80,18 @@ impl ReplayState {
         self.paper_run_id
     }
 
+    pub(super) fn pending_candle(&self, chart_id: u64) -> Option<i64> {
+        self.scenarios
+            .pending
+            .as_ref()
+            .filter(|pending| pending.chart_id == chart_id)
+            .map(|pending| pending.candle)
+    }
+
     pub(super) fn end_paper_run(&mut self) {
+        self.scenarios.pending = None;
         self.paper_run_id = None;
+        self.paper_run_owner = None;
     }
 
     pub(super) fn status(&self) -> ReplayStatus {
@@ -122,7 +138,7 @@ impl ReplayState {
         source: Option<ReplaySource>,
     ) {
         self.source = source;
-        self.paper_run_id = None;
+        self.end_paper_run();
         self.paper_setup_open = false;
         self.selected_paper_profiles.clear();
         self.engine.start(ms, symbol, timeline);
@@ -324,6 +340,7 @@ impl ChartWorkspace {
 
     pub(super) fn toggle_replay(&mut self) {
         if self.replay.engine.is_bar_visible() {
+            self.replay.end_paper_run();
             self.replay.engine.stop();
         } else {
             self.replay.engine.open();
@@ -489,6 +506,7 @@ impl ChartWorkspace {
         };
         let actions = bar::show(ui, &input);
         self.apply_replay_actions(actions, paper);
+        self.process_replay_paper(paper);
         self.show_replay_paper_setup(ui.ctx(), paper);
     }
 
@@ -551,7 +569,9 @@ impl ChartWorkspace {
                             .show(ui, |ui| {
                                 egui::ScrollArea::vertical()
                                     .max_height(240.0)
-                                    .show(ui, |ui| self.show_replay_profile_settings(ui, &mut host));
+                                    .show(ui, |ui| {
+                                        self.show_replay_profile_settings(ui, &mut host)
+                                    });
                             });
                         ui.horizontal(|ui| {
                             start = ui.button(tr!("Enable paper")).clicked();
@@ -561,7 +581,11 @@ impl ChartWorkspace {
             });
         if let Ok(replay) = host.replay_paper() {
             self.replay.selected_paper_profiles.retain(|id| {
-                replay.state().profiles.iter().any(|profile| profile.id == *id)
+                replay
+                    .state()
+                    .profiles
+                    .iter()
+                    .any(|profile| profile.id == *id)
             });
         }
         drop(host);
@@ -592,7 +616,7 @@ impl ChartWorkspace {
             return;
         };
         let Some(session) = self.replay.engine.session.as_ref() else {
-            self.replay.paper_run_id = None;
+            self.replay.end_paper_run();
             return;
         };
         let Some(chart) = self
@@ -601,18 +625,13 @@ impl ChartWorkspace {
             .and_then(|source| source.chart_id)
             .and_then(|id| self.charts.iter().find(|chart| chart.id == id))
         else {
+            self.replay.end_paper_run();
             return;
         };
         let through = session.current_ms;
-        let candles: Vec<_> = chart
-            .candles
-            .iter()
-            .filter(|candle| candle.open_time <= through)
-            .cloned()
-            .collect();
         let mut host = lock(paper);
         let Ok(replay) = host.replay_paper_mut() else {
-            self.replay.paper_run_id = None;
+            self.replay.end_paper_run();
             return;
         };
         let Some(run) = replay
@@ -621,9 +640,17 @@ impl ChartWorkspace {
             .iter()
             .find(|run| run.context.id == run_id)
         else {
-            self.replay.paper_run_id = None;
+            self.replay.end_paper_run();
             return;
         };
+        if chart.source != run.context.source
+            || chart.venue_symbol().as_str() != run.context.symbol
+            || chart.shown_session != run.context.session
+            || chart.timeframe_in(self.shared_timeframe) != run.context.timeframe
+        {
+            self.replay.end_paper_run();
+            return;
+        }
         let checkpoint = run.checkpoint.processed_through_ms;
         let run_timeframe = run.context.timeframe;
         if checkpoint.is_some_and(|processed| through < processed) {
@@ -633,10 +660,10 @@ impl ChartWorkspace {
             return;
         }
         let mut previous = checkpoint;
-        for candle in candles {
-            if checkpoint.is_some_and(|processed| candle.open_time <= processed) {
-                continue;
-            }
+        for candle in chart.candles.iter().filter(|candle| {
+            candle.open_time <= through
+                && checkpoint.is_none_or(|processed| candle.open_time > processed)
+        }) {
             if let Some(previous) = previous {
                 let expected = chart.grid().next_bucket_start_ms(run_timeframe, previous);
                 if candle.open_time != expected {
@@ -648,8 +675,8 @@ impl ChartWorkspace {
                     return;
                 }
             }
-            if replay.process_bar(run_id, &candle).is_err() {
-                self.replay.paper_run_id = None;
+            if replay.process_bar(run_id, candle).is_err() {
+                self.replay.end_paper_run();
                 self.say(tr!("Replay paper processing stopped.").to_owned(), true);
                 return;
             }
@@ -715,9 +742,12 @@ impl ChartWorkspace {
                     self.replay.date_sheet.open(&timeline);
                 }
                 ReplayBarAction::DismissNotice => {}
+                ReplayBarAction::ToggleScenarios => {
+                    self.replay.scenarios.visible = !self.replay.scenarios.visible;
+                }
                 ReplayBarAction::TogglePaperTrading => {
                     if self.replay.paper_run_id.is_some() {
-                        self.replay.paper_run_id = None;
+                        self.replay.end_paper_run();
                     } else {
                         let mut host = lock(paper);
                         if let Ok(replay) = host.replay_paper_mut() {
@@ -780,14 +810,15 @@ impl ChartWorkspace {
             .ok_or(crate::host::paper::replay::ReplayPaperError::InvalidCandle)?;
         let strategy = ReplayStrategyIdentity::manual();
         let replay = host.replay_paper_mut()?;
-        self.replay.paper_run_id = Some(replay.start_run(
-            chart.source,
-            chart.symbol.clone(),
+        let id = replay.start_run(
+            chart.venue_symbol(),
             source.timeframe,
             candle,
             strategy,
             selected,
-        )?);
+        )?;
+        self.replay.paper_run_owner = replay.attach(id);
+        self.replay.paper_run_id = Some(id);
         Ok(())
     }
 }
@@ -814,6 +845,72 @@ mod tests {
             .map(|n| candle(1_000 + n * 100, 100.0 + n as f64))
             .collect();
         (workspace, chart_id)
+    }
+
+    #[test]
+    fn reopening_a_saved_scenario_resumes_its_existing_ledger_at_the_checkpoint() {
+        let (mut workspace, chart_id) = rig();
+        let ctx = egui::Context::default();
+        let timeframe = Timeframe::MINUTE_1;
+        workspace.apply_timeframe(timeframe, &ctx);
+        let candles = vec![
+            candle(60_000, 100.0),
+            candle(120_000, 101.0),
+            candle(180_000, 102.0),
+        ];
+        workspace
+            .charts
+            .iter_mut()
+            .find(|chart| chart.id == chart_id)
+            .unwrap()
+            .candles = candles.clone();
+
+        let mut host = PaperHost::load(workspace.store.clone());
+        let replay = host.replay_paper_mut().unwrap();
+        let strategy = ReplayStrategyIdentity::manual();
+        let profile = replay
+            .register_profile(
+                strategy.clone(),
+                "Scenario".to_owned(),
+                crate::model::paper::PaperCurrency::Usd,
+                1_000.0,
+                PaperAccountSettings::default(),
+            )
+            .unwrap();
+        let id = replay
+            .start_run(
+                degenview_market_core::VenueSymbol::new(DataSource::Binance, "BTCUSDT"),
+                timeframe,
+                &candles[0],
+                strategy,
+                &[profile],
+            )
+            .unwrap();
+        replay.process_bar(id, &candles[1]).unwrap();
+        drop(host);
+
+        let paper = std::sync::Arc::new(std::sync::Mutex::new(PaperHost::load(
+            workspace.store.clone(),
+        )));
+        workspace.queue_replay_resume(id, &lock(&paper), &ctx);
+        workspace.poll_replay_resume(&paper);
+        assert_eq!(workspace.replay.engine.current_ms(), Some(120_000));
+        assert_eq!(workspace.replay.status(), ReplayStatus::Paused);
+        assert_eq!(workspace.replay.paper_run_id(), Some(id));
+        assert!(
+            lock(&paper)
+                .replay_paper_mut()
+                .unwrap()
+                .attach(id)
+                .is_none()
+        );
+        assert!(workspace.replay.engine.step_forward());
+        workspace.process_replay_paper(&paper);
+        let host = lock(&paper);
+        let runs = &host.replay_paper().unwrap().state().runs;
+        assert_eq!(runs.len(), 1);
+        assert_eq!(runs[0].context.id, id);
+        assert_eq!(runs[0].checkpoint.processed_through_ms, Some(180_000));
     }
 
     #[test]

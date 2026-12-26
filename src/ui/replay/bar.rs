@@ -17,6 +17,7 @@ use eframe::egui::{
 
 /// Below this width the timeline drops to a second row.
 const WIDE_ROW_MIN_WIDTH: f32 = 1_040.0;
+const BAR_INSET: i8 = 12;
 /// Below this width the start options collapse into one menu.
 const START_OPTIONS_MIN_WIDTH: f32 = 330.0;
 
@@ -51,13 +52,17 @@ pub struct ReplayBarInput<'a> {
 /// The height the bar needs: one row, or two when the timeline wraps, and a notice below.
 pub fn preferred_height(status: ReplayStatus, width: f32, has_notice: bool) -> f32 {
     let rows = if matches!(status, ReplayStatus::Ready | ReplayStatus::SelectingStart)
-        || width >= WIDE_ROW_MIN_WIDTH
+        || wide_row_fits(width)
     {
         ROW
     } else {
         ROW + SECOND_ROW
     };
     rows + if has_notice { NOTICE } else { 0.0 }
+}
+
+fn wide_row_fits(width: f32) -> bool {
+    width - 2.0 * f32::from(BAR_INSET) >= WIDE_ROW_MIN_WIDTH
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -79,6 +84,7 @@ pub enum ReplayBarAction {
     SetInterval(ReplayInterval),
     DismissNotice,
     TogglePaperTrading,
+    ToggleScenarios,
 }
 
 // MARK: Pure helpers
@@ -202,16 +208,17 @@ const NOTICE: f32 = 38.0;
 pub fn show(ui: &mut egui::Ui, input: &ReplayBarInput) -> Vec<ReplayBarAction> {
     let mut actions = Vec::new();
     let engine = input.engine;
+    let wide = wide_row_fits(ui.available_width());
 
     let frame = egui::Frame::new()
-        .inner_margin(egui::Margin::symmetric(12, 0))
+        .inner_margin(egui::Margin::symmetric(BAR_INSET, 0))
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.spacing_mut().item_spacing.y = 0.0;
             match engine.status {
                 ReplayStatus::Ready => ready_row(ui, input, &mut actions),
                 ReplayStatus::SelectingStart => selecting_row(ui, input, &mut actions),
-                _ if ui.available_width() >= WIDE_ROW_MIN_WIDTH => {
+                _ if wide => {
                     wide_row(ui, input, &mut actions);
                 }
                 _ => narrow_rows(ui, input, &mut actions),
@@ -300,6 +307,7 @@ fn wide_row(ui: &mut egui::Ui, input: &ReplayBarInput, actions: &mut Vec<ReplayB
         |ui, actions| {
             paper_button(ui, input, actions);
             close_button(ui, actions);
+            scenarios_button(ui, actions);
             live_button(ui, actions);
             change_start_button(ui, actions);
             clock(ui, input.engine, false);
@@ -318,24 +326,33 @@ fn narrow_rows(ui: &mut egui::Ui, input: &ReplayBarInput, actions: &mut Vec<Repl
             transport(ui, input, actions);
         },
         |ui, actions| {
-            paper_button(ui, input, actions);
+            if !compact {
+                paper_button(ui, input, actions);
+            }
             close_button(ui, actions);
-            live_button(ui, actions);
+            scenarios_button(ui, actions);
+            if !compact {
+                live_button(ui, actions);
+            }
             change_start_button(ui, actions);
             clock(ui, input.engine, true);
         },
     );
-    let (rect, _) =
-        ui.allocate_exact_size(Vec2::new(ui.available_width(), SECOND_ROW), Sense::hover());
-    let mut lane = ui.new_child(
-        egui::UiBuilder::new()
-            .max_rect(rect)
-            .layout(egui::Layout::left_to_right(egui::Align::Center)),
+    split_row(
+        ui,
+        SECOND_ROW,
+        actions,
+        |ui, actions| {
+            pickers(ui, input, actions);
+            let timeline = (ui.available_width() - GAP).max(60.0);
+            scrubber(ui, input, timeline, actions);
+        },
+        |ui, actions| {
+            if compact {
+                paper_button(ui, input, actions);
+            }
+        },
     );
-    lane.spacing_mut().item_spacing.x = GAP;
-    pickers(&mut lane, input, actions);
-    let timeline = (lane.available_width() - GAP).max(60.0);
-    scrubber(&mut lane, input, timeline, actions);
 }
 
 fn paper_button(ui: &mut egui::Ui, input: &ReplayBarInput, actions: &mut Vec<ReplayBarAction>) {
@@ -364,6 +381,7 @@ fn ready_row(ui: &mut egui::Ui, input: &ReplayBarInput, actions: &mut Vec<Replay
         },
         |ui, actions| {
             close_button(ui, actions);
+            scenarios_button(ui, actions);
             live_button(ui, actions);
         },
     );
@@ -390,6 +408,7 @@ fn selecting_row(ui: &mut egui::Ui, input: &ReplayBarInput, actions: &mut Vec<Re
         },
         |ui, actions| {
             close_button(ui, actions);
+            scenarios_button(ui, actions);
             if pill_button(ui, tr!("Cancel"), tr!("Cancel (Esc)")).clicked() {
                 actions.push(ReplayBarAction::CancelSelection);
             }
@@ -506,6 +525,7 @@ enum Glyph {
     StepBack,
     StepForward,
     Scope,
+    Scenarios,
     Close,
     Play,
 }
@@ -613,6 +633,12 @@ fn paint_glyph(painter: &egui::Painter, center: Pos2, glyph: Glyph, color: Color
                 painter.line_segment([center + from, center + to], Stroke::new(1.2, color));
             }
         }
+        Glyph::Scenarios => icons::paint(
+            painter,
+            Rect::from_center_size(center, Vec2::splat(16.0)),
+            Icon::SidebarRight,
+            color,
+        ),
         Glyph::Close => {
             for (a, b) in [
                 (Vec2::new(-3.5, -3.5), Vec2::new(3.5, 3.5)),
@@ -1080,6 +1106,12 @@ fn clock(ui: &mut egui::Ui, engine: &ReplayEngine, compact: bool) {
 fn close_button(ui: &mut egui::Ui, actions: &mut Vec<ReplayBarAction>) {
     if glyph_button(ui, Glyph::Close, true, tr!("Close Replay")).clicked() {
         actions.push(ReplayBarAction::ReturnToLive);
+    }
+}
+
+fn scenarios_button(ui: &mut egui::Ui, actions: &mut Vec<ReplayBarAction>) {
+    if glyph_button(ui, Glyph::Scenarios, true, tr!("Replay scenarios")).clicked() {
+        actions.push(ReplayBarAction::ToggleScenarios);
     }
 }
 
@@ -1582,6 +1614,8 @@ mod tests {
         for (name, width, light) in [
             ("replay-wide-dark", 1_240.0, false),
             ("replay-wide-light", 1_240.0, true),
+            ("replay-reported-width-dark", 1_104.0, false),
+            ("replay-breakpoint-dark", 1_048.0, false),
             ("replay-mid-dark", 820.0, false),
             ("replay-mid-light", 820.0, true),
             ("replay-narrow-dark", 460.0, false),
@@ -1613,7 +1647,7 @@ mod tests {
                             notice: *notice,
                             resolved_interval: Some(ReplayInterval::FiveMinutes),
                             available_intervals: &available,
-                            paper_enabled: false,
+                            paper_enabled: engine.status == ReplayStatus::Paused,
                         };
                         egui::Panel::top(egui::Id::unique(("bar", index)))
                             .exact_size(preferred_height(engine.status, width, notice.is_some()))
