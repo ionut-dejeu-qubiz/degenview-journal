@@ -326,6 +326,7 @@ pub(super) fn show(
         {
             state.stage = Stage::Confirming(binding.clone());
         } else {
+            actions.push(SheetAction::SubmissionStarted(binding.clone()));
             state.stage = Stage::Sending(backend.submit(market, &state.draft, &binding));
         }
     }
@@ -335,7 +336,9 @@ pub(super) fn show(
 
     state.expire_review(backend, &gate);
     review::show(ui, state, context, &check, actions);
-    state.take_send_result();
+    if let Some(result) = state.take_send_result() {
+        actions.push(SheetAction::SubmissionFinished(result));
+    }
     state.poll_cancels();
 
     ui.add_space(16.0);

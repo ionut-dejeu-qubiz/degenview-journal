@@ -71,8 +71,13 @@ pub struct MoreItem {
 }
 
 /// What the panel asks of its host, the same for every venue.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub enum PanelEvent {
+    EditPaperPosition {
+        account_id: u64,
+        instrument_key: String,
+    },
+    EditBrokerPosition(String),
     Close,
     /// "New order": the order sheet takes it from here.
     NewOrder,
@@ -82,7 +87,7 @@ pub enum PanelEvent {
     Venue(PillAction),
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub enum HeaderEvent {
     Panel(PanelEvent),
     Chip(ChipPick),

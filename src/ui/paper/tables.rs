@@ -82,6 +82,10 @@ pub struct Context {
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum PaperTableAction {
+    EditPosition {
+        account_id: u64,
+        instrument_key: String,
+    },
     /// Close at market. Keyed by account and instrument key.
     ClosePosition {
         account_id: u64,
@@ -294,6 +298,7 @@ pub struct PositionsInput<'a> {
 
 #[derive(Default)]
 pub struct PositionsState {
+    pub(crate) selected: Option<(u64, String)>,
     pending_reverse: Option<(u64, String)>,
 }
 
@@ -337,6 +342,31 @@ pub fn positions_table(
         input.positions.len(),
         |ui, row, column| {
             let position = &input.positions[row];
+            if column < cols.len() - 1 {
+                ui.style_mut().interaction.selectable_labels = false;
+                let id = ui.scope_id().with((
+                    "edit-position",
+                    position.account_id,
+                    &position.instrument.key,
+                    column,
+                ));
+                let rect = ui.max_rect();
+                let response = ui.interact(rect, id, egui::Sense::click());
+                if column == 0
+                    && state.selected.as_ref().is_some_and(|(account, key)| {
+                        *account == position.account_id && key == &position.instrument.key
+                    })
+                {
+                    ui.painter()
+                        .rect_filled(rect.shrink(2.0), 4.0, theme::card_fill(true));
+                }
+                if response.double_clicked() {
+                    actions.push(PaperTableAction::EditPosition {
+                        account_id: position.account_id,
+                        instrument_key: position.instrument.key.clone(),
+                    });
+                }
+            }
             let weak = theme::text_secondary();
             let primary = theme::text_primary();
             match column {

@@ -59,7 +59,7 @@ pub struct SheetInput<'a> {
     pub replay: bool,
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub enum SheetAction {
     PickVenue(TradingVenue),
     /// "Add broker…": show the list of venues in Settings.
@@ -72,6 +72,8 @@ pub enum SheetAction {
     Close,
     ReviewSuggestion,
     SubmitSuggestion,
+    SubmissionStarted(crate::trading::model::Binding),
+    SubmissionFinished(Option<String>),
 }
 
 pub fn show(ui: &mut egui::Ui, state: &mut SheetState, input: &SheetInput) -> Vec<SheetAction> {

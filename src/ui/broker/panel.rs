@@ -173,6 +173,7 @@ pub struct PanelContext {
 pub struct BrokerPanelState {
     tab: BrokerTab,
     selected: BTreeSet<String>,
+    focused_order: Option<String>,
     history: Paged<OrderRow>,
     history_choice: HistoryChoice,
     /// The orders the History list was last judged against: see [`finished_orders_mark`].
@@ -194,6 +195,7 @@ impl Default for BrokerPanelState {
         Self {
             tab: BrokerTab::Orders,
             selected: BTreeSet::new(),
+            focused_order: None,
             history: Paged::default(),
             history_choice: HistoryChoice::All,
             history_mark: None,
@@ -244,6 +246,13 @@ pub fn dialogs_only(
 }
 
 impl BrokerPanelState {
+    pub(crate) fn focus_position(&mut self, parent: Option<String>) {
+        if parent.is_some() {
+            self.tab = BrokerTab::Orders;
+        }
+        self.focused_order = parent;
+    }
+
     /// Whether any question is open (the workspace keeps drawing them while the panel is closed).
     pub fn has_dialog(&self) -> bool {
         self.edit.is_some() || self.cancel_ask.is_some()
@@ -443,7 +452,7 @@ pub fn ui(
     watch_history(state, &rows);
     let commands = backend.broker_commands();
     match state.tab {
-        BrokerTab::Orders => orders_tab(ui, state, commands, &rows, context),
+        BrokerTab::Orders => orders_tab(ui, state, commands, &rows, context, &mut actions),
         BrokerTab::History => history_tab(ui, state, commands),
         BrokerTab::Fills => fills_tab(ui, state, commands, backend.recent_fills()),
         BrokerTab::Balances => balances_tab(ui, backend),
@@ -565,13 +574,22 @@ fn orders_tab(
     commands: Option<&dyn BrokerCommands>,
     rows: &[OrderRow],
     context: PanelContext,
+    panel_events: &mut Vec<PanelEvent>,
 ) {
     let mut selected = state.selected.clone();
-    let actions = tables::orders(ui, "broker-orders", rows, &mut selected, true);
+    let actions = tables::orders(
+        ui,
+        "broker-orders",
+        rows,
+        &mut selected,
+        true,
+        state.focused_order.as_deref(),
+    );
     state.selected = selected;
 
     for action in actions {
         match action {
+            OrderAction::OpenPosition(id) => panel_events.push(PanelEvent::EditBrokerPosition(id)),
             OrderAction::Check(id) => {
                 if let Some(commands) = commands {
                     state.flights.push(Flight::Retry(commands.retry(&id)));

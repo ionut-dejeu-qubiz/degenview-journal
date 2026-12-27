@@ -218,6 +218,7 @@ fn gallery_of_the_panel() {
                                         &rows,
                                         &mut Default::default(),
                                         false,
+                                        None,
                                     );
                                 }
                                 _ => {
@@ -388,6 +389,7 @@ fn the_panel_draws_in_the_pseudo_locale() {
                                             &rows,
                                             &mut Default::default(),
                                             false,
+                                            None,
                                         );
                                     }
                                     _ => {

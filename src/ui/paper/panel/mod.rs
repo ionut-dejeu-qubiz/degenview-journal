@@ -172,6 +172,13 @@ impl Default for PaperPanel {
 }
 
 impl PaperPanel {
+    pub(crate) fn focus_position(&mut self, selected: Option<(u64, String)>) {
+        if selected.is_some() && self.positions.selected != selected {
+            self.header.tab = PaperTab::Positions;
+        }
+        self.positions.selected = selected;
+    }
+
     pub fn show_trading_on_charts(&self) -> bool {
         self.show_trading_on_charts
     }
@@ -294,6 +301,7 @@ impl PaperPanel {
                         &rows,
                         &mut self.selected_orders,
                         false,
+                        None,
                     );
                     table_actions = asked
                         .into_iter()
@@ -327,6 +335,21 @@ impl PaperPanel {
         }
 
         self.apply_header_actions(header_actions, host, account);
+        table_actions.retain(|action| {
+            if let PaperTableAction::EditPosition {
+                account_id,
+                instrument_key,
+            } = action
+            {
+                panel_actions.push(PanelEvent::EditPaperPosition {
+                    account_id: *account_id,
+                    instrument_key: instrument_key.clone(),
+                });
+                false
+            } else {
+                true
+            }
+        });
         self.apply_table_actions(table_actions, host);
         self.apply_footer_actions(footer_actions, host, account_id);
         if std::mem::take(&mut self.export_requested) {
@@ -533,6 +556,7 @@ impl PaperPanel {
                     &rows,
                     &mut self.selected_orders,
                     false,
+                    None,
                 )
                 .into_iter()
                 .filter_map(|action| match action {
@@ -565,6 +589,7 @@ impl PaperPanel {
 
         for action in table_actions {
             let result = match action {
+                PaperTableAction::EditPosition { .. } => continue,
                 PaperTableAction::ClosePosition { instrument_key, .. } => host.close_position(
                     run_id,
                     crate::model::paper::replay::ReplayPaperProfileId(profile_id),
@@ -849,6 +874,7 @@ impl PaperPanel {
         let mut failures = Vec::new();
         for action in actions {
             let result = match action {
+                PaperTableAction::EditPosition { .. } => continue,
                 PaperTableAction::ClosePosition {
                     account_id,
                     instrument_key,

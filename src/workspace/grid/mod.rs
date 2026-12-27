@@ -787,6 +787,17 @@ impl ChartWorkspace {
         let mut paper_host_actions = Vec::new();
         for action in paper_actions {
             match action {
+                crate::ui::paper::chart_trading::PaperOverlayAction::EditPosition {
+                    chart_id,
+                    account_id,
+                    instrument_key,
+                } => self.open_paper_position(
+                    paper_host,
+                    Some(chart_id),
+                    account_id,
+                    &instrument_key,
+                    &ctx,
+                ),
                 crate::ui::paper::chart_trading::PaperOverlayAction::UpdateTicketDraftPrice {
                     chart_id,
                     account_id,

@@ -172,7 +172,11 @@ impl ChartWorkspace {
         panel_events
     }
 
-    pub(in crate::workspace) fn show_replay_profile_settings(&mut self, ui: &mut egui::Ui, host: &mut PaperHost) {
+    pub(in crate::workspace) fn show_replay_profile_settings(
+        &mut self,
+        ui: &mut egui::Ui,
+        host: &mut PaperHost,
+    ) {
         use crate::model::paper::replay::ReplayStrategyIdentity;
         ui.add_space(8.0);
         ui.label(kit::text(
@@ -226,7 +230,10 @@ impl ChartWorkspace {
                 if self.trade.replay_profile_remove == Some(profile.id) {
                     ui.label(crate::ui::paper::header::delete_title(&profile.name));
                     if ui.small_button(tr!("Delete")).clicked() {
-                        match host.replay_paper_mut().and_then(|replay| replay.remove_profile(profile.id)) {
+                        match host
+                            .replay_paper_mut()
+                            .and_then(|replay| replay.remove_profile(profile.id))
+                        {
                             Ok(()) => {
                                 if self.trade.replay_profile_edit == Some(profile.id) {
                                     self.trade.replay_profile_edit = None;
@@ -438,7 +445,6 @@ impl ChartWorkspace {
             kit::REGULAR,
             crate::ui::theme::text_secondary(),
         ));
-
     }
 
     /// Hands each market chart's latest price to the paper host. Runs whether or not the Paper
@@ -541,6 +547,7 @@ impl ChartWorkspace {
     }
 
     pub(in crate::workspace) fn configure_paper_cards(&mut self, host: &PaperHost) {
+        self.validate_paper_position_editor(host);
         let replay_snapshot = self.replay.paper_run_id().and_then(|run_id| {
             host.replay_paper()
                 .ok()?
@@ -559,6 +566,7 @@ impl ChartWorkspace {
         let account =
             account_id.and_then(|id| snapshot.accounts.iter().find(|account| account.id == id));
         let controls_enabled = self.trade.panel_visible && !self.trade.venue.is_live();
+        let focused_chart = self.focused_market_chart_id();
         let markers_enabled = controls_enabled
             && self.trade.paper_panel.show_trading_on_charts()
             && account.is_some();
@@ -604,7 +612,7 @@ impl ChartWorkspace {
             let ticket_bracket_draft = ticket_draft
                 .as_ref()
                 .filter(|(ticket_market, _, _, _)| ticket_market == &market)
-                .filter(|_| chart_enabled)
+                .filter(|_| chart_enabled && focused_chart == Some(chart.id))
                 .and_then(|(_, draft, draft_key, _)| {
                     let reference_price = snapshot
                         .quotes
@@ -654,6 +662,14 @@ impl ChartWorkspace {
                 && account.is_some()
                 && (!self.replay.is_engaged() || self.replay.paper_run_id().is_some());
             chart.chart.paper.bracket_edit_allowed = paper_edits_allowed;
+            chart.chart.paper.position_bracket_edit_allowed = paper_edits_allowed
+                && !host.load_failed()
+                && (self.replay.paper_run_id().is_some()
+                    || self
+                        .trade
+                        .paper_position
+                        .as_ref()
+                        .is_some_and(|editor| editor.chart_id == chart.id));
             chart.chart.paper.order_edit_allowed = chart_enabled && account.is_some();
             chart.chart.paper.ticket_draft_edit_allowed = ticket_draft_edit_allowed;
             chart
@@ -689,14 +705,7 @@ impl ChartWorkspace {
                 .into_iter()
                 .filter(|bracket| bracket.parent.instrument.key == key)
                 .collect();
-            if !chart.chart.paper.bracket_edit_allowed
-                || chart
-                    .chart
-                    .paper
-                    .bracket_proposal
-                    .as_ref()
-                    .is_some_and(|edit| !chart_brackets.iter().any(|bracket| edit.matches(bracket)))
-            {
+            if !chart.chart.paper.position_bracket_edit_allowed {
                 chart.chart.paper.bracket_proposal = None;
             }
             if !chart.chart.paper.bracket_edit_allowed
@@ -752,6 +761,12 @@ impl ChartWorkspace {
         draft: &TradeDraft,
         reference_price: Option<f64>,
     ) -> Option<PaperBracketDraft> {
+        let quantity = ticket_price(&draft.size_text)?;
+        if quantity < instrument.minimum_quantity
+            || !crate::model::paper::ticket::is_aligned(quantity, instrument.quantity_increment)
+        {
+            return None;
+        }
         let mut levels = Vec::new();
         let mut add_level = |field: Option<DraftField>, label: &str, text: &str| {
             if let Some(price) = ticket_price(text) {
@@ -847,9 +862,7 @@ impl ChartWorkspace {
         if levels.is_empty() {
             return None;
         }
-        let quantity = (!draft.spend_in_quote)
-            .then(|| ticket_price(&draft.size_text))
-            .flatten();
+        let quantity = (!draft.spend_in_quote).then_some(quantity);
         Some(PaperBracketDraft {
             chart_id,
             account_id,
@@ -1053,8 +1066,17 @@ impl ChartWorkspace {
             || !self.trade.panel_visible
             || self.trade.venue != TradingVenue::Paper
             || self.replay.is_engaged()
+            || self.focused_market_chart_id() != Some(chart_id)
             || snapshot.selected_account_id != Some(edit.account_id)
-            || !chart.chart.paper.bracket_edit_allowed
+            || !self.trade.paper_position.as_ref().is_some_and(|editor| {
+                editor.chart_id == chart.id
+                    && editor.account_id == edit.account_id
+                    && editor.instrument_key == edit.instrument_key
+                    && snapshot
+                        .positions
+                        .iter()
+                        .any(|position| editor.matches(position))
+            })
             || Self::paper_instrument(chart).key != edit.instrument_key
             || !bracket_matches
             || chart.chart.paper.bracket_proposal.as_ref() != Some(edit)
@@ -1287,7 +1309,8 @@ impl ChartWorkspace {
                         crate::model::paper::PaperTradingError::InvalidTransition,
                     ))
                 }
-                PaperOverlayAction::UpdateBracketProposal(_)
+                PaperOverlayAction::EditPosition { .. }
+                | PaperOverlayAction::UpdateBracketProposal(_)
                 | PaperOverlayAction::UpdatePendingBracketProposal(_)
                 | PaperOverlayAction::UpdateTicketDraftPrice { .. }
                 | PaperOverlayAction::RemoveTicketDraft { .. }
@@ -1716,12 +1739,28 @@ mod tests {
     fn a_new_bracket_ticket_gets_drag_handles_at_the_current_reference_price() {
         let mut draft = TradeDraft::new(Side::Buy);
         draft.bracket = true;
+        let instrument = PaperInstrument::chart("BTCUSDT", "BTC/USDT", DataSource::Binance);
+        for invalid in ["", "0", "-1", "invalid", "0.00000000001"] {
+            draft.size_text = invalid.to_owned();
+            assert!(
+                ChartWorkspace::paper_bracket_draft(
+                    7,
+                    Some(1),
+                    instrument.clone(),
+                    &draft.key(),
+                    &draft,
+                    Some(100.0)
+                )
+                .is_none(),
+                "draft chart bracket was visible for {invalid:?}"
+            );
+        }
         draft.size_text = "2".to_owned();
 
         let projection = ChartWorkspace::paper_bracket_draft(
             7,
             Some(1),
-            PaperInstrument::chart("BTCUSDT", "BTC/USDT", DataSource::Binance),
+            instrument,
             &draft.key(),
             &draft,
             Some(100.0),
@@ -1746,6 +1785,7 @@ mod tests {
     #[test]
     fn a_market_ticket_uses_its_current_quote_for_the_fixed_entry() {
         let mut draft = TradeDraft::new(Side::Buy);
+        draft.size_text = "2".to_owned();
         draft.class = OrderClass::Market;
         draft.bracket = true;
         draft.price_text = "90".to_owned();
@@ -1769,6 +1809,7 @@ mod tests {
     #[test]
     fn ticket_entry_remains_on_chart_when_brackets_are_disabled() {
         let mut draft = TradeDraft::new(Side::Buy);
+        draft.size_text = "2".to_owned();
         draft.price_text = "100".to_owned();
         draft.bracket = false;
         draft.take_profit_text = "120".to_owned();
@@ -1871,7 +1912,14 @@ mod tests {
         .unwrap();
         let bracket = host.snapshot().working_brackets(account_id).remove(0);
         let proposal = bracket.edit(Some(125.0), Some(45.0)).unwrap();
-        workspace.charts[0].chart.paper.bracket_edit_allowed = true;
+        workspace.open_paper_position(
+            &host,
+            Some(chart_id),
+            account_id,
+            &bracket.instrument_key,
+            &ctx,
+        );
+        workspace.configure_paper_cards(&host);
         workspace.charts[0].chart.paper.bracket_proposal = Some(proposal.clone());
         workspace
             .apply_paper_bracket_leg(
@@ -1993,6 +2041,8 @@ mod tests {
         })
         .unwrap();
 
+        let instrument_key = ChartWorkspace::paper_instrument(&workspace.charts[0]).key;
+        workspace.open_paper_position(&host, Some(chart_id), account_id, &instrument_key, &ctx);
         workspace.configure_paper_cards(&host);
         let unprotected = workspace.charts[0].chart.paper.brackets[0].clone();
         assert!(unprotected.is_unprotected_position());

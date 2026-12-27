@@ -363,23 +363,25 @@ impl SheetState {
     }
 
     /// Takes the venue's answer to a send, when it has one.
-    pub(super) fn take_send_result(&mut self) {
+    pub(super) fn take_send_result(&mut self) -> Option<Option<String>> {
         let Stage::Sending(task) = &mut self.stage else {
-            return;
+            return None;
         };
-        let Some(result) = task.poll().cloned() else {
-            return;
-        };
+        let result = task.poll().cloned()?;
         self.stage = Stage::Editing;
         match result {
-            Ok(_) => {
+            Ok(submitted) => {
                 // The order is on its way: what was typed for it is done with, the side and prices stay.
                 self.draft.size_text.clear();
                 self.draft.take_profit_text.clear();
                 self.draft.stop_loss_text.clear();
                 self.say(tr!("Order placed."), false);
+                Some(Some(submitted.id))
             }
-            Err(text) => self.say(text, true),
+            Err(text) => {
+                self.say(text, true);
+                Some(None)
+            }
         }
     }
 

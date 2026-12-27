@@ -17,6 +17,7 @@ use std::sync::{Arc, Mutex};
 
 pub(in crate::workspace) mod broker;
 pub(in crate::workspace) mod paper;
+mod position;
 pub(in crate::workspace) mod sheet;
 
 pub(in crate::workspace) struct TradeSide {
@@ -50,6 +51,10 @@ pub(in crate::workspace) struct TradeSide {
     replay_profile_slippage_ticks: String,
     replay_profile_leverage: [String; 5],
     replay_history_run_id: Option<crate::model::paper::replay::ReplayPaperRunId>,
+    submission: Option<position::Submission>,
+    paper_position: Option<position::PaperPositionEditor>,
+    position_editor_revision: u64,
+    broker_position_context: Option<position::TradeContext>,
 }
 
 impl Default for TradeSide {
@@ -79,6 +84,10 @@ impl Default for TradeSide {
             replay_profile_slippage_ticks: "0".to_owned(),
             replay_profile_leverage: std::array::from_fn(|_| "1".to_owned()),
             replay_history_run_id: None,
+            submission: None,
+            paper_position: None,
+            position_editor_revision: 0,
+            broker_position_context: None,
         }
     }
 }
@@ -107,6 +116,7 @@ impl TradeSide {
 
     /// Opens the orders panel and the order sheet beside it.
     pub(in crate::workspace) fn open_panel(&mut self) {
+        self.clear_position_editor();
         self.panel_visible = true;
         self.sheet_visible = true;
     }
@@ -137,7 +147,18 @@ impl TradeSide {
         self.panel_visible = !self.panel_visible;
         self.sheet_visible = self.panel_visible;
         if !self.panel_visible {
+            self.clear_position_editor();
             self.invalidate_suggestion();
+        }
+    }
+
+    fn clear_position_editor(&mut self) {
+        self.submission = None;
+        self.paper_position = None;
+        self.paper_panel.focus_position(None);
+        if self.broker_position_context.take().is_some() {
+            self.broker_panel.close_order_entry();
+            self.broker_panel.focus_position(None);
         }
     }
 
@@ -167,12 +188,15 @@ impl ChartWorkspace {
         };
         if let Some(result) = self.poll_suggestion_paper(&key) {
             self.trade.suggestion_sending = None;
-            let success = matches!(
-                result,
-                Ok(crate::store::trade_suggestion::PaperCommit::Linked(_)
-                    | crate::store::trade_suggestion::PaperCommit::AlreadyLinked(_))
-            );
             if self.trade.sheet.is_suggestion(&key) {
+                let accepted = match result {
+                    Ok(
+                        crate::store::trade_suggestion::PaperCommit::Linked(link)
+                        | crate::store::trade_suggestion::PaperCommit::AlreadyLinked(link),
+                    ) => Some(link.parent_order_id.to_string()),
+                    _ => None,
+                };
+                let success = accepted.is_some();
                 self.trade.sheet.finish_suggestion_send(
                     if success {
                         crate::i18n::tr!("Order placed.")
@@ -181,6 +205,7 @@ impl ChartWorkspace {
                     },
                     !success,
                 );
+                self.finish_trade_submission(accepted);
             }
         }
     }
@@ -192,8 +217,10 @@ impl ChartWorkspace {
         paper: &Arc<Mutex<PaperHost>>,
     ) -> Vec<WorkspaceAction> {
         let mut actions = Vec::new();
+        self.validate_broker_position_editor();
         self.poll_suggestion_ticket_submission();
-        if self.trade.sheet_visible {
+        let drew_ticket = self.trade.sheet_visible;
+        if drew_ticket {
             let sheet_actions = egui::Panel::right(egui::Id::unique(("trade_sheet", self.id)))
                 .resizable(true)
                 .default_size(340.0)
@@ -208,6 +235,7 @@ impl ChartWorkspace {
                 .inner;
             actions.extend(sheet_actions);
         }
+        self.poll_trade_position(paper);
 
         if self.trade.panel_visible {
             let mut panel_actions: Vec<WorkspaceAction> = Vec::new();
@@ -263,8 +291,33 @@ impl ChartWorkspace {
                 .inner;
             actions.extend(panel_actions);
             for event in events {
-                self.apply_panel_event(event, &mut actions);
+                if let ui::trade::panel_header::PanelEvent::EditPaperPosition {
+                    account_id,
+                    instrument_key,
+                } = event
+                {
+                    self.open_paper_position(
+                        &lock(paper),
+                        None,
+                        account_id,
+                        &instrument_key,
+                        ui.ctx(),
+                    );
+                } else {
+                    self.apply_panel_event(event, &mut actions);
+                }
             }
+        }
+        if !drew_ticket && self.trade.paper_position.is_some() {
+            egui::Panel::right(egui::Id::unique(("paper_position", self.id)))
+                .resizable(true)
+                .default_size(340.0)
+                .min_size(300.0)
+                .max_size(460.0)
+                .frame(egui::Frame::new().fill(ui::kit::window()))
+                .show(ui, |ui| {
+                    self.show_paper_position_editor(ui, &mut lock(paper))
+                });
         }
         actions
     }

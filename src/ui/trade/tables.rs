@@ -20,6 +20,7 @@ use crate::ui::{kit, theme};
 /// What the user asked of an order, by the id the venue gave it.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum OrderAction {
+    OpenPosition(String),
     Cancel(String),
     Edit(String),
     /// An order sent whose answer was lost: look it up.
@@ -161,6 +162,7 @@ pub fn orders(
     rows: &[OrderRow],
     selected: &mut BTreeSet<String>,
     allow_edit: bool,
+    focused: Option<&str>,
 ) -> Vec<OrderAction> {
     selected.retain(|id| rows.iter().any(|row| &row.id == id && row.can_cancel));
     if rows.is_empty() {
@@ -207,6 +209,26 @@ pub fn orders(
                 }
             }
             1 => {
+                if focused == Some(row.id.as_str()) {
+                    ui.painter().rect_filled(
+                        ui.max_rect().shrink(2.0),
+                        4.0,
+                        theme::card_fill(true),
+                    );
+                }
+                if allow_edit
+                    && row.filled > Decimal::ZERO
+                    && !row.pending
+                    && ui
+                        .interact(
+                            ui.max_rect(),
+                            ui.scope_id().with("open-position"),
+                            egui::Sense::click(),
+                        )
+                        .double_clicked()
+                {
+                    actions.push(OrderAction::OpenPosition(row.id.clone()));
+                }
                 ui.spacing_mut().item_spacing.x = 8.0;
                 if let Some(source) = row.source {
                     let (rect, _) =
@@ -214,7 +236,9 @@ pub fn orders(
                     kit::chart_icon(ui, rect, &row.market, source, false);
                 }
                 ui.add(
-                    egui::Label::new(kit::text(&row.market, 12.5, kit::SEMIBOLD, dim)).truncate(),
+                    egui::Label::new(kit::text(&row.market, 12.5, kit::SEMIBOLD, dim))
+                        .selectable(!allow_edit)
+                        .truncate(),
                 );
             }
             2 => grid::tag(

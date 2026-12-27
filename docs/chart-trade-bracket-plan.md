@@ -37,6 +37,28 @@ Here is a comprehensive set of product, UX, and engineering requirements to buil
 
 ### 2. Interactive Editing & Drag-and-Drop Behavior
 
+#### New orders and open trades
+
+1. **Set the order size.** Keep the chart's entry controls available while the Trading panel is
+   open. Show the new-order bracket on the chart as soon as the user selects or enters a valid
+   size for that ticket. Until then, hide the draft entry pill, TP/SL handles and lines, draft
+   price tags, and shaded regions. Clearing the size or making it invalid hides the bracket
+   again. Preserve any TP/SL values in the ticket and recalculate the chart's quantity and risk
+   estimates when the size is valid again.
+2. **Submit and focus the resulting trade.** Once Paper or the broker confirms acceptance, dismiss
+   the new-order bracket and close its ticket. When the venue confirms an open position resulting
+   from that submission, focus its row in the Trading panel and open its TP/SL editor on the
+   chart. If the order is still working without a fill, wait for a confirmed open position. A
+   rejection keeps the draft available for correction, and an unconfirmed submission follows the
+   existing pending-order flow. If the order finishes without opening a position, end the
+   handoff.
+3. **Edit an existing open trade.** Double-click the specific open-position row in the Trading
+   panel or its visible entry pill on the chart to focus that position and open the same TP/SL
+   editor. Initialize it from the position's confirmed open quantity and linked protection.
+   The user can drag either supported level or enter its price in the existing trading panel
+   controls. The average-entry price stays fixed. Offer missing levels where the venue supports
+   adding them, and keep the existing Paper Apply and broker preview/confirmation steps.
+
 * **Vertical Price Dragging:**
 * Dragging a pill vertically along the chart canvas must smoothly move its horizontal line, update the price axis tag in real time, and recalculate risk/reward metrics on the fly.
 * Snap price updates to the instrument’s **tick size / minimum price increment** (e.g., `0.25` or `1.00` depending on symbol specs).
@@ -67,9 +89,10 @@ Here is a comprehensive set of product, UX, and engineering requirements to buil
   just decorative or a preview of live controls. Chart entry controls open the existing paper
   ticket for that chart's market. A filled position shows its associated working TP/SL group when
   the account's existing position/order chart-visibility settings allow it; the entry/average-fill
-  line is fixed. Applying an edit routes through the paper engine and PaperHost, which persist the
-  bracket as one operation. Missing accounts, unsupported markets, replay, and unavailable bracket
-  legs show a clear reason and never fall through to a live broker.
+  line is fixed. Editable handles appear for the focused position while its TP/SL editor is active.
+  Applying an edit routes through the paper engine and PaperHost, which persist the bracket as one
+  operation. Missing accounts, unsupported markets, replay, and unavailable bracket legs show a
+  clear reason and never fall through to a live broker.
 * **A specific broker:** show controls only for the broker selected in this tab, and only on a
   chart for that broker's own market source. Entry controls open the existing broker ticket; order
   and bracket controls are offered only when the connected account, market rules, and explicit
@@ -223,16 +246,34 @@ Here is a comprehensive set of product, UX, and engineering requirements to buil
 ### 6.4 Keep ticket preview as a separate draft flow
 
 * The order sheet's `TradeDraft` remains the single source of truth. A fresh ticket enables TP/SL
-  when its venue and order class support brackets, but both prices start blank. The chart projects
-  that open draft automatically and shows a draggable `DRAFT TP` and `DRAFT SL` handle at the
-  ticket's entry price, or at the side-specific current quote/reference when there is no priced
-  entry. Dropping a handle fills only that field with a snapped price; the chart never invents an
-  offset or submits the ticket.
+  when its venue and order class support brackets, but both prices start blank. Gate the entire
+  chart draft projection on an explicitly selected or entered size that passes the ticket's
+  quantity rules for the current instrument and venue. An unset, zero, or otherwise invalid size
+  keeps the projection hidden. Once the size is valid, show the set levels at their prices and
+  dock each supported blank `DRAFT TP` or `DRAFT SL` handle around the ticket's entry price.
+  For an unpriced entry, use the side-specific quote as the reference. Dropping a handle writes
+  the snapped price to that field only.
 * The order sheet reruns its normal checks and preview after each chart edit. The chart never
   submits the draft. Closing the sheet or changing venue, account, market, or replay removes the
   draft projection.
 * Keep draft entry/TP/SL visually distinct from accepted working orders and filled-position
   brackets. Only offer fields the selected venue and order class support.
+
+#### Position selection and submission handoff
+
+* Route double-click and post-submit focus through the same workspace action. Resolve the specific
+  position and its linked protection from the current venue snapshot using the venue, account,
+  instrument, and authoritative order or position identity. If the venue reports a net position,
+  use the position the confirmed fill updated. A partial fill may open the editor for the
+  confirmed open quantity. If the identity is ambiguous, keep the current focus.
+* Keep any pending focus request in transient workspace state and bind it to the originating
+  ticket and chart context. Clear it when the user selects another trade, starts another ticket,
+  closes the Trading panel, or changes the chart, venue, account, connection, or replay state.
+  A late response cannot move focus after the user has left that context.
+* Start the position editor from the venue snapshot. Discard the ticket's chart projection on
+  acceptance, including its handles, price tags and shaded regions. Confirmed position and order
+  overlays still follow their visibility preferences. When switching or closing the position
+  editor, discard unapplied edits.
 
 #### Planned direct-manipulation design
 
@@ -243,8 +284,9 @@ preview/confirmation requirements above. A preview never changes a confirmed ord
 
 **Canvas and inspector**
 
-* Show a floating entry pill on its dashed price line with the draft's Buy/Sell side, quantity,
-  order type, a drag grip when its price is editable, and a dismiss action. Dismissing an
+* Once the user sets a valid size, show a floating entry pill on its dashed price line with the
+  draft's Buy/Sell side, quantity, order type, a drag grip when its price is editable, and a
+  dismiss action. Dismissing an
   unsubmitted draft closes its ticket and removes its preview; it does not cancel a working order.
   Editing a working entry remains the existing order-edit flow; a filled entry remains fixed.
 * Dock a compact TP or SL handle near the draft entry when that supported exit has no price. For
@@ -384,7 +426,7 @@ The remaining direct-manipulation design and acceptance checks above are not yet
 project only the open sheet's draft. New tickets show blank TP/SL drag handles where brackets are
 supported; a drop writes the chosen field to `TradeDraft` and never sends an order. Broker draft
 actions carry market, venue, account/connection binding and a draft key. Live draft preview is
-absent from the default app build while the broker dependency remains pinned to 0.4.0.
+absent from the default app build because the pinned broker dependency lacks the attached-order API.
 
 ### 6.5 Add live broker support only behind verified capabilities
 
@@ -404,7 +446,7 @@ absent from the default app build while the broker dependency remains pinned to 
   fingerprint and normal preview/review flow, and derives chart brackets only from matching
   parent/child IDs and broker-reported quantity. A chart drag changes one draft field, never writes
   directly to the host, and cancelling either displayed level requests the whole OCO group.
-* **Release is gated.** The app still pins `degenview-brokers` 0.4.0, which lacks this API. The new
+* **Release is gated.** The pinned `degenview-brokers` crate lacks this API. The new
   app code requires both the opt-in `broker-brackets` feature and the explicit
   `DEGENVIEW_BROKER_BRACKETS_API=1` local-build gate; it was validated with a temporary local path
   patch. Do not enable it by default, add a path/git dependency, or publish from this task. The
@@ -438,10 +480,18 @@ absent from the default app build while the broker dependency remains pinned to 
    The group is fingerprinted, persisted through PaperHost and rebased if its sibling is staged.
 6. **Coinbase/live bracket management — implemented behind a release gate.** Adapter and fake
    exchange work are in the external `degenview-brokers` feature branch; the app's generic chart,
-   ticket and edit integration is opt-in because its committed dependency remains pinned to 0.4.0.
+   ticket and edit integration is opt-in because its committed dependency lacks the attached-order API.
    The external crate and app feature build pass their focused suites. A maintainer release and pin
    update, plus live-service verification of attached-child edits, remain required before the
    feature can be enabled by default.
+7. **Order sizing and position editing workflow.** Paper uses the quantity on the ticket to gate
+   the draft bracket. Double-clicking an open position or receiving its confirmed fill opens its
+   editor beside the chart. The handoff follows the submitted order through the Paper ledger.
+   The broker path uses the accepted order ID and the linked bracket reported by the adapter.
+   Test unset or invalid sizes, selection among several open positions, immediate and delayed
+   fills, rejection, and context changes. An unconfirmed broker submission stays in the broker's
+   existing reconciliation flow. The pinned crate (0.14.0) does not expose the attached-order API
+   the opt-in build requires, so live bracket verification still needs a compatible crate.
 
 The Paper path remains usable with the app's pinned dependency. The live path, including ticket
 draft preview, is implemented and fake-tested only when built with `broker-brackets` against the

@@ -374,6 +374,7 @@ impl ChartWorkspace {
     ) {
         match action {
             SheetAction::PickVenue(venue) => {
+                self.trade.clear_position_editor();
                 self.trade.venue = venue;
                 hub.set_last_used(venue);
             }
@@ -395,8 +396,11 @@ impl ChartWorkspace {
             }
             SheetAction::Close => {
                 self.trade.sheet_visible = false;
+                self.trade.submission = None;
                 self.trade.invalidate_suggestion();
             }
+            SheetAction::SubmissionStarted(binding) => self.track_trade_submission(binding),
+            SheetAction::SubmissionFinished(order_id) => self.finish_trade_submission(order_id),
             SheetAction::ReviewSuggestion => {
                 let entry = self.trade.suggestion_entry.clone();
                 let paper = hub.paper_host().clone();
@@ -433,6 +437,9 @@ impl ChartWorkspace {
                         });
                 if submitted {
                     self.trade.suggestion_sending = entry.map(|entry| entry.key);
+                    if let Some(backend) = hub.backend(TradingVenue::Paper) {
+                        self.track_trade_submission(backend.binding());
+                    }
                 } else {
                     self.trade
                         .sheet
@@ -519,9 +526,13 @@ impl ChartWorkspace {
         match event {
             PanelEvent::Close => {
                 self.trade.panel_visible = false;
+                self.trade.sheet_visible = false;
+                self.trade.clear_position_editor();
                 self.trade.invalidate_suggestion();
             }
             PanelEvent::NewOrder => self.start_order(degenview_brokers::Side::Buy, None, None),
+            PanelEvent::EditPaperPosition { .. } => {}
+            PanelEvent::EditBrokerPosition(id) => self.open_broker_position(&id),
             PanelEvent::OpenSettings => actions.push(WorkspaceAction::OpenBrokerSettings),
             PanelEvent::Venue(action) => {
                 let Some(hub) = self.trade.hub.clone() else {
@@ -646,6 +657,7 @@ mod tests {
             .sheet
             .start(Side::Buy, Some(OrderClass::Limit), None);
         workspace.trade.sheet.draft.bracket = true;
+        workspace.trade.sheet.draft.size_text = "2".to_owned();
         workspace.trade.sheet.draft.price_text = "100".to_owned();
         workspace.trade.sheet.draft.take_profit_text = "120".to_owned();
         workspace.trade.sheet.draft.stop_loss_text = "90".to_owned();
@@ -672,6 +684,18 @@ mod tests {
                 .map(|level| level.price),
             Some(120.0)
         );
+        workspace.trade.sheet.draft.size_text.clear();
+        workspace.configure_paper_cards(&paper.lock().unwrap());
+        assert!(
+            workspace.charts[0]
+                .chart
+                .paper
+                .ticket_bracket_draft
+                .is_none()
+        );
+        assert_eq!(workspace.trade.sheet.draft.take_profit_text, "120");
+        workspace.trade.sheet.draft.size_text = "2".to_owned();
+        workspace.configure_paper_cards(&paper.lock().unwrap());
         let chart_id = workspace.charts[0].id;
         let account_id = paper
             .lock()

@@ -29,6 +29,85 @@ use crate::workspace::chart::Chart;
 use degenview_brokers::model::ticket::TicketKind;
 
 impl ChartWorkspace {
+    pub(super) fn open_broker_position(&mut self, parent: &str) {
+        self.open_linked_broker_position(parent, false);
+    }
+
+    fn open_linked_broker_position(&mut self, id: &str, child_id: bool) {
+        #[cfg(not(broker_brackets_api))]
+        let _ = (id, child_id);
+        #[cfg(broker_brackets_api)]
+        if self.trade.panel_visible
+            && !self.replay_blocks_trading()
+            && let Some((backend, _)) = self.active_broker()
+            && let Some((chart_id, bracket)) = self.charts.iter().find_map(|chart| {
+                let market = Self::broker_market(chart)?;
+                let bracket =
+                    backend
+                        .chart_lines(&market)?
+                        .brackets
+                        .into_iter()
+                        .find(|bracket| {
+                            bracket.can_edit
+                                && if child_id {
+                                    bracket.order_id == id
+                                } else {
+                                    bracket.parent_order_id == id
+                                }
+                        })?;
+                Some((chart.id, bracket))
+            })
+        {
+            self.focus_broker_bracket(chart_id, &*backend, &bracket);
+        }
+    }
+
+    #[cfg(broker_brackets_api)]
+    fn focus_broker_bracket(
+        &mut self,
+        chart_id: u64,
+        backend: &dyn TradingBackend,
+        bracket: &crate::trading::model::ChartBracket,
+    ) {
+        self.focus_chart(chart_id);
+        self.trade.clear_position_editor();
+        self.trade.sheet_visible = false;
+        self.trade.broker_position_context = self.trade_context(bracket.binding.clone());
+        self.trade
+            .broker_panel
+            .focus_position(Some(bracket.parent_order_id.clone()));
+        self.begin_broker_bracket_edit(backend, &bracket.order_id, None, None);
+    }
+
+    pub(super) fn poll_broker_trade_position(&mut self, chart_id: u64) {
+        let Some((backend, _)) = self.active_broker() else {
+            return;
+        };
+        let Some((market, order_id)) = self.broker_submission() else {
+            return;
+        };
+        let bracket = backend.chart_lines(market).and_then(|lines| {
+            lines
+                .brackets
+                .into_iter()
+                .find(|bracket| bracket.parent_order_id == order_id && bracket.can_edit)
+        });
+        if let Some(bracket) = bracket {
+            self.complete_broker_position_handoff();
+            #[cfg(broker_brackets_api)]
+            self.focus_broker_bracket(chart_id, &*backend, &bracket);
+            #[cfg(not(broker_brackets_api))]
+            let _ = (chart_id, bracket);
+        } else if backend.orders().iter().any(|order| {
+            order.id == order_id
+                && !order.pending
+                && !order.working
+                && order.filled == Decimal::ZERO
+        }) {
+            self.complete_broker_position_handoff();
+        }
+    }
+
     /// The venue of the broker this tab trades at, and how the user trades there.
     fn active_broker(&self) -> Option<(Arc<dyn TradingBackend>, BrokerPrefs)> {
         let hub = self.trade.hub.as_ref()?;
@@ -89,6 +168,7 @@ impl ChartWorkspace {
             return;
         };
         let show_lines = prefs.show_on_charts;
+        let focused_chart = self.focused_market_chart_id();
         let broker_name = backend.info().name;
         let replay = self.replay_blocks_trading();
         let review_closed = replay && self.trade.sheet.close_review();
@@ -116,7 +196,12 @@ impl ChartWorkspace {
                 )
             });
             let ticket_bracket_draft = market.as_ref().and_then(|market| {
-                if replay || !self.trade.sheet_visible || !bracket_supported {
+                if replay
+                    || !self.trade.panel_visible
+                    || !self.trade.sheet_visible
+                    || focused_chart != Some(chart.id)
+                    || !bracket_supported
+                {
                     return None;
                 }
                 let sheet_market = self
@@ -156,6 +241,17 @@ impl ChartWorkspace {
                         .ok()
                         .flatten()
                 };
+                let size = parse(&draft.size_text).filter(|size| *size > Decimal::ZERO)?;
+                if (draft.spend_in_quote && size < rules.min_notional)
+                    || (!draft.spend_in_quote
+                        && (size < rules.min_size
+                            || crate::trading::draft::floor_to_increment(
+                                size,
+                                rules.size_increment,
+                            ) != size))
+                {
+                    return None;
+                }
                 Some(crate::trading::model::ChartTicketBracketDraft {
                     market: market.clone(),
                     venue: self.trade.venue,
@@ -163,9 +259,7 @@ impl ChartWorkspace {
                     draft_key: key,
                     side: draft.side,
                     size_text: draft.size_text.clone(),
-                    size_base: (!draft.spend_in_quote)
-                        .then(|| parse(&draft.size_text))
-                        .flatten(),
+                    size_base: (!draft.spend_in_quote).then_some(size),
                     reference_price: quote
                         .as_ref()
                         .and_then(|quote| match draft.side {
@@ -399,7 +493,7 @@ impl ChartWorkspace {
                     if self.trade.venue != venue || backend.binding() != binding {
                         continue;
                     }
-                    self.begin_broker_bracket_edit(&*backend, &order, None, None);
+                    self.open_linked_broker_position(&order, true);
                 }
                 #[cfg(not(broker_brackets_api))]
                 BrokerOverlayAction::CancelBracket { .. }

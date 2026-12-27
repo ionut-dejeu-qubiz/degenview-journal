@@ -486,7 +486,7 @@ impl BrokerCardState {
             proposal = None;
         }
         let entry_label_y = separated_label_y(plot, entry_y, occupied_labels);
-        let _ = marker_level(
+        let entry_action = marker_level(
             ui,
             plot,
             MarkerLevel {
@@ -511,6 +511,13 @@ impl BrokerCardState {
         );
 
         let mut actions = Vec::new();
+        if entry_action.double_clicked && bracket.can_edit {
+            actions.push(BrokerOverlayAction::OpenBracket {
+                id: bracket.order_id.clone(),
+                venue: bracket.venue,
+                binding: bracket.binding.clone(),
+            });
+        }
         let prices = [
             (
                 BracketLeg::TakeProfit,

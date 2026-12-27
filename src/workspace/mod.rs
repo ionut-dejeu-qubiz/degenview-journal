@@ -722,9 +722,7 @@ impl ChartWorkspace {
         {
             let mut host = lock(paper);
             self.sync_paper_quotes(&mut host);
-            self.configure_paper_cards(&host);
         }
-        self.configure_broker_cards();
         self.sync_extended_quotes();
         self.sync_market_states();
         self.sync_stock_listings(&ctx);
@@ -783,6 +781,8 @@ impl ChartWorkspace {
 
         self.show_replay_scenarios(ui, paper);
         actions.extend(self.show_trade_panels(ui, paper));
+        self.configure_paper_cards(&lock(paper));
+        self.configure_broker_cards();
 
         self.show_broker_dialogs(&ctx);
         self.sync_context_panels();
