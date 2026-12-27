@@ -34,6 +34,20 @@ pub(super) enum Stage {
 
 pub struct SheetState {
     pub draft: TradeDraft,
+    /// Local Paper reflection for this order, independent of the venue's order draft.
+    pub(super) reflection: String,
+    pub(super) journal_open: bool,
+    pub(super) image: Option<crate::model::paper::trade_journal::DraftImage>,
+    pub(super) image_preview: Option<eframe::egui::TextureHandle>,
+    pub(super) capture: Option<
+        crate::service::work_queue::Pending<
+            Result<
+                crate::service::snapshot::trade_journal::Capture,
+                crate::service::snapshot::trade_journal::CaptureError,
+            >,
+        >,
+    >,
+    pub(super) capture_error: Option<String>,
     /// A suggestion-bound draft must never use the generic venue submission path.
     pub(super) suggestion: Option<crate::model::trade_suggestion::SignalKey>,
     pub(super) suggestion_done: bool,
@@ -61,6 +75,12 @@ impl Default for SheetState {
     fn default() -> Self {
         Self {
             draft: new_order_draft(Side::Buy),
+            reflection: String::new(),
+            journal_open: false,
+            image: None,
+            image_preview: None,
+            capture: None,
+            capture_error: None,
             suggestion: None,
             suggestion_done: false,
             historical_suggestion: false,
@@ -82,6 +102,86 @@ impl Default for SheetState {
 }
 
 impl SheetState {
+    pub(super) fn submit(
+        &self,
+        backend: &dyn TradingBackend,
+        market: &MarketRef,
+        binding: &Binding,
+    ) -> Task<SubmitResult> {
+        if self.reflection.trim().is_empty() && self.image.is_none() {
+            backend.submit(market, &self.draft, binding)
+        } else {
+            backend.submit_with_reflection(
+                market,
+                &self.draft,
+                binding,
+                &self.reflection,
+                self.image.as_ref(),
+            )
+        }
+    }
+
+    pub(crate) fn begin_capture(
+        &mut self,
+        scene: crate::service::snapshot::raster::Scene,
+        ctx: &eframe::egui::Context,
+    ) {
+        self.capture_error = None;
+        self.capture = Some(crate::service::snapshot::trade_journal::start(
+            scene,
+            crate::clock::now_ms(),
+            Some(ctx.into()),
+        ));
+    }
+
+    pub(crate) fn capture_failed(&mut self, message: String) {
+        self.capture = None;
+        self.capture_error = Some(message);
+    }
+
+    pub(crate) fn clear_capture(&mut self) {
+        self.capture = None;
+        self.image = None;
+        self.image_preview = None;
+        self.capture_error = None;
+    }
+
+    pub(super) fn poll_capture(&mut self, ctx: &eframe::egui::Context) {
+        use crate::service::snapshot::trade_journal::CaptureError;
+        let Some(result) = self.capture.as_mut().and_then(|job| {
+            job.poll_or(|| {
+                Err(CaptureError::Raster(
+                    crate::service::snapshot::raster::RasterError::Empty,
+                ))
+            })
+        }) else {
+            return;
+        };
+        self.capture = None;
+        match result {
+            Ok(capture) => {
+                let preview = eframe::egui::ColorImage::from_rgba_unmultiplied(
+                    [
+                        capture.preview.width() as usize,
+                        capture.preview.height() as usize,
+                    ],
+                    capture.preview.as_raw(),
+                );
+                self.image_preview = Some(ctx.load_texture(
+                    "paper-trade-capture",
+                    preview,
+                    eframe::egui::TextureOptions::LINEAR,
+                ));
+                self.image = Some(crate::model::paper::trade_journal::DraftImage {
+                    png: capture.png.into(),
+                    captured_at: capture.captured_at,
+                });
+                self.capture_error = None;
+            }
+            Err(error) => self.capture_error = Some(error.message()),
+        }
+    }
+
     pub(crate) fn resolve_suggestion_review(&mut self, accepted: bool) {
         if let Stage::SuggestionReviewRequested(binding) = &self.stage {
             self.stage = if accepted {
@@ -100,6 +200,9 @@ impl SheetState {
     /// Starts an order from somewhere else (a header pill, a click on the chart): the side, and a
     /// price where there is one. What was typed for another order is replaced.
     pub fn start(&mut self, side: Side, class: Option<OrderClass>, price: Option<Decimal>) {
+        self.reflection.clear();
+        self.journal_open = false;
+        self.clear_capture();
         self.suggestion = None;
         self.suggestion_done = false;
         self.historical_suggestion = false;
@@ -121,6 +224,8 @@ impl SheetState {
         &mut self,
         ticket: &crate::trading::paper::suggestion::SuggestionTicket,
     ) {
+        self.reflection.clear();
+        self.clear_capture();
         self.draft = ticket.draft.clone();
         self.market = Some(ticket.market().clone());
         self.venue = Some(TradingVenue::Paper);
@@ -138,6 +243,8 @@ impl SheetState {
         entry: &crate::model::trade_suggestion::Suggestion,
         market: MarketRef,
     ) {
+        self.reflection.clear();
+        self.clear_capture();
         use crate::model::trade_suggestion::{EntryType, Side as SuggestionSide};
         let side = match entry.terms.side {
             SuggestionSide::Long => Side::Buy,
@@ -324,6 +431,8 @@ impl SheetState {
             return;
         }
         if self.market.is_some() {
+            self.reflection.clear();
+            self.clear_capture();
             self.draft.price_text.clear();
             self.draft.stop_text.clear();
             self.draft.size_text.clear();
@@ -373,6 +482,9 @@ impl SheetState {
             Ok(submitted) => {
                 // The order is on its way: what was typed for it is done with, the side and prices stay.
                 self.draft.size_text.clear();
+                self.reflection.clear();
+                self.clear_capture();
+                self.journal_open = false;
                 self.draft.take_profit_text.clear();
                 self.draft.stop_loss_text.clear();
                 self.say(tr!("Order placed."), false);
@@ -415,6 +527,7 @@ mod tests {
         assert!(state.draft.stop_loss_text.is_empty());
 
         state.draft.size_text = "10".to_owned();
+        state.reflection = "previous note".into();
         state.draft.take_profit_text = "120".to_owned();
         state.start(Side::Sell, Some(OrderClass::Market), None);
 
@@ -422,6 +535,7 @@ mod tests {
         assert_eq!(state.draft.class, OrderClass::Market);
         assert!(state.draft.bracket);
         assert!(state.draft.size_text.is_empty());
+        assert!(state.reflection.is_empty());
         assert!(state.draft.take_profit_text.is_empty());
         assert!(state.draft.stop_loss_text.is_empty());
 
@@ -439,6 +553,54 @@ mod tests {
             TradingVenue::Paper,
             &state.draft.key()
         ));
+    }
+
+    #[test]
+    fn a_failed_send_keeps_the_reflection_and_a_success_clears_it() {
+        use crate::trading::draft::Submitted;
+        let mut state = SheetState {
+            reflection: "my plan".into(),
+            stage: Stage::Sending(Task::ready(Err("failed".into()))),
+            ..SheetState::default()
+        };
+        assert_eq!(state.take_send_result(), Some(None));
+        assert_eq!(state.reflection, "my plan");
+        state.stage = Stage::Sending(Task::ready(Ok(Submitted { id: "1".into() })));
+        assert_eq!(state.take_send_result(), Some(Some("1".into())));
+        assert!(state.reflection.is_empty());
+    }
+
+    #[test]
+    fn a_capture_is_discarded_when_the_ticket_changes_market() {
+        use crate::service::snapshot::raster::Scene;
+        let ctx = eframe::egui::Context::default();
+        let mut state = SheetState::default();
+        let market = MarketRef {
+            source: "binance".into(),
+            symbol: "BTCUSDT".into(),
+        };
+        let other = MarketRef {
+            source: "binance".into(),
+            symbol: "ETHUSDT".into(),
+        };
+        state.follow(&market, TradingVenue::Paper);
+        let scene = Scene::new(
+            Vec::new(),
+            eframe::egui::TexturesDelta::default(),
+            1.0,
+            (12, 8),
+            eframe::egui::Color32::BLACK,
+        );
+        state.begin_capture(scene, &ctx);
+        crate::service::work_queue::wait_until("capture did not finish", || {
+            state.poll_capture(&ctx);
+            state.capture.is_none()
+        });
+        assert!(state.image.is_some());
+        assert!(state.image_preview.is_some());
+        state.follow(&other, TradingVenue::Paper);
+        assert!(state.image.is_none());
+        assert!(state.image_preview.is_none());
     }
 
     #[test]

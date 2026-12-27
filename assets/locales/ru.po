@@ -30056,3 +30056,48 @@ msgstr "?? ??????? ??????? ???????? ???????."
 
 msgid "Could not resume the replay scenario at its saved candle."
 msgstr "?? ??????? ?????????? ???????? ??????? ? ??????????? ?????."
+
+msgid "Trade journal"
+msgstr "Дневник сделок"
+
+msgid "Image unavailable"
+msgstr "Изображение недоступно"
+
+msgid "Add journal entry"
+msgstr "Добавить запись в дневник"
+
+msgid "Edit journal"
+msgstr "Изменить дневник"
+
+msgid "Capture chart snapshot"
+msgstr "Сделать снимок графика"
+
+msgid "Recapture"
+msgstr "Сделать снимок заново"
+
+msgid "Remove snapshot"
+msgstr "Удалить снимок"
+
+msgid "Capturing snapshot…"
+msgstr "Создание снимка…"
+
+msgid "A snapshot is available only for the chart that opened this ticket."
+msgstr "Снимок доступен только для графика, из которого открыта эта заявка."
+
+msgid "View snapshot"
+msgstr "Посмотреть снимок"
+
+msgid "Close this panel and focus a matching chart to capture a snapshot."
+msgstr "Закройте эту панель и выберите нужный график, чтобы сделать снимок."
+
+msgid "Saving snapshot…"
+msgstr "Сохранение снимка…"
+
+msgid "Paper trade not found."
+msgstr "Учебная сделка не найдена."
+
+msgid "Remove description"
+msgstr "Удалить описание"
+
+msgid "Trade"
+msgstr "Сделка"

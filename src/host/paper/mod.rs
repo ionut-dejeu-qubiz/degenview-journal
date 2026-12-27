@@ -21,6 +21,7 @@ use std::collections::{HashMap, HashSet};
 pub mod background;
 pub(crate) mod linked;
 pub mod replay;
+pub mod trade_journal;
 
 #[derive(Clone, Debug, PartialEq, thiserror::Error)]
 pub enum PaperHostError {
@@ -35,6 +36,12 @@ pub enum PaperHostError {
     Integrity(String),
     #[error("The paper-trading database is unavailable.")]
     StoreUnavailable,
+    #[error("{}", trade_not_found())]
+    TradeNotFound,
+}
+
+fn trade_not_found() -> &'static str {
+    tr!("Paper trade not found.")
 }
 
 pub struct PaperHost {
@@ -152,6 +159,95 @@ impl PaperHost {
                 replay_paper_error,
             },
         }
+    }
+
+    /// Reads a local reflection without loading its image.
+    #[cfg(test)]
+    pub fn trade_reflection(
+        &self,
+        account: u64,
+        anchor: crate::model::paper::trade_journal::TradeJournalAnchor,
+    ) -> Result<Option<crate::model::paper::trade_journal::PaperTradeJournal>, PaperHostError> {
+        self.store
+            .lock()
+            .map_err(|_| PaperHostError::StoreUnavailable)?
+            .paper_trade_reflection(account, anchor)
+            .map_err(|e| PaperHostError::Load(e.to_string()))
+    }
+
+    /// Returns every local reflection associated with a closed trade. Multiple entry orders
+    /// remain distinct; callers must not choose one as if it represented the whole position.
+    #[cfg(test)]
+    pub fn closed_trade_reflections(
+        &self,
+        account: u64,
+        trade_id: u64,
+    ) -> Result<Vec<crate::model::paper::trade_journal::PaperTradeJournal>, PaperHostError> {
+        use crate::model::paper::trade_journal::TradeJournalAnchor;
+        let trade = self
+            .snapshot()
+            .closed_trades
+            .iter()
+            .find(|trade| trade.account_id == account && trade.id == trade_id)
+            .ok_or(PaperHostError::TradeNotFound)?;
+        let store = self
+            .store
+            .lock()
+            .map_err(|_| PaperHostError::StoreUnavailable)?;
+        let mut entries = Vec::new();
+        let anchors = std::iter::once(TradeJournalAnchor::ClosedTrade(trade_id)).chain(
+            trade
+                .entry_order_ids
+                .iter()
+                .flatten()
+                .copied()
+                .map(TradeJournalAnchor::Order),
+        );
+        for anchor in anchors {
+            if let Some(entry) = store
+                .paper_trade_reflection(account, anchor)
+                .map_err(|error| PaperHostError::Load(error.to_string()))?
+            {
+                entries.push(entry);
+            }
+        }
+        Ok(entries)
+    }
+
+    pub fn save_trade_reflection(
+        &mut self,
+        account: u64,
+        anchor: crate::model::paper::trade_journal::TradeJournalAnchor,
+        description: Option<String>,
+        image: crate::model::paper::trade_journal::JournalImageChange<'_>,
+    ) -> Result<(), PaperHostError> {
+        if let Some(error) = &self.load_error {
+            return Err(error.clone());
+        }
+        self.store
+            .lock()
+            .map_err(|_| PaperHostError::StoreUnavailable)?
+            .save_paper_trade_reflection(account, anchor, description, image)
+            .map_err(|e| PaperHostError::Persistence(e.to_string()))?;
+        self.revision = self.revision.wrapping_add(1);
+        Ok(())
+    }
+
+    pub fn remove_trade_reflection_image(
+        &mut self,
+        account: u64,
+        anchor: crate::model::paper::trade_journal::TradeJournalAnchor,
+    ) -> Result<(), PaperHostError> {
+        if let Some(error) = &self.load_error {
+            return Err(error.clone());
+        }
+        self.store
+            .lock()
+            .map_err(|_| PaperHostError::StoreUnavailable)?
+            .remove_paper_trade_image(account, anchor)
+            .map_err(|error| PaperHostError::Persistence(error.to_string()))?;
+        self.revision = self.revision.wrapping_add(1);
+        Ok(())
     }
 
     pub fn replay_paper(&self) -> Result<&replay::ReplayPaperHost, replay::ReplayPaperError> {
@@ -391,6 +487,32 @@ impl PaperHost {
         self.apply_for(Some(account), move |engine| engine.submit(request))
     }
 
+    /// Commits the order and its optional reflection together. Rejected orders retain the
+    /// engine's ordinary audit history but never acquire a reflection.
+    pub fn submit_with_reflection(
+        &mut self,
+        request: PaperOrderRequest,
+        description: Option<String>,
+        image: crate::model::paper::trade_journal::JournalImageChange<'_>,
+    ) -> Result<u64, PaperHostError> {
+        let account = request.account_id;
+        self.apply_for_with(
+            Some(account),
+            move |engine| engine.submit(request),
+            move |store, order| {
+                if let Ok(order) = order {
+                    store.save_paper_trade_reflection(
+                        account,
+                        crate::model::paper::trade_journal::TradeJournalAnchor::Order(*order),
+                        description,
+                        image,
+                    )?;
+                }
+                Ok(())
+            },
+        )
+    }
+
     fn account_of_order(&self, order_id: u64) -> Option<u64> {
         self.snapshot()
             .orders
@@ -623,6 +745,15 @@ impl PaperHost {
         account: Option<u64>,
         operation: impl FnOnce(&mut PaperTradingEngine) -> Result<T, PaperTradingError>,
     ) -> Result<T, PaperHostError> {
+        self.apply_for_with(account, operation, |_, _| Ok(()))
+    }
+
+    fn apply_for_with<T>(
+        &mut self,
+        account: Option<u64>,
+        operation: impl FnOnce(&mut PaperTradingEngine) -> Result<T, PaperTradingError>,
+        persist_extra: impl FnOnce(&Store, &Result<T, PaperTradingError>) -> rusqlite::Result<()>,
+    ) -> Result<T, PaperHostError> {
         if let Some(error) = &self.load_error {
             self.last_error = Some(error.clone());
             return Err(error.clone());
@@ -658,7 +789,8 @@ impl PaperHost {
                         if let Some(id) = claim {
                             store.set_paper_owner(&id.to_string(), None)?;
                         }
-                        store.save_paper_trading(candidate.snapshot())
+                        store.save_paper_trading(candidate.snapshot())?;
+                        persist_extra(&store, &result)
                     })
                     .map_err(persistence)
             });

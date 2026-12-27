@@ -27927,3 +27927,48 @@ msgstr "?????????"
 
 msgid "Could not resume the replay scenario at its saved candle."
 msgstr "?????? K ????????"
+
+msgid "Trade journal"
+msgstr "交易日志"
+
+msgid "Image unavailable"
+msgstr "图像不可用"
+
+msgid "Add journal entry"
+msgstr "添加日志条目"
+
+msgid "Edit journal"
+msgstr "编辑日志"
+
+msgid "Capture chart snapshot"
+msgstr "截取图表快照"
+
+msgid "Recapture"
+msgstr "重新截取"
+
+msgid "Remove snapshot"
+msgstr "移除快照"
+
+msgid "Capturing snapshot…"
+msgstr "正在截取快照…"
+
+msgid "A snapshot is available only for the chart that opened this ticket."
+msgstr "只能截取打开此订单的图表。"
+
+msgid "View snapshot"
+msgstr "查看快照"
+
+msgid "Close this panel and focus a matching chart to capture a snapshot."
+msgstr "关闭此面板并选中对应图表，即可截取快照。"
+
+msgid "Saving snapshot…"
+msgstr "正在保存快照…"
+
+msgid "Paper trade not found."
+msgstr "未找到模拟交易。"
+
+msgid "Remove description"
+msgstr "移除描述"
+
+msgid "Trade"
+msgstr "交易"

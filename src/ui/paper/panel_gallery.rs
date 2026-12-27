@@ -26,6 +26,7 @@ fn instrument(symbol: &str, name: &str, source: DataSource, tick: f64) -> PaperI
 fn position(symbol: &str, source: DataSource, quantity: f64, entry: f64) -> PaperPosition {
     PaperPosition {
         account_id: 1,
+        entry_order_ids: None,
         instrument: instrument(symbol, symbol, source, 0.01),
         signed_quantity: quantity,
         average_entry_price: entry,

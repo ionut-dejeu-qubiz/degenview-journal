@@ -658,6 +658,7 @@ pub(super) fn with_account(harness: &mut Harness) {
     harness.card.paper.positions = vec![(
         crate::model::paper::PaperPosition {
             account_id: 1,
+            entry_order_ids: None,
             instrument,
             signed_quantity: 1.0,
             average_entry_price: 240.0,

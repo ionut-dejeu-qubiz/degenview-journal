@@ -130,6 +130,7 @@ impl Rig {
             }),
             confirm_resting: true,
             replay: false,
+            capture_available: true,
         };
         let mut actions = Vec::new();
         let output = screen.run(events, |ui| {
@@ -177,6 +178,33 @@ impl Rig {
             self.frames(screen, state, venue, 2);
             state.button_enabled_for_test()
         });
+        // The journal row can put the submit button below the viewport; reach it as a user does.
+        if state
+            .button
+            .is_some_and(|button| button.bottom() > screen.size.y)
+        {
+            self.frame(
+                screen,
+                state,
+                venue,
+                vec![
+                    egui::Event::PointerMoved(egui::pos2(screen.size.x / 2.0, screen.size.y / 2.0)),
+                    egui::Event::MouseWheel {
+                        unit: egui::MouseWheelUnit::Point,
+                        delta: egui::vec2(0.0, -400.0),
+                        phase: egui::TouchPhase::Move,
+                        modifiers: egui::Modifiers::NONE,
+                        source: egui::MouseWheelSource::Unknown,
+                    },
+                ],
+            );
+            wait_until("the order button did not scroll into view", || {
+                self.frames(screen, state, venue, 2);
+                state
+                    .button
+                    .is_some_and(|button| button.bottom() <= screen.size.y)
+            });
+        }
     }
 
     /// Waits for the venue's preview, presses the sheet's button and sees the review open.
@@ -411,6 +439,47 @@ fn a_paper_order_is_typed_checked_and_placed_by_the_button() {
     );
     let output = rig.frames(&mut screen, &mut state, venue, 2);
     screen.save("sheet-paper-placed", output);
+}
+
+#[test]
+fn the_paper_journal_requests_a_snapshot_when_its_capture_button_is_pressed() {
+    let _restore = theme::RestoreDefaultTheme;
+    let rig = rig();
+    rig.enable_paper();
+    let venue = Some(TradingVenue::Paper);
+    let mut screen = Screen::new(Vec2::new(340.0, 1300.0));
+    let mut state = SheetState::default();
+    let output = rig.frames(&mut screen, &mut state, venue, 3);
+    let journal = Screen::rect_of(&output, "Trade journal")
+        .expect("journal row")
+        .center();
+    rig.press(&mut screen, &mut state, venue, journal);
+    let output = rig.frames(&mut screen, &mut state, venue, 3);
+    let capture = Screen::rect_of(&output, "Capture chart snapshot")
+        .expect("capture button")
+        .center();
+    screen.save("sheet-paper-journal", output);
+    let mut actions = Vec::new();
+    for pressed in [true, false] {
+        actions.extend(
+            rig.frame(
+                &mut screen,
+                &mut state,
+                venue,
+                vec![
+                    egui::Event::PointerMoved(capture),
+                    egui::Event::PointerButton {
+                        pos: capture,
+                        button: egui::PointerButton::Primary,
+                        pressed,
+                        modifiers: egui::Modifiers::NONE,
+                    },
+                ],
+            )
+            .1,
+        );
+    }
+    assert!(actions.contains(&SheetAction::CaptureJournal));
 }
 
 #[test]

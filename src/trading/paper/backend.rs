@@ -32,6 +32,7 @@ use crate::trading::task::Task;
 use degenview_market_core::DataSource;
 use degenview_market_core::lock::lock;
 
+#[derive(Clone)]
 pub struct PaperBackend {
     host: Arc<Mutex<PaperHost>>,
     replay: Option<(ReplayPaperRunId, Vec<ReplayPaperProfileId>)>,
@@ -140,6 +141,69 @@ impl PaperBackend {
             ticket.stop_loss_text = draft.stop_loss_text.clone();
         }
         Some((ticket, account.id))
+    }
+}
+
+impl PaperBackend {
+    fn submit_order(
+        &self,
+        market: &MarketRef,
+        draft: &TradeDraft,
+        binding: &Binding,
+        description: Option<&str>,
+        image: Option<&crate::model::paper::trade_journal::DraftImage>,
+    ) -> Task<SubmitResult> {
+        let mut host = self.host();
+        let Some((ticket, account)) = self.ticket(&host, market, draft) else {
+            return Task::ready(Err(no_account().to_owned()));
+        };
+        // Another paper account was chosen since the order was reviewed: not sent to that one.
+        if binding.account != account.to_string() {
+            return Task::ready(Err(account_changed().to_owned()));
+        }
+        let Some(request) = ticket.request(account) else {
+            return Task::ready(Err(tr!("The order is not complete.").to_owned()));
+        };
+        let submitted = if let Some((run_id, profiles)) = &self.replay {
+            let mut first = None;
+            let mut rejection = None;
+            for profile in profiles {
+                match host
+                    .replay_paper_mut()
+                    .and_then(|replay| replay.submit(*run_id, *profile, request.clone()))
+                {
+                    Ok(id) => {
+                        first.get_or_insert(id);
+                    }
+                    Err(error) => {
+                        rejection.get_or_insert_with(|| error.to_string());
+                    }
+                };
+            }
+            first
+                .map(|id| Submitted { id: id.to_string() })
+                .ok_or_else(|| rejection.unwrap_or_else(|| no_account().to_owned()))
+        } else {
+            let description = description
+                .filter(|text| !text.trim().is_empty())
+                .map(str::to_owned);
+            let result = if description.is_some() || image.is_some() {
+                let change = image.map_or(
+                    crate::model::paper::trade_journal::JournalImageChange::Keep,
+                    |image| crate::model::paper::trade_journal::JournalImageChange::Replace {
+                        png: &image.png,
+                        captured_at: image.captured_at,
+                    },
+                );
+                host.submit_with_reflection(request, description, change)
+            } else {
+                host.submit(request)
+            };
+            result
+                .map(|id| Submitted { id: id.to_string() })
+                .map_err(|error| error.to_string())
+        };
+        Task::ready(submitted)
     }
 }
 
@@ -666,42 +730,44 @@ impl TradingBackend for PaperBackend {
         draft: &TradeDraft,
         binding: &Binding,
     ) -> Task<SubmitResult> {
-        let mut host = self.host();
-        let Some((ticket, account)) = self.ticket(&host, market, draft) else {
-            return Task::ready(Err(no_account().to_owned()));
-        };
-        // Another paper account was chosen since the order was reviewed: not sent to that one.
-        if binding.account != account.to_string() {
-            return Task::ready(Err(account_changed().to_owned()));
+        self.submit_order(market, draft, binding, None, None)
+    }
+
+    fn supports_order_reflections(&self) -> bool {
+        self.replay.is_none()
+    }
+
+    fn submit_with_reflection(
+        &self,
+        market: &MarketRef,
+        draft: &TradeDraft,
+        binding: &Binding,
+        description: &str,
+        image: Option<&crate::model::paper::trade_journal::DraftImage>,
+    ) -> Task<SubmitResult> {
+        if self.replay.is_some() {
+            return Task::ready(Err(tr!("Orders unavailable").to_owned()));
         }
-        let Some(request) = ticket.request(account) else {
-            return Task::ready(Err(tr!("The order is not complete.").to_owned()));
-        };
-        let submitted = if let Some((run_id, profiles)) = &self.replay {
-            let mut first = None;
-            let mut rejection = None;
-            for profile in profiles {
-                match host
-                    .replay_paper_mut()
-                    .and_then(|replay| replay.submit(*run_id, *profile, request.clone()))
-                {
-                    Ok(id) => {
-                        first.get_or_insert(id);
-                    }
-                    Err(error) => {
-                        rejection.get_or_insert_with(|| error.to_string());
-                    }
-                };
-            }
-            first
-                .map(|id| Submitted { id: id.to_string() })
-                .ok_or_else(|| rejection.unwrap_or_else(|| no_account().to_owned()))
+        if let Some(image) = image {
+            let backend = self.clone();
+            let (market, draft, binding, description, image) = (
+                market.clone(),
+                draft.clone(),
+                binding.clone(),
+                description.to_owned(),
+                image.clone(),
+            );
+            let mut pending = crate::service::work_queue::start(None, move || {
+                backend
+                    .submit_order(&market, &draft, &binding, Some(&description), Some(&image))
+                    .poll()
+                    .cloned()
+                    .unwrap_or_else(|| Err(tr!("Orders unavailable").to_owned()))
+            });
+            Task::new(move || pending.poll_or(|| Err(tr!("Orders unavailable").to_owned())))
         } else {
-            host.submit(request)
-                .map(|id| Submitted { id: id.to_string() })
-                .map_err(|error| error.to_string())
-        };
-        Task::ready(submitted)
+            self.submit_order(market, draft, binding, Some(description), None)
+        }
     }
 
     fn cancel(&self, order_id: &str) -> Task<CancelResult> {

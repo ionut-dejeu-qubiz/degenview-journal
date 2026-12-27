@@ -28218,3 +28218,48 @@ msgstr "?????? ???????? ????? ???? ?? ????"
 
 msgid "Could not resume the replay scenario at its saved candle."
 msgstr "????? ?? ????? ?? ?????? ???????? ??? ???? ???? ?? ????"
+
+msgid "Trade journal"
+msgstr "ट्रेड जर्नल"
+
+msgid "Image unavailable"
+msgstr "छवि उपलब्ध नहीं है"
+
+msgid "Add journal entry"
+msgstr "जर्नल प्रविष्टि जोड़ें"
+
+msgid "Edit journal"
+msgstr "जर्नल संपादित करें"
+
+msgid "Capture chart snapshot"
+msgstr "चार्ट स्नैपशॉट लें"
+
+msgid "Recapture"
+msgstr "फिर से लें"
+
+msgid "Remove snapshot"
+msgstr "स्नैपशॉट हटाएँ"
+
+msgid "Capturing snapshot…"
+msgstr "स्नैपशॉट लिया जा रहा है…"
+
+msgid "A snapshot is available only for the chart that opened this ticket."
+msgstr "स्नैपशॉट केवल उस चार्ट के लिए उपलब्ध है जिससे यह ऑर्डर खोला गया था।"
+
+msgid "View snapshot"
+msgstr "स्नैपशॉट देखें"
+
+msgid "Close this panel and focus a matching chart to capture a snapshot."
+msgstr "स्नैपशॉट लेने के लिए यह पैनल बंद करें और संबंधित चार्ट चुनें।"
+
+msgid "Saving snapshot…"
+msgstr "स्नैपशॉट सहेजा जा रहा है…"
+
+msgid "Paper trade not found."
+msgstr "पेपर ट्रेड नहीं मिला।"
+
+msgid "Remove description"
+msgstr "विवरण हटाएँ"
+
+msgid "Trade"
+msgstr "ट्रेड"

@@ -28,6 +28,9 @@ pub(in crate::workspace) struct TradeSide {
     /// The order sheet beside the chart. Open and closed with the orders panel, and by its own ✕.
     sheet_visible: bool,
     sheet: SheetState,
+    /// Chart identity recorded when this ticket was opened; it never follows later focus.
+    capture_origin: Option<(u64, u64, degenview_market_core::DataSource, String)>,
+    capture_origin_set: bool,
     /// Retains the immutable suggestion binding while its draft is open.
     suggestion: Option<crate::trading::paper::suggestion::SuggestionTicket>,
     suggestion_entry: Option<crate::model::trade_suggestion::Suggestion>,
@@ -64,6 +67,8 @@ impl Default for TradeSide {
             panel_visible: false,
             sheet_visible: false,
             sheet: SheetState::default(),
+            capture_origin: None,
+            capture_origin_set: false,
             suggestion: None,
             suggestion_entry: None,
             suggestion_review: None,
@@ -147,6 +152,9 @@ impl TradeSide {
         self.panel_visible = !self.panel_visible;
         self.sheet_visible = self.panel_visible;
         if !self.panel_visible {
+            self.capture_origin = None;
+            self.capture_origin_set = false;
+            self.sheet.clear_capture();
             self.clear_position_editor();
             self.invalidate_suggestion();
         }
@@ -238,6 +246,10 @@ impl ChartWorkspace {
         self.poll_trade_position(paper);
 
         if self.trade.panel_visible {
+            let journal_market = self
+                .focused_market_chart()
+                .map(|chart| (chart.source, chart.symbol.clone()));
+            self.trade.paper_panel.set_journal_market(journal_market);
             let mut panel_actions: Vec<WorkspaceAction> = Vec::new();
             let events = egui::Panel::bottom(egui::Id::unique(("paper_panel", self.id)))
                 .resizable(true)
@@ -305,6 +317,20 @@ impl ChartWorkspace {
                     );
                 } else {
                     self.apply_panel_event(event, &mut actions);
+                }
+            }
+            if let Some(request) = self.trade.paper_panel.take_journal_capture_request() {
+                match self.freeze_matching_journal_chart(ui.ctx(), request.source, &request.symbol)
+                {
+                    Ok(scene) => {
+                        self.trade
+                            .paper_panel
+                            .begin_journal_capture(&request, scene, ui.ctx())
+                    }
+                    Err(_) => self.trade.paper_panel.journal_capture_failed(
+                        &request,
+                        tr!("Could not draw the image.").to_owned(),
+                    ),
                 }
             }
         }

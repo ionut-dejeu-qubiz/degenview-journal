@@ -10,6 +10,7 @@ pub mod note;
 pub mod prefs;
 pub mod replay;
 pub mod ticket;
+pub mod trade_journal;
 
 #[cfg(test)]
 mod currency_tests;
@@ -497,6 +498,9 @@ pub struct PaperFill {
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub struct PaperPosition {
     pub account_id: u64,
+    /// Entry orders contributing to this position. `None` means the position predates lineage.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub entry_order_ids: Option<Vec<u64>>,
     pub instrument: PaperInstrument,
     #[serde(default)]
     pub signed_quantity: f64,
@@ -607,6 +611,9 @@ impl PaperOrderEvent {
 pub struct PaperClosedTrade {
     pub id: u64,
     pub account_id: u64,
+    /// The entry orders contributing to the position when this reduction occurred.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub entry_order_ids: Option<Vec<u64>>,
     pub instrument: PaperInstrument,
     #[serde(default)]
     pub side: PaperPositionSide,
@@ -1453,6 +1460,7 @@ mod tests {
     fn position_side_and_quantity() {
         let long = PaperPosition {
             account_id: 1,
+            entry_order_ids: None,
             instrument: instrument(DataSource::Binance),
             signed_quantity: 2.0,
             average_entry_price: 100.0,

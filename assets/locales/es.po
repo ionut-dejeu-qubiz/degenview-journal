@@ -28159,3 +28159,48 @@ msgstr "No se pudo eliminar el escenario de repetici?n."
 
 msgid "Could not resume the replay scenario at its saved candle."
 msgstr "No se pudo reanudar el escenario de repetici?n en la vela guardada."
+
+msgid "Trade journal"
+msgstr "Diario de operaciones"
+
+msgid "Image unavailable"
+msgstr "Imagen no disponible"
+
+msgid "Add journal entry"
+msgstr "Añadir entrada al diario"
+
+msgid "Edit journal"
+msgstr "Editar diario"
+
+msgid "Capture chart snapshot"
+msgstr "Capturar gráfico"
+
+msgid "Recapture"
+msgstr "Capturar de nuevo"
+
+msgid "Remove snapshot"
+msgstr "Eliminar captura"
+
+msgid "Capturing snapshot…"
+msgstr "Capturando imagen…"
+
+msgid "A snapshot is available only for the chart that opened this ticket."
+msgstr "Solo se puede capturar el gráfico desde el que se abrió esta orden."
+
+msgid "View snapshot"
+msgstr "Ver captura"
+
+msgid "Close this panel and focus a matching chart to capture a snapshot."
+msgstr "Cierra este panel y selecciona el gráfico correspondiente para capturar una imagen."
+
+msgid "Saving snapshot…"
+msgstr "Guardando captura…"
+
+msgid "Paper trade not found."
+msgstr "No se encontró la operación simulada."
+
+msgid "Remove description"
+msgstr "Eliminar descripción"
+
+msgid "Trade"
+msgstr "Operación"

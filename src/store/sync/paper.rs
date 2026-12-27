@@ -101,12 +101,21 @@ impl Store {
                 insert.execute(params![id, row.to_string()])?;
             }
         }
+        self.prune_paper_trade_reflections()?;
         Ok(())
     }
 
     /// Removes an account and everything it owns. If it was the selected account the selection
     /// is cleared, for the app to choose another.
     pub fn delete_paper_account(&self, local_id: &str) -> rusqlite::Result<()> {
+        self.connection.execute(
+            "DELETE FROM paper_trade_image WHERE account_id = ?1",
+            [local_id],
+        )?;
+        self.connection.execute(
+            "DELETE FROM paper_trade_reflection WHERE account_id = ?1",
+            [local_id],
+        )?;
         self.connection
             .execute("DELETE FROM paper_account WHERE id = ?1", [local_id])?;
         for (_, table) in COLLECTIONS {

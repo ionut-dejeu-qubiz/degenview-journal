@@ -65,3 +65,51 @@ The first release covers Paper Trading orders submitted from the chart ticket an
 - What are the maximum image dimensions/bytes and retention policy, and should images be included in any future sync/export path? The proposed first-release storage is a local SQLite BLOB in a separate table, outside Paper JSON and iCloud sync.
 - Which supported speech recognition API meets the privacy and platform requirements? Voice should not ship until its on-device/network behavior is known.
 - Should the capture include visible Paper order/position overlays when the global snapshot preference is off? The safe default is to exclude them, consistent with chart snapshot privacy settings.
+
+
+## Implementation notes: storage foundation
+
+Paper account snapshots are synced as a single account bundle, so user reflections and image
+bytes are stored in the local-only `paper_trade_reflection` and `paper_trade_image` tables, not in
+that bundle. Each row is scoped to an account and an explicit order or closed-trade ID. An absent
+entry has no row. Descriptions are limited to 32 KiB of UTF-8; PNGs to 8 MiB, 4096 pixels per
+side and 16 million pixels. Removing an account, order or closed trade removes its local
+reflections and images. A host submission can commit a reflection in the same transaction as the
+order; if that write fails, the order is not published.
+
+The engine aggregates fills into one position per account and instrument, emits a closed trade for
+each reduction, and can reverse a position in one fill. Positions and closed trades now carry the
+IDs of all contributing entry orders; repeated partial fills do not duplicate an ID, and a reversal
+starts a new lineage. A position from an older build has unknown lineage and remains unknown when
+scaled in, rather than inventing an association. Closed-trade lookup returns all matching local
+reflections separately. The order IDs follow Paper's existing ID mapping when the account syncs;
+the reflection and image tables are not an export or sync format. Older app versions may omit the
+lineage when rewriting an account, so those records must continue to be treated as unknown.
+
+Paper tickets can save a typed reflection or a frozen chart image with the order. The capture is
+bound to the chart identity, generation and market that opened the ticket; changing charts discards
+the draft image. The snapshot preference controls trading overlays, and rasterization, encoding and
+image-bearing submissions run on workers. Trades opens a delayed preview on wide panels and a
+detail sheet on narrow panels; selecting a row pins the preview. Order-history rows open the
+order's own reflection even when an older trade's lineage is unknown. Reflections and saved images
+are read and decoded on a worker. The detail sheet can add, edit or remove text and remove an
+image; removing text retains any image. The saved image can also be opened at a larger size. From
+trade details, a matching focused chart can supply a replacement snapshot; the preview must be
+saved to replace the old image. The voice route is not implemented yet.
+
+Voice recognition remains undecided. Apple's Speech framework can require on-device recognition
+only when the recognizer reports it is supported ([Apple](https://developer.apple.com/documentation/speech/sfspeechrecognitionrequest/requiresondevicerecognition)); otherwise that
+route must be unavailable rather than sending audio off-device. Microsoft's newer on-device
+speech API is currently documented as experimental and not for production
+([Microsoft](https://learn.microsoft.com/en-us/windows/ai/apis/speech-recognition)). A supported
+route for Windows and Linux has not been selected. Do not present voice as available until this
+decision is made. Snapshot capture must retain the existing include-trading preference.
+
+A possible cross-platform route is [whisper.cpp](https://github.com/ggml-org/whisper.cpp), which
+supports local inference on macOS, Windows and Linux. It is not yet a selected or verified
+dependency: the app has no microphone-capture service, and the engine's model files need a
+reviewed distribution, storage and update policy. For example, the upstream base English model is
+about 141 MB ([model documentation](https://github.com/ggml-org/whisper.cpp/blob/master/models/README.md));
+language coverage, model licensing and performance on supported hardware still need assessment.
+Any integration must meet the repository's dependency and release rules, explain microphone access
+in Setup Assistant, and keep audio on device. Do not fetch a model or enable voice implicitly.

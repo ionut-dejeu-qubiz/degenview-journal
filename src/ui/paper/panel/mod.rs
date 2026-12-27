@@ -29,6 +29,65 @@ use crate::ui::trade::panel_header::{
 use crate::ui::trade::stats_strip;
 use eframe::egui;
 
+mod order_detail;
+mod trade_detail;
+
+#[derive(Default)]
+struct TradeHover {
+    candidate: Option<((u64, u64), f64)>,
+    last_inside: f64,
+    pinned: bool,
+    dismissed: Option<(u64, u64)>,
+}
+
+impl TradeHover {
+    const OPEN_DELAY: f64 = 0.4;
+    const LEAVE_DELAY: f64 = 0.3;
+
+    fn update(
+        &mut self,
+        now: f64,
+        row: Option<(u64, u64)>,
+        inside: bool,
+    ) -> (Option<(u64, u64)>, bool) {
+        if self.pinned {
+            return (None, false);
+        }
+        if self.dismissed.is_some() && self.dismissed == row {
+            return (None, false);
+        }
+        self.dismissed = None;
+        if let Some(id) = row {
+            self.last_inside = now;
+            if self.candidate.is_none_or(|(candidate, _)| candidate != id) {
+                self.candidate = Some((id, now));
+            }
+            if let Some((id, since)) = self.candidate
+                && now - since >= Self::OPEN_DELAY
+            {
+                return (Some(id), false);
+            }
+        } else {
+            self.candidate = None;
+            if inside {
+                self.last_inside = now;
+            }
+        }
+        (
+            None,
+            !inside && row.is_none() && now - self.last_inside >= Self::LEAVE_DELAY,
+        )
+    }
+}
+
+pub(crate) struct JournalCaptureRequest {
+    pub account_id: u64,
+    pub trade_id: u64,
+    pub anchor: crate::model::paper::trade_journal::TradeJournalAnchor,
+    pub source: degenview_market_core::DataSource,
+    pub symbol: String,
+}
+
 /// What a finished export tells the panel: the folder it wrote to, or why it did not.
 type ExportOutcome = Result<Option<(std::path::PathBuf, String)>, String>;
 
@@ -150,6 +209,12 @@ pub struct PaperPanel {
     export_requested: bool,
     /// Profile shown by the Paper tabs while reviewing a replay run.
     replay_profile_id: Option<u64>,
+    trade_detail: Option<trade_detail::TradeDetail>,
+    order_detail: Option<order_detail::OrderDetail>,
+    trade_preview: Option<trade_detail::TradeDetail>,
+    trade_hover: TradeHover,
+    journal_market: Option<(degenview_market_core::DataSource, String)>,
+    journal_capture_request: Option<JournalCaptureRequest>,
 }
 
 impl Default for PaperPanel {
@@ -167,11 +232,54 @@ impl Default for PaperPanel {
             export_job: None,
             export_requested: false,
             replay_profile_id: None,
+            trade_detail: None,
+            order_detail: None,
+            trade_preview: None,
+            trade_hover: TradeHover::default(),
+            journal_market: None,
+            journal_capture_request: None,
         }
     }
 }
 
 impl PaperPanel {
+    pub(crate) fn set_journal_market(
+        &mut self,
+        market: Option<(degenview_market_core::DataSource, String)>,
+    ) {
+        self.journal_market = market;
+    }
+
+    pub(crate) fn take_journal_capture_request(&mut self) -> Option<JournalCaptureRequest> {
+        self.journal_capture_request.take()
+    }
+
+    pub(crate) fn begin_journal_capture(
+        &mut self,
+        request: &JournalCaptureRequest,
+        scene: crate::service::snapshot::raster::Scene,
+        ctx: &egui::Context,
+    ) {
+        if let Some(detail) = &mut self.trade_detail
+            && detail.trade().account_id == request.account_id
+            && detail.trade().id == request.trade_id
+        {
+            detail.begin_capture(request.anchor, scene, ctx);
+        }
+    }
+
+    pub(crate) fn journal_capture_failed(
+        &mut self,
+        request: &JournalCaptureRequest,
+        message: String,
+    ) {
+        if let Some(detail) = &mut self.trade_detail
+            && detail.trade().account_id == request.account_id
+            && detail.trade().id == request.trade_id
+        {
+            detail.capture_failed(message);
+        }
+    }
     pub(crate) fn focus_position(&mut self, selected: Option<(u64, String)>) {
         if selected.is_some() && self.positions.selected != selected {
             self.header.tab = PaperTab::Positions;
@@ -260,6 +368,18 @@ impl PaperPanel {
 
         let mut table_actions = Vec::new();
         let mut footer_actions = Vec::new();
+        if self.header.tab != PaperTab::Trades
+            || self.trade_preview.as_ref().is_some_and(|preview| {
+                Some(preview.trade().account_id) != account_id
+                    || !trades.iter().any(|trade| {
+                        trade.account_id == preview.trade().account_id
+                            && trade.id == preview.trade().id
+                    })
+            })
+        {
+            self.trade_preview = None;
+            self.trade_hover = TradeHover::default();
+        }
         if account.is_none() {
             if header::no_account_state(ui) {
                 self.account_sheet = Some(PaperAccountSheetState::create());
@@ -313,8 +433,153 @@ impl PaperPanel {
                         })
                         .collect();
                 }
-                PaperTab::History => tables::history_table(ui, events, context),
-                PaperTab::Trades => tables::trades_table(ui, trades, context),
+                PaperTab::History => {
+                    if let Some((account, order)) = tables::history_table(ui, events, context, true)
+                    {
+                        self.order_detail = Some(order_detail::OrderDetail::open(
+                            host,
+                            account,
+                            order,
+                            ui.ctx(),
+                        ));
+                    }
+                }
+                PaperTab::Trades => {
+                    let wide = ui.available_width() >= 800.0;
+                    if !wide {
+                        if self.trade_hover.pinned && self.trade_detail.is_none() {
+                            self.trade_detail = self.trade_preview.take();
+                        } else {
+                            self.trade_preview = None;
+                        }
+                        self.trade_hover = TradeHover::default();
+                    }
+                    let mut hovered = None;
+                    let mut inside = false;
+                    let selected = if wide && self.trade_preview.is_some() {
+                        let height = kit::table::table_height(ui);
+                        let (area, _) = ui.allocate_exact_size(
+                            egui::vec2(ui.available_width(), height),
+                            egui::Sense::hover(),
+                        );
+                        let preview_width = 300.0_f32.min(area.width() * 0.4);
+                        let table_rect = egui::Rect::from_min_max(
+                            area.min,
+                            egui::pos2(
+                                area.right() - preview_width,
+                                area.bottom() + kit::table::FOOTER_HEIGHT,
+                            ),
+                        );
+                        let mut table_ui =
+                            ui.new_child(egui::UiBuilder::new().max_rect(table_rect));
+                        let selected = tables::trades_table(
+                            &mut table_ui,
+                            trades,
+                            context,
+                            true,
+                            &mut hovered,
+                        );
+                        let preview_rect = egui::Rect::from_min_max(
+                            egui::pos2(table_rect.right(), area.top()),
+                            area.max,
+                        );
+                        let separator_rect = egui::Rect::from_min_size(
+                            preview_rect.min,
+                            egui::vec2(1.0, preview_rect.height()),
+                        );
+                        let mut separator =
+                            ui.new_child(egui::UiBuilder::new().max_rect(separator_rect));
+                        separator.add_sized(
+                            separator_rect.size(),
+                            egui::Separator::default().vertical(),
+                        );
+                        inside = ui.rect_contains_pointer(preview_rect);
+                        let mut preview_ui = ui.new_child(
+                            egui::UiBuilder::new()
+                                .max_rect(preview_rect.shrink2(egui::vec2(10.0, 0.0))),
+                        );
+                        preview_ui.set_clip_rect(preview_rect.intersect(ui.clip_rect()));
+                        if let Some(preview) = &mut self.trade_preview
+                            && preview.preview(&mut preview_ui, host)
+                        {
+                            self.trade_detail = self.trade_preview.take();
+                            self.trade_hover = TradeHover::default();
+                        }
+                        selected
+                    } else {
+                        tables::trades_table(ui, trades, context, true, &mut hovered)
+                    };
+                    if let Some(id) = selected {
+                        if let Some(trade) = trades
+                            .iter()
+                            .find(|trade| (trade.account_id, trade.id) == id)
+                        {
+                            if wide {
+                                if self.trade_preview.as_ref().is_none_or(|preview| {
+                                    (preview.trade().account_id, preview.trade().id) != id
+                                }) {
+                                    self.trade_preview = Some(trade_detail::TradeDetail::open(
+                                        host,
+                                        trade.clone(),
+                                        context.utc_offset_secs,
+                                        ui.ctx(),
+                                    ));
+                                }
+                                self.trade_hover.pinned = true;
+                            } else {
+                                self.trade_detail = Some(trade_detail::TradeDetail::open(
+                                    host,
+                                    trade.clone(),
+                                    context.utc_offset_secs,
+                                    ui.ctx(),
+                                ));
+                            }
+                        }
+                    } else if wide && self.trade_detail.is_none() {
+                        let now = ui.input(|input| input.time);
+                        let (open, close) = self.trade_hover.update(now, hovered, inside);
+                        if let Some(id) = open
+                            && self.trade_preview.as_ref().is_none_or(|preview| {
+                                (preview.trade().account_id, preview.trade().id) != id
+                            })
+                            && let Some(trade) = trades
+                                .iter()
+                                .find(|trade| (trade.account_id, trade.id) == id)
+                        {
+                            self.trade_preview = Some(trade_detail::TradeDetail::open(
+                                host,
+                                trade.clone(),
+                                context.utc_offset_secs,
+                                ui.ctx(),
+                            ));
+                        } else if close {
+                            self.trade_preview = None;
+                        }
+                        if !self.trade_hover.pinned
+                            && ((hovered.is_some() && self.trade_hover.dismissed != hovered)
+                                || (self.trade_preview.is_some() && !inside))
+                        {
+                            ui.ctx()
+                                .request_repaint_after(std::time::Duration::from_millis(50));
+                        }
+                    }
+                    if self.trade_preview.is_some()
+                        && self.trade_detail.is_none()
+                        && ui.input_mut(|input| {
+                            input.consume_key(egui::Modifiers::NONE, egui::Key::Escape)
+                        })
+                    {
+                        let dismissed = self
+                            .trade_preview
+                            .as_ref()
+                            .map(|detail| (detail.trade().account_id, detail.trade().id));
+                        self.trade_preview = None;
+                        self.trade_hover = TradeHover {
+                            dismissed,
+                            ..TradeHover::default()
+                        };
+                    }
+                }
                 PaperTab::Journal => tables::journal_table(ui, journal, context),
             }
             footer_actions = header::footer(
@@ -357,6 +622,41 @@ impl PaperPanel {
         }
         self.show_account_sheet(ui.ctx(), host, account_id);
         self.show_delete_confirm(ui.ctx(), host);
+        if self
+            .order_detail
+            .as_mut()
+            .is_some_and(|detail| detail.show(ui.ctx()))
+        {
+            self.order_detail = None;
+        }
+        if let Some(detail) = &mut self.trade_detail {
+            let instrument = &detail.trade().instrument;
+            let matching = self
+                .journal_market
+                .as_ref()
+                .is_some_and(|(source, symbol)| {
+                    degenview_market_core::InstrumentId::new(*source, symbol).is_same_market(
+                        &degenview_market_core::InstrumentId::new(
+                            instrument.source,
+                            &instrument.symbol,
+                        ),
+                    )
+                });
+            let closed = detail.show(ui.ctx(), host, matching);
+            if let Some(anchor) = detail.take_capture_request() {
+                let trade = detail.trade();
+                self.journal_capture_request = Some(JournalCaptureRequest {
+                    account_id: trade.account_id,
+                    trade_id: trade.id,
+                    anchor,
+                    source: trade.instrument.source,
+                    symbol: trade.instrument.symbol.clone(),
+                });
+            }
+            if closed {
+                self.trade_detail = None;
+            }
+        }
         panel_actions
     }
 
@@ -567,8 +867,12 @@ impl PaperPanel {
                 })
                 .collect();
             }
-            PaperTab::History => tables::history_table(ui, &events, context),
-            PaperTab::Trades => tables::trades_table(ui, &trades, context),
+            PaperTab::History => {
+                tables::history_table(ui, &events, context, false);
+            }
+            PaperTab::Trades => {
+                tables::trades_table(ui, &trades, context, false, &mut None);
+            }
             PaperTab::Journal => tables::journal_table(ui, &journal, context),
         }
         let footer_actions = header::footer(

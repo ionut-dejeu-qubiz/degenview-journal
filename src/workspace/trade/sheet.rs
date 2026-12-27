@@ -40,6 +40,13 @@ impl ChartWorkspace {
             source: chart.source.watchlist_slug().to_lowercase(),
             symbol: chart.symbol.clone(),
         };
+        self.trade.capture_origin = Some((
+            chart.id,
+            chart.generation,
+            chart.source,
+            chart.symbol.clone(),
+        ));
+        self.trade.capture_origin_set = true;
         self.trade.invalidate_suggestion();
         self.trade.sheet.start_historical_suggestion(entry, market);
         self.trade.venue = TradingVenue::Paper;
@@ -302,6 +309,15 @@ impl ChartWorkspace {
         class: Option<OrderClass>,
         price: Option<Decimal>,
     ) {
+        self.trade.capture_origin = self.focused_market_chart().map(|chart| {
+            (
+                chart.id,
+                chart.generation,
+                chart.source,
+                chart.symbol.clone(),
+            )
+        });
+        self.trade.capture_origin_set = true;
         self.trade.invalidate_suggestion();
         self.trade.open_panel();
         self.trade.sheet.start(side, class, price);
@@ -335,6 +351,23 @@ impl ChartWorkspace {
         let current = venue
             .and_then(|venue| all.iter().find(|info| info.venue == venue))
             .zip(backend.as_deref());
+        let focused_origin = self.focused_market_chart().map(|chart| {
+            (
+                chart.id,
+                chart.generation,
+                chart.source,
+                chart.symbol.clone(),
+            )
+        });
+        if !self.trade.capture_origin_set {
+            self.trade.capture_origin = focused_origin.clone();
+            self.trade.capture_origin_set = true;
+        }
+        let capture_available =
+            self.trade.capture_origin.is_some() && self.trade.capture_origin == focused_origin;
+        if !capture_available {
+            self.trade.sheet.clear_capture();
+        }
         let chart = self.focused_market_chart();
         let market = chart.map(|chart| MarketRef {
             source: chart.source.watchlist_slug().to_lowercase(),
@@ -355,10 +388,23 @@ impl ChartWorkspace {
             market,
             face,
             confirm_resting,
+            capture_available,
             replay: self.replay_blocks_trading()
                 && !(venue == Some(TradingVenue::Paper) && self.replay.paper_run_id().is_some()),
         };
         for action in order_sheet::show(ui, &mut self.trade.sheet, &input) {
+            if action == SheetAction::CaptureJournal {
+                if let Some((id, generation, _, _)) = &self.trade.capture_origin {
+                    match self.freeze_trade_journal_scene(ui.ctx(), *id, *generation) {
+                        Ok(scene) => self.trade.sheet.begin_capture(scene, ui.ctx()),
+                        Err(_) => self
+                            .trade
+                            .sheet
+                            .capture_failed(tr!("Could not draw the image.").to_owned()),
+                    }
+                }
+                continue;
+            }
             self.apply_sheet_action(&hub, &all, action, &mut actions);
         }
         actions
@@ -396,10 +442,16 @@ impl ChartWorkspace {
             }
             SheetAction::Close => {
                 self.trade.sheet_visible = false;
+                self.trade.capture_origin = None;
+                self.trade.capture_origin_set = false;
+                self.trade.sheet.clear_capture();
                 self.trade.submission = None;
                 self.trade.invalidate_suggestion();
             }
             SheetAction::SubmissionStarted(binding) => self.track_trade_submission(binding),
+            SheetAction::CaptureJournal => {
+                unreachable!("capture requests are handled by the sheet")
+            }
             SheetAction::SubmissionFinished(order_id) => self.finish_trade_submission(order_id),
             SheetAction::ReviewSuggestion => {
                 let entry = self.trade.suggestion_entry.clone();
@@ -527,6 +579,9 @@ impl ChartWorkspace {
             PanelEvent::Close => {
                 self.trade.panel_visible = false;
                 self.trade.sheet_visible = false;
+                self.trade.capture_origin = None;
+                self.trade.capture_origin_set = false;
+                self.trade.sheet.clear_capture();
                 self.trade.clear_position_editor();
                 self.trade.invalidate_suggestion();
             }
@@ -570,6 +625,36 @@ mod tests {
     use crate::trading::model::OrderClass;
     use crate::workspace::test_support::empty_workspace;
     use degenview_market_core::{DataSource, InstrumentId};
+
+    #[test]
+    fn a_ticket_keeps_the_chart_that_started_it_when_focus_changes() {
+        let ctx = egui::Context::default();
+        let mut workspace = empty_workspace(1);
+        let first = workspace
+            .add_chart_for(&InstrumentId::new(DataSource::Binance, "BTCUSDT"), &ctx)
+            .chart_id;
+        let second = workspace
+            .add_chart_for(&InstrumentId::new(DataSource::Binance, "ETHUSDT"), &ctx)
+            .chart_id;
+        workspace.focus_chart(first);
+        workspace.start_order(Side::Buy, Some(OrderClass::Market), None);
+        let origin = workspace.trade.capture_origin.clone().unwrap();
+        assert_eq!(origin.0, first);
+        workspace.focus_chart(second);
+        assert_eq!(workspace.trade.capture_origin.as_ref(), Some(&origin));
+        let focused = workspace.focused_market_chart().unwrap();
+        assert_ne!(
+            (
+                focused.id,
+                focused.generation,
+                focused.source,
+                focused.symbol.clone()
+            ),
+            origin
+        );
+        workspace.start_order(Side::Buy, Some(OrderClass::Market), None);
+        assert_eq!(workspace.trade.capture_origin.as_ref().unwrap().0, second);
+    }
 
     /// The app used to hold the paper host's lock for the whole frame, and the paper venue reads
     /// the same host through the trading hub: opening the trading panel locked a mutex its own

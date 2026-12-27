@@ -227,6 +227,9 @@ pub fn table_policy(table: &str) -> TablePolicy {
         "synced_drawing" => TablePolicy::Synced(EntityKind::SyncedDrawing),
         "portfolio" => TablePolicy::Synced(EntityKind::Portfolio),
         "paper_account" => TablePolicy::Bundled(EntityKind::PaperAccount),
+        "paper_trade_reflection" | "paper_trade_image" => {
+            TablePolicy::Local("trade reflections and chart images are private to this device")
+        }
         "webhook_endpoint" => TablePolicy::Local(
             "plaintext URL templates; secrets are Keychain-only and do not travel",
         ),

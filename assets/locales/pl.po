@@ -30724,3 +30724,48 @@ msgstr "Nie uda?o si? usun?? scenariusza odtwarzania."
 
 msgid "Could not resume the replay scenario at its saved candle."
 msgstr "Nie uda?o si? wznowi? scenariusza od zapisanej ?wiecy."
+
+msgid "Trade journal"
+msgstr "Dziennik transakcji"
+
+msgid "Image unavailable"
+msgstr "Obraz jest niedostępny"
+
+msgid "Add journal entry"
+msgstr "Dodaj wpis do dziennika"
+
+msgid "Edit journal"
+msgstr "Edytuj dziennik"
+
+msgid "Capture chart snapshot"
+msgstr "Zrób zrzut wykresu"
+
+msgid "Recapture"
+msgstr "Zrób zrzut ponownie"
+
+msgid "Remove snapshot"
+msgstr "Usuń zrzut"
+
+msgid "Capturing snapshot…"
+msgstr "Tworzenie zrzutu…"
+
+msgid "A snapshot is available only for the chart that opened this ticket."
+msgstr "Zrzut jest dostępny tylko dla wykresu, z którego otwarto to zlecenie."
+
+msgid "View snapshot"
+msgstr "Zobacz zrzut"
+
+msgid "Close this panel and focus a matching chart to capture a snapshot."
+msgstr "Zamknij ten panel i wybierz pasujący wykres, aby zrobić zrzut."
+
+msgid "Saving snapshot…"
+msgstr "Zapisywanie zrzutu…"
+
+msgid "Paper trade not found."
+msgstr "Nie znaleziono transakcji papierowej."
+
+msgid "Remove description"
+msgstr "Usuń opis"
+
+msgid "Trade"
+msgstr "Transakcja"

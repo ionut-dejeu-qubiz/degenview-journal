@@ -272,6 +272,24 @@ impl Store {
             ))?;
         }
 
+        // Reflections and snapshots are private to this device, independently of Paper sync.
+        self.connection.execute_batch(
+            "CREATE TABLE IF NOT EXISTS paper_trade_reflection (
+                account_id TEXT NOT NULL,
+                anchor_kind TEXT NOT NULL,
+                anchor_id TEXT NOT NULL,
+                payload TEXT NOT NULL,
+                PRIMARY KEY (account_id, anchor_kind, anchor_id)
+            );
+            CREATE TABLE IF NOT EXISTS paper_trade_image (
+                account_id TEXT NOT NULL,
+                anchor_kind TEXT NOT NULL,
+                anchor_id TEXT NOT NULL,
+                png BLOB NOT NULL,
+                PRIMARY KEY (account_id, anchor_kind, anchor_id)
+            );",
+        )?;
+
         // Alerts: fired events (rewritten whole on each snapshot save) and the GUI -> runtime
         // command queue (deleted once applied).
         self.connection.execute_batch(

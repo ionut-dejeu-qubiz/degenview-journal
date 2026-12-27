@@ -1247,6 +1247,7 @@ impl PaperTradingEngine {
         }) else {
             self.snapshot.positions.push(PaperPosition {
                 account_id: fill.account_id,
+                entry_order_ids: Some(vec![fill.order_id]),
                 instrument: fill.instrument.clone(),
                 signed_quantity: delta,
                 average_entry_price: fill.price,
@@ -1263,6 +1264,11 @@ impl PaperTradingEngine {
         let same_direction =
             (old_signed >= 0.0 && delta > 0.0) || (old_signed <= 0.0 && delta < 0.0);
         if same_direction {
+            if let Some(ids) = &mut position.entry_order_ids
+                && !ids.contains(&fill.order_id)
+            {
+                ids.push(fill.order_id);
+            }
             let total = old_signed.abs() + delta.abs();
             position.average_entry_price = (position.average_entry_price * old_signed.abs()
                 + fill.price * delta.abs())
@@ -1298,6 +1304,7 @@ impl PaperTradingEngine {
         self.snapshot.closed_trades.push(PaperClosedTrade {
             id: trade_id,
             account_id: fill.account_id,
+            entry_order_ids: position.entry_order_ids.clone(),
             instrument: fill.instrument.clone(),
             side: if old_signed > 0.0 {
                 PaperPositionSide::Long
@@ -1320,6 +1327,7 @@ impl PaperTradingEngine {
         if position.signed_quantity == 0.0 {
             self.snapshot.positions.remove(index);
         } else if (old_signed > 0.0) != (position.signed_quantity > 0.0) {
+            position.entry_order_ids = Some(vec![fill.order_id]);
             position.average_entry_price = fill.price;
             position.opened_at = fill.timestamp;
             position.commissions = opening_commission;
@@ -3123,6 +3131,95 @@ mod tests {
             protection
                 .iter()
                 .all(|order| order.original_quantity == 1.0)
+        );
+    }
+
+    #[test]
+    fn entry_lineage_follows_scale_ins_partial_closes_and_reversals() {
+        let (mut engine, account) = engine_with_account();
+        engine.process(quote("Binance:BTCUSDT", 100.0)).unwrap();
+        let first = engine
+            .submit(request(account, PaperOrderType::Market, 1.0))
+            .unwrap();
+        let second = engine
+            .submit(request(account, PaperOrderType::Market, 1.0))
+            .unwrap();
+        let sell = |quantity| PaperOrderRequest {
+            side: PaperOrderSide::Sell,
+            ..request(account, PaperOrderType::Market, quantity)
+        };
+        engine.submit(sell(1.0)).unwrap();
+        assert_eq!(
+            engine.snapshot().closed_trades[0].entry_order_ids,
+            Some(vec![first, second])
+        );
+        assert_eq!(
+            engine.snapshot().positions[0].entry_order_ids,
+            Some(vec![first, second])
+        );
+        let reversal = engine.submit(sell(2.0)).unwrap();
+        assert_eq!(
+            engine.snapshot().closed_trades[1].entry_order_ids,
+            Some(vec![first, second])
+        );
+        assert_eq!(
+            engine.snapshot().positions[0].entry_order_ids,
+            Some(vec![reversal])
+        );
+        engine
+            .submit(request(account, PaperOrderType::Market, 1.0))
+            .unwrap();
+        assert_eq!(
+            engine.snapshot().closed_trades[2].entry_order_ids,
+            Some(vec![reversal])
+        );
+    }
+
+    #[test]
+    fn a_legacy_position_does_not_invent_its_entry_orders_after_a_scale_in() {
+        let (mut engine, account) = engine_with_account();
+        engine.process(quote("Binance:BTCUSDT", 100.0)).unwrap();
+        engine
+            .submit(request(account, PaperOrderType::Market, 1.0))
+            .unwrap();
+        let mut old = engine.snapshot().clone();
+        old.positions[0].entry_order_ids = None;
+        let mut engine = PaperTradingEngine::new(old);
+        engine
+            .submit(request(account, PaperOrderType::Market, 1.0))
+            .unwrap();
+        engine
+            .submit(PaperOrderRequest {
+                side: PaperOrderSide::Sell,
+                ..request(account, PaperOrderType::Market, 1.0)
+            })
+            .unwrap();
+        assert_eq!(engine.snapshot().positions[0].entry_order_ids, None);
+        assert_eq!(engine.snapshot().closed_trades[0].entry_order_ids, None);
+    }
+
+    #[test]
+    fn repeated_partial_fills_do_not_duplicate_an_entry_order() {
+        let (mut engine, account) = engine_with_account();
+        let id = engine
+            .submit(request(account, PaperOrderType::Limit, 2.0))
+            .unwrap();
+        let mut order = engine
+            .snapshot()
+            .orders
+            .iter()
+            .find(|order| order.id == id)
+            .unwrap()
+            .clone();
+        engine
+            .fill(&mut order, 1.0, 100.0, PaperFillPriceSource::BidAsk)
+            .unwrap();
+        engine
+            .fill(&mut order, 1.0, 100.0, PaperFillPriceSource::BidAsk)
+            .unwrap();
+        assert_eq!(
+            engine.snapshot().positions[0].entry_order_ids,
+            Some(vec![id])
         );
     }
 

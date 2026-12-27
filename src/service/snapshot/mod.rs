@@ -2,6 +2,7 @@ pub mod export;
 pub mod job;
 pub mod providers;
 pub mod raster;
+pub mod trade_journal;
 pub mod upload;
 
 /// Rasterizes one frozen chart scene and returns a fully decoded, bounded PNG.

@@ -918,7 +918,8 @@ impl ChartWorkspace {
             self.replay.paper_run_id(),
         );
         self.trade.report_paper_messages(&paper_failures);
-        if let Some((_, side, _)) = quick_trade {
+        if let Some((chart_id, side, _)) = quick_trade {
+            self.focus_chart(chart_id);
             self.start_order(
                 match side {
                     crate::model::paper::PaperOrderSide::Buy => degenview_brokers::Side::Buy,

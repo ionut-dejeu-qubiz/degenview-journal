@@ -180,6 +180,7 @@ mod tests {
     fn trade(id: u64, account_id: u64, symbol: &str, exit: i64) -> PaperClosedTrade {
         PaperClosedTrade {
             id,
+            entry_order_ids: None,
             account_id,
             instrument: PaperInstrument::chart(symbol, symbol, DataSource::Binance),
             side: PaperPositionSide::Long,

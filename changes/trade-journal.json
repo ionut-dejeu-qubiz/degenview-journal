@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "new",
+    "rank": 5,
+    "text": {
+      "en": "Add notes and chart snapshots to paper trades and review them later.",
+      "de": "Füge Paper-Trades Notizen und Chart-Snapshots hinzu und sieh sie dir später an.",
+      "es": "Añade notas y capturas de gráficos a tus operaciones simuladas y revísalas más tarde.",
+      "hi": "पेपर ट्रेड में नोट और चार्ट स्नैपशॉट जोड़ें और बाद में उन्हें देखें।",
+      "pl": "Dodawaj notatki i zrzuty wykresów do transakcji papierowych i przeglądaj je później.",
+      "ru": "Добавляйте заметки и снимки графиков к учебным сделкам и просматривайте их позже.",
+      "zh": "为模拟交易添加笔记和图表快照，以后随时查看。",
+      "zh-Hant": "為模擬交易新增筆記和圖表快照，之後可隨時查看。"
+    }
+  }
+]

@@ -84,7 +84,22 @@ pub fn show(
     let area_height = table_height(ui);
     let (area, _) = ui.allocate_exact_size(vec2(ui.available_width(), area_height), Sense::hover());
     let frame = area.shrink2(vec2(MARGIN_X, MARGIN_Y));
-    draw(ui, frame, scope, cols, rows, cell);
+    draw(ui, frame, scope, cols, rows, cell, &mut |_, _, _| {});
+}
+
+/// A table whose rows can be interacted with, while retaining the same virtualized layout.
+pub fn show_interactive(
+    ui: &mut Ui,
+    scope: &str,
+    cols: &[Col],
+    rows: usize,
+    cell: impl FnMut(&mut Ui, usize, usize),
+    mut interact: impl FnMut(&mut Ui, usize, Rect),
+) {
+    let area_height = table_height(ui);
+    let (area, _) = ui.allocate_exact_size(vec2(ui.available_width(), area_height), Sense::hover());
+    let frame = area.shrink2(vec2(MARGIN_X, MARGIN_Y));
+    draw(ui, frame, scope, cols, rows, cell, &mut interact);
 }
 
 /// The same table over all the room that is left, edge to edge with what is above it.
@@ -96,7 +111,7 @@ pub fn fill(
     cell: impl FnMut(&mut Ui, usize, usize),
 ) {
     let (frame, _) = ui.allocate_exact_size(ui.available_size(), Sense::hover());
-    draw(ui, frame, scope, cols, rows, cell);
+    draw(ui, frame, scope, cols, rows, cell, &mut |_, _, _| {});
 }
 
 fn draw(
@@ -106,6 +121,7 @@ fn draw(
     cols: &[Col],
     rows: usize,
     mut cell: impl FnMut(&mut Ui, usize, usize),
+    interact: &mut impl FnMut(&mut Ui, usize, Rect),
 ) {
     // A column is never narrower than its header, which is longer in some languages.
     let fitted: Vec<Col> = cols
@@ -142,7 +158,16 @@ fn draw(
                 .show_rows(ui, ROW_HEIGHT, rows, |ui, range| {
                     ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
                     for index in range {
-                        row(ui, cols, &spans, content_width, index, frame, &mut cell);
+                        row(
+                            ui,
+                            cols,
+                            &spans,
+                            content_width,
+                            index,
+                            frame,
+                            &mut cell,
+                            interact,
+                        );
                     }
                 });
         });
@@ -265,6 +290,7 @@ fn row(
     index: usize,
     frame: Rect,
     cell: &mut impl FnMut(&mut Ui, usize, usize),
+    interact: &mut impl FnMut(&mut Ui, usize, Rect),
 ) {
     let (rect, _) = ui.allocate_exact_size(vec2(width, ROW_HEIGHT), Sense::hover());
     if !ui.is_rect_visible(rect) {
@@ -321,6 +347,7 @@ fn row(
             cell(ui, index, column);
         });
     }
+    interact(ui, index, rect.intersect(frame));
     // A cell that draws nothing leaves its scope's rect at the middle of the row (centred, no
     // height), and a scope moves the cursor to its own end: the next row would start half a row
     // too high. Always continue from the row's own bottom.

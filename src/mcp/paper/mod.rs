@@ -514,6 +514,7 @@ mod tests {
     fn trade(id: u64, exit: i64, gross: f64, commission: f64) -> PaperClosedTrade {
         PaperClosedTrade {
             id,
+            entry_order_ids: None,
             account_id: 1,
             instrument: instrument(),
             side: PaperPositionSide::Long,
@@ -531,6 +532,7 @@ mod tests {
     fn a_position_without_a_quote_reports_no_profit_rather_than_a_made_up_one() {
         let position = PaperPosition {
             account_id: 1,
+            entry_order_ids: None,
             instrument: instrument(),
             signed_quantity: -2.0,
             average_entry_price: 100.0,

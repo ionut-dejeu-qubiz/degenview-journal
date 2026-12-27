@@ -145,3 +145,109 @@ fn gallery_of_the_notice() {
         }
     }
 }
+#[test]
+fn trade_preview_waits_for_hover_and_allows_crossing_to_the_panel() {
+    let mut hover = super::TradeHover::default();
+    let row = Some((1, 42));
+    assert_eq!(hover.update(1.0, row, false), (None, false));
+    assert_eq!(hover.update(1.39, row, false), (None, false));
+    assert_eq!(hover.update(1.41, row, false), (row, false));
+    assert_eq!(hover.update(1.55, None, false), (None, false));
+    assert_eq!(hover.update(1.65, None, true), (None, false));
+    assert_eq!(hover.update(1.9, None, false), (None, false));
+    assert_eq!(hover.update(2.0, None, false), (None, true));
+    hover.pinned = true;
+    assert_eq!(hover.update(3.0, None, false), (None, false));
+    hover = TradeHover {
+        dismissed: row,
+        ..TradeHover::default()
+    };
+    assert_eq!(hover.update(4.0, row, false), (None, false));
+    assert_eq!(hover.update(5.0, row, false), (None, false));
+    hover.update(5.1, None, false);
+    assert_eq!(hover.update(5.2, row, false), (None, false));
+    assert_eq!(hover.update(5.7, row, false), (row, false));
+}
+
+#[test]
+fn selecting_a_trade_pins_the_wide_preview_and_escape_closes_it() {
+    use crate::model::paper::{PaperInstrument, PaperPositionSide};
+    use crate::ui::render_tests::Clicker;
+    use degenview_market_core::DataSource;
+    let store = store();
+    let mut host = PaperHost::load(store.clone());
+    let id = account(&mut host);
+    let mut snapshot = host.snapshot().clone();
+    snapshot.closed_trades.push(PaperClosedTrade {
+        id: 42,
+        account_id: id,
+        entry_order_ids: None,
+        instrument: PaperInstrument::chart("BTCUSDT", "Bitcoin", DataSource::Binance),
+        side: PaperPositionSide::Long,
+        entry_timestamp: 0,
+        exit_timestamp: 0,
+        entry_price: 100.0,
+        exit_price: 110.0,
+        quantity: 1.0,
+        gross_pnl: 10.0,
+        commission: 0.0,
+    });
+    store.lock().unwrap().save_paper_trading(&snapshot).unwrap();
+    host.reload();
+    let mut panel = PaperPanel::default();
+    panel.header.tab = PaperTab::Trades;
+    let bar = crate::ui::trade::panel_header::sample_bar(
+        crate::model::broker::venue::TradingVenue::Paper,
+        crate::trading::model::VenueKind::Simulated,
+        "Paper",
+    );
+    let mut screen = Clicker::new(egui::vec2(1100.0, 420.0));
+    {
+        let mut draw = |ui: &mut egui::Ui| {
+            panel.ui(ui, &mut host, &bar);
+        };
+        screen.frame(vec![], &mut draw);
+        screen.frame(vec![], &mut draw);
+        screen.click("Trade journal", &mut draw);
+    }
+    assert!(panel.trade_hover.pinned);
+    assert_eq!(
+        panel.trade_preview.as_ref().map(|detail| detail.trade().id),
+        Some(42)
+    );
+    {
+        let mut draw = |ui: &mut egui::Ui| {
+            panel.ui(ui, &mut host, &bar);
+        };
+        screen.frame(
+            vec![egui::Event::Key {
+                key: egui::Key::Escape,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers: egui::Modifiers::NONE,
+            }],
+            &mut draw,
+        );
+    }
+    assert!(panel.trade_preview.is_none());
+    assert!(!panel.trade_hover.pinned);
+
+    // Pin it again, then shrink the panel: the selected trade must stay open in a sheet.
+    {
+        let mut draw = |ui: &mut egui::Ui| {
+            panel.ui(ui, &mut host, &bar);
+        };
+        screen.click("Trade journal", &mut draw);
+    }
+    assert!(panel.trade_hover.pinned);
+    let mut narrow = crate::ui::render_tests::Screen::new(egui::vec2(700.0, 420.0));
+    narrow.run(vec![], |ui| {
+        panel.ui(ui, &mut host, &bar);
+    });
+    assert!(panel.trade_preview.is_none());
+    assert_eq!(
+        panel.trade_detail.as_ref().map(|detail| detail.trade().id),
+        Some(42)
+    );
+}

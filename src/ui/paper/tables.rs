@@ -524,7 +524,12 @@ pub fn newest_first_events(events: &[PaperOrderEvent]) -> Vec<&PaperOrderEvent> 
     sorted
 }
 
-pub fn history_table(ui: &mut egui::Ui, events: &[PaperOrderEvent], ctx: Context) {
+pub fn history_table(
+    ui: &mut egui::Ui,
+    events: &[PaperOrderEvent],
+    ctx: Context,
+    interactive: bool,
+) -> Option<(u64, u64)> {
     if events.is_empty() {
         empty(
             ui,
@@ -532,7 +537,7 @@ pub fn history_table(ui: &mut egui::Ui, events: &[PaperOrderEvent], ctx: Context
             tr!("No order history"),
             tr!("Placed, filled and canceled orders are logged here."),
         );
-        return;
+        return None;
     }
     let sorted = newest_first_events(events);
     // The Event column holds a status badge, which is wider in some languages.
@@ -543,7 +548,8 @@ pub fn history_table(ui: &mut egui::Ui, events: &[PaperOrderEvent], ctx: Context
         col(tr!("Event"), event_width, 0.0, false),
         col(tr!("Details"), 200.0, 1.0, false),
     ];
-    grid::show(
+    let mut selected = None;
+    grid::show_interactive(
         ui,
         "paper-history",
         &cols,
@@ -579,7 +585,22 @@ pub fn history_table(ui: &mut egui::Ui, events: &[PaperOrderEvent], ctx: Context
                 }
             }
         },
+        |ui, row, rect| {
+            if interactive {
+                let event = sorted[row];
+                let response = ui.interact(
+                    rect,
+                    ui.make_persistent_id(("paper-history-row", event.account_id, event.id)),
+                    egui::Sense::click(),
+                );
+                let response = crate::ui::accessibility::label(response, tr!("Trade journal"));
+                if response.clicked() {
+                    selected = Some((event.account_id, event.order_id));
+                }
+            }
+        },
     );
+    selected
 }
 
 // MARK: Closed trades
@@ -602,7 +623,13 @@ pub fn net_pnl(trades: &[PaperClosedTrade]) -> f64 {
     trades.iter().map(PaperClosedTrade::net_pnl).sum()
 }
 
-pub fn trades_table(ui: &mut egui::Ui, trades: &[PaperClosedTrade], ctx: Context) {
+pub fn trades_table(
+    ui: &mut egui::Ui,
+    trades: &[PaperClosedTrade],
+    ctx: Context,
+    interactive: bool,
+    hovered: &mut Option<(u64, u64)>,
+) -> Option<(u64, u64)> {
     if trades.is_empty() {
         empty(
             ui,
@@ -610,7 +637,7 @@ pub fn trades_table(ui: &mut egui::Ui, trades: &[PaperClosedTrade], ctx: Context
             tr!("No closed trades"),
             tr!("A trade appears here once a position is closed."),
         );
-        return;
+        return None;
     }
     let sorted = newest_first_trades(trades);
     let currency = ctx.currency;
@@ -625,7 +652,8 @@ pub fn trades_table(ui: &mut egui::Ui, trades: &[PaperClosedTrade], ctx: Context
         col(tr!("Net"), 105.0, 1.0, true),
         col(tr!("Closed"), 140.0, 0.0, true),
     ];
-    grid::show(
+    let mut selected = None;
+    grid::show_interactive(
         ui,
         "paper-trades",
         &cols,
@@ -680,7 +708,25 @@ pub fn trades_table(ui: &mut egui::Ui, trades: &[PaperClosedTrade], ctx: Context
                 ),
             }
         },
+        |ui, row, rect| {
+            if interactive {
+                let trade = sorted[row];
+                let response = ui.interact(
+                    rect,
+                    ui.make_persistent_id(("paper-trade-row", trade.account_id, trade.id)),
+                    egui::Sense::click(),
+                );
+                let response = crate::ui::accessibility::label(response, tr!("Trade journal"));
+                if response.hovered() {
+                    *hovered = Some((trade.account_id, trade.id));
+                }
+                if response.clicked() {
+                    selected = Some((trade.account_id, trade.id));
+                }
+            }
+        },
     );
+    selected
 }
 
 // MARK: Journal
@@ -854,6 +900,7 @@ mod tests {
     fn trade(id: u64, exit: i64, gross: f64, commission: f64) -> PaperClosedTrade {
         PaperClosedTrade {
             id,
+            entry_order_ids: None,
             account_id: 1,
             instrument: instrument(),
             side: PaperPositionSide::Long,
@@ -865,6 +912,32 @@ mod tests {
             gross_pnl: gross,
             commission,
         }
+    }
+
+    #[test]
+    fn a_trade_row_opens_its_own_journal() {
+        use crate::ui::render_tests::Clicker;
+        let rows = [trade(42, 1000, 10.0, 1.0)];
+        let selected = std::cell::Cell::new(None);
+        let mut screen = Clicker::new(egui::vec2(1200.0, 400.0));
+        let mut draw = |ui: &mut egui::Ui| {
+            if let Some(trade) = trades_table(
+                ui,
+                &rows,
+                Context {
+                    currency: PaperCurrency::Usd,
+                    utc_offset_secs: 0,
+                },
+                true,
+                &mut None,
+            ) {
+                selected.set(Some(trade));
+            }
+        };
+        screen.frame(vec![], &mut draw);
+        screen.frame(vec![], &mut draw);
+        screen.click("Trade journal", &mut draw);
+        assert_eq!(selected.get(), Some((1, 42)));
     }
 
     #[test]
@@ -947,6 +1020,7 @@ mod tests {
         let usd = PaperCurrency::Usd;
         let positions = vec![PaperPosition {
             account_id: 1,
+            entry_order_ids: None,
             instrument: instrument(),
             signed_quantity: 1.0,
             average_entry_price: 100.0,

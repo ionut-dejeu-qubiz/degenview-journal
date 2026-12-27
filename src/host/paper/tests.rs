@@ -35,6 +35,295 @@ fn market_request(account_id: u64) -> PaperOrderRequest {
 }
 
 #[test]
+fn submitting_a_reflection_is_atomic_with_the_order() {
+    use crate::model::paper::trade_journal::{JournalImageChange, TradeJournalAnchor};
+
+    let store = store();
+    let mut host = PaperHost::load(store.clone());
+    let account_id = account(&mut host);
+    let mut request = market_request(account_id);
+    request.kind = PaperOrderType::Limit;
+    request.limit_price = Some(100.0);
+
+    store
+        .lock()
+        .unwrap()
+        .raw_connection()
+        .execute_batch(
+            "CREATE TEMP TRIGGER fail_reflection BEFORE INSERT ON paper_trade_reflection
+         BEGIN SELECT RAISE(ABORT, 'reflection write failed'); END;",
+        )
+        .unwrap();
+    assert!(
+        host.submit_with_reflection(
+            request.clone(),
+            Some("note".into()),
+            JournalImageChange::Keep
+        )
+        .is_err()
+    );
+    assert!(host.snapshot().orders.is_empty());
+    assert!(
+        store
+            .lock()
+            .unwrap()
+            .paper_trading()
+            .unwrap()
+            .orders
+            .is_empty()
+    );
+
+    store
+        .lock()
+        .unwrap()
+        .raw_connection()
+        .execute_batch("DROP TRIGGER fail_reflection")
+        .unwrap();
+    let order = host
+        .submit_with_reflection(request, Some("note".into()), JournalImageChange::Keep)
+        .unwrap();
+    let reloaded = PaperHost::load(store);
+    assert!(
+        reloaded
+            .snapshot()
+            .orders
+            .iter()
+            .any(|entry| entry.id == order)
+    );
+    assert_eq!(
+        reloaded
+            .trade_reflection(account_id, TradeJournalAnchor::Order(order))
+            .unwrap()
+            .unwrap()
+            .description
+            .as_deref(),
+        Some("note")
+    );
+}
+
+#[test]
+fn a_closed_trade_keeps_each_entry_orders_reflection() {
+    use crate::model::paper::trade_journal::JournalImageChange;
+    let store = store();
+    let mut host = PaperHost::load(store.clone());
+    let account_id = account(&mut host);
+    host.process_quote(PaperQuote {
+        instrument_key: "Binance:BTCUSDT".into(),
+        bid: Some(99.5),
+        ask: Some(100.5),
+        last: Some(100.0),
+        timestamp: now_ms(),
+        is_market_open: true,
+    })
+    .unwrap();
+    for text in ["first", "second"] {
+        host.submit_with_reflection(
+            market_request(account_id),
+            Some(text.into()),
+            JournalImageChange::Keep,
+        )
+        .unwrap();
+    }
+    let mut close = market_request(account_id);
+    close.side = PaperOrderSide::Sell;
+    host.submit(close).unwrap();
+    let trade_id = host.snapshot().closed_trades[0].id;
+    let reloaded = PaperHost::load(store);
+    let entries = reloaded
+        .closed_trade_reflections(account_id, trade_id)
+        .unwrap();
+    assert_eq!(
+        entries
+            .iter()
+            .map(|entry| entry.description.as_deref().unwrap())
+            .collect::<Vec<_>>(),
+        ["first", "second"]
+    );
+}
+
+#[test]
+fn loading_a_trade_keeps_text_when_its_image_is_missing_or_corrupt() {
+    use crate::host::paper::trade_journal::JournalImage;
+    use crate::model::paper::trade_journal::{DraftImage, JournalImageChange, TradeJournalAnchor};
+    let store = store();
+    let mut host = PaperHost::load(store.clone());
+    let account_id = account(&mut host);
+    host.process_quote(PaperQuote {
+        instrument_key: "Binance:BTCUSDT".into(),
+        bid: Some(99.5),
+        ask: Some(100.5),
+        last: Some(100.0),
+        timestamp: now_ms(),
+        is_market_open: true,
+    })
+    .unwrap();
+    let png = include_bytes!("../../../assets/brand/DegenView-512-rounded.png");
+    let order_id = host
+        .submit_with_reflection(
+            market_request(account_id),
+            Some("private".into()),
+            JournalImageChange::Replace {
+                png,
+                captured_at: 5,
+            },
+        )
+        .unwrap();
+    let mut close = market_request(account_id);
+    close.side = PaperOrderSide::Sell;
+    host.submit(close).unwrap();
+    let trade_id = host.snapshot().closed_trades[0].id;
+    let mut order_load = host
+        .load_order_reflection(account_id, order_id, None)
+        .unwrap();
+    let mut order_result = None;
+    crate::service::work_queue::wait_until("load order journal", || {
+        order_result = order_load.poll_or(|| Err(PaperHostError::StoreUnavailable));
+        order_result.is_some()
+    });
+    let order_entries = order_result.unwrap().unwrap();
+    assert_eq!(order_entries.len(), 1);
+    assert_eq!(
+        order_entries[0].entry.description.as_deref(),
+        Some("private")
+    );
+    assert!(matches!(order_entries[0].image, JournalImage::Ready(_)));
+    assert!(
+        host.load_order_reflection(account_id + 1, order_id, None)
+            .is_err()
+    );
+    let load = |host: &PaperHost| {
+        let mut pending = host
+            .load_trade_reflections(account_id, trade_id, None)
+            .unwrap();
+        let mut result = None;
+        crate::service::work_queue::wait_until("load trade journal", || {
+            result = pending.poll_or(|| Err(PaperHostError::StoreUnavailable));
+            result.is_some()
+        });
+        result.unwrap().unwrap().remove(0)
+    };
+    assert!(matches!(load(&host).image, JournalImage::Ready(_)));
+    store
+        .lock()
+        .unwrap()
+        .raw_connection()
+        .execute(
+            "UPDATE paper_trade_image SET png = ?1",
+            [b"invalid".as_slice()],
+        )
+        .unwrap();
+    let corrupt = load(&host);
+    assert!(matches!(corrupt.image, JournalImage::Corrupt));
+    assert_eq!(corrupt.entry.description.as_deref(), Some("private"));
+    store
+        .lock()
+        .unwrap()
+        .raw_connection()
+        .execute("DELETE FROM paper_trade_image", [])
+        .unwrap();
+    let missing = load(&host);
+    assert!(matches!(missing.image, JournalImage::Missing));
+    assert_eq!(missing.entry.description.as_deref(), Some("private"));
+    let anchor = TradeJournalAnchor::Order(order_id);
+    host.save_trade_reflection(
+        account_id,
+        anchor,
+        Some("updated".into()),
+        JournalImageChange::Keep,
+    )
+    .unwrap();
+    let image = DraftImage {
+        png: Arc::from(png.as_slice()),
+        captured_at: 10,
+    };
+    let mut pending = host
+        .replace_trade_reflection_image(account_id, anchor, image, None)
+        .unwrap();
+    let mut result = None;
+    crate::service::work_queue::wait_until("replace trade image", || {
+        result = pending.poll_or(|| Err(PaperHostError::StoreUnavailable));
+        result.is_some()
+    });
+    result.unwrap().unwrap();
+    let replaced = load(&host);
+    assert!(matches!(replaced.image, JournalImage::Ready(_)));
+    assert_eq!(replaced.entry.description.as_deref(), Some("updated"));
+    assert_eq!(replaced.entry.image_captured_at, Some(10));
+    host.save_trade_reflection(account_id, anchor, None, JournalImageChange::Keep)
+        .unwrap();
+    let image_only = load(&host);
+    assert_eq!(image_only.entry.description, None);
+    assert!(matches!(image_only.image, JournalImage::Ready(_)));
+    assert_eq!(image_only.entry.image_captured_at, Some(10));
+
+    let direct = TradeJournalAnchor::ClosedTrade(trade_id);
+    let image = DraftImage {
+        png: Arc::from(png.as_slice()),
+        captured_at: 11,
+    };
+    let mut pending = host
+        .replace_trade_reflection_image(account_id, direct, image, None)
+        .unwrap();
+    let mut result = None;
+    crate::service::work_queue::wait_until("add trade image", || {
+        result = pending.poll_or(|| Err(PaperHostError::StoreUnavailable));
+        result.is_some()
+    });
+    result.unwrap().unwrap();
+    let entry = host.trade_reflection(account_id, direct).unwrap().unwrap();
+    assert_eq!(entry.description, None);
+    assert_eq!(entry.image_captured_at, Some(11));
+}
+
+#[test]
+fn order_journal_remains_accessible_when_closed_trade_lineage_is_unknown() {
+    use crate::model::paper::trade_journal::JournalImageChange;
+    let store = store();
+    let mut host = PaperHost::load(store.clone());
+    let account_id = account(&mut host);
+    host.process_quote(PaperQuote {
+        instrument_key: "Binance:BTCUSDT".into(),
+        bid: Some(99.5),
+        ask: Some(100.5),
+        last: Some(100.0),
+        timestamp: now_ms(),
+        is_market_open: true,
+    })
+    .unwrap();
+    let order_id = host
+        .submit_with_reflection(
+            market_request(account_id),
+            Some("entry note".into()),
+            JournalImageChange::Keep,
+        )
+        .unwrap();
+    let mut close = market_request(account_id);
+    close.side = PaperOrderSide::Sell;
+    host.submit(close).unwrap();
+    let mut snapshot = host.snapshot().clone();
+    let trade_id = snapshot.closed_trades[0].id;
+    snapshot.closed_trades[0].entry_order_ids = None;
+    store.lock().unwrap().save_paper_trading(&snapshot).unwrap();
+    let host = PaperHost::load(store);
+    assert!(
+        host.closed_trade_reflections(account_id, trade_id)
+            .unwrap()
+            .is_empty()
+    );
+    let mut pending = host
+        .load_order_reflection(account_id, order_id, None)
+        .unwrap();
+    let mut result = None;
+    crate::service::work_queue::wait_until("load unknown-lineage order journal", || {
+        result = pending.poll_or(|| Err(PaperHostError::StoreUnavailable));
+        result.is_some()
+    });
+    let entries = result.unwrap().unwrap();
+    assert_eq!(entries.len(), 1);
+    assert_eq!(entries[0].entry.description.as_deref(), Some("entry note"));
+}
+
+#[test]
 fn failed_order_save_does_not_take_over_a_mirrored_account() {
     let store = store();
     let mut host = PaperHost::load(store.clone());
@@ -568,6 +857,7 @@ fn marks_use_the_executable_side_and_returns_use_entry_value() {
     let instrument = PaperInstrument::chart("BTCUSDT", "Bitcoin", DataSource::Binance);
     let long = PaperPosition {
         account_id: id,
+        entry_order_ids: None,
         instrument: instrument.clone(),
         signed_quantity: 2.0,
         average_entry_price: 100.0,

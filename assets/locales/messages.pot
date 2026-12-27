@@ -548,6 +548,11 @@ msgstr ""
 msgid "A fresh current price is required for percentage alerts."
 msgstr ""
 
+#: src/ui/paper/chart_trading.rs
+msgid ""
+"A fresh executable quote is required to edit protection for a market entry."
+msgstr ""
+
 #: src/ui/settings/broker_words.rs
 msgid "A key created on the Fusion tab; shown once"
 msgstr ""
@@ -717,6 +722,10 @@ msgstr ""
 #: src/workspace/chart/snapshot/select.rs
 #: src/workspace/chart/snapshot/studio/mod.rs
 msgid "A snapshot is already being made."
+msgstr ""
+
+#: src/ui/trade/order_sheet/form.rs
+msgid "A snapshot is available only for the chart that opened this ticket."
 msgstr ""
 
 #: src/ui/tradingview/choose/symbols.rs
@@ -906,7 +915,12 @@ msgstr ""
 msgid "Accent"
 msgstr ""
 
+#: src/ui/trade_suggestions.rs
+msgid "Accept"
+msgstr ""
+
 #: src/model/paper/format.rs
+#: src/ui/trade_suggestions.rs
 msgid "Accepted"
 msgstr ""
 
@@ -983,6 +997,9 @@ msgstr ""
 #: src/ui/alert/center.rs
 #: src/ui/alert/script_list.rs
 #: src/ui/settings/provider_card.rs
+#: src/ui/trade_suggestions.rs
+#: src/workspace/replay/scenarios.rs
+#: src/workspace/trade/mod.rs
 msgid "Active"
 msgstr ""
 
@@ -1005,6 +1022,7 @@ msgstr ""
 #: src/pine_studio/debug/panel/lists.rs
 #: src/ui/chart/indicator_host.rs
 #: src/ui/drawing/content/sheet.rs
+#: src/ui/pine/scanner/mod.rs
 #: src/ui/settings/data_sources/push.rs
 #: src/ui/settings/data_sources/sheet/mod.rs
 #: src/ui/settings/mcp/permissions_sheet.rs
@@ -1071,6 +1089,10 @@ msgid ""
 "Add a Pine script that calls the log functions and its messages appear here."
 msgstr ""
 
+#: src/ui/trade_suggestions.rs
+msgid "Add a Pine script to this chart."
+msgstr ""
+
 #: src/ui/chart/symbol_picker/notice.rs
 msgid ""
 "Add a Twelve Data API key to search and chart US stocks and ETFs, forex pairs,"
@@ -1111,6 +1133,7 @@ msgstr ""
 
 #: src/ui/alert/editor.rs
 #: src/ui/portfolio/transaction_editor.rs
+#: src/ui/trade/order_sheet/form.rs
 msgid "Add a note (optional)"
 msgstr ""
 
@@ -1217,6 +1240,7 @@ msgid "Add charts to a workspace."
 msgstr ""
 
 #: src/ui/drawing/layer/menu.rs
+#: src/ui/pine/scanner/mod.rs
 msgid "Add column"
 msgstr ""
 
@@ -1241,8 +1265,12 @@ msgstr ""
 msgid "Add in Settings"
 msgstr ""
 
-#: src/workspace/chart/symbol_picker.rs
+#: src/ui/chart/symbol_picker/quotes.rs
 msgid "Add it to see its price"
+msgstr ""
+
+#: src/ui/paper/panel/trade_detail.rs
+msgid "Add journal entry"
 msgstr ""
 
 #: src/ui/drawing/properties/fib_pages.rs
@@ -1264,6 +1292,10 @@ msgstr ""
 
 #: src/ui/drawing/content/sheet.rs
 msgid "Add post"
+msgstr ""
+
+#: src/workspace/trade/paper.rs
+msgid "Add profile"
 msgstr ""
 
 #: src/ui/drawing/layer/menu.rs
@@ -1660,6 +1692,10 @@ msgstr ""
 msgid "All categories"
 msgstr ""
 
+#: src/ui/trade_suggestions.rs
+msgid "All charts in this workspace"
+msgstr ""
+
 #: src/ui/mcp/activity.rs
 msgid "All clients"
 msgstr ""
@@ -2025,6 +2061,10 @@ msgstr ""
 msgid "An alert that fires once waits here until you re-enable it."
 msgstr ""
 
+#: src/model/broker/ticket.rs
+msgid "An entry with an attached bracket cannot be edited here."
+msgstr ""
+
 #: src/trading/broker/backend.rs
 msgid "An estimate: {assets} could not be priced and is left out."
 msgstr ""
@@ -2248,6 +2288,7 @@ msgstr ""
 msgid "Applies to every market. 1× means no borrowing."
 msgstr ""
 
+#: src/ui/paper/chart_trading.rs
 #: src/ui/pine/settings_popover.rs
 #: src/ui/pine/setup/dialog.rs
 #: src/ui/settings/mcp/security.rs
@@ -2299,6 +2340,14 @@ msgstr ""
 
 #: src/ui/chart/settings/templates/mod.rs
 msgid "Apply current settings to all charts…"
+msgstr ""
+
+#: src/ui/paper/chart_trading.rs
+msgid "Apply stop-loss change"
+msgstr ""
+
+#: src/ui/paper/chart_trading.rs
+msgid "Apply take-profit change"
 msgstr ""
 
 #: src/ui/drawing/properties/templates.rs
@@ -2585,6 +2634,11 @@ msgstr ""
 msgid "Attach a text file. Its contents are sent to the model."
 msgstr ""
 
+#: src/workspace/trade/broker.rs
+msgid ""
+"Attached take-profit and stop-loss editing is not supported for this market."
+msgstr ""
+
 #: src/ui/settings/mcp/security.rs
 msgid "Authentication"
 msgstr ""
@@ -2723,12 +2777,17 @@ msgstr ""
 
 #: src/ui/broker/panel.rs
 #: src/ui/chart/symbol_picker/footer.rs
+#: src/ui/paper/panel/trade_detail.rs
 #: src/ui/settings/data_sources/sheet/mod.rs
 #: src/ui/setup/mod.rs
 #: src/ui/trade/order_sheet/review.rs
 #: src/ui/tradingview/preview/mod.rs
 #: src/ui/tradingview/result.rs
 msgid "Back"
+msgstr ""
+
+#: src/ui/trade_suggestions.rs
+msgid "Back to latest"
 msgstr ""
 
 #: src/ui/replay/bar.rs
@@ -2808,6 +2867,10 @@ msgstr ""
 msgid "Balance sheet"
 msgstr ""
 
+#: src/workspace/trade/paper.rs
+msgid "Balance: {balance} {currency}"
+msgstr ""
+
 #: src/ui/broker/panel.rs
 msgid "Balances"
 msgstr ""
@@ -2846,6 +2909,7 @@ msgstr ""
 msgid "Bar {time}"
 msgstr ""
 
+#: src/model/alert/notification.rs
 #: src/model/labels.rs
 #: src/model/pattern/bars.rs
 #: src/ui/chart/card/crosshair.rs
@@ -2873,6 +2937,10 @@ msgstr ""
 
 #: src/model/drawings/tool.rs
 msgid "Bars pattern"
+msgstr ""
+
+#: src/ui/trade_suggestions.rs
+msgid "Bars remaining: {bars}"
 msgstr ""
 
 #: src/ui/portfolio/sheets.rs
@@ -3026,6 +3094,12 @@ msgid ""
 " it was."
 msgstr ""
 
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Bind the key to this computer's public IP address. Bitget then refuses the key"
+" from anywhere else."
+msgstr ""
+
 #: src/model/portfolio/mod.rs
 msgid "Bitcoin"
 msgstr ""
@@ -3147,6 +3221,10 @@ msgstr ""
 msgid "Boxes against a column that start the next one."
 msgstr ""
 
+#: src/model/broker/ticket.rs
+msgid "Bracket"
+msgstr ""
+
 #: src/model/editor_theme/roles.rs
 msgid "Brackets, parentheses, commas and dots."
 msgstr ""
@@ -3230,6 +3308,10 @@ msgstr ""
 
 #: src/ui/chart/symbol_picker/search.rs
 msgid "Broker"
+msgstr ""
+
+#: src/ui/broker/chart_trading.rs
+msgid "Broker bracket entry price, fixed"
 msgstr ""
 
 #: src/ui/settings/metatrader.rs
@@ -3536,6 +3618,8 @@ msgstr ""
 #: src/ui/kit/dialog/tests.rs
 #: src/ui/mcp/activity.rs
 #: src/ui/paper/account_sheet.rs
+#: src/ui/paper/chart_trading.rs
+#: src/ui/paper/panel/trade_detail.rs
 #: src/ui/pine/settings_popover.rs
 #: src/ui/pine/setup/dialog.rs
 #: src/ui/portfolio/asset_picker.rs
@@ -3551,6 +3635,7 @@ msgstr ""
 #: src/ui/settings/mcp/mod.rs
 #: src/ui/settings/mcp/permissions_sheet.rs
 #: src/ui/settings/theme_parts.rs
+#: src/ui/trade_suggestions.rs
 #: src/ui/tradingview/choose/mod.rs
 #: src/ui/tradingview/result.rs
 #: src/ui/tradingview/welcome/mod.rs
@@ -3559,6 +3644,9 @@ msgstr ""
 #: src/ui/window/update_sheet/mod.rs
 #: src/ui/workspace/layout_prompts.rs
 #: src/workspace/chart/snapshot/mod.rs
+#: src/workspace/replay/scenarios.rs
+#: src/workspace/replay.rs
+#: src/workspace/trade/paper.rs
 msgid "Cancel"
 msgstr ""
 
@@ -3651,6 +3739,10 @@ msgstr[1] ""
 msgid "Cancel selected ({selected})"
 msgstr ""
 
+#: src/ui/broker/chart_trading.rs
+msgid "Cancel the full broker bracket (take profit and stop loss)"
+msgstr ""
+
 #: src/ui/trade/order_sheet/open_orders.rs
 msgid "Cancel this order"
 msgstr ""
@@ -3660,6 +3752,25 @@ msgid "Cancel this order?"
 msgid_plural "Cancel {count} orders?"
 msgstr[0] ""
 msgstr[1] ""
+
+#: src/ui/paper/chart_trading.rs
+msgid ""
+"Cancel this pending protection leg; the entry will have no attached "
+"protection."
+msgstr ""
+
+#: src/ui/paper/chart_trading.rs
+msgid ""
+"Cancel this pending protection leg; the other remains attached to the entry."
+msgstr ""
+
+#: src/ui/paper/chart_trading.rs
+msgid "Cancel this protection leg; no other protection remains."
+msgstr ""
+
+#: src/ui/paper/chart_trading.rs
+msgid "Cancel this protection leg; the other remains active."
+msgstr ""
 
 #: src/model/mcp/mod.rs
 msgid "Cancel working paper orders."
@@ -3735,6 +3846,16 @@ msgstr ""
 
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Caps the size at the account times this over the entry price."
+msgstr ""
+
+#: src/ui/paper/panel/trade_detail.rs
+#: src/ui/trade/order_sheet/form.rs
+msgid "Capture chart snapshot"
+msgstr ""
+
+#: src/ui/paper/panel/trade_detail.rs
+#: src/ui/trade/order_sheet/form.rs
+msgid "Capturing snapshot…"
 msgstr ""
 
 #: src/model/editor_theme/roles.rs
@@ -4026,6 +4147,10 @@ msgstr ""
 msgid "Chart grid lines"
 msgstr ""
 
+#: src/ui/trade_suggestions.rs
+msgid "Chart is not supported"
+msgstr ""
+
 #: src/ui/settings/market_data.rs
 msgid ""
 "Chart markets from dxFeed: its public demo, or the data your own dxFeed "
@@ -4243,6 +4368,10 @@ msgid ""
 "orders from DegenView."
 msgstr ""
 
+#: src/ui/trade_suggestions.rs
+msgid "Choose Scan to find historical suggestions."
+msgstr ""
+
 #: src/host/tradingview/mod.rs
 msgid "Choose TradingView’s data folder"
 msgstr ""
@@ -4345,6 +4474,10 @@ msgstr ""
 
 #: src/ui/settings/data_sources/words.rs
 msgid "Choose at least one column of numbers."
+msgstr ""
+
+#: src/ui/paper/panel/mod.rs
+msgid "Choose at least one replay paper profile for this run."
 msgstr ""
 
 #: src/ui/drawing/content/sheet.rs
@@ -4679,13 +4812,16 @@ msgstr ""
 #: src/ui/chart/symbol_picker/footer.rs
 #: src/ui/indicator_picker/footer.rs
 #: src/ui/kit/dialog/mod.rs
+#: src/ui/paper/panel/trade_detail.rs
 #: src/ui/paper/tables.rs
 #: src/ui/pine/settings_popover.rs
 #: src/ui/settings/data_sources/words.rs
 #: src/ui/setup/mod.rs
 #: src/ui/snapshot_studio/window/mod.rs
+#: src/ui/trade_suggestions.rs
 #: src/ui/tradingview/done.rs
 #: src/ui/window/chrome.rs
+#: src/workspace/replay/scenarios.rs
 msgid "Close"
 msgstr ""
 
@@ -4784,12 +4920,18 @@ msgstr ""
 msgid "Close the debugger panel"
 msgstr ""
 
+#: src/ui/broker/chart_trading.rs
+#: src/ui/paper/chart_trading.rs
 #: src/ui/trade/order_sheet/mod.rs
 msgid "Close the order sheet"
 msgstr ""
 
 #: src/ui/trade/panel_header.rs
 msgid "Close the trading panel"
+msgstr ""
+
+#: src/ui/paper/panel/trade_detail.rs
+msgid "Close this panel and focus a matching chart to capture a snapshot."
 msgstr ""
 
 #: src/ui/settings/pine_studio/theme_editor/mod.rs
@@ -4806,6 +4948,7 @@ msgstr[1] ""
 msgid "Close {title}"
 msgstr ""
 
+#: src/ui/paper/panel/trade_detail.rs
 #: src/ui/paper/tables.rs
 msgid "Closed"
 msgstr ""
@@ -4946,6 +5089,10 @@ msgstr ""
 msgid "Columns"
 msgstr ""
 
+#: src/ui/pine/scanner/mod.rs
+msgid "Columns that use this profile will also be removed."
+msgstr ""
+
 #: src/ui/settings/data_sources/sheet/mod.rs
 msgid "Columns to import. The first is what a chart shows."
 msgstr ""
@@ -4963,6 +5110,7 @@ msgid "Comments"
 msgstr ""
 
 #: src/ui/paper/account_sheet.rs
+#: src/workspace/trade/paper.rs
 msgid "Commission"
 msgstr ""
 
@@ -5136,6 +5284,7 @@ msgid "Confirm to remove locked drawings"
 msgstr ""
 
 #: src/pine_studio/debug/panel/mod.rs
+#: src/ui/pine/scanner/mod.rs
 msgid "Confirmed"
 msgstr ""
 
@@ -5392,6 +5541,7 @@ msgstr ""
 #: src/pine_studio/menu_bar/edit.rs
 #: src/ui/chart/object_tree/mod.rs
 #: src/ui/drawing/layer/menu.rs
+#: src/ui/kit/text_edit/menu.rs
 #: src/ui/settings/about.rs
 #: src/ui/settings/mcp/server.rs
 #: src/ui/watchlist/sidebar/mod.rs
@@ -5545,6 +5695,12 @@ msgid ""
 "fields below."
 msgstr ""
 
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Copy the API key, the secret key (shown once) and your passphrase into the "
+"fields below."
+msgstr ""
+
 #: src/ui/settings/api_keys.rs
 msgid "Copy the account ID and the token here."
 msgstr ""
@@ -5649,12 +5805,28 @@ msgstr ""
 msgid "Could not create {path}: {error}"
 msgstr ""
 
+#: src/workspace/replay/scenarios.rs
+msgid "Could not delete the replay scenario."
+msgstr ""
+
 #: src/host/sync/mod.rs
 msgid "Could not dismiss those notes: {error}"
 msgstr ""
 
 #: src/service/snapshot/job.rs
+#: src/service/snapshot/trade_journal.rs
+#: src/workspace/trade/mod.rs
+#: src/workspace/trade/sheet.rs
 msgid "Could not draw the image."
+msgstr ""
+
+#: src/workspace/replay/scenarios.rs
+#: src/workspace/replay.rs
+msgid "Could not enable replay paper trading."
+msgstr ""
+
+#: src/workspace/trade_suggestions/panel.rs
+msgid "Could not enable suggestions."
 msgstr ""
 
 #: src/service/snapshot/export.rs
@@ -5681,6 +5853,10 @@ msgstr ""
 
 #: src/mcp/mod.rs
 msgid "Could not listen on port {port}: {error}"
+msgstr ""
+
+#: src/ui/trade_suggestions.rs
+msgid "Could not load suggestions. Trying again."
 msgstr ""
 
 #: src/mcp/transport/tls.rs
@@ -5779,6 +5955,10 @@ msgid ""
 " Delete the “{item}” item in your keyring, then restart DegenView."
 msgstr ""
 
+#: src/workspace/replay/scenarios.rs
+msgid "Could not resume the replay scenario at its saved candle."
+msgstr ""
+
 #: src/app/alert/mod.rs
 msgid "Could not save alert. {error}"
 msgstr ""
@@ -5848,6 +6028,10 @@ msgstr ""
 msgid "Could not save to the keyring: {reason}"
 msgstr ""
 
+#: src/workspace/trade_suggestions/panel.rs
+msgid "Could not save your decision."
+msgstr ""
+
 #: src/host/app_theme/mod.rs
 #: src/host/editor_theme/mod.rs
 msgid "Could not save your themes: {error}"
@@ -5859,6 +6043,10 @@ msgstr ""
 
 #: src/ui/settings/api_keys.rs
 msgid "Could not save: {error}"
+msgstr ""
+
+#: src/ui/trade_suggestions.rs
+msgid "Could not scan this chart and its enabled scripts."
 msgstr ""
 
 #: src/host/sync/mod.rs
@@ -6300,6 +6488,7 @@ msgstr ""
 
 #: src/ui/chart/symbol_picker/search.rs
 #: src/ui/portfolio/asset_picker.rs
+#: src/workspace/trade/paper.rs
 msgid "Crypto"
 msgstr ""
 
@@ -6360,6 +6549,10 @@ msgstr ""
 
 #: src/ui/alert/editor.rs
 msgid "Currency the alert is checked in"
+msgstr ""
+
+#: src/ui/trade_suggestions.rs
+msgid "Current"
 msgstr ""
 
 #: src/ui/chart/symbol_picker/dashboards.rs
@@ -6462,6 +6655,7 @@ msgstr ""
 #: src/native_bridge.rs
 #: src/pine_studio/editor/navigation.rs
 #: src/pine_studio/menu_bar/edit.rs
+#: src/ui/kit/text_edit/menu.rs
 msgid "Cut"
 msgstr ""
 
@@ -6504,6 +6698,20 @@ msgstr ""
 
 #: src/ui/settings/network/dns.rs
 msgid "DNS server URL"
+msgstr ""
+
+#: src/ui/broker/chart_trading.rs
+msgid "DRAFT ENTRY"
+msgstr ""
+
+#: src/ui/broker/chart_trading.rs
+#: src/ui/paper/chart_trading.rs
+msgid "DRAFT SL"
+msgstr ""
+
+#: src/ui/broker/chart_trading.rs
+#: src/ui/paper/chart_trading.rs
+msgid "DRAFT TP"
 msgstr ""
 
 #: src/ui/chart/object_tree/mod.rs
@@ -6632,6 +6840,10 @@ msgstr ""
 
 #: src/ui/settings/data_sources/sheet/mod.rs
 msgid "Days start at midnight in"
+msgstr ""
+
+#: src/ui/trade_suggestions.rs
+msgid "Deadline: {time}"
 msgstr ""
 
 #: src/ui/fundamentals/labels.rs
@@ -6827,6 +7039,8 @@ msgstr ""
 #: src/ui/portfolio/transactions.rs
 #: src/ui/watchlist/sidebar/modals.rs
 #: src/ui/webhook/settings.rs
+#: src/workspace/replay/scenarios.rs
+#: src/workspace/trade/paper.rs
 msgid "Delete"
 msgstr ""
 
@@ -6932,6 +7146,10 @@ msgstr ""
 msgid "Delete row"
 msgstr ""
 
+#: src/workspace/replay/scenarios.rs
+msgid "Delete run"
+msgstr ""
+
 #: src/ui/chart/settings/templates/mod.rs
 msgid "Delete template"
 msgstr ""
@@ -6954,6 +7172,10 @@ msgstr ""
 
 #: src/ui/workspace/toolbar.rs
 msgid "Delete this layout"
+msgstr ""
+
+#: src/workspace/replay/scenarios.rs
+msgid "Delete this run and its replay paper history?"
 msgstr ""
 
 #: src/ui/settings/app_themes/mod.rs
@@ -7041,6 +7263,11 @@ msgstr ""
 
 #: src/model/forecast/style.rs
 msgid "Delta"
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Demo keys read and trade the demo account only. No real money is involved."
 msgstr ""
 
 #: src/model/cursor/mod.rs
@@ -7169,6 +7396,7 @@ msgid "Disable logging"
 msgstr ""
 
 #: src/mcp/state.rs
+#: src/ui/trade_suggestions.rs
 msgid "Disabled"
 msgstr ""
 
@@ -7243,11 +7471,16 @@ msgstr ""
 #: src/ui/paper/panel/mod.rs
 #: src/ui/replay/bar.rs
 #: src/ui/settings/sync.rs
+#: src/ui/trade_suggestions.rs
 msgid "Dismiss"
 msgstr ""
 
 #: src/ui/settings/sync.rs
 msgid "Dismiss All"
+msgstr ""
+
+#: src/ui/trade_suggestions.rs
+msgid "Dismissed"
 msgstr ""
 
 #: src/ui/drawing/properties/style.rs
@@ -7289,6 +7522,12 @@ msgstr ""
 
 #: src/ui/fundamentals/labels.rs
 msgid "Dividends per share"
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Do not enable withdrawals or transfers. DegenView never moves funds and does "
+"not need them."
 msgstr ""
 
 #: src/ui/settings/broker_words.rs
@@ -7408,6 +7647,7 @@ msgstr ""
 #: src/ui/setup/mod.rs
 #: src/ui/tradingview/done.rs
 #: src/ui/watchlist/sidebar/modals.rs
+#: src/workspace/trade/position/mod.rs
 msgid "Done"
 msgstr ""
 
@@ -7513,6 +7753,10 @@ msgstr ""
 msgid "Drag on the chart"
 msgstr ""
 
+#: src/ui/paper/chart_trading.rs
+msgid "Drag or use arrow keys to propose a bracket edit"
+msgstr ""
+
 #: src/ui/watchlist/rows.rs
 msgid "Drag symbols here"
 msgstr ""
@@ -7536,6 +7780,15 @@ msgstr ""
 
 #: src/ui/workspace/portion_overlay.rs
 msgid "Drag to select an area · Esc to cancel"
+msgstr ""
+
+#: src/ui/broker/chart_trading.rs
+#: src/ui/paper/chart_trading.rs
+msgid "Drag to set"
+msgstr ""
+
+#: src/ui/alert/center.rs
+msgid "Draw a rectangle, right-click it, and choose Create rectangle alert."
 msgstr ""
 
 #: src/ui/drawing/properties/forecast_pages.rs
@@ -7698,6 +7951,7 @@ msgstr ""
 #: src/ui/alert/script_list.rs
 #: src/ui/chart/object_tree/mod.rs
 #: src/ui/drawing/layer/menu.rs
+#: src/ui/pine/scanner/mod.rs
 #: src/ui/portfolio/asset_detail.rs
 #: src/ui/portfolio/transactions.rs
 #: src/ui/settings/app_themes/mod.rs
@@ -7900,6 +8154,7 @@ msgstr ""
 #: src/ui/alert/center.rs
 #: src/ui/portfolio/asset_detail.rs
 #: src/ui/portfolio/transactions.rs
+#: src/workspace/trade/paper.rs
 msgid "Edit"
 msgstr ""
 
@@ -7963,6 +8218,10 @@ msgstr ""
 
 #: src/pine_studio/library/empty_library.rs
 msgid "Edit it; problems are flagged as you type."
+msgstr ""
+
+#: src/ui/paper/panel/trade_detail.rs
+msgid "Edit journal"
 msgstr ""
 
 #: src/ui/broker/panel.rs
@@ -8122,6 +8381,16 @@ msgstr ""
 msgid "Enable logging."
 msgstr ""
 
+#: src/ui/replay/bar.rs
+#: src/workspace/replay.rs
+#: src/workspace/trade/paper.rs
+msgid "Enable paper"
+msgstr ""
+
+#: src/workspace/replay/scenarios.rs
+msgid "Enable paper in Bar Replay to save a scenario."
+msgstr ""
+
 #: src/ui/settings/data_sources/mod.rs
 #: src/ui/webhook/editor.rs
 msgid "Enabled"
@@ -8211,6 +8480,7 @@ msgstr ""
 #: src/model/paper/ticket.rs
 #: src/model/portfolio/editor.rs
 #: src/ui/paper/account_sheet.rs
+#: src/workspace/trade/paper.rs
 msgid "Enter a number."
 msgstr ""
 
@@ -8234,6 +8504,14 @@ msgstr ""
 #: src/model/broker/ticket.rs
 #: src/ui/trade/order_sheet/status.rs
 msgid "Enter a stop price."
+msgstr ""
+
+#: src/model/broker/ticket.rs
+msgid "Enter a stop-loss price."
+msgstr ""
+
+#: src/model/broker/ticket.rs
+msgid "Enter a take-profit price."
 msgstr ""
 
 #: src/model/broker/ticket.rs
@@ -8331,13 +8609,19 @@ msgstr ""
 msgid "Entire layout"
 msgstr ""
 
+#: src/model/alert/notification.rs
 #: src/ui/drawing/properties/coordinates.rs
+#: src/ui/paper/panel/trade_detail.rs
 #: src/ui/paper/tables.rs
 msgid "Entry"
 msgstr ""
 
 #: src/ui/mcp/activity.rs
 msgid "Entry id: {id}"
+msgstr ""
+
+#: src/ui/trade_suggestions.rs
+msgid "Entry: {price}"
 msgstr ""
 
 #: src/ui/settings/api_keys.rs
@@ -8353,6 +8637,7 @@ msgstr ""
 #: src/trading/paper/stats.rs
 #: src/ui/pine/report.rs
 #: src/ui/trade/stats_strip.rs
+#: src/workspace/trade/paper.rs
 msgid "Equity"
 msgstr ""
 
@@ -8374,6 +8659,10 @@ msgstr ""
 
 #: src/model/editor_theme/roles.rs
 msgid "Escape sequences"
+msgstr ""
+
+#: src/ui/paper/chart_trading.rs
+msgid "Est. {amount}"
 msgstr ""
 
 #: src/ui/chart/picker_kit/suggestions.rs
@@ -8549,6 +8838,12 @@ msgstr ""
 msgid "Exchange rate from {from} to {to} is unavailable."
 msgstr ""
 
+#: src/workspace/trade/paper.rs
+msgid ""
+"Execution: market orders fill at the next candle open; when both bracket exits"
+" touch in one candle, the stop fills first."
+msgstr ""
+
 #: src/pine_studio/profiler/marks.rs
 #: src/pine_studio/profiler/ui.rs
 msgid "Executions"
@@ -8562,6 +8857,7 @@ msgstr ""
 msgid "Exhibits"
 msgstr ""
 
+#: src/ui/paper/panel/trade_detail.rs
 #: src/ui/paper/tables.rs
 msgid "Exit"
 msgstr ""
@@ -8609,6 +8905,22 @@ msgstr ""
 msgid "Expired"
 msgstr ""
 
+#: src/ui/trade_suggestions.rs
+msgid "Expired: bar limit"
+msgstr ""
+
+#: src/ui/trade_suggestions.rs
+msgid "Expired: condition failed"
+msgstr ""
+
+#: src/ui/trade_suggestions.rs
+msgid "Expired: monitoring interrupted"
+msgstr ""
+
+#: src/ui/trade_suggestions.rs
+msgid "Expired: time limit"
+msgstr ""
+
 #: src/ui/chart/symbol_picker/detail/mod.rs
 msgid "Expires"
 msgstr ""
@@ -8633,6 +8945,10 @@ msgstr ""
 
 #: src/ui/chart/symbol_picker/tabs.rs
 msgid "Expiry date"
+msgstr ""
+
+#: src/ui/trade_suggestions.rs
+msgid "Expiry not established"
 msgstr ""
 
 #: src/ui/doji/transcript.rs
@@ -8669,6 +8985,7 @@ msgid "Export Script"
 msgstr ""
 
 #: src/ui/paper/header.rs
+#: src/ui/paper/panel/mod.rs
 msgid "Export Trading Data…"
 msgstr ""
 
@@ -9248,6 +9565,7 @@ msgid "Fix the source data and import again."
 msgstr ""
 
 #: src/ui/paper/account_sheet.rs
+#: src/workspace/trade/paper.rs
 msgid "Fixed"
 msgstr ""
 
@@ -9382,6 +9700,7 @@ msgid "Foreground only"
 msgstr ""
 
 #: src/ui/chart/symbol_picker/search.rs
+#: src/workspace/trade/paper.rs
 msgid "Forex"
 msgstr ""
 
@@ -9535,6 +9854,7 @@ msgstr ""
 
 #: src/ui/chart/symbol_picker/mod.rs
 #: src/ui/chart/symbol_picker/search.rs
+#: src/workspace/trade/paper.rs
 msgid "Futures"
 msgstr ""
 
@@ -9671,6 +9991,19 @@ msgstr ""
 msgid "Give the client a short name"
 msgstr ""
 
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Give the key read access to Unified account management, and read and write "
+"access to Unified account trade."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Give the key read-only access to Unified account management and Unified "
+"account trade. To place orders from DegenView, make Unified account trade read"
+" and write."
+msgstr ""
+
 #: src/model/chart/template/mod.rs
 msgid "Give the template a name."
 msgstr ""
@@ -9770,6 +10103,10 @@ msgstr ""
 
 #: src/ui/paper/tables.rs
 msgid "Gross"
+msgstr ""
+
+#: src/ui/broker/chart_trading.rs
+msgid "Gross est. {value} {asset}"
 msgstr ""
 
 #: src/ui/fundamentals/labels.rs
@@ -10112,6 +10449,10 @@ msgstr ""
 msgid "Historical bar, never notifies · {frequency}"
 msgstr ""
 
+#: src/workspace/trade/paper.rs
+msgid "Historical candles only"
+msgstr ""
+
 #: src/ui/portfolio/cmc_import.rs
 msgid "Historical exchange rates loaded"
 msgstr ""
@@ -10142,6 +10483,8 @@ msgstr ""
 #: src/ui/alert/center.rs
 #: src/ui/broker/panel.rs
 #: src/ui/paper/tables.rs
+#: src/ui/trade_suggestions.rs
+#: src/workspace/replay/scenarios.rs
 msgid "History"
 msgstr ""
 
@@ -10425,7 +10768,11 @@ msgid "Ichimoku Cloud"
 msgstr ""
 
 #: src/model/pine/bundled/mod.rs
-msgid "Ichimoku Kinko Hyo draws a conversion and a base line and a cloud between two leading spans shifted forward. Price above the cloud is bullish, below is bearish, inside is indecision. The lagging span is the close, drawn back by the same distance."
+msgid ""
+"Ichimoku Kinko Hyo draws a conversion and a base line and a cloud between two "
+"leading spans shifted forward. Price above the cloud is bullish, below is "
+"bearish, inside is indecision. The lagging span is the close, drawn back by "
+"the same distance."
 msgstr ""
 
 #: src/model/app_theme/color.rs
@@ -10455,6 +10802,10 @@ msgstr ""
 
 #: src/service/snapshot/providers/imgbb.rs
 msgid "Image hosting with your own API key"
+msgstr ""
+
+#: src/ui/paper/panel/trade_detail.rs
+msgid "Image unavailable"
 msgstr ""
 
 #: src/ui/drawing/layer/draw.rs
@@ -10672,6 +11023,11 @@ msgstr ""
 msgid "Include"
 msgstr ""
 
+#: src/ui/alert/editor.rs
+#: src/ui/alert/pine_editor.rs
+msgid "Include chart screenshot"
+msgstr ""
+
 #: src/ui/settings/snapshots.rs
 msgid "Include orders, executions and positions in snapshots"
 msgstr ""
@@ -10791,12 +11147,20 @@ msgstr ""
 msgid "Initial capital"
 msgstr ""
 
+#: src/ui/pine/scanner/mod.rs
+msgid "Input profile"
+msgstr ""
+
 #: src/pine_studio/drawer/mod.rs
 #: src/ui/drawing/properties/forecast_pages.rs
 #: src/ui/drawing/properties/levels.rs
 #: src/ui/drawing/properties/mod.rs
 #: src/ui/pine/settings_popover.rs
 msgid "Inputs"
+msgstr ""
+
+#: src/ui/pine/scanner/mod.rs
+msgid "Inputs that require chart clicks are unavailable in the scanner."
 msgstr ""
 
 #: src/ui/webhook/editor.rs
@@ -11217,6 +11581,18 @@ msgid "LIVE"
 msgstr ""
 
 #: src/ui/broker/chart_trading.rs
+msgid "LIVE ENTRY"
+msgstr ""
+
+#: src/ui/broker/chart_trading.rs
+msgid "LIVE SL"
+msgstr ""
+
+#: src/ui/broker/chart_trading.rs
+msgid "LIVE TP"
+msgstr ""
+
+#: src/ui/broker/chart_trading.rs
 msgid "LIVE {tag}"
 msgstr ""
 
@@ -11568,6 +11944,7 @@ msgstr ""
 #: src/ui/drawing/properties/forecast_pages.rs
 #: src/ui/drawing/properties/tests.rs
 #: src/ui/paper/account_sheet.rs
+#: src/workspace/trade/paper.rs
 msgid "Leverage"
 msgstr ""
 
@@ -11611,12 +11988,14 @@ msgid ""
 msgstr ""
 
 #: src/model/broker/ticket.rs
+#: src/ui/trade_suggestions.rs
 msgid "Limit"
 msgstr ""
 
 #: src/trading/confirm.rs
 #: src/trading/edit/mod.rs
 #: src/ui/trade/order_sheet/form.rs
+#: src/workspace/trade/paper.rs
 msgid "Limit price"
 msgstr ""
 
@@ -11931,6 +12310,7 @@ msgstr ""
 #: src/model/watchlist/quote.rs
 #: src/ui/alert/editor.rs
 #: src/ui/chart/card/crosshair.rs
+#: src/ui/pine/scanner/mod.rs
 #: src/ui/replay/bar.rs
 msgid "Live"
 msgstr ""
@@ -11966,12 +12346,24 @@ msgstr ""
 msgid "Live quotes and candles, searched with DXFEED: before a symbol"
 msgstr ""
 
+#: src/ui/broker/chart_trading.rs
+msgid "Live stop-loss level at {price}, quantity {size}"
+msgstr ""
+
+#: src/ui/broker/chart_trading.rs
+msgid "Live take-profit level at {price}, quantity {size}"
+msgstr ""
+
 #: src/ui/broker/panel.rs
 msgid "Live trading"
 msgstr ""
 
 #: src/ui/broker/chart_trading.rs
 msgid "Live {side} at {broker}"
+msgstr ""
+
+#: src/ui/broker/chart_trading.rs
+msgid "Live {tag} order at {price}"
 msgstr ""
 
 #: src/model/chart/context/mod.rs
@@ -12041,7 +12433,12 @@ msgid "Load older fills"
 msgstr ""
 
 #: src/ui/kit/loading.rs
+#: src/ui/pine/scanner/mod.rs
 msgid "Loading"
+msgstr ""
+
+#: src/workspace/chart/snapshot/mod.rs
+msgid "Loading chart data"
 msgstr ""
 
 #: src/ui/fundamentals/financials/mod.rs
@@ -12110,6 +12507,8 @@ msgstr ""
 #: src/ui/chart/settings/compare.rs
 #: src/ui/fundamentals/labels.rs
 #: src/ui/fundamentals/summary/mod.rs
+#: src/ui/paper/panel/trade_detail.rs
+#: src/workspace/replay/scenarios.rs
 msgid "Loading…"
 msgstr ""
 
@@ -12180,10 +12579,12 @@ msgstr ""
 msgid "Logs · {range}"
 msgstr ""
 
+#: src/model/alert/notification.rs
 #: src/pine_studio/drawer/trades.rs
 #: src/ui/drawing/layer/forecast_shapes.rs
 #: src/ui/market_flow/mod.rs
 #: src/ui/pine/report.rs
+#: src/ui/trade_suggestions.rs
 msgid "Long"
 msgstr ""
 
@@ -12439,12 +12840,18 @@ msgstr ""
 #: src/ui/alert/pine_editor.rs
 #: src/ui/broker/panel.rs
 #: src/ui/market_flow/mod.rs
+#: src/ui/pine/scanner/mod.rs
 #: src/ui/trade/tables.rs
+#: src/ui/trade_suggestions.rs
 msgid "Market"
 msgstr ""
 
 #: src/ui/settings/window.rs
 msgid "Market Data"
+msgstr ""
+
+#: src/ui/pine/scanner/mod.rs
+msgid "Market already added"
 msgstr ""
 
 #: src/ui/fundamentals/labels.rs
@@ -12837,6 +13244,14 @@ msgstr ""
 msgid "Money Flow Index"
 msgstr ""
 
+#: src/ui/trade_suggestions.rs
+msgid "Monitoring"
+msgstr ""
+
+#: src/ui/trade_suggestions.rs
+msgid "Monitoring paused"
+msgstr ""
+
 #: src/ui/fundamentals/labels.rs
 msgid "Monthly"
 msgstr ""
@@ -12931,12 +13346,20 @@ msgstr ""
 msgid "Move Down"
 msgstr ""
 
+#: src/ui/pine/scanner/mod.rs
+msgid "Move Left"
+msgstr ""
+
 #: src/pine_studio/menu_bar/edit.rs
 msgid "Move Line Down"
 msgstr ""
 
 #: src/pine_studio/menu_bar/edit.rs
 msgid "Move Line Up"
+msgstr ""
+
+#: src/ui/pine/scanner/mod.rs
+msgid "Move Right"
 msgstr ""
 
 #: src/native_bridge.rs
@@ -13014,14 +13437,17 @@ msgid "Multiply prices by"
 msgstr ""
 
 #: src/model/paper/ticket.rs
+#: src/workspace/trade/paper.rs
 msgid "Must be a multiple of {step}."
 msgstr ""
 
 #: src/model/paper/ticket.rs
+#: src/ui/paper/chart_trading.rs
 msgid "Must be above {price}."
 msgstr ""
 
 #: src/model/paper/ticket.rs
+#: src/ui/paper/chart_trading.rs
 msgid "Must be below {price}."
 msgstr ""
 
@@ -13032,6 +13458,7 @@ msgstr ""
 #: src/model/paper/ticket.rs
 #: src/model/portfolio/editor.rs
 #: src/ui/paper/account_sheet.rs
+#: src/ui/paper/chart_trading.rs
 msgid "Must be greater than zero."
 msgstr ""
 
@@ -13072,6 +13499,7 @@ msgstr ""
 #: src/ui/settings/theme_parts.rs
 #: src/ui/watchlist/sidebar/modals.rs
 #: src/ui/webhook/editor.rs
+#: src/workspace/trade/paper.rs
 msgid "Name"
 msgstr ""
 
@@ -13467,6 +13895,10 @@ msgid "No Price History"
 msgstr ""
 
 #: src/ui/alert/center.rs
+msgid "No Rectangle Alerts"
+msgstr ""
+
+#: src/ui/alert/center.rs
 msgid "No Results"
 msgstr ""
 
@@ -13525,6 +13957,14 @@ msgstr ""
 msgid "No account needed for the demo, which runs about 15 minutes late"
 msgstr ""
 
+#: src/ui/trade_suggestions.rs
+msgid "No active suggestions."
+msgstr ""
+
+#: src/ui/pine/scanner/mod.rs
+msgid "No alert fired in evaluated history"
+msgstr ""
+
 #: src/ui/alert/center.rs
 msgid "No alerts yet"
 msgstr ""
@@ -13555,6 +13995,10 @@ msgstr ""
 
 #: src/ui/window/update_sheet/mod.rs
 msgid "No changes you would notice."
+msgstr ""
+
+#: src/workspace/chart/snapshot/mod.rs
+msgid "No chart data"
 msgstr ""
 
 #: src/ui/chart/symbol_picker/detail/chart.rs
@@ -13685,6 +14129,10 @@ msgstr ""
 msgid "No gaps on this market"
 msgstr ""
 
+#: src/ui/trade_suggestions.rs
+msgid "No historical suggestions found."
+msgstr ""
+
 #: src/ui/chart/symbol_picker/results.rs
 msgid "No index or portfolio view matches “{query}”."
 msgstr ""
@@ -13743,6 +14191,10 @@ msgstr ""
 msgid ""
 "No market matches “{query}”. Searched: {searched}. Try a topic like "
 "Bitcoin or the Fed."
+msgstr ""
+
+#: src/ui/pine/scanner/mod.rs
+msgid "No markets found"
 msgstr ""
 
 #: src/pine_studio/debug/panel/mod.rs
@@ -13845,6 +14297,7 @@ msgid "No proxy server set"
 msgstr ""
 
 #: src/model/watchlist/quote.rs
+#: src/ui/chart/card/header.rs
 msgid "No quote"
 msgstr ""
 
@@ -13876,6 +14329,7 @@ msgid "No saved chats yet."
 msgstr ""
 
 #: src/ui/indicator_picker/sections.rs
+#: src/ui/pine/scanner/mod.rs
 msgid "No saved scripts yet. Open Pine Studio to write one."
 msgstr ""
 
@@ -13912,8 +14366,16 @@ msgstr ""
 msgid "No series of this name is set up on this computer"
 msgstr ""
 
+#: src/ui/pine/scanner/mod.rs
+msgid "No signal"
+msgstr ""
+
 #: src/ui/chart/symbol_picker/results.rs
 msgid "No strike starts with “{query}”."
+msgstr ""
+
+#: src/ui/trade_suggestions.rs
+msgid "No suggestion history."
 msgstr ""
 
 #: src/ui/settings/data_sources/mod.rs
@@ -13985,6 +14447,7 @@ msgstr ""
 #: src/ui/settings/data_sources/sheet/mod.rs
 #: src/ui/settings/data_sources/words.rs
 #: src/ui/settings/mcp/permissions_sheet.rs
+#: src/workspace/trade/paper.rs
 msgid "None"
 msgstr ""
 
@@ -14401,8 +14864,20 @@ msgstr ""
 msgid "Notification Settings"
 msgstr ""
 
+#: src/ui/trade_suggestions.rs
+msgid "Notification delivery failed"
+msgstr ""
+
 #: src/ui/settings/window.rs
 msgid "Notification permission"
+msgstr ""
+
+#: src/ui/trade_suggestions.rs
+msgid "Notification sent"
+msgstr ""
+
+#: src/ui/trade_suggestions.rs
+msgid "Notification unavailable"
 msgstr ""
 
 #: src/ui/alert/pine_editor.rs
@@ -14410,7 +14885,6 @@ msgstr ""
 msgid "Notifications"
 msgstr ""
 
-#: src/service/alert/macos_notifications.rs
 #: src/ui/alert/center.rs
 msgid "Notifications are turned off"
 msgstr ""
@@ -14566,6 +15040,7 @@ msgid "Oil & gold"
 msgstr ""
 
 #: src/ui/chart/session_stats_view/result.rs
+#: src/ui/trade_suggestions.rs
 msgid "Older"
 msgstr ""
 
@@ -14945,6 +15420,10 @@ msgstr ""
 msgid "Open and close ticks"
 msgstr ""
 
+#: src/ui/alert/center.rs
+msgid "Open chart"
+msgstr ""
+
 #: src/ui/watchlist/sidebar/menus.rs
 msgid "Open in Focused Chart"
 msgstr ""
@@ -15087,6 +15566,7 @@ msgid "Orange"
 msgstr ""
 
 #: src/ui/broker/panel.rs
+#: src/ui/paper/panel/trade_detail.rs
 msgid "Order"
 msgstr ""
 
@@ -15123,6 +15603,8 @@ msgid "Order placed"
 msgstr ""
 
 #: src/ui/trade/order_sheet/state.rs
+#: src/ui/trade_suggestions.rs
+#: src/workspace/trade/mod.rs
 msgid "Order placed."
 msgstr ""
 
@@ -15149,6 +15631,10 @@ msgstr ""
 msgid "Orders are available as soon as it is connected."
 msgstr ""
 
+#: src/ui/trade/order_sheet/mod.rs
+msgid "Orders from historical suggestions are not linked to suggestion history."
+msgstr ""
+
 #: src/trading/broker/backend.rs
 msgid "Orders resting at the broker or being sent"
 msgstr ""
@@ -15161,6 +15647,8 @@ msgstr ""
 msgid "Orders the key may place"
 msgstr ""
 
+#: src/trading/backend.rs
+#: src/trading/paper/backend.rs
 #: src/ui/trade/order_sheet/mod.rs
 msgid "Orders unavailable"
 msgstr ""
@@ -15216,6 +15704,10 @@ msgstr ""
 
 #: src/model/drawings/style.rs
 msgid "Outlined star"
+msgstr ""
+
+#: src/ui/pine/scanner/mod.rs
+msgid "Output"
 msgstr ""
 
 #: src/ui/pine/style_view.rs
@@ -15353,6 +15845,7 @@ msgstr ""
 
 #: src/model/mcp/mod.rs
 #: src/ui/workspace/tool_sidebar.rs
+#: src/workspace/trade/paper.rs
 msgid "Paper Trading"
 msgstr ""
 
@@ -15360,26 +15853,46 @@ msgstr ""
 msgid "Paper account not found."
 msgstr ""
 
+#: src/ui/replay/bar.rs
+msgid "Paper fills use replay candles"
+msgstr ""
+
 #: src/ui/settings/broker_words.rs
 msgid ""
 "Paper keys read and trade the paper account only. No real money is involved."
+msgstr ""
+
+#: src/ui/replay/bar.rs
+msgid "Paper on"
 msgstr ""
 
 #: src/model/paper/mod.rs
 msgid "Paper order not found."
 msgstr ""
 
+#: src/ui/chart/card/header.rs
+#: src/ui/paper/chart_trading.rs
 #: src/workspace/chart/context/mod.rs
+#: src/workspace/trade/paper.rs
 msgid "Paper orders are not available during replay."
+msgstr ""
+
+#: src/host/paper/mod.rs
+msgid "Paper trade not found."
 msgstr ""
 
 #: src/trading/paper/backend.rs
 #: src/ui/settings/brokers.rs
 #: src/ui/settings/window.rs
+#: src/ui/trade/order_sheet/review.rs
+#: src/ui/trade_suggestions.rs
+#: src/workspace/replay/scenarios.rs
+#: src/workspace/replay.rs
 msgid "Paper trading"
 msgstr ""
 
 #: src/trading/paper/backend.rs
+#: src/workspace/trade/paper.rs
 msgid "Paper trading has no price for this chart."
 msgstr ""
 
@@ -15455,6 +15968,7 @@ msgstr ""
 #: src/native_bridge.rs
 #: src/pine_studio/editor/navigation.rs
 #: src/pine_studio/menu_bar/edit.rs
+#: src/ui/kit/text_edit/menu.rs
 msgid "Paste"
 msgstr ""
 
@@ -15659,7 +16173,12 @@ msgstr ""
 msgid "Pending"
 msgstr ""
 
+#: src/ui/paper/chart_trading.rs
+msgid "Pending protection cannot be edited after a partial fill."
+msgstr ""
+
 #: src/ui/paper/account_sheet.rs
+#: src/workspace/trade/paper.rs
 msgid "Per contract"
 msgstr ""
 
@@ -15670,6 +16189,7 @@ msgstr ""
 #: src/model/chart/price_scale.rs
 #: src/ui/chart/settings/compare.rs
 #: src/ui/paper/account_sheet.rs
+#: src/workspace/trade/paper.rs
 msgid "Percent"
 msgstr ""
 
@@ -15775,6 +16295,10 @@ msgstr ""
 msgid "Picture"
 msgstr ""
 
+#: src/model/chart/context/mod.rs
+msgid "Picture in Picture"
+msgstr ""
+
 #: src/model/drawings/tool.rs
 msgid "Pin"
 msgstr ""
@@ -15785,6 +16309,12 @@ msgstr ""
 
 #: src/ui/drawing/layer/menu.rs
 msgid "Pin to screen"
+msgstr ""
+
+#: src/host/pine/scanner/mod.rs
+#: src/native_bridge.rs
+#: src/ui/window/tab_bar/menu.rs
+msgid "Pine Scanner"
 msgstr ""
 
 #: src/pine_studio/library/empty_library.rs
@@ -15841,6 +16371,7 @@ msgid "Pivot names"
 msgstr ""
 
 #: src/model/mcp/operation.rs
+#: src/ui/trade_suggestions.rs
 msgid "Place a paper order"
 msgstr ""
 
@@ -15988,6 +16519,10 @@ msgstr ""
 
 #: src/model/alert/unit/mod.rs
 msgid "Points"
+msgstr ""
+
+#: src/ui/pine/scanner/mod.rs
+msgid "Polling"
 msgstr ""
 
 #: src/model/drawings/tool.rs
@@ -16167,6 +16702,7 @@ msgid "Precision"
 msgstr ""
 
 #: src/ui/chart/symbol_picker/search.rs
+#: src/workspace/trade/paper.rs
 msgid "Prediction"
 msgstr ""
 
@@ -16181,6 +16717,10 @@ msgstr ""
 
 #: src/ui/fundamentals/labels.rs
 msgid "Premiums earned"
+msgstr ""
+
+#: src/ui/trade_suggestions.rs
+msgid "Preparing suggestions…"
 msgstr ""
 
 #: src/ui/tradingview/result.rs
@@ -16204,10 +16744,13 @@ msgstr ""
 msgid "Pretax income"
 msgstr ""
 
+#: src/ui/alert/center.rs
 #: src/ui/chart/settings/appearance.rs
 #: src/ui/chart/settings/style_preview.rs
 #: src/ui/drawing/layer/menu.rs
 #: src/ui/drawing/properties/content.rs
+#: src/ui/paper/chart_trading.rs
+#: src/ui/trade_suggestions.rs
 msgid "Preview"
 msgstr ""
 
@@ -16466,6 +17009,12 @@ msgstr ""
 msgid "Profile again"
 msgstr ""
 
+#: src/workspace/trade/paper.rs
+msgid ""
+"Profile changes apply to future runs. Existing run history keeps its saved "
+"assumptions."
+msgstr ""
+
 #: src/pine_studio/profiler/ui.rs
 msgid "Profile failed"
 msgstr ""
@@ -16504,6 +17053,10 @@ msgstr ""
 msgid "Profiler overhead"
 msgstr ""
 
+#: src/workspace/trade/paper.rs
+msgid "Profiles in this run"
+msgstr ""
+
 #: src/pine_studio/ai/tools.rs
 msgid "Profiling the draft"
 msgstr ""
@@ -16539,6 +17092,7 @@ msgstr ""
 msgid "Provision for credit losses"
 msgstr ""
 
+#: src/ui/pine/scanner/mod.rs
 #: src/ui/settings/window.rs
 msgid "Provisional"
 msgstr ""
@@ -16904,6 +17458,13 @@ msgid ""
 " needed."
 msgstr ""
 
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Read-only lets DegenView read balances and orders. Read and write trading lets"
+" it place, change and cancel spot orders. Withdrawal and transfer permissions "
+"are never needed."
+msgstr ""
+
 #: src/ui/settings/data_sources/words.rs
 msgid "Reading"
 msgstr ""
@@ -17003,6 +17564,11 @@ msgstr ""
 msgid "Rebuilt from its drawings"
 msgstr ""
 
+#: src/ui/paper/panel/trade_detail.rs
+#: src/ui/trade/order_sheet/form.rs
+msgid "Recapture"
+msgstr ""
+
 #: src/ui/fundamentals/labels.rs
 msgid "Receipt ratio unknown"
 msgstr ""
@@ -17078,6 +17644,10 @@ msgstr ""
 msgid "Rectangle"
 msgstr ""
 
+#: src/ui/alert/center.rs
+msgid "Rectangles"
+msgstr ""
+
 #: src/model/tab/link/mod.rs
 #: src/model/watchlist/mod.rs
 msgid "Red"
@@ -17099,6 +17669,7 @@ msgstr ""
 msgid "Reflect the pattern vertically."
 msgstr ""
 
+#: src/ui/pine/scanner/mod.rs
 #: src/ui/settings/ai.rs
 msgid "Refresh"
 msgstr ""
@@ -17115,6 +17686,10 @@ msgstr ""
 msgid ""
 "Register, change and remove symbols of data sources that receive values from "
 "programs. It cannot create or change a connection."
+msgstr ""
+
+#: src/workspace/trade/paper.rs
+msgid "Registered profiles for future runs"
 msgstr ""
 
 #: src/ui/settings/window.rs
@@ -17137,6 +17712,10 @@ msgstr ""
 #: src/model/paper/format.rs
 #: src/ui/broker/panel.rs
 msgid "Rejected"
+msgstr ""
+
+#: src/ui/trade_suggestions.rs
+msgid "Rejected signals: {count}"
 msgstr ""
 
 #: src/model/pine/bundled/mod.rs
@@ -17198,9 +17777,11 @@ msgstr ""
 #: src/ui/chart/settings/compare.rs
 #: src/ui/chart/settings/overlay_popover.rs
 #: src/ui/kit/timeframe_picker/chip_menu.rs
+#: src/ui/pine/scanner/mod.rs
 #: src/ui/settings/data_sources/mod.rs
 #: src/workspace/chart/collection.rs
 #: src/workspace/grid/preset.rs
+#: src/workspace/trade/paper.rs
 msgid "Remove"
 msgstr ""
 
@@ -17295,6 +17876,20 @@ msgstr ""
 msgid "Remove charts"
 msgstr ""
 
+#: src/ui/paper/panel/trade_detail.rs
+msgid "Remove description"
+msgstr ""
+
+#: src/ui/broker/chart_trading.rs
+#: src/ui/paper/chart_trading.rs
+msgid "Remove draft stop loss"
+msgstr ""
+
+#: src/ui/broker/chart_trading.rs
+#: src/ui/paper/chart_trading.rs
+msgid "Remove draft take profit"
+msgstr ""
+
 #: src/model/chart/context/mod.rs
 msgid "Remove drawings"
 msgstr ""
@@ -17372,12 +17967,21 @@ msgstr ""
 msgid "Remove script from the chart"
 msgstr ""
 
+#: src/ui/paper/panel/trade_detail.rs
+#: src/ui/trade/order_sheet/form.rs
+msgid "Remove snapshot"
+msgstr ""
+
 #: src/model/chart/snapshot/mod.rs
 msgid "Remove the # part of the address."
 msgstr ""
 
 #: src/ui/pine/logs_view/mod.rs
 msgid "Remove the bar range"
+msgstr ""
+
+#: src/ui/pine/scanner/mod.rs
+msgid "Remove this input profile?"
 msgstr ""
 
 #: src/ui/mcp/activity.rs
@@ -17638,10 +18242,28 @@ msgstr ""
 msgid "Replay mode"
 msgstr ""
 
+#: src/workspace/replay.rs
+msgid "Replay paper processing stopped."
+msgstr ""
+
+#: src/workspace/replay.rs
+msgid "Replay paper stopped because a candle is missing."
+msgstr ""
+
 #: src/ui/replay/bar.rs
 msgid ""
 "Replay resolution. Auto picks the finest history that fits; 1 bar steps whole "
 "chart bars."
+msgstr ""
+
+#: src/workspace/replay.rs
+#: src/workspace/trade/paper.rs
+msgid "Replay run and profile settings"
+msgstr ""
+
+#: src/ui/replay/bar.rs
+#: src/workspace/replay/scenarios.rs
+msgid "Replay scenarios"
 msgstr ""
 
 #: src/workspace/replay.rs
@@ -17685,7 +18307,12 @@ msgstr ""
 msgid "Request id: {id}"
 msgstr ""
 
+#: src/ui/trade_suggestions.rs
+msgid "Requested {requested} bars · {available} available"
+msgstr ""
+
 #: src/ui/portfolio/transaction_editor.rs
+#: src/ui/trade/order_sheet/form.rs
 msgid "Required"
 msgstr ""
 
@@ -17951,6 +18578,7 @@ msgstr ""
 
 #: src/ui/alert/center.rs
 #: src/ui/alert/script_list.rs
+#: src/workspace/replay/scenarios.rs
 msgid "Resume"
 msgstr ""
 
@@ -18068,6 +18696,7 @@ msgstr ""
 msgid "Reverting replaces the current lines with the saved ones."
 msgstr ""
 
+#: src/ui/broker/chart_trading.rs
 #: src/ui/broker/panel.rs
 msgid "Review change"
 msgstr ""
@@ -18077,7 +18706,12 @@ msgstr ""
 msgid "Review changes"
 msgstr ""
 
+#: src/ui/broker/chart_trading.rs
+msgid "Review or discard the other bracket change first."
+msgstr ""
+
 #: src/ui/alert/script_list.rs
+#: src/ui/trade/order_sheet/review.rs
 msgid "Review required"
 msgstr ""
 
@@ -18354,6 +18988,7 @@ msgstr ""
 #: src/ui/alert/pine_editor.rs
 #: src/ui/chart/settings/templates/mod.rs
 #: src/ui/drawing/properties/templates.rs
+#: src/ui/paper/panel/trade_detail.rs
 #: src/ui/settings/data_sources/push.rs
 #: src/ui/settings/data_sources/sheet/mod.rs
 #: src/ui/workspace/layout_prompts.rs
@@ -18437,6 +19072,10 @@ msgstr ""
 msgid "Save layout"
 msgstr ""
 
+#: src/workspace/trade/paper.rs
+msgid "Save profile"
+msgstr ""
+
 #: src/model/mcp/mod.rs
 msgid "Save scripts over their saved source"
 msgstr ""
@@ -18475,6 +19114,10 @@ msgstr ""
 
 #: src/host/tradingview/apply.rs
 msgid "Saved layouts"
+msgstr ""
+
+#: src/ui/alert/center.rs
+msgid "Saved locally"
 msgstr ""
 
 #: src/ui/chart/settings/templates/mod.rs
@@ -18556,6 +19199,10 @@ msgid ""
 "replaced."
 msgstr ""
 
+#: src/ui/paper/panel/trade_detail.rs
+msgid "Saving snapshot…"
+msgstr ""
+
 #: src/ui/settings/data_sources/sheet/mod.rs
 msgid "Saving starts over: what was received before is removed."
 msgstr ""
@@ -18604,6 +19251,22 @@ msgstr ""
 msgid "Scales"
 msgstr ""
 
+#: src/ui/trade_suggestions.rs
+msgid "Scan"
+msgstr ""
+
+#: src/ui/pine/scanner/mod.rs
+msgid "Scanner settings need attention."
+msgstr ""
+
+#: src/ui/trade_suggestions.rs
+msgid "Scanning historical suggestions…"
+msgstr ""
+
+#: src/ui/trade_suggestions.rs
+msgid "Scans use the selected chart."
+msgstr ""
+
 #: src/model/drawings/mod.rs
 msgid "Schiff"
 msgstr ""
@@ -18612,10 +19275,34 @@ msgstr ""
 msgid "Schiff pitchfork"
 msgstr ""
 
+#: src/ui/alert/center.rs
+#: src/ui/trade_suggestions.rs
+msgid "Screenshot capture failed"
+msgstr ""
+
+#: src/ui/alert/center.rs
+#: src/ui/trade_suggestions.rs
+msgid "Screenshot exceeds size limits"
+msgstr ""
+
+#: src/ui/trade_suggestions.rs
+msgid "Screenshot pending"
+msgstr ""
+
+#: src/ui/alert/center.rs
+#: src/ui/trade_suggestions.rs
+msgid "Screenshot unavailable"
+msgstr ""
+
+#: src/ui/trade_suggestions.rs
+msgid "Screenshot was removed to save space"
+msgstr ""
+
 #: src/model/chart/object_tree/mod.rs
 #: src/ui/alert/pine_editor.rs
 #: src/ui/chart/card/table.rs
 #: src/ui/chart/object_tree/mod.rs
+#: src/ui/pine/scanner/mod.rs
 #: src/ui/pine/settings_popover.rs
 msgid "Script"
 msgstr ""
@@ -18640,6 +19327,10 @@ msgstr ""
 msgid "Script name"
 msgstr ""
 
+#: src/ui/trade_suggestions.rs
+msgid "Script or storage error"
+msgstr ""
+
 #: src/ui/alert/script_list.rs
 msgid "Script stopped with an error"
 msgstr ""
@@ -18652,6 +19343,10 @@ msgstr ""
 #: src/ui/setup/words.rs
 #: src/ui/tradingview/preview/mod.rs
 msgid "Scripts"
+msgstr ""
+
+#: src/ui/trade_suggestions.rs
+msgid "Scripts on this chart"
 msgstr ""
 
 #: src/ui/pine/logs_view/mod.rs
@@ -18927,6 +19622,7 @@ msgid "Select"
 msgstr ""
 
 #: src/pine_studio/menu_bar/edit.rs
+#: src/ui/kit/text_edit/menu.rs
 msgid "Select All"
 msgstr ""
 
@@ -19050,6 +19746,10 @@ msgstr ""
 msgid ""
 "Send alert messages to external HTTP endpoints, such as a trading bot or a "
 "chat channel."
+msgstr ""
+
+#: src/ui/trade_suggestions.rs
+msgid "Send alerts"
 msgstr ""
 
 #: src/platform.rs
@@ -19372,10 +20072,12 @@ msgstr ""
 msgid "Sheets and dialogs"
 msgstr ""
 
+#: src/model/alert/notification.rs
 #: src/pine_studio/drawer/trades.rs
 #: src/ui/drawing/layer/forecast_shapes.rs
 #: src/ui/market_flow/mod.rs
 #: src/ui/pine/report.rs
+#: src/ui/trade_suggestions.rs
 msgid "Short"
 msgstr ""
 
@@ -19646,6 +20348,10 @@ msgid "Showing the newest {shown} of {total}"
 msgstr ""
 
 #: src/ui/settings/broker_words.rs
+msgid "Shown on the API key management page of your account"
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
 msgid "Shown on the API management page of your account"
 msgstr ""
 
@@ -19777,6 +20483,16 @@ msgstr ""
 
 #: src/ui/settings/broker_words.rs
 msgid ""
+"Sign in to bitget.com and open API key management. Create a system-generated "
+"API key and choose a passphrase."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid "Sign in to bitget.com and switch to demo trading."
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid ""
 "Sign in to bitvavo.com and open Settings, then API "
 "(account.bitvavo.com/user/api)."
 msgstr ""
@@ -19830,6 +20546,10 @@ msgstr ""
 
 #: src/ui/mcp/activity.rs
 msgid "Sign-in refused"
+msgstr ""
+
+#: src/ui/trade_suggestions.rs
+msgid "Signal: {time}"
 msgstr ""
 
 #: src/ui/settings/ai.rs
@@ -19951,6 +20671,10 @@ msgstr[1] ""
 
 #: src/model/drawings/style.rs
 msgid "Skull"
+msgstr ""
+
+#: src/workspace/trade/paper.rs
+msgid "Slippage (ticks)"
 msgstr ""
 
 #: src/pine_studio/profiler/marks.rs
@@ -20131,6 +20855,7 @@ msgstr ""
 #: src/model/watchlist/quote.rs
 #: src/ui/alert/script_list.rs
 #: src/ui/chart/card/header.rs
+#: src/ui/pine/scanner/mod.rs
 #: src/ui/settings/data_sources/words.rs
 msgid "Stale"
 msgstr ""
@@ -20272,6 +20997,7 @@ msgid "Starting"
 msgstr ""
 
 #: src/ui/paper/account_sheet.rs
+#: src/workspace/trade/paper.rs
 msgid "Starting balance"
 msgstr ""
 
@@ -20327,6 +21053,10 @@ msgstr ""
 
 #: src/ui/chart/settings/mod.rs
 msgid "Status line"
+msgstr ""
+
+#: src/ui/broker/chart_trading.rs
+msgid "Status: {note}"
 msgstr ""
 
 #: src/ui/replay/bar.rs
@@ -20396,6 +21126,7 @@ msgstr ""
 
 #: src/ui/chart/symbol_picker/search.rs
 #: src/ui/portfolio/asset_picker.rs
+#: src/workspace/trade/paper.rs
 msgid "Stocks"
 msgstr ""
 
@@ -20417,6 +21148,7 @@ msgstr ""
 msgid "Stocks, forex, metals and coins"
 msgstr ""
 
+#: src/model/alert/notification.rs
 #: src/ui/drawing/layer/forecast_shapes.rs
 #: src/ui/drawing/properties/coordinates.rs
 #: src/ui/drawing/properties/forecast_pages.rs
@@ -20447,13 +21179,23 @@ msgstr ""
 msgid "Stop here"
 msgstr ""
 
+#: src/trading/confirm.rs
+#: src/trading/edit/mod.rs
+#: src/ui/paper/chart_trading.rs
 #: src/ui/trade/order_sheet/form.rs
+#: src/workspace/trade/paper.rs
+#: src/workspace/trade/position/tests.rs
 msgid "Stop loss"
+msgstr ""
+
+#: src/ui/trade_suggestions.rs
+msgid "Stop loss: {price}"
 msgstr ""
 
 #: src/trading/confirm.rs
 #: src/trading/edit/mod.rs
 #: src/ui/trade/order_sheet/form.rs
+#: src/workspace/trade/paper.rs
 msgid "Stop price"
 msgstr ""
 
@@ -20816,6 +21558,10 @@ msgstr ""
 msgid "System follows your computer's light or dark setting."
 msgstr ""
 
+#: src/ui/settings/window.rs
+msgid "System notifications"
+msgstr ""
+
 #: src/ui/trade/venue_pill.rs
 msgid "TEST"
 msgstr ""
@@ -20880,7 +21626,12 @@ msgstr ""
 msgid "Take chart pictures"
 msgstr ""
 
+#: src/trading/confirm.rs
+#: src/trading/edit/mod.rs
+#: src/ui/paper/chart_trading.rs
 #: src/ui/trade/order_sheet/form.rs
+#: src/workspace/trade/paper.rs
+#: src/workspace/trade/position/tests.rs
 msgid "Take profit"
 msgstr ""
 
@@ -20888,8 +21639,17 @@ msgstr ""
 msgid "Take profit / stop loss"
 msgstr ""
 
+#: src/ui/trade_suggestions.rs
+msgid "Take profit: {price}"
+msgstr ""
+
 #: src/ui/settings/data_sources/words.rs
 msgid "Take the user and password out of the address and set them below."
+msgstr ""
+
+#: src/model/paper/mod.rs
+msgid ""
+"Take-profit and stop-loss prices must remain on the correct side of the entry."
 msgstr ""
 
 #: src/ui/settings/provider_card.rs
@@ -20918,6 +21678,7 @@ msgstr ""
 msgid "Tall portrait"
 msgstr ""
 
+#: src/model/alert/notification.rs
 #: src/ui/drawing/layer/forecast_shapes.rs
 #: src/ui/drawing/properties/coordinates.rs
 #: src/ui/drawing/properties/forecast_pages.rs
@@ -21045,6 +21806,10 @@ msgstr ""
 msgid ""
 "That bar is older than the candles this chart holds, so it went to the oldest "
 "bar."
+msgstr ""
+
+#: src/workspace/trade/broker.rs
+msgid "That bracket is no longer working."
 msgstr ""
 
 #: src/host/broker/mod.rs
@@ -21850,6 +22615,7 @@ msgstr ""
 msgid "The interval must be a whole number of minutes."
 msgstr ""
 
+#: src/ui/paper/panel/trade_detail.rs
 #: src/ui/paper/tables.rs
 msgid "The journal is empty"
 msgstr ""
@@ -21961,6 +22727,10 @@ msgstr ""
 msgid "The market and its timeframe, behind the candles."
 msgstr ""
 
+#: src/workspace/trade/paper.rs
+msgid "The market's price step is unavailable."
+msgstr ""
+
 #: src/model/broker/ticket.rs
 #: src/trading/broker/backend.rs
 msgid "The market's rules have not been read yet."
@@ -22025,6 +22795,10 @@ msgid "The one running"
 msgstr ""
 
 #: src/ui/settings/broker_words.rs
+msgid "The one you chose when creating the key"
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
 msgid "The one you chose when you created the key"
 msgstr ""
 
@@ -22047,6 +22821,8 @@ msgid "The order can no longer be changed."
 msgstr ""
 
 #: src/trading/edit/mod.rs
+#: src/workspace/trade/broker.rs
+#: src/workspace/trade/paper.rs
 msgid ""
 "The order changed while you were reviewing it. Nothing was sent. Review it "
 "again."
@@ -22083,6 +22859,7 @@ msgid ""
 msgstr ""
 
 #: src/trading/paper/backend.rs
+#: src/workspace/trade/paper.rs
 msgid "The paper account could not be read from this computer's database."
 msgstr ""
 
@@ -22239,6 +23016,19 @@ msgstr ""
 msgid "The release notes could not be loaded."
 msgstr ""
 
+#: src/workspace/trade/paper.rs
+msgid "The remaining bracket change could not be kept. Review it again."
+msgstr ""
+
+#: src/ui/paper/panel/mod.rs
+msgid "The replay paper profile was not selected for this run."
+msgstr ""
+
+#: src/ui/paper/panel/mod.rs
+#: src/workspace/trade/paper.rs
+msgid "The replay paper run was not found."
+msgstr ""
+
 #: src/pine_studio/ai/mod.rs
 msgid ""
 "The reply hit the model's length limit, so the script is cut off. Ask for a "
@@ -22312,6 +23102,10 @@ msgid ""
 " current text."
 msgstr ""
 
+#: src/ui/pine/scanner/mod.rs
+msgid "The script changed. Add a new input profile to use its current outputs."
+msgstr ""
+
 #: src/ui/alert/pine_editor.rs
 msgid "The script could not be compiled."
 msgstr ""
@@ -22350,6 +23144,10 @@ msgstr ""
 
 #: src/pine_studio/ai/panel.rs
 msgid "The script is sent to Anthropic through Claude Code."
+msgstr ""
+
+#: src/host/pine/scanner/mod.rs
+msgid "The script library could not be loaded."
 msgstr ""
 
 #: src/host/tradingview/apply.rs
@@ -22505,6 +23303,10 @@ msgstr ""
 
 #: src/ui/mcp/activity.rs
 msgid "The start is after the end, so nothing matches."
+msgstr ""
+
+#: src/trading/edit/mod.rs
+msgid "The stop-loss price is not a number."
 msgstr ""
 
 #: src/pine_studio/drawer/simulation.rs
@@ -22664,6 +23466,7 @@ msgid "There is no folder to keep the TLS certificate in"
 msgstr ""
 
 #: src/trading/paper/backend.rs
+#: src/workspace/trade/paper.rs
 msgid "There is no paper account yet."
 msgstr ""
 
@@ -22907,6 +23710,7 @@ msgstr ""
 msgid "This image could not be read"
 msgstr ""
 
+#: src/service/snapshot/trade_journal.rs
 #: src/ui/snapshot_studio/compose/mod.rs
 msgid "This image is too large to draw. Try a different size or background."
 msgstr ""
@@ -23045,8 +23849,16 @@ msgid ""
 "that, delete it in the broker's own settings."
 msgstr ""
 
+#: src/workspace/trade/paper.rs
+msgid "This replay paper action is unavailable."
+msgstr ""
+
 #: src/ui/alert/center.rs
 msgid "This rule type is not supported by this version."
+msgstr ""
+
+#: src/ui/pine/scanner/mod.rs
+msgid "This scanner supports stock and crypto markets with candle history."
 msgstr ""
 
 #: src/pine_studio/profiler/ui.rs
@@ -23059,6 +23871,14 @@ msgstr ""
 
 #: src/pine_studio/drawer/intro.rs
 msgid "This script has no inputs yet."
+msgstr ""
+
+#: src/ui/pine/scanner/mod.rs
+msgid "This script has no selectable plots, signals, or alerts."
+msgstr ""
+
+#: src/ui/pine/scanner/mod.rs
+msgid "This script is no longer in the library."
 msgstr ""
 
 #: src/pine_studio/ai/host.rs
@@ -23130,12 +23950,22 @@ msgid ""
 "Settings ▸ Snapshots."
 msgstr ""
 
+#: src/ui/pine/scanner/mod.rs
+msgid "This source is no longer available."
+msgstr ""
+
 #: src/model/labels.rs
 msgid "This source reports no volume"
 msgstr ""
 
 #: src/host/custom/push.rs
 msgid "This source was removed."
+msgstr ""
+
+#: src/workspace/trade/mod.rs
+#: src/workspace/trade/sheet.rs
+#: src/workspace/trade_suggestions/panel.rs
+msgid "This suggestion is not available."
 msgstr ""
 
 #: src/model/paper/mod.rs
@@ -23318,6 +24148,7 @@ msgstr ""
 
 #: src/ui/alert/pine_editor.rs
 #: src/ui/kit/timeframe_picker/buttons.rs
+#: src/ui/pine/scanner/mod.rs
 msgid "Timeframe"
 msgstr ""
 
@@ -23538,8 +24369,24 @@ msgstr ""
 msgid "Tracking Since"
 msgstr ""
 
+#: src/ui/paper/panel/trade_detail.rs
+msgid "Trade"
+msgstr ""
+
+#: src/model/alert/notification.rs
+#: src/ui/trade_suggestions.rs
+#: src/ui/workspace/toolbar.rs
+msgid "Trade Suggestions"
+msgstr ""
+
 #: src/ui/settings/data_sources/sheet/mod.rs
 msgid "Trade id column"
+msgstr ""
+
+#: src/ui/paper/panel/trade_detail.rs
+#: src/ui/paper/tables.rs
+#: src/ui/trade/order_sheet/form.rs
+msgid "Trade journal"
 msgstr ""
 
 #: src/ui/market_flow/book/ladder.rs
@@ -24669,6 +25516,10 @@ msgstr ""
 msgid "View project on GitHub"
 msgstr ""
 
+#: src/ui/paper/panel/trade_detail.rs
+msgid "View snapshot"
+msgstr ""
+
 #: src/ui/portfolio/sheets.rs
 msgid "Viewing"
 msgstr ""
@@ -24746,6 +25597,10 @@ msgstr ""
 
 #: src/ui/chart/session_stats_view/result.rs
 msgid "Waiting for bars"
+msgstr ""
+
+#: src/workspace/chart/snapshot/mod.rs
+msgid "Waiting for chart data"
 msgstr ""
 
 #: src/ui/alert/center.rs
@@ -25206,6 +26061,13 @@ msgstr ""
 msgid "Which terminal"
 msgstr ""
 
+#: src/ui/settings/broker_words.rs
+msgid ""
+"While in demo trading, open API key management and create a Demo API key with "
+"a passphrase. A demo key works only for demo trading; a live key is refused "
+"here."
+msgstr ""
+
 #: src/model/drawings/style.rs
 msgid "White flag"
 msgstr ""
@@ -25222,6 +26084,10 @@ msgstr ""
 
 #: src/model/chart/snapshot/studio.rs
 msgid "Wide landscape"
+msgstr ""
+
+#: src/ui/paper/chart_trading.rs
+msgid "Widen the chart to edit bracket levels."
 msgstr ""
 
 #: src/ui/drawing/properties/content.rs
@@ -25284,6 +26150,10 @@ msgstr ""
 
 #: src/mcp/transport/tls_protect.rs
 msgid "Windows could not protect the TLS key (error {code})"
+msgstr ""
+
+#: src/ui/settings/window.rs
+msgid "Windows notifications are sent while DegenView is running."
 msgstr ""
 
 #: src/ui/settings/network/dns.rs
@@ -25515,6 +26385,12 @@ msgstr ""
 
 #: src/service/provider_message.rs
 msgid "Your Alpaca plan does not include this data"
+msgstr ""
+
+#: src/ui/settings/broker_words.rs
+msgid ""
+"Your Bitget account must be a Unified Trading Account. A Classic account can "
+"be upgraded on bitget.com."
 msgstr ""
 
 #: src/service/provider_message.rs
@@ -27655,6 +28531,10 @@ msgstr ""
 msgid "{market} · Changes apply as you make them"
 msgstr ""
 
+#: src/ui/trade_suggestions.rs
+msgid "{market} · {timeframe}"
+msgstr ""
+
 #: src/ui/workspace/empty_state/tiles.rs
 msgid "{market}, {subtitle}"
 msgstr ""
@@ -27928,6 +28808,10 @@ msgstr ""
 
 #: src/ui/trade/tables.rs
 msgid "{open} working"
+msgstr ""
+
+#: src/workspace/trade/paper.rs
+msgid "{orders} orders · {trades} closed trades"
 msgstr ""
 
 #: src/model/paper/export.rs
@@ -28215,6 +29099,11 @@ msgstr ""
 msgid "{side} {size} {product} · {kind}"
 msgstr ""
 
+#: src/ui/broker/chart_trading.rs
+#: src/ui/paper/chart_trading.rs
+msgid "{side} {tag}: {details}"
+msgstr ""
+
 #: src/model/alert/draft/mod.rs
 msgid ""
 "{signed} from now. The price is already above this level; it fires after "
@@ -28229,6 +29118,14 @@ msgstr ""
 
 #: src/model/alert/draft/mod.rs
 msgid "{signed} from the current price"
+msgstr ""
+
+#: src/ui/broker/chart_trading.rs
+msgid "{size} @ {price}"
+msgstr ""
+
+#: src/ui/broker/chart_trading.rs
+msgid "{size} @ {price}{note}"
 msgstr ""
 
 #: src/ui/doji/transcript.rs
@@ -28262,6 +29159,10 @@ msgstr ""
 
 #: src/ui/chart/card/mod.rs
 msgid "{source} rate limit reached · showing the last result"
+msgstr ""
+
+#: src/workspace/trade/paper.rs
+msgid "{source} · {symbol} · {timeframe}"
 msgstr ""
 
 #: src/ui/drawing/layer/forecast_shapes.rs
@@ -28343,6 +29244,10 @@ msgstr ""
 msgid "{symbol} · {industry}"
 msgstr ""
 
+#: src/workspace/chart/snapshot/mod.rs
+msgid "{symbol} · {timeframe}"
+msgstr ""
+
 #: src/ui/market_flow/book/mod.rs
 msgid ""
 "{symbol}, {venue}. Sizes are in the base coin. No trades yet. Stack is size "
@@ -28353,6 +29258,10 @@ msgstr ""
 msgid ""
 "{symbol}, {venue}. Sizes are in the base coin. Traded since {time}. Stack is "
 "size added or taken away over the last 10 seconds."
+msgstr ""
+
+#: src/workspace/trade/paper.rs
+msgid "{symbol}: {quantity} from {entry} to {exit}, net {pnl}."
 msgstr ""
 
 #: src/ui/shortcut.rs
@@ -29493,6 +30402,7 @@ msgid "Partly filled"
 msgstr ""
 
 #: src/trading/paper/backend.rs
+#: src/ui/paper/chart_trading.rs
 msgctxt "order status"
 msgid "Pending"
 msgstr ""
@@ -29888,786 +30798,4 @@ msgstr ""
 #: src/ui/window/chrome.rs
 msgctxt "window button"
 msgid "Minimize"
-msgstr ""
-
-#: src/ui/settings/broker_words.rs
-msgid "Your Bitget account must be a Unified Trading Account. A Classic account can be upgraded on bitget.com."
-msgstr ""
-
-#: src/ui/settings/broker_words.rs
-msgid "Sign in to bitget.com and open API key management. Create a system-generated API key and choose a passphrase."
-msgstr ""
-
-#: src/ui/settings/broker_words.rs
-msgid "Give the key read-only access to Unified account management and Unified account trade. To place orders from DegenView, make Unified account trade read and write."
-msgstr ""
-
-#: src/ui/settings/broker_words.rs
-msgid "Do not enable withdrawals or transfers. DegenView never moves funds and does not need them."
-msgstr ""
-
-#: src/ui/settings/broker_words.rs
-msgid "Bind the key to this computer's public IP address. Bitget then refuses the key from anywhere else."
-msgstr ""
-
-#: src/ui/settings/broker_words.rs
-msgid "Copy the API key, the secret key (shown once) and your passphrase into the fields below."
-msgstr ""
-
-#: src/ui/settings/broker_words.rs
-msgid "Read-only lets DegenView read balances and orders. Read and write trading lets it place, change and cancel spot orders. Withdrawal and transfer permissions are never needed."
-msgstr ""
-
-#: src/ui/settings/broker_words.rs
-msgid "Shown on the API key management page of your account"
-msgstr ""
-
-#: src/ui/settings/broker_words.rs
-msgid "The one you chose when creating the key"
-msgstr ""
-
-#: src/ui/settings/broker_words.rs
-msgid "Sign in to bitget.com and switch to demo trading."
-msgstr ""
-
-#: src/ui/settings/broker_words.rs
-msgid "While in demo trading, open API key management and create a Demo API key with a passphrase. A demo key works only for demo trading; a live key is refused here."
-msgstr ""
-
-#: src/ui/settings/broker_words.rs
-msgid "Give the key read access to Unified account management, and read and write access to Unified account trade."
-msgstr ""
-
-#: src/ui/settings/broker_words.rs
-msgid "Demo keys read and trade the demo account only. No real money is involved."
-msgstr ""
-
-#: src/ui/paper/chart_trading.rs
-msgid ""
-"A fresh executable quote is required to edit protection for a market entry."
-msgstr ""
-
-#: src/host/custom/mod.rs
-msgid ""
-"A series called {code} already exists. Remove it first, or use another symbol."
-msgstr ""
-
-#: src/ui/trade_suggestions.rs
-msgid "Accept"
-msgstr ""
-
-#: src/ui/trade_suggestions.rs
-msgid "Add a Pine script to this chart."
-msgstr ""
-
-#: src/ui/settings/data_sources/dxfeed.rs
-msgid "Add dxFeed"
-msgstr ""
-
-#: src/ui/settings/data_sources/kinds.rs
-msgid "Add dxFeed…"
-msgstr ""
-
-#: src/ui/fundamentals/message.rs
-msgid ""
-"Add your email under Settings ▸ SEC EDGAR to load earnings and filings."
-msgstr ""
-
-#: src/ui/trade_suggestions.rs
-msgid "All charts in this workspace"
-msgstr ""
-
-#: src/model/broker/ticket.rs
-msgid "An entry with an attached bracket cannot be edited here."
-msgstr ""
-
-#: src/ui/paper/chart_trading.rs
-msgid "Apply stop-loss change"
-msgstr ""
-
-#: src/ui/paper/chart_trading.rs
-msgid "Apply take-profit change"
-msgstr ""
-
-#: src/workspace/trade/broker.rs
-msgid ""
-"Attached take-profit and stop-loss editing is not supported for this market."
-msgstr ""
-
-#: src/ui/trade_suggestions.rs
-msgid "Back to latest"
-msgstr ""
-
-#: src/ui/trade_suggestions.rs
-msgid "Bars remaining: {bars}"
-msgstr ""
-
-#: src/model/broker/ticket.rs
-msgid "Bracket"
-msgstr ""
-
-#: src/ui/broker/chart_trading.rs
-msgid "Broker bracket entry price, fixed"
-msgstr ""
-
-#: src/ui/broker/chart_trading.rs
-msgid "Cancel the full broker bracket (take profit and stop loss)"
-msgstr ""
-
-#: src/ui/paper/chart_trading.rs
-msgid ""
-"Cancel this pending protection leg; the entry will have no attached "
-"protection."
-msgstr ""
-
-#: src/ui/paper/chart_trading.rs
-msgid ""
-"Cancel this pending protection leg; the other remains attached to the entry."
-msgstr ""
-
-#: src/ui/paper/chart_trading.rs
-msgid "Cancel this protection leg; no other protection remains."
-msgstr ""
-
-#: src/ui/paper/chart_trading.rs
-msgid "Cancel this protection leg; the other remains active."
-msgstr ""
-
-#: src/ui/settings/data_sources/dxfeed.rs
-msgid ""
-"Candles from dxFeed's market data. Each symbol becomes a series called "
-"{example}, on charts, in watchlists, scripts and alerts."
-msgstr ""
-
-#: src/ui/settings/data_sources/kinds.rs
-msgid "Candles from dxFeed, the public demo or your own account."
-msgstr ""
-
-#: src/ui/trade_suggestions.rs
-msgid "Chart is not supported"
-msgstr ""
-
-#: src/ui/trade_suggestions.rs
-msgid "Choose Scan to find historical suggestions."
-msgstr ""
-
-#: src/ui/pine/scanner/mod.rs
-msgid "Columns that use this profile will also be removed."
-msgstr ""
-
-#: src/workspace/trade_suggestions/panel.rs
-msgid "Could not enable suggestions."
-msgstr ""
-
-#: src/ui/trade_suggestions.rs
-msgid "Could not load suggestions. Trying again."
-msgstr ""
-
-#: src/workspace/trade_suggestions/panel.rs
-msgid "Could not save your decision."
-msgstr ""
-
-#: src/ui/trade_suggestions.rs
-msgid "Could not scan this chart and its enabled scripts."
-msgstr ""
-
-#: src/ui/trade_suggestions.rs
-msgid "Current"
-msgstr ""
-
-#: src/ui/broker/chart_trading.rs
-msgid "DRAFT ENTRY"
-msgstr ""
-
-#: src/ui/broker/chart_trading.rs
-#: src/ui/paper/chart_trading.rs
-msgid "DRAFT SL"
-msgstr ""
-
-#: src/ui/broker/chart_trading.rs
-#: src/ui/paper/chart_trading.rs
-msgid "DRAFT TP"
-msgstr ""
-
-#: src/model/mcp/mod.rs
-#: src/ui/settings/window.rs
-msgid "Data Sources"
-msgstr ""
-
-#: src/ui/settings/data_sources/dxfeed.rs
-msgid "Days of history"
-msgstr ""
-
-#: src/ui/trade_suggestions.rs
-msgid "Deadline: {time}"
-msgstr ""
-
-#: src/ui/trade_suggestions.rs
-msgid "Dismissed"
-msgstr ""
-
-#: src/ui/paper/chart_trading.rs
-msgid "Drag or use arrow keys to propose a bracket edit"
-msgstr ""
-
-#: src/ui/broker/chart_trading.rs
-#: src/ui/paper/chart_trading.rs
-msgid "Drag to set"
-msgstr ""
-
-#: src/ui/alert/center.rs
-msgid "Draw a rectangle, right-click it, and choose Create rectangle alert."
-msgstr ""
-
-#: src/model/broker/ticket.rs
-msgid "Enter a stop-loss price."
-msgstr ""
-
-#: src/model/broker/ticket.rs
-msgid "Enter a take-profit price."
-msgstr ""
-
-#: src/ui/trade_suggestions.rs
-msgid "Entry: {price}"
-msgstr ""
-
-#: src/ui/paper/chart_trading.rs
-msgid "Est. {amount}"
-msgstr ""
-
-#: src/ui/trade_suggestions.rs
-msgid "Expired: bar limit"
-msgstr ""
-
-#: src/ui/trade_suggestions.rs
-msgid "Expired: condition failed"
-msgstr ""
-
-#: src/ui/trade_suggestions.rs
-msgid "Expired: monitoring interrupted"
-msgstr ""
-
-#: src/ui/trade_suggestions.rs
-msgid "Expired: time limit"
-msgstr ""
-
-#: src/ui/trade_suggestions.rs
-msgid "Expiry not established"
-msgstr ""
-
-#: src/ui/broker/chart_trading.rs
-msgid "Gross est. {value} {asset}"
-msgstr ""
-
-#: src/ui/settings/data_sources/dxfeed.rs
-msgid "Hours of the market"
-msgstr ""
-
-#: src/ui/settings/data_sources/dxfeed.rs
-msgid "How far back the first read goes. Empty takes the usual for the length."
-msgstr ""
-
-#: src/model/pine/bundled/mod.rs
-msgid ""
-"Ichimoku Kinko Hyo draws a conversion and a base line and a cloud between two "
-"leading spans shifted forward. Price above the cloud is bullish, below is "
-"bearish, inside is indecision. The lagging span is not drawn."
-msgstr ""
-
-#: src/ui/pine/scanner/mod.rs
-msgid "Input profile"
-msgstr ""
-
-#: src/ui/pine/scanner/mod.rs
-msgid "Inputs that require chart clicks are unavailable in the scanner."
-msgstr ""
-
-#: src/ui/broker/chart_trading.rs
-msgid "LIVE ENTRY"
-msgstr ""
-
-#: src/ui/broker/chart_trading.rs
-msgid "LIVE SL"
-msgstr ""
-
-#: src/ui/broker/chart_trading.rs
-msgid "LIVE TP"
-msgstr ""
-
-#: src/ui/broker/chart_trading.rs
-msgid "Live stop-loss level at {price}, quantity {size}"
-msgstr ""
-
-#: src/ui/broker/chart_trading.rs
-msgid "Live take-profit level at {price}, quantity {size}"
-msgstr ""
-
-#: src/ui/broker/chart_trading.rs
-msgid "Live {tag} order at {price}"
-msgstr ""
-
-#: src/workspace/chart/snapshot/mod.rs
-msgid "Loading chart data"
-msgstr ""
-
-#: src/ui/pine/scanner/mod.rs
-msgid "Market already added"
-msgstr ""
-
-#: src/ui/trade_suggestions.rs
-msgid "Monitoring"
-msgstr ""
-
-#: src/ui/trade_suggestions.rs
-msgid "Monitoring paused"
-msgstr ""
-
-#: src/ui/pine/scanner/mod.rs
-msgid "Move Left"
-msgstr ""
-
-#: src/ui/pine/scanner/mod.rs
-msgid "Move Right"
-msgstr ""
-
-#: src/ui/alert/center.rs
-msgid "No Rectangle Alerts"
-msgstr ""
-
-#: src/ui/trade_suggestions.rs
-msgid "No active suggestions."
-msgstr ""
-
-#: src/ui/pine/scanner/mod.rs
-msgid "No alert fired in evaluated history"
-msgstr ""
-
-#: src/workspace/chart/snapshot/mod.rs
-msgid "No chart data"
-msgstr ""
-
-#: src/ui/trade_suggestions.rs
-msgid "No historical suggestions found."
-msgstr ""
-
-#: src/pine_studio/preview/market_picker.rs
-#: src/ui/pine/scanner/mod.rs
-msgid "No markets found"
-msgstr ""
-
-#: src/ui/pine/scanner/mod.rs
-msgid "No signal"
-msgstr ""
-
-#: src/ui/trade_suggestions.rs
-msgid "No suggestion history."
-msgstr ""
-
-#: src/ui/trade/order_sheet/mod.rs
-msgid "Orders from historical suggestions are not linked to suggestion history."
-msgstr ""
-
-#: src/ui/pine/scanner/mod.rs
-msgid "Output"
-msgstr ""
-
-#: src/ui/paper/chart_trading.rs
-msgid "Pending protection cannot be edited after a partial fill."
-msgstr ""
-
-#: src/model/chart/context/mod.rs
-msgid "Picture in Picture"
-msgstr ""
-
-#: src/host/pine/scanner/mod.rs
-#: src/native_bridge.rs
-#: src/ui/window/tab_bar/menu.rs
-msgid "Pine Scanner"
-msgstr ""
-
-#: src/ui/pine/scanner/mod.rs
-msgid "Polling"
-msgstr ""
-
-#: src/ui/trade_suggestions.rs
-msgid "Preparing suggestions…"
-msgstr ""
-
-#: src/ui/alert/center.rs
-msgid "Rectangles"
-msgstr ""
-
-#: src/ui/trade_suggestions.rs
-msgid "Rejected signals: {count}"
-msgstr ""
-
-#: src/ui/broker/chart_trading.rs
-#: src/ui/paper/chart_trading.rs
-msgid "Remove draft stop loss"
-msgstr ""
-
-#: src/ui/broker/chart_trading.rs
-#: src/ui/paper/chart_trading.rs
-msgid "Remove draft take profit"
-msgstr ""
-
-#: src/ui/pine/scanner/mod.rs
-msgid "Remove this input profile?"
-msgstr ""
-
-#: src/ui/trade_suggestions.rs
-msgid "Requested {requested} bars · {available} available"
-msgstr ""
-
-#: src/ui/broker/chart_trading.rs
-msgid "Review or discard the other bracket change first."
-msgstr ""
-
-#: src/ui/trade_suggestions.rs
-msgid "Scan"
-msgstr ""
-
-#: src/ui/pine/scanner/mod.rs
-msgid "Scanner settings need attention."
-msgstr ""
-
-#: src/ui/trade_suggestions.rs
-msgid "Scanning historical suggestions…"
-msgstr ""
-
-#: src/ui/trade_suggestions.rs
-msgid "Scans use the selected chart."
-msgstr ""
-
-#: src/ui/trade_suggestions.rs
-msgid "Script or storage error"
-msgstr ""
-
-#: src/ui/trade_suggestions.rs
-msgid "Scripts on this chart"
-msgstr ""
-
-#: src/ui/settings/window.rs
-msgid "Send alerts through Windows notifications while DegenView is running."
-msgstr ""
-
-#: src/ui/settings/data_sources/dxfeed.rs
-msgid ""
-"Separated by commas or spaces, as dxFeed writes them. One it does not know "
-"shows nothing."
-msgstr ""
-
-#: src/ui/trade_suggestions.rs
-msgid "Signal: {time}"
-msgstr ""
-
-#: src/ui/broker/chart_trading.rs
-msgid "Status: {note}"
-msgstr ""
-
-#: src/ui/trade_suggestions.rs
-msgid "Stop loss: {price}"
-msgstr ""
-
-#: src/ui/settings/data_sources/dxfeed.rs
-msgid "Symbols"
-msgstr ""
-
-#: src/ui/settings/window.rs
-msgid "System Notifications"
-msgstr ""
-
-#: src/ui/settings/window.rs
-msgid "System notifications"
-msgstr ""
-
-#: src/ui/trade_suggestions.rs
-msgid "Take profit: {price}"
-msgstr ""
-
-#: src/model/paper/mod.rs
-msgid ""
-"Take-profit and stop-loss prices must remain on the correct side of the entry."
-msgstr ""
-
-#: src/workspace/trade/broker.rs
-msgid "That bracket is no longer working."
-msgstr ""
-
-#: src/workspace/trade/paper.rs
-msgid "The market's price step is unavailable."
-msgstr ""
-
-#: src/ui/settings/data_sources/dxfeed.rs
-msgid ""
-"The public demo has US stocks and ETFs, about 15 minutes late. It needs no "
-"account."
-msgstr ""
-
-#: src/workspace/trade/paper.rs
-msgid "The remaining bracket change could not be kept. Review it again."
-msgstr ""
-
-#: src/ui/pine/scanner/mod.rs
-msgid "The script changed. Add a new input profile to use its current outputs."
-msgstr ""
-
-#: src/host/pine/scanner/mod.rs
-msgid "The script library could not be loaded."
-msgstr ""
-
-#: src/trading/edit/mod.rs
-msgid "The stop-loss price is not a number."
-msgstr ""
-
-#: src/ui/pine/scanner/mod.rs
-msgid "This scanner supports stock and crypto markets with candle history."
-msgstr ""
-
-#: src/ui/pine/scanner/mod.rs
-msgid "This script has no selectable plots, signals, or alerts."
-msgstr ""
-
-#: src/ui/pine/scanner/mod.rs
-msgid "This script is no longer in the library."
-msgstr ""
-
-#: src/model/alert/draft/mod.rs
-msgid ""
-"This series has no update schedule, so only a value from the last {count} "
-"minute can set off an alert. Set “New data expected every” in Settings ▸"
-" Data Sources."
-msgid_plural ""
-"This series has no update schedule, so only a value from the last {count} "
-"minutes can set off an alert. Set “New data expected every” in Settings "
-"▸ Data Sources."
-msgstr[0] ""
-msgstr[1] ""
-
-#: src/ui/pine/scanner/mod.rs
-msgid "This source is no longer available."
-msgstr ""
-
-#: src/workspace/trade/mod.rs
-#: src/workspace/trade/sheet.rs
-#: src/workspace/trade_suggestions/panel.rs
-msgid "This suggestion is not available."
-msgstr ""
-
-#: src/ui/trade_suggestions.rs
-#: src/ui/workspace/toolbar.rs
-msgid "Trade Suggestions"
-msgstr ""
-
-#: src/ui/settings/data_sources/words.rs
-msgid "Type at least one symbol, such as SPY."
-msgstr ""
-
-#: src/ui/settings/data_sources/words.rs
-msgid "Type the days of history as a whole number from 1 to {max}."
-msgstr ""
-
-#: src/ui/settings/data_sources/words.rs
-msgid "Type the token for your dxFeed account."
-msgstr ""
-
-#: src/ui/settings/data_sources/dxfeed.rs
-msgid "US stocks"
-msgstr ""
-
-#: src/ui/settings/data_sources/words.rs
-msgid "Use at most {count} symbols in one source."
-msgstr ""
-
-#: src/workspace/chart/snapshot/mod.rs
-msgid "Waiting for chart data"
-msgstr ""
-
-#: src/ui/paper/chart_trading.rs
-msgid "Widen the chart to edit bracket levels."
-msgstr ""
-
-#: src/ui/settings/window.rs
-msgid "Windows notifications are sent while DegenView is running."
-msgstr ""
-
-#: src/ui/chart/symbol_picker/results.rs
-msgid "Yahoo Finance lists no options on it."
-msgstr ""
-
-#: src/ui/settings/data_sources/kinds.rs
-msgid "dxFeed"
-msgstr ""
-
-#: src/ui/trade_suggestions.rs
-msgid "{market} · {timeframe}"
-msgstr ""
-
-#: src/ui/broker/chart_trading.rs
-#: src/ui/paper/chart_trading.rs
-msgid "{side} {tag}: {details}"
-msgstr ""
-
-#: src/ui/broker/chart_trading.rs
-msgid "{size} @ {price}"
-msgstr ""
-
-#: src/ui/broker/chart_trading.rs
-msgid "{size} @ {price}{note}"
-msgstr ""
-
-#: src/ui/settings/data_sources/words.rs
-msgid "{symbol} and another symbol would be the same series."
-msgstr ""
-
-#: src/ui/settings/data_sources/words.rs
-msgid ""
-"{symbol} cannot be used as a dxFeed symbol here: letters, digits and / . : ^ -"
-" only, up to 24 of them."
-msgstr ""
-
-#: src/workspace/chart/snapshot/mod.rs
-msgid "{symbol} · {timeframe}"
-msgstr ""
-
-#: src/ui/alert/editor.rs
-msgid "Include chart screenshot"
-msgstr ""
-
-#: src/ui/alert/center.rs
-msgid "Open chart"
-msgstr ""
-
-#: src/ui/alert/center.rs
-msgid "Saved locally"
-msgstr ""
-
-#: src/ui/alert/center.rs
-msgid "Screenshot unavailable"
-msgstr ""
-
-#: src/ui/alert/center.rs
-msgid "Screenshot exceeds size limits"
-msgstr ""
-
-#: src/ui/alert/center.rs
-msgid "Screenshot capture failed"
-msgstr ""
-
-msgid "Notification sent"
-msgstr ""
-
-msgid "Notification delivery failed"
-msgstr ""
-
-msgid "Notification unavailable"
-msgstr ""
-
-msgid "Screenshot pending"
-msgstr ""
-
-msgid "Screenshot was removed to save space"
-msgstr ""
-
-msgid "Send alerts"
-msgstr ""
-
-#: src/workspace/trade/paper.rs
-msgid "Could not enable replay paper trading."
-msgstr ""
-
-#: src/workspace/trade/paper.rs
-msgid "Delete replay run…"
-msgstr ""
-
-#: src/workspace/trade/paper.rs
-msgid "Delete run"
-msgstr ""
-
-#: src/workspace/trade/paper.rs
-msgid "Delete this run and its replay paper history?"
-msgstr ""
-
-#: src/ui/replay/bar.rs
-msgid "Enable paper"
-msgstr ""
-
-#: src/workspace/trade/paper.rs
-msgid "Execution: market orders fill at the next candle open; when both bracket exits touch in one candle, the stop fills first."
-msgstr ""
-
-#: src/workspace/trade/paper.rs
-msgid "Historical candles only"
-msgstr ""
-
-#: src/ui/replay/bar.rs
-msgid "Paper fills use replay candles"
-msgstr ""
-
-#: src/ui/replay/bar.rs
-msgid "Paper on"
-msgstr ""
-
-#: src/workspace/trade/paper.rs
-msgid "Profile changes apply to future runs. Existing run history keeps its saved assumptions."
-msgstr ""
-
-#: src/workspace/trade/paper.rs
-msgid "Profiles in this run"
-msgstr ""
-
-#: src/workspace/trade/paper.rs
-msgid "Registered profiles for future runs"
-msgstr ""
-
-#: src/workspace/replay.rs
-msgid "Replay paper processing stopped."
-msgstr ""
-
-#: src/workspace/trade/paper.rs
-msgid "Replay paper trading"
-msgstr ""
-
-#: src/workspace/trade/paper.rs
-msgid "The replay paper run was not found."
-msgstr ""
-
-#: src/workspace/trade/paper.rs
-msgid "This replay paper action is unavailable."
-msgstr ""
-
-#: src/workspace/trade/paper.rs
-msgid "{source} · {symbol} · {timeframe}"
-msgstr ""
-
-#: src/workspace/trade/paper.rs
-msgid "Balance: {balance} {currency}"
-msgstr ""
-
-#: src/workspace/trade/paper.rs
-msgid "{orders} orders · {trades} closed trades"
-msgstr ""
-
-#: src/workspace/trade/paper.rs
-msgid "Add profile"
-msgstr ""
-
-#: src/workspace/trade/paper.rs
-msgid "Slippage (ticks)"
-msgstr ""
-
-#: src/workspace/trade/paper.rs
-msgid "Replay run and profile settings"
-msgstr ""
-
-msgid "Replay scenarios"
-msgstr ""
-
-msgid "Enable paper in Bar Replay to save a scenario."
-msgstr ""
-
-msgid "Could not delete the replay scenario."
-msgstr ""
-
-msgid "Could not resume the replay scenario at its saved candle."
 msgstr ""

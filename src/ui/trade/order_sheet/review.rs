@@ -100,7 +100,7 @@ pub(super) fn show(
                 actions.push(SheetAction::SubmitSuggestion);
             } else {
                 actions.push(SheetAction::SubmissionStarted(reviewed.clone()));
-                state.stage = Stage::Sending(backend.submit(market, &state.draft, &reviewed));
+                state.stage = Stage::Sending(state.submit(backend, market, &reviewed));
             }
         }
         Some(_) => state.stage = Stage::Editing,

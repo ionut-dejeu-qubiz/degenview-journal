@@ -97,6 +97,15 @@ pub fn map_parts_with(parts: &mut Parts, map: &dyn Fn(u64) -> u64) {
 /// Rewrites the ids in one row of the collection `key` (a [`COLLECTIONS`] key).
 pub fn map_collection_row(key: &str, row: &mut Value, map: &dyn Fn(u64) -> u64) {
     map_fields_with(row, id_fields(key), map);
+    if matches!(key, "positions" | "closed_trades")
+        && let Some(ids) = row.get_mut("entry_order_ids").and_then(Value::as_array_mut)
+    {
+        for id in ids {
+            if let Some(value) = id.as_u64() {
+                *id = Value::from(map(value));
+            }
+        }
+    }
     if key == "order_events"
         && let Some(order) = row.get_mut("order")
     {
@@ -152,9 +161,9 @@ mod tests {
             rows: vec![
                 vec![order.clone()],
                 vec![json!({"id": 6, "order_id": 5, "account_id": 2})],
-                vec![json!({"account_id": 2, "signed_quantity": 1.0})],
+                vec![json!({"account_id": 2, "signed_quantity": 1.0, "entry_order_ids": [5]})],
                 vec![json!({"id": 7, "order_id": 5, "account_id": 2, "order": order})],
-                vec![json!({"id": 8, "account_id": 2})],
+                vec![json!({"id": 8, "account_id": 2, "entry_order_ids": [5]})],
                 vec![json!({"id": 9, "account_id": 2, "message": "x"})],
             ],
         }
@@ -173,6 +182,8 @@ mod tests {
         assert_eq!(mapped.rows[0][0]["oco_group_id"], Value::Null);
         assert_eq!(mapped.rows[1][0]["order_id"], global(5));
         assert_eq!(mapped.rows[2][0]["account_id"], global(2));
+        assert_eq!(mapped.rows[2][0]["entry_order_ids"][0], global(5));
+        assert_eq!(mapped.rows[4][0]["entry_order_ids"][0], global(5));
         assert_eq!(mapped.rows[3][0]["order"]["id"], global(5));
         assert_eq!(mapped.rows[3][0]["order"]["parent_order_id"], global(4));
         assert_eq!(mapped.rows[5][0]["account_id"], global(2));
@@ -199,6 +210,8 @@ mod tests {
             assert!(!text.contains(old), "{old} in {text}");
         }
         let order = parts.rows[0][0]["id"].clone();
+        assert_eq!(parts.rows[2][0]["entry_order_ids"][0], order);
+        assert_eq!(parts.rows[4][0]["entry_order_ids"][0], order);
         assert_eq!(parts.rows[1][0]["order_id"], order);
         assert_eq!(parts.rows[3][0]["order"]["id"], order);
         let account = parts.account["id"].clone();

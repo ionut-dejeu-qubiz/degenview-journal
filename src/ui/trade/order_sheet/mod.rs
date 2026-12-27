@@ -57,6 +57,8 @@ pub struct SheetInput<'a> {
     pub confirm_resting: bool,
     /// A replay is running: no order may be started from its prices.
     pub replay: bool,
+    /// The ticket's original chart is still the active, unchanged chart.
+    pub capture_available: bool,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -70,6 +72,7 @@ pub enum SheetAction {
     OpenSettings,
     /// The sheet's ✕.
     Close,
+    CaptureJournal,
     ReviewSuggestion,
     SubmitSuggestion,
     SubmissionStarted(crate::trading::model::Binding),
@@ -78,6 +81,7 @@ pub enum SheetAction {
 
 pub fn show(ui: &mut egui::Ui, state: &mut SheetState, input: &SheetInput) -> Vec<SheetAction> {
     let mut actions = Vec::new();
+    state.poll_capture(ui.ctx());
     ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
     #[cfg(test)]
     {
@@ -268,6 +272,7 @@ fn body(
         market: &market,
         rules: &rules,
         replay: input.replay,
+        capture_available: input.capture_available,
         confirm_resting: input.confirm_resting,
     };
     form::show(ui, state, &context, actions);

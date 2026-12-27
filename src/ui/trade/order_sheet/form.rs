@@ -36,6 +36,7 @@ pub(super) struct FormContext<'a> {
     pub rules: &'a MarketRules,
     /// A replay is running: no order may be started from its prices.
     pub replay: bool,
+    pub capture_available: bool,
     /// The user asked to confirm resting (limit and stop) orders too.
     pub confirm_resting: bool,
 }
@@ -55,6 +56,7 @@ pub(super) fn show(
         market,
         rules,
         replay,
+        capture_available,
         confirm_resting,
     } = *context;
     let now = Instant::now();
@@ -247,6 +249,74 @@ pub(super) fn show(
 
     options(ui, state, rules, &check);
 
+    if backend.supports_order_reflections() && state.permits_generic_submission() {
+        ui.add_space(4.0);
+        if kit::disclosure::row(
+            ui,
+            ui.make_persistent_id("paper-trade-journal"),
+            state.journal_open,
+            tr!("Trade journal"),
+            "",
+            &[],
+            true,
+        )
+        .clicked()
+        {
+            state.journal_open = !state.journal_open;
+        }
+        if state.journal_open {
+            ui.add(
+                kit::TextEdit::multiline(&mut state.reflection)
+                    .id_salt("paper-trade-reflection")
+                    .hint_text(tr!("Add a note (optional)"))
+                    .desired_rows(2)
+                    .desired_width(f32::INFINITY)
+                    .char_limit(crate::model::paper::trade_journal::MAX_DESCRIPTION_BYTES / 4),
+            );
+            ui.add_space(8.0);
+            if let Some(texture) = &state.image_preview {
+                let size = texture.size_vec2();
+                let scale = (ui.available_width() / size.x).min(1.0);
+                ui.image((texture.id(), size * scale));
+            }
+            ui.horizontal_wrapped(|ui| {
+                let label = if state.image.is_some() {
+                    tr!("Recapture")
+                } else {
+                    tr!("Capture chart snapshot")
+                };
+                if kit::push_button(
+                    ui,
+                    None,
+                    label,
+                    capture_available && state.capture.is_none(),
+                )
+                .clicked()
+                {
+                    actions.push(SheetAction::CaptureJournal);
+                }
+                if (state.image.is_some() || state.capture.is_some())
+                    && kit::push_button(ui, None, tr!("Remove snapshot"), true).clicked()
+                {
+                    state.clear_capture();
+                }
+            });
+            if state.capture.is_some() {
+                ui.label(tr!("Capturing snapshot…"));
+            } else if let Some(error) = &state.capture_error {
+                paper::form::field_footer(ui, Some(error), None);
+            } else if !capture_available {
+                paper::form::field_footer(
+                    ui,
+                    None,
+                    Some(tr!(
+                        "A snapshot is available only for the chart that opened this ticket."
+                    )),
+                );
+            }
+        }
+    }
+
     // Ask the venue what it would do, once the order is complete and has settled.
     // The account and connection this order would go to, read once and used for the question, the
     // key and the review: a preview is for one account, and a different one starts over.
@@ -327,7 +397,7 @@ pub(super) fn show(
             state.stage = Stage::Confirming(binding.clone());
         } else {
             actions.push(SheetAction::SubmissionStarted(binding.clone()));
-            state.stage = Stage::Sending(backend.submit(market, &state.draft, &binding));
+            state.stage = Stage::Sending(state.submit(backend, market, &binding));
         }
     }
 

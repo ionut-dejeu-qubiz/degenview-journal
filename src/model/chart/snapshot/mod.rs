@@ -129,12 +129,23 @@ impl SnapshotDimensions {
     /// stretched, and at a smaller one when the image would pass the limits. `None` for a chart
     /// with no size, or one so large even the smallest scale cannot hold it.
     pub fn fit(width: f32, height: f32, scale: SnapshotScale) -> Option<Self> {
+        Self::fit_bounded(width, height, scale, MAX_SIDE_PX, MAX_PIXELS)
+    }
+
+    /// Fits a snapshot to a consumer's stricter limits without enlarging it afterwards.
+    pub fn fit_bounded(
+        width: f32,
+        height: f32,
+        scale: SnapshotScale,
+        max_side: u32,
+        max_pixels: u64,
+    ) -> Option<Self> {
         if !(width.is_finite() && height.is_finite()) || width < 1.0 || height < 1.0 {
             return None;
         }
         let (w, h) = (f64::from(width), f64::from(height));
-        let by_side = f64::from(MAX_SIDE_PX) / w.max(h);
-        let by_area = (MAX_PIXELS as f64 / (w * h)).sqrt();
+        let by_side = f64::from(max_side) / w.max(h);
+        let by_area = (max_pixels as f64 / (w * h)).sqrt();
         let fitted = f64::from(scale.factor()).min(by_side).min(by_area);
         if fitted < f64::from(MIN_SCALE) {
             return None;
@@ -143,9 +154,9 @@ impl SnapshotDimensions {
         let pixels_per_point = (fitted * 1000.0).floor() / 1000.0;
         let width_px = (w * pixels_per_point).round().max(1.0) as u32;
         let height_px = (h * pixels_per_point).round().max(1.0) as u32;
-        (width_px <= MAX_SIDE_PX
-            && height_px <= MAX_SIDE_PX
-            && u64::from(width_px) * u64::from(height_px) <= MAX_PIXELS)
+        (width_px <= max_side
+            && height_px <= max_side
+            && u64::from(width_px) * u64::from(height_px) <= max_pixels)
             .then_some(Self {
                 pixels_per_point: pixels_per_point as f32,
                 width: width_px,

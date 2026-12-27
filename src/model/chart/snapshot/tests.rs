@@ -47,6 +47,26 @@ fn a_huge_chart_is_drawn_at_a_smaller_scale_within_the_limits() {
 }
 
 #[test]
+fn journal_dimensions_fit_the_stricter_image_limits_before_drawing() {
+    use crate::model::paper::trade_journal::{MAX_IMAGE_DIMENSION, MAX_IMAGE_PIXELS};
+    let size = SnapshotDimensions::fit_bounded(
+        6000.0,
+        4000.0,
+        SnapshotScale::X2,
+        MAX_IMAGE_DIMENSION,
+        MAX_IMAGE_PIXELS,
+    )
+    .unwrap();
+    assert!(size.width <= MAX_IMAGE_DIMENSION && size.height <= MAX_IMAGE_DIMENSION);
+    assert!(u64::from(size.width) * u64::from(size.height) <= MAX_IMAGE_PIXELS);
+    assert!(size.pixels_per_point < 1.0);
+    assert!(
+        SnapshotDimensions::fit_bounded(100.0, 100.0, SnapshotScale::X1, 0, MAX_IMAGE_PIXELS)
+            .is_none()
+    );
+}
+
+#[test]
 fn a_chart_without_a_size_has_no_snapshot() {
     for (w, h) in [
         (0.0, 100.0),

@@ -28221,3 +28221,48 @@ msgstr "Das Replay-Szenario konnte nicht gel?scht werden."
 
 msgid "Could not resume the replay scenario at its saved candle."
 msgstr "Das Replay-Szenario konnte an der gespeicherten Kerze nicht fortgesetzt werden."
+
+msgid "Trade journal"
+msgstr "Trading-Tagebuch"
+
+msgid "Image unavailable"
+msgstr "Bild nicht verfügbar"
+
+msgid "Add journal entry"
+msgstr "Tagebucheintrag hinzufügen"
+
+msgid "Edit journal"
+msgstr "Tagebuch bearbeiten"
+
+msgid "Capture chart snapshot"
+msgstr "Chart-Snapshot aufnehmen"
+
+msgid "Recapture"
+msgstr "Erneut aufnehmen"
+
+msgid "Remove snapshot"
+msgstr "Snapshot entfernen"
+
+msgid "Capturing snapshot…"
+msgstr "Snapshot wird aufgenommen…"
+
+msgid "A snapshot is available only for the chart that opened this ticket."
+msgstr "Ein Snapshot ist nur für den Chart verfügbar, der dieses Ticket geöffnet hat."
+
+msgid "View snapshot"
+msgstr "Snapshot ansehen"
+
+msgid "Close this panel and focus a matching chart to capture a snapshot."
+msgstr "Schließe dieses Fenster und öffne einen passenden Chart, um einen Snapshot aufzunehmen."
+
+msgid "Saving snapshot…"
+msgstr "Snapshot wird gespeichert…"
+
+msgid "Paper trade not found."
+msgstr "Paper-Trade nicht gefunden."
+
+msgid "Remove description"
+msgstr "Beschreibung entfernen"
+
+msgid "Trade"
+msgstr "Trade"

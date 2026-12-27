@@ -73,6 +73,23 @@ pub trait TradingBackend: Send + Sync {
         binding: &Binding,
     ) -> Task<SubmitResult>;
 
+    /// Whether this backend can atomically save a local reflection with an order.
+    fn supports_order_reflections(&self) -> bool {
+        false
+    }
+
+    /// Sends an order with a reflection. Backends must not silently discard journal text.
+    fn submit_with_reflection(
+        &self,
+        _market: &MarketRef,
+        _draft: &TradeDraft,
+        _binding: &Binding,
+        _description: &str,
+        _image: Option<&crate::model::paper::trade_journal::DraftImage>,
+    ) -> Task<SubmitResult> {
+        Task::ready(Err(crate::i18n::tr!("Orders unavailable").to_owned()))
+    }
+
     /// Sentences about the connection the orders panel shows above its tables (a key that can only
     /// view, orders held for another account, the last error). Empty when there is nothing to say.
     fn notes(&self) -> Vec<Note> {

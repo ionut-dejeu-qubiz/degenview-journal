@@ -15,6 +15,51 @@ use eframe::egui::{Event, Key, Modifiers, PointerButton, Pos2, RawInput, Rect, V
 pub(in crate::workspace) const HOUR: i64 = 3_600_000;
 pub(in crate::workspace) const SIZE: Vec2 = Vec2::new(1200.0, 800.0);
 
+#[test]
+fn a_trade_journal_scene_is_bound_to_a_chart_generation_and_stays_frozen() {
+    let mut rig = Rig::new(&["BTCUSDT"]);
+    let id = rig.ids[0];
+    let index = rig.workspace.chart_index(id).unwrap();
+    let generation = rig.workspace.charts[index].generation;
+    assert!(matches!(
+        rig.workspace
+            .freeze_trade_journal_scene(&rig.ctx, id, generation.wrapping_add(1)),
+        Err(CaptureError::NoChart)
+    ));
+    let scene = rig
+        .workspace
+        .freeze_trade_journal_scene(&rig.ctx, id, generation)
+        .unwrap();
+    let before = crate::service::snapshot::raster::rasterize(&scene).unwrap();
+    rig.workspace.charts[index].candles = series(12);
+    rig.settle();
+    let after = crate::service::snapshot::raster::rasterize(&scene).unwrap();
+    assert_eq!(before.size, after.size);
+    assert_eq!(before.pixels, after.pixels);
+}
+
+#[test]
+fn a_closed_trade_can_capture_only_a_matching_focused_chart() {
+    let mut rig = Rig::new(&["BTCUSDT", "ETHUSDT"]);
+    rig.workspace.focus_chart(rig.ids[0]);
+    assert!(
+        rig.workspace
+            .freeze_matching_journal_chart(&rig.ctx, DataSource::Binance, "BTCUSDT")
+            .is_ok()
+    );
+    assert!(matches!(
+        rig.workspace
+            .freeze_matching_journal_chart(&rig.ctx, DataSource::Binance, "ETHUSDT"),
+        Err(CaptureError::NoChart)
+    ));
+    rig.workspace.focus_chart(rig.ids[1]);
+    assert!(
+        rig.workspace
+            .freeze_matching_journal_chart(&rig.ctx, DataSource::Binance, "ETHUSDT")
+            .is_ok()
+    );
+}
+
 pub(in crate::workspace) fn series(count: usize) -> Vec<Kline> {
     (0..count)
         .map(|index| {

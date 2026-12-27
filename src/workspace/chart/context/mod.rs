@@ -1016,6 +1016,7 @@ impl ChartWorkspace {
             self.say(tr!("Paper trading is not available for this chart."), true);
             return;
         }
+        let chart_id = chart.id;
         let price = price
             .is_finite()
             .then(|| price.to_string().parse::<degenview_brokers::Decimal>().ok())
@@ -1024,6 +1025,7 @@ impl ChartWorkspace {
             PaperOrderSide::Buy => degenview_brokers::Side::Buy,
             PaperOrderSide::Sell => degenview_brokers::Side::Sell,
         };
+        self.focus_chart(chart_id);
         match pending {
             Some((order_side, kind)) => {
                 let class = match kind {

@@ -3301,6 +3301,7 @@ mod tests {
     fn position_pills_show_size_entry_and_pnl() {
         let position = PaperPosition {
             account_id: 1,
+            entry_order_ids: None,
             instrument: instrument(),
             signed_quantity: -2.0,
             average_entry_price: 100.0,
@@ -3324,6 +3325,7 @@ mod tests {
         use crate::ui::render_tests::Screen;
         let position = PaperPosition {
             account_id: 1,
+            entry_order_ids: None,
             instrument: instrument(),
             signed_quantity: 2.0,
             average_entry_price: 100.0,
@@ -3549,6 +3551,7 @@ mod tests {
         let bracket = bracket();
         let position = PaperPosition {
             account_id: bracket.account_id,
+            entry_order_ids: None,
             instrument: bracket.instrument.clone(),
             signed_quantity: bracket.signed_position_quantity,
             average_entry_price: bracket.average_entry_price,
@@ -3630,6 +3633,7 @@ mod tests {
             unprotected.stop_loss = None;
             let position = PaperPosition {
                 account_id: unprotected.account_id,
+                entry_order_ids: None,
                 instrument: unprotected.instrument.clone(),
                 signed_quantity: unprotected.signed_position_quantity,
                 average_entry_price: unprotected.average_entry_price,

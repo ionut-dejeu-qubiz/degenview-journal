@@ -16,6 +16,49 @@ impl Document for PaperAccount {
 }
 
 impl Store {
+    /// Removes only the image, preserving the description as it exists inside the transaction.
+    pub fn remove_paper_trade_image(
+        &self,
+        account: u64,
+        anchor: crate::model::paper::trade_journal::TradeJournalAnchor,
+    ) -> rusqlite::Result<()> {
+        self.in_transaction(|| {
+            if let Some(entry) = self.paper_trade_reflection(account, anchor)? {
+                self.save_paper_trade_reflection(
+                    account,
+                    anchor,
+                    entry.description,
+                    crate::model::paper::trade_journal::JournalImageChange::Remove,
+                )?;
+            }
+            Ok(())
+        })
+    }
+
+    /// Replaces only the image, preserving any description changed by another window.
+    pub fn replace_paper_trade_image(
+        &self,
+        account: u64,
+        anchor: crate::model::paper::trade_journal::TradeJournalAnchor,
+        png: &[u8],
+        captured_at: i64,
+    ) -> rusqlite::Result<()> {
+        self.in_transaction(|| {
+            let description = self
+                .paper_trade_reflection(account, anchor)?
+                .and_then(|entry| entry.description);
+            self.save_paper_trade_reflection(
+                account,
+                anchor,
+                description,
+                crate::model::paper::trade_journal::JournalImageChange::Replace {
+                    png,
+                    captured_at,
+                },
+            )
+        })
+    }
+
     /// A row that no longer decodes fails the read: dropping a fill or order would silently
     /// change the account's cash and positions.
     pub fn paper_trading(&self) -> rusqlite::Result<PaperTradingSnapshot> {
@@ -59,6 +102,7 @@ impl Store {
             } else {
                 self.set_setting(KEY_QUOTES, &snapshot.quotes)?;
             }
+            self.prune_paper_trade_reflections()?;
             self.track_paper(snapshot)?;
             Ok(())
         })
@@ -81,6 +125,151 @@ impl Store {
         }
         Ok(())
     }
+}
+
+impl Store {
+    /// Remove reflections only after the replacement account and history rows are in place.
+    pub(crate) fn prune_paper_trade_reflections(&self) -> rusqlite::Result<()> {
+        self.connection.execute_batch(
+            "DELETE FROM paper_trade_reflection
+             WHERE account_id NOT IN (SELECT id FROM paper_account)
+                OR (anchor_kind = 'order' AND NOT EXISTS (
+                    SELECT 1 FROM paper_order o
+                    WHERE o.account_id = paper_trade_reflection.account_id
+                      AND CAST(json_extract(o.payload, '$.id') AS TEXT) = paper_trade_reflection.anchor_id
+                ))
+                OR (anchor_kind = 'trade' AND NOT EXISTS (
+                    SELECT 1 FROM paper_closed_trade t
+                    WHERE t.account_id = paper_trade_reflection.account_id
+                      AND CAST(json_extract(t.payload, '$.id') AS TEXT) = paper_trade_reflection.anchor_id
+                ));
+             DELETE FROM paper_trade_image
+             WHERE NOT EXISTS (
+                 SELECT 1 FROM paper_trade_reflection r
+                 WHERE r.account_id = paper_trade_image.account_id
+                   AND r.anchor_kind = paper_trade_image.anchor_kind
+                   AND r.anchor_id = paper_trade_image.anchor_id
+             );",
+        )
+    }
+
+    /// Read only metadata; image bytes are fetched separately when a detail is opened.
+    pub fn paper_trade_reflection(
+        &self,
+        account: u64,
+        anchor: crate::model::paper::trade_journal::TradeJournalAnchor,
+    ) -> rusqlite::Result<Option<crate::model::paper::trade_journal::PaperTradeJournal>> {
+        use rusqlite::OptionalExtension;
+        let (kind, id) = anchor.parts();
+        let payload: Option<String> = self.connection.query_row(
+            "SELECT payload FROM paper_trade_reflection WHERE account_id=?1 AND anchor_kind=?2 AND anchor_id=?3",
+            params![account.to_string(), kind, id.to_string()], |row| row.get(0),
+        ).optional()?;
+        payload
+            .map(|value| {
+                serde_json::from_str(&value).map_err(|error| {
+                    rusqlite::Error::FromSqlConversionFailure(
+                        0,
+                        rusqlite::types::Type::Text,
+                        Box::new(error),
+                    )
+                })
+            })
+            .transpose()
+    }
+
+    pub fn paper_trade_image(
+        &self,
+        account: u64,
+        anchor: crate::model::paper::trade_journal::TradeJournalAnchor,
+    ) -> rusqlite::Result<Option<Vec<u8>>> {
+        use rusqlite::OptionalExtension;
+        let (kind, id) = anchor.parts();
+        self.connection.query_row("SELECT png FROM paper_trade_image WHERE account_id=?1 AND anchor_kind=?2 AND anchor_id=?3", params![account.to_string(), kind, id.to_string()], |row| row.get(0)).optional()
+    }
+
+    /// Writes metadata and image atomically. No reflection is stored when both fields are absent.
+    pub fn save_paper_trade_reflection(
+        &self,
+        account: u64,
+        anchor: crate::model::paper::trade_journal::TradeJournalAnchor,
+        description: Option<String>,
+        image: crate::model::paper::trade_journal::JournalImageChange<'_>,
+    ) -> rusqlite::Result<()> {
+        use crate::model::paper::trade_journal::{
+            JournalImageChange, MAX_DESCRIPTION_BYTES, PaperTradeJournal,
+        };
+        let invalid =
+            || rusqlite::Error::InvalidParameterName("invalid trade journal content".into());
+        if description
+            .as_ref()
+            .is_some_and(|text| text.len() > MAX_DESCRIPTION_BYTES)
+        {
+            return Err(invalid());
+        }
+        if let JournalImageChange::Replace { png, .. } = &image {
+            validate_trade_png(png)?;
+        }
+        let description = description.filter(|text| !text.trim().is_empty());
+        let (kind, id) = anchor.parts();
+        let account_key = account.to_string();
+        let id_key = id.to_string();
+        self.in_transaction(|| {
+            let snapshot = self.paper_trading()?;
+            let exists = match anchor {
+                crate::model::paper::trade_journal::TradeJournalAnchor::Order(id) => snapshot.orders.iter().any(|o| o.account_id == account && o.id == id),
+                crate::model::paper::trade_journal::TradeJournalAnchor::ClosedTrade(id) => snapshot.closed_trades.iter().any(|t| t.account_id == account && t.id == id),
+            };
+            if !exists { return Err(invalid()); }
+            let old = self.paper_trade_reflection(account, anchor)?;
+            let captured_at = match image {
+                JournalImageChange::Keep => old.and_then(|entry| entry.image_captured_at),
+                JournalImageChange::Remove => {
+                    self.connection.execute("DELETE FROM paper_trade_image WHERE account_id=?1 AND anchor_kind=?2 AND anchor_id=?3", params![account_key, kind, id_key])?;
+                    None
+                }
+                JournalImageChange::Replace { png, captured_at } => {
+                    self.connection.execute("INSERT INTO paper_trade_image (account_id, anchor_kind, anchor_id, png) VALUES (?1, ?2, ?3, ?4) ON CONFLICT(account_id, anchor_kind, anchor_id) DO UPDATE SET png=excluded.png", params![account_key, kind, id_key, png])?;
+                    Some(captured_at)
+                }
+            };
+            if description.is_none() && captured_at.is_none() {
+                self.connection.execute("DELETE FROM paper_trade_reflection WHERE account_id=?1 AND anchor_kind=?2 AND anchor_id=?3", params![account_key, kind, id_key])?;
+            } else {
+                let entry = PaperTradeJournal { account_id: account, anchor, schema_version: 1, description, image_captured_at: captured_at };
+                self.connection.execute("INSERT INTO paper_trade_reflection (account_id, anchor_kind, anchor_id, payload) VALUES (?1, ?2, ?3, ?4) ON CONFLICT(account_id, anchor_kind, anchor_id) DO UPDATE SET payload=excluded.payload", params![account_key, kind, id_key, json(&entry)?])?;
+            }
+            Ok(())
+        })
+    }
+}
+
+pub(crate) fn decode_trade_png(png: &[u8]) -> rusqlite::Result<image::RgbaImage> {
+    use crate::model::paper::trade_journal::{
+        MAX_IMAGE_BYTES, MAX_IMAGE_DIMENSION, MAX_IMAGE_PIXELS,
+    };
+    let invalid = || rusqlite::Error::InvalidParameterName("invalid trade journal PNG".into());
+    if png.len() > MAX_IMAGE_BYTES {
+        return Err(invalid());
+    }
+    let reader =
+        image::ImageReader::with_format(std::io::Cursor::new(png), image::ImageFormat::Png);
+    let (width, height) = reader.into_dimensions().map_err(|_| invalid())?;
+    if width == 0
+        || height == 0
+        || width > MAX_IMAGE_DIMENSION
+        || height > MAX_IMAGE_DIMENSION
+        || u64::from(width) * u64::from(height) > MAX_IMAGE_PIXELS
+    {
+        return Err(invalid());
+    }
+    image::load_from_memory_with_format(png, image::ImageFormat::Png)
+        .map(|image| image.into_rgba8())
+        .map_err(|_| invalid())
+}
+
+fn validate_trade_png(png: &[u8]) -> rusqlite::Result<()> {
+    decode_trade_png(png).map(|_| ())
 }
 
 fn json<T: Serialize>(value: &T) -> rusqlite::Result<String> {
@@ -243,6 +432,179 @@ mod tests {
             panic!("account {local} has no bundle");
         };
         serde_json::from_slice(&entity.payload).unwrap()
+    }
+
+    #[test]
+    fn reflection_is_local_and_image_changes_are_atomic() {
+        use crate::model::paper::trade_journal::{JournalImageChange as Image, TradeJournalAnchor};
+        let store = syncing_store();
+        let (snapshot, accounts) = traded(&["Paper"]);
+        store.save_paper_trading(&snapshot).unwrap();
+        let anchor = TradeJournalAnchor::Order(snapshot.orders[0].id);
+        let before = store.outbox().unwrap();
+        let png = include_bytes!("../../assets/brand/DegenView-512-rounded.png");
+        store
+            .save_paper_trade_reflection(
+                accounts[0],
+                anchor,
+                Some("private".into()),
+                Image::Replace {
+                    png,
+                    captured_at: 5,
+                },
+            )
+            .unwrap();
+        assert_eq!(store.outbox().unwrap(), before);
+        assert!(!bundle(&store, accounts[0]).to_string().contains("private"));
+        assert_eq!(
+            store
+                .paper_trade_image(accounts[0], anchor)
+                .unwrap()
+                .unwrap(),
+            png
+        );
+        assert!(
+            store
+                .save_paper_trade_reflection(
+                    accounts[0],
+                    anchor,
+                    None,
+                    Image::Replace {
+                        png: b"invalid",
+                        captured_at: 6
+                    }
+                )
+                .is_err()
+        );
+        assert_eq!(
+            store
+                .paper_trade_reflection(accounts[0], anchor)
+                .unwrap()
+                .unwrap()
+                .description
+                .as_deref(),
+            Some("private")
+        );
+        store
+            .save_paper_trade_reflection(accounts[0], anchor, None, Image::Keep)
+            .unwrap();
+        let image_only = store
+            .paper_trade_reflection(accounts[0], anchor)
+            .unwrap()
+            .unwrap();
+        assert_eq!(image_only.description, None);
+        assert_eq!(image_only.image_captured_at, Some(5));
+        assert_eq!(
+            store
+                .paper_trade_image(accounts[0], anchor)
+                .unwrap()
+                .unwrap(),
+            png
+        );
+        store
+            .save_paper_trade_reflection(accounts[0], anchor, Some("private".into()), Image::Remove)
+            .unwrap();
+        assert!(
+            store
+                .paper_trade_image(accounts[0], anchor)
+                .unwrap()
+                .is_none()
+        );
+        store
+            .save_paper_trade_reflection(accounts[0], anchor, None, Image::Keep)
+            .unwrap();
+        assert!(
+            store
+                .paper_trade_reflection(accounts[0], anchor)
+                .unwrap()
+                .is_none()
+        );
+    }
+
+    #[test]
+    fn removing_an_order_removes_its_local_reflection_and_image() {
+        use crate::model::paper::trade_journal::{JournalImageChange, TradeJournalAnchor};
+        let store = Store::open_in_memory().unwrap();
+        let (mut snapshot, accounts) = traded(&["Paper"]);
+        store.save_paper_trading(&snapshot).unwrap();
+        let anchor = TradeJournalAnchor::Order(snapshot.orders[0].id);
+        let png = include_bytes!("../../assets/brand/DegenView-512-rounded.png");
+        store
+            .save_paper_trade_reflection(
+                accounts[0],
+                anchor,
+                Some("note".into()),
+                JournalImageChange::Replace {
+                    png,
+                    captured_at: 5,
+                },
+            )
+            .unwrap();
+        snapshot.orders.clear();
+        store.save_paper_trading(&snapshot).unwrap();
+        assert!(
+            store
+                .paper_trade_reflection(accounts[0], anchor)
+                .unwrap()
+                .is_none()
+        );
+        assert!(
+            store
+                .paper_trade_image(accounts[0], anchor)
+                .unwrap()
+                .is_none()
+        );
+    }
+
+    #[test]
+    fn removing_an_image_preserves_a_description_changed_after_the_view_loaded() {
+        use crate::model::paper::trade_journal::{JournalImageChange as Image, TradeJournalAnchor};
+        let store = Store::open_in_memory().unwrap();
+        let (snapshot, accounts) = traded(&["Paper"]);
+        store.save_paper_trading(&snapshot).unwrap();
+        let anchor = TradeJournalAnchor::Order(snapshot.orders[0].id);
+        let png = include_bytes!("../../assets/brand/DegenView-512-rounded.png");
+        store
+            .save_paper_trade_reflection(
+                accounts[0],
+                anchor,
+                Some("old".into()),
+                Image::Replace {
+                    png,
+                    captured_at: 5,
+                },
+            )
+            .unwrap();
+        let stale_view = store
+            .paper_trade_reflection(accounts[0], anchor)
+            .unwrap()
+            .unwrap();
+        store
+            .save_paper_trade_reflection(accounts[0], anchor, Some("updated".into()), Image::Keep)
+            .unwrap();
+        assert_eq!(stale_view.description.as_deref(), Some("old"));
+        store
+            .replace_paper_trade_image(accounts[0], anchor, png, 6)
+            .unwrap();
+        let replaced = store
+            .paper_trade_reflection(accounts[0], anchor)
+            .unwrap()
+            .unwrap();
+        assert_eq!(replaced.description.as_deref(), Some("updated"));
+        assert_eq!(replaced.image_captured_at, Some(6));
+        store.remove_paper_trade_image(accounts[0], anchor).unwrap();
+        let entry = store
+            .paper_trade_reflection(accounts[0], anchor)
+            .unwrap()
+            .unwrap();
+        assert_eq!(entry.description.as_deref(), Some("updated"));
+        assert_eq!(entry.image_captured_at, None);
+        assert!(
+            store
+                .paper_trade_image(accounts[0], anchor)
+                .unwrap()
+                .is_none()
+        );
     }
 
     #[test]

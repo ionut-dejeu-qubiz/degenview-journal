@@ -397,11 +397,29 @@ impl ChartWorkspace {
         chart_id: u64,
         options: snapshot::SnapshotOptions,
     ) -> Result<(raster::Scene, SnapshotDimensions), CaptureError> {
+        self.capture_scene_bounded(
+            ctx,
+            chart_id,
+            options,
+            snapshot::MAX_SIDE_PX,
+            snapshot::MAX_PIXELS,
+        )
+    }
+
+    fn capture_scene_bounded(
+        &self,
+        ctx: &Context,
+        chart_id: u64,
+        options: snapshot::SnapshotOptions,
+        max_side: u32,
+        max_pixels: u64,
+    ) -> Result<(raster::Scene, SnapshotDimensions), CaptureError> {
         let index = self.chart_index(chart_id).ok_or(CaptureError::NoChart)?;
         let chart = &self.charts[index];
         let size = chart.chart.snapshot_size();
-        let dimensions = SnapshotDimensions::fit(size.x, size.y, options.scale)
-            .ok_or(CaptureError::NotLaidOut)?;
+        let dimensions =
+            SnapshotDimensions::fit_bounded(size.x, size.y, options.scale, max_side, max_pixels)
+                .ok_or(CaptureError::NotLaidOut)?;
         let parts = self.chart_parts(ctx, index, options.include_trading, now_ms());
         chart
             .chart
@@ -412,6 +430,32 @@ impl ChartWorkspace {
             )
             .map(|scene| (scene, dimensions))
             .map_err(CaptureError::Scene)
+    }
+
+    /// Freezes only the chart generation that opened the Paper ticket. The settings used for
+    /// ordinary snapshots also decide whether trading overlays appear in the journal image.
+    pub(crate) fn freeze_trade_journal_scene(
+        &self,
+        ctx: &Context,
+        chart_id: u64,
+        chart_generation: u64,
+    ) -> Result<raster::Scene, CaptureError> {
+        use crate::model::paper::trade_journal::{MAX_IMAGE_DIMENSION, MAX_IMAGE_PIXELS};
+        let index = self
+            .chart_index(chart_id)
+            .filter(|&index| self.charts[index].generation == chart_generation)
+            .ok_or(CaptureError::NoChart)?;
+        if !self.charts[index].is_market() {
+            return Err(CaptureError::NoMarketChart);
+        }
+        self.capture_scene_bounded(
+            ctx,
+            chart_id,
+            self.snapshot_prefs().options(),
+            MAX_IMAGE_DIMENSION,
+            MAX_IMAGE_PIXELS,
+        )
+        .map(|(scene, _)| scene)
     }
 
     /// Freezes the exact live chart generation that produced a suggestion, honoring the chart
@@ -431,6 +475,24 @@ impl ChartWorkspace {
         }
         self.capture_scene(ctx, chart_id, self.snapshot_prefs().options())
             .map(|(scene, _)| scene)
+    }
+
+    /// A closed trade can use the focused chart only while it shows that trade's market.
+    pub(crate) fn freeze_matching_journal_chart(
+        &self,
+        ctx: &Context,
+        source: degenview_market_core::DataSource,
+        symbol: &str,
+    ) -> Result<raster::Scene, CaptureError> {
+        let wanted = degenview_market_core::InstrumentId::new(source, symbol);
+        let chart = self
+            .focused_market_chart()
+            .filter(|chart| {
+                degenview_market_core::InstrumentId::new(chart.source, &chart.symbol)
+                    .is_same_market(&wanted)
+            })
+            .ok_or(CaptureError::NoChart)?;
+        self.freeze_trade_journal_scene(ctx, chart.id, chart.generation)
     }
 
     /// Freezes a uniquely resolved source chart for an alert event and returns its generation.
