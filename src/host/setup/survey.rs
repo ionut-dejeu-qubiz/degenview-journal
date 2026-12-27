@@ -40,7 +40,12 @@ impl Survey {
     /// nothing set up. The sheet opened by hand shows this much while the look runs.
     pub fn provisional() -> Self {
         Self {
-            available: available(platform::has_icloud_sync(), false, false),
+            available: available(
+                platform::has_icloud_sync(),
+                false,
+                false,
+                platform::has_voice_dictation(),
+            ),
             ..Self::default()
         }
     }
@@ -102,11 +107,15 @@ impl Survey {
         if sync_enabled && sync.view().prompt.is_none() {
             done.insert(StepKey::Sync);
         }
+        if crate::service::speech::microphone_allowed() {
+            done.insert(StepKey::Microphone);
+        }
         Self {
             available: available(
                 platform::has_icloud_sync(),
                 tradingview_installed,
                 metatrader::found(),
+                platform::has_voice_dictation(),
             ),
             done,
             from_env,
@@ -115,15 +124,21 @@ impl Survey {
 }
 
 /// The steps a computer has: iCloud Sync only where there is any, the TradingView import only when
-/// the TradingView app is on this computer, MetaTrader only where a terminal is running.
-/// Everything else is on every computer.
-fn available(icloud_sync: bool, tradingview_installed: bool, metatrader: bool) -> Vec<StepKey> {
+/// the TradingView app is on this computer, MetaTrader only where a terminal is running, and
+/// dictation only where the system has speech recognition. Everything else is on every computer.
+fn available(
+    icloud_sync: bool,
+    tradingview_installed: bool,
+    metatrader: bool,
+    microphone: bool,
+) -> Vec<StepKey> {
     StepKey::ORDER
         .into_iter()
         .filter(|step| match step {
             StepKey::Sync => icloud_sync,
             StepKey::TradingView => tradingview_installed,
             StepKey::MetaTrader => metatrader,
+            StepKey::Microphone => microphone,
             _ => true,
         })
         .collect()
@@ -162,6 +177,9 @@ pub fn done_now(
     if sync_enabled && sync.prompt.is_none() {
         done.insert(StepKey::Sync);
     }
+    if inputs.microphone_allowed {
+        done.insert(StepKey::Microphone);
+    }
     done
 }
 
@@ -188,23 +206,55 @@ mod tests {
     #[test]
     fn sync_is_a_step_only_where_there_is_sync_and_the_import_only_with_the_app_here() {
         let everything = StepKey::ORDER.to_vec();
-        assert_eq!(available(true, true, true), everything);
+        assert_eq!(available(true, true, true, true), everything);
 
-        let no_sync = available(false, true, true);
+        let no_sync = available(false, true, true, true);
         assert!(!no_sync.contains(&StepKey::Sync));
         assert!(no_sync.contains(&StepKey::TradingView));
 
-        let no_terminal = available(true, true, false);
+        let no_terminal = available(true, true, false, true);
         assert!(!no_terminal.contains(&StepKey::MetaTrader));
 
-        let no_app = available(true, false, true);
+        let no_app = available(true, false, true, true);
         assert!(!no_app.contains(&StepKey::TradingView));
         assert!(no_app.contains(&StepKey::Sync));
 
+        let no_microphone = available(true, true, true, false);
+        assert!(!no_microphone.contains(&StepKey::Microphone));
+        assert!(no_microphone.contains(&StepKey::TradingView));
+
         assert_eq!(
-            available(true, true, true).last(),
+            available(true, true, true, true).last(),
             Some(&StepKey::TradingView),
             "the import is last"
+        );
+    }
+
+    #[test]
+    fn dictation_is_a_step_only_where_the_system_has_speech_recognition() {
+        assert_eq!(
+            available(true, true, true, true).contains(&StepKey::Microphone),
+            true
+        );
+        assert!(!available(true, true, true, false).contains(&StepKey::Microphone));
+        assert_eq!(
+            Survey::provisional()
+                .available
+                .contains(&StepKey::Microphone),
+            platform::has_voice_dictation()
+        );
+    }
+
+    #[test]
+    fn dictation_is_set_up_once_the_microphone_is_allowed() {
+        let mut allowed = inputs("");
+        allowed.microphone_allowed = true;
+        assert!(
+            done_now(&StepSet::new(), &allowed, false, &view(None)).contains(&StepKey::Microphone)
+        );
+        assert!(
+            !done_now(&StepSet::new(), &inputs(""), false, &view(None))
+                .contains(&StepKey::Microphone)
         );
     }
 

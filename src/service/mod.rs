@@ -27,6 +27,7 @@ pub mod provider_message;
 pub mod rate_wait;
 pub mod snapshot;
 pub mod sound;
+pub mod speech;
 pub mod stream;
 pub mod system;
 pub mod taker_flow;

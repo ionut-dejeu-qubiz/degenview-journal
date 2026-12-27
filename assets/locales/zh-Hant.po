@@ -28101,3 +28101,64 @@ msgstr "移除描述"
 
 msgid "Trade"
 msgstr "交易"
+
+msgid "Speak"
+msgstr "說話"
+
+msgid "Stop dictation"
+msgstr "停止聽寫"
+
+msgid "Cancel dictation"
+msgstr "取消聽寫"
+
+msgid "Listening…"
+msgstr "正在聆聽…"
+
+msgid "Transcribing…"
+msgstr "正在轉寫…"
+
+msgid "Dictation is available only on Windows."
+msgstr "聽寫僅在 Windows 上可用。"
+
+msgid "Microphone access is off. Turn it on in Windows Settings."
+msgstr "麥克風存取已關閉。請在 Windows 設定中開啟。"
+
+msgid "Dictation is not available on this computer."
+msgstr "此電腦上無法使用聽寫。"
+
+msgid "Could not transcribe the recording. Try again."
+msgstr "無法轉寫錄音。請重試。"
+
+msgid "No speech was heard. Try again."
+msgstr "沒有聽到語音。請重試。"
+
+msgid "Open Windows Settings"
+msgstr "開啟 Windows 設定"
+
+msgid "Voice dictation"
+msgstr "語音聽寫"
+
+msgid "Dictate trade journal notes"
+msgstr "口述交易日誌筆記"
+
+msgid ""
+"DegenView uses Windows' built-in speech recognition to turn your voice "
+"into text in the Trade journal. Audio is not saved."
+msgstr "DegenView 使用 Windows 內建的語音辨識將你的語音轉換為交易日誌中的文字。音訊不會被儲存。"
+
+msgid "Dictate a note instead of typing it"
+msgstr "口述筆記，無需打字"
+
+msgid "The transcript goes into the note, where you can edit it"
+msgstr "轉寫內容會寫入筆記，你可以在那裡編輯"
+
+msgid "Audio is not kept"
+msgstr "不保留音訊"
+
+msgid ""
+"Windows may use online speech recognition if you have it turned on in "
+"Windows Settings."
+msgstr "如果你在 Windows 設定中開啟了線上語音辨識，Windows 可能會使用它。"
+
+msgid "Microphone access is allowed."
+msgstr "已允許存取麥克風。"

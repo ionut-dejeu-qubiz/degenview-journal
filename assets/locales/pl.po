@@ -30769,3 +30769,69 @@ msgstr "Usuń opis"
 
 msgid "Trade"
 msgstr "Transakcja"
+
+msgid "Speak"
+msgstr "Mów"
+
+msgid "Stop dictation"
+msgstr "Zatrzymaj dyktowanie"
+
+msgid "Cancel dictation"
+msgstr "Anuluj dyktowanie"
+
+msgid "Listening…"
+msgstr "Słucham…"
+
+msgid "Transcribing…"
+msgstr "Transkrybuję…"
+
+msgid "Dictation is available only on Windows."
+msgstr "Dyktowanie jest dostępne tylko w Windows."
+
+msgid "Microphone access is off. Turn it on in Windows Settings."
+msgstr "Dostęp do mikrofonu jest wyłączony. Włącz go w ustawieniach Windows."
+
+msgid "Dictation is not available on this computer."
+msgstr "Dyktowanie nie jest dostępne na tym komputerze."
+
+msgid "Could not transcribe the recording. Try again."
+msgstr "Nie udało się przepisać nagrania. Spróbuj ponownie."
+
+msgid "No speech was heard. Try again."
+msgstr "Nie usłyszano mowy. Spróbuj ponownie."
+
+msgid "Open Windows Settings"
+msgstr "Otwórz ustawienia Windows"
+
+msgid "Voice dictation"
+msgstr "Dyktowanie głosem"
+
+msgid "Dictate trade journal notes"
+msgstr "Dyktuj notatki do dziennika transakcji"
+
+msgid ""
+"DegenView uses Windows' built-in speech recognition to turn your voice "
+"into text in the Trade journal. Audio is not saved."
+msgstr ""
+"DegenView używa wbudowanego rozpoznawania mowy Windows, aby zamienić "
+"twój głos na tekst w dzienniku transakcji. Dźwięk nie jest "
+"zapisywany."
+
+msgid "Dictate a note instead of typing it"
+msgstr "Podyktuj notatkę zamiast ją wpisywać"
+
+msgid "The transcript goes into the note, where you can edit it"
+msgstr "Transkrypcja trafia do notatki, gdzie możesz ją edytować"
+
+msgid "Audio is not kept"
+msgstr "Dźwięk nie jest przechowywany"
+
+msgid ""
+"Windows may use online speech recognition if you have it turned on in "
+"Windows Settings."
+msgstr ""
+"Windows może używać rozpoznawania mowy online, jeśli masz je włączone "
+"w ustawieniach Windows."
+
+msgid "Microphone access is allowed."
+msgstr "Dostęp do mikrofonu jest dozwolony."

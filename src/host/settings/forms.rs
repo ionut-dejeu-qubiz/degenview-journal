@@ -65,6 +65,7 @@ impl SharedForms {
             ibkr: (*ibkr).clone(),
             metatrader: crate::service::metatrader::bridge().settings(),
             dxfeed: crate::service::dxfeed::link().settings(),
+            microphone_allowed: false,
         }
     }
 

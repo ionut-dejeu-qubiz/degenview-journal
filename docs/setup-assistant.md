@@ -1,7 +1,7 @@
 # Setup Assistant
 
 A sheet that walks a person through the keys, accounts and permissions that unlock more of the app:
-Alpaca, Oanda, Tiingo, dxFeed, CoinMarketCap, MetaTrader 5, SEC EDGAR, iCloud Sync and the TradingView import. Each page says why the thing is asked for, what it gives and whether it is free, and takes
+Alpaca, Oanda, Tiingo, dxFeed, CoinMarketCap, MetaTrader 5, SEC EDGAR, iCloud Sync, Voice dictation and the TradingView import. Each page says why the thing is asked for, what it gives and whether it is free, and takes
 the key right there. Nothing is required: every step can be skipped and every page can be reached
 again.
 
@@ -68,6 +68,7 @@ over, which is best done once the rest is ready.
 | MetaTrader 5 | `metatrader` | MetaTrader 5 | Only where a terminal is running (Windows) | The switch is on |
 | SEC EDGAR | `sec-edgar` | SEC EDGAR | Everywhere | A contact address is saved, or the environment gives one |
 | iCloud Sync | `icloud-sync` | iCloud Sync | Only builds with iCloud Sync (`platform::has_icloud_sync`) | The switch is on and no consent prompt waits |
+| Voice dictation | `microphone` | none | Only on Windows (`platform::has_voice_dictation`) | Microphone access is allowed (`service::speech::microphone_allowed`) |
 | TradingView | `tradingview` | none | Only when the TradingView app is on this computer (`tradingview::installed`: its data folder exists; nothing in it is read) | Never (an action) |
 
 **The keys are stable. Never rename one and never reuse one**, even for a step that is removed: an
@@ -101,6 +102,7 @@ on screen turns its progress capsule green on the next frame.
 | dxFeed | The `dxfeed` setting | `FormInputs::dxfeed`, the settings as the forms read them | none |
 | SEC EDGAR | The `sec.contact` setting | `FormInputs::sec_contact`, the saved address as the forms read it | `fundamentals::contact_in_environment()` |
 | iCloud Sync | `store.sync_enabled()` and no pending prompt | `store.sync_enabled()` kept in a `ChangeCached` until the database changes, and `SyncView::prompt` | none |
+| Voice dictation | `service::speech::microphone_allowed()` | `FormInputs::microphone_allowed`, set from the survey's done set | none |
 | TradingView | `tradingview::installed()`: the data folder exists, nothing read (decides availability, not done) | never done | none |
 
 A key the app has not been asked about yet counts as not saved in `done_now`; the survey asked, and a key saved or used since is known.
@@ -199,7 +201,7 @@ A page arrives with a 0.18 s fade and a 12 point slide in the direction of trave
 - **Summary** (`finish_page`): a green check, "You're All Set" and one row per step: Set up,
   Skipped or (for the import) Not now. A row that is not set up can be clicked. Under the headline,
   `platform::setup_again_hint` says where to come back to it.
-- **Progress strip** (`progress`): a caption ("Step 3 of 9", "2 set up") and one 6 point capsule
+- **Progress strip** (`progress`): a caption ("Step 3 of 10", "2 set up") and one 6 point capsule
   per step. Set up is green, passed is gray, and a plate slides to the step on show. A hovered
   capsule grows and says what became of its step; a click opens the step. It is absent on the
   welcome and on a single-step plan.

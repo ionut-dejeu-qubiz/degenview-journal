@@ -26,6 +26,7 @@ fn keys_are_stable() {
         "metatrader",
         "sec-edgar",
         "icloud-sync",
+        "microphone",
         "tradingview",
     ];
     let keys: Vec<&str> = StepKey::ORDER.iter().map(|step| step.key()).collect();
@@ -123,7 +124,7 @@ fn first_launch_with_everything_set_up_opens_nothing() {
     // TradingView is an action and never done, so it alone still opens the assistant.
     let plan = on_launch(&Seen::default(), &all(), &done).unwrap();
     assert_eq!(plan.occasion(), Occasion::First);
-    let without_tv = &all()[..6];
+    let without_tv = &all()[..all().len() - 1];
     assert!(on_launch(&Seen::default(), without_tv, &done).is_none());
 }
 
@@ -264,7 +265,7 @@ fn position_counts_steps_only() {
     let mut plan = opened(&all());
     assert_eq!(plan.position(), None);
     plan.show(Tiingo);
-    assert_eq!(plan.position(), Some((3, 9)));
+    assert_eq!(plan.position(), Some((3, 10)));
     assert_eq!(plan.index_of(Tiingo), Some(2));
     assert_eq!(plan.index_of(Sync), Some(7));
     while plan.advance(&StepSet::new()) {}

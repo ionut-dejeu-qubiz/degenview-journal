@@ -245,9 +245,7 @@ impl Store {
 }
 
 pub(crate) fn decode_trade_png(png: &[u8]) -> rusqlite::Result<image::RgbaImage> {
-    use crate::model::paper::trade_journal::{
-        MAX_IMAGE_BYTES, MAX_IMAGE_DIMENSION, MAX_IMAGE_PIXELS,
-    };
+    use crate::model::paper::trade_journal::MAX_IMAGE_BYTES;
     let invalid = || rusqlite::Error::InvalidParameterName("invalid trade journal PNG".into());
     if png.len() > MAX_IMAGE_BYTES {
         return Err(invalid());
@@ -255,17 +253,22 @@ pub(crate) fn decode_trade_png(png: &[u8]) -> rusqlite::Result<image::RgbaImage>
     let reader =
         image::ImageReader::with_format(std::io::Cursor::new(png), image::ImageFormat::Png);
     let (width, height) = reader.into_dimensions().map_err(|_| invalid())?;
-    if width == 0
-        || height == 0
-        || width > MAX_IMAGE_DIMENSION
-        || height > MAX_IMAGE_DIMENSION
-        || u64::from(width) * u64::from(height) > MAX_IMAGE_PIXELS
-    {
+    if !trade_png_dimensions_fit(width, height) {
         return Err(invalid());
     }
     image::load_from_memory_with_format(png, image::ImageFormat::Png)
         .map(|image| image.into_rgba8())
         .map_err(|_| invalid())
+}
+
+/// Whether a PNG of `width` by `height` is within the journal's dimension and pixel limits.
+fn trade_png_dimensions_fit(width: u32, height: u32) -> bool {
+    use crate::model::paper::trade_journal::{MAX_IMAGE_DIMENSION, MAX_IMAGE_PIXELS};
+    width > 0
+        && height > 0
+        && width <= MAX_IMAGE_DIMENSION
+        && height <= MAX_IMAGE_DIMENSION
+        && u64::from(width) * u64::from(height) <= MAX_IMAGE_PIXELS
 }
 
 fn validate_trade_png(png: &[u8]) -> rusqlite::Result<()> {
@@ -605,6 +608,134 @@ mod tests {
                 .unwrap()
                 .is_none()
         );
+    }
+
+    #[test]
+    fn journal_limits_reject_oversized_descriptions_and_images() {
+        use crate::model::paper::trade_journal::{
+            JournalImageChange as Image, MAX_DESCRIPTION_BYTES, MAX_IMAGE_BYTES,
+            MAX_IMAGE_DIMENSION, MAX_IMAGE_PIXELS, TradeJournalAnchor,
+        };
+        let store = Store::open_in_memory().unwrap();
+        let (snapshot, accounts) = traded(&["Paper"]);
+        store.save_paper_trading(&snapshot).unwrap();
+        let anchor = TradeJournalAnchor::Order(snapshot.orders[0].id);
+        let png = include_bytes!("../../assets/brand/DegenView-512-rounded.png");
+        store
+            .save_paper_trade_reflection(
+                accounts[0],
+                anchor,
+                Some("kept".into()),
+                Image::Replace {
+                    png,
+                    captured_at: 5,
+                },
+            )
+            .unwrap();
+
+        let too_long = "x".repeat(MAX_DESCRIPTION_BYTES + 1);
+        assert!(
+            store
+                .save_paper_trade_reflection(accounts[0], anchor, Some(too_long), Image::Keep)
+                .is_err()
+        );
+        assert_eq!(
+            store
+                .paper_trade_reflection(accounts[0], anchor)
+                .unwrap()
+                .unwrap()
+                .description
+                .as_deref(),
+            Some("kept")
+        );
+
+        let too_many_bytes = vec![0u8; MAX_IMAGE_BYTES + 1];
+        let too_wide = png_header(MAX_IMAGE_DIMENSION + 1, 1);
+        let too_tall = png_header(1, MAX_IMAGE_DIMENSION + 1);
+        let too_many_pixels = png_header(MAX_IMAGE_DIMENSION, MAX_IMAGE_DIMENSION);
+        assert!(u64::from(MAX_IMAGE_DIMENSION) * u64::from(MAX_IMAGE_DIMENSION) > MAX_IMAGE_PIXELS);
+        for rejected in [&too_many_bytes, &too_wide, &too_tall, &too_many_pixels] {
+            assert!(
+                store
+                    .save_paper_trade_reflection(
+                        accounts[0],
+                        anchor,
+                        Some("kept".into()),
+                        Image::Replace {
+                            png: rejected,
+                            captured_at: 6,
+                        },
+                    )
+                    .is_err()
+            );
+            assert_eq!(
+                store
+                    .paper_trade_image(accounts[0], anchor)
+                    .unwrap()
+                    .unwrap(),
+                png
+            );
+            assert_eq!(
+                store
+                    .paper_trade_reflection(accounts[0], anchor)
+                    .unwrap()
+                    .unwrap()
+                    .image_captured_at,
+                Some(5)
+            );
+        }
+    }
+
+    #[test]
+    fn a_png_is_checked_by_bytes_dimensions_and_pixels_before_decoding() {
+        use crate::model::paper::trade_journal::{
+            MAX_IMAGE_BYTES, MAX_IMAGE_DIMENSION, MAX_IMAGE_PIXELS,
+        };
+        assert!(decode_trade_png(&vec![0u8; MAX_IMAGE_BYTES + 1]).is_err());
+        assert!(decode_trade_png(&png_header(MAX_IMAGE_DIMENSION + 1, 1)).is_err());
+        assert!(decode_trade_png(&png_header(1, MAX_IMAGE_DIMENSION + 1)).is_err());
+        assert!(decode_trade_png(&png_header(0, 1)).is_err());
+        assert!(decode_trade_png(&png_header(1, 0)).is_err());
+        assert!(!trade_png_dimensions_fit(0, 1));
+        assert!(!trade_png_dimensions_fit(1, 0));
+        assert!(!trade_png_dimensions_fit(MAX_IMAGE_DIMENSION + 1, 1));
+        assert!(!trade_png_dimensions_fit(1, MAX_IMAGE_DIMENSION + 1));
+        assert!(!trade_png_dimensions_fit(MAX_IMAGE_DIMENSION, MAX_IMAGE_DIMENSION));
+        let wide = MAX_IMAGE_DIMENSION;
+        let tall = (MAX_IMAGE_PIXELS / u64::from(wide)) as u32 + 1;
+        assert!(tall <= MAX_IMAGE_DIMENSION);
+        assert!(u64::from(wide) * u64::from(tall) > MAX_IMAGE_PIXELS);
+        assert!(!trade_png_dimensions_fit(wide, tall));
+        assert!(trade_png_dimensions_fit(wide, tall - 1));
+    }
+
+    /// A PNG signature and IHDR chunk only: enough for the dimension check, which runs before
+    /// the pixels are decoded.
+    fn png_header(width: u32, height: u32) -> Vec<u8> {
+        fn crc32(bytes: &[u8]) -> u32 {
+            let mut crc = 0xFFFF_FFFFu32;
+            for &byte in bytes {
+                crc ^= u32::from(byte);
+                for _ in 0..8 {
+                    crc = if crc & 1 != 0 {
+                        (crc >> 1) ^ 0xEDB8_8320
+                    } else {
+                        crc >> 1
+                    };
+                }
+            }
+            !crc
+        }
+        let mut png = vec![0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A];
+        let mut ihdr = Vec::new();
+        ihdr.extend_from_slice(b"IHDR");
+        ihdr.extend_from_slice(&width.to_be_bytes());
+        ihdr.extend_from_slice(&height.to_be_bytes());
+        ihdr.extend_from_slice(&[8, 6, 0, 0, 0]);
+        png.extend_from_slice(&13u32.to_be_bytes());
+        png.extend_from_slice(&ihdr);
+        png.extend_from_slice(&crc32(&ihdr).to_be_bytes());
+        png
     }
 
     #[test]

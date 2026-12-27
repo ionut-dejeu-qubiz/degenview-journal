@@ -14,7 +14,7 @@ pub fn section(step: StepKey) -> Option<SettingsSection> {
     match step {
         StepKey::Sync => Some(SettingsSection::Sync),
         StepKey::MetaTrader => Some(SettingsSection::MetaTrader),
-        StepKey::TradingView => None,
+        StepKey::TradingView | StepKey::Microphone => None,
         _ => service(step).map(|_| SettingsSection::MarketData),
     }
 }
@@ -28,7 +28,7 @@ pub fn service(step: StepKey) -> Option<Service> {
         StepKey::DxFeed => Some(Service::DxFeed),
         StepKey::CoinMarketCap => Some(Service::CoinMarketCap),
         StepKey::SecEdgar => Some(Service::SecEdgar),
-        StepKey::MetaTrader | StepKey::Sync | StepKey::TradingView => None,
+        StepKey::MetaTrader | StepKey::Sync | StepKey::Microphone | StepKey::TradingView => None,
     }
 }
 
@@ -53,20 +53,24 @@ pub fn mark(step: StepKey) -> Option<Icon> {
         | StepKey::DxFeed
         | StepKey::CoinMarketCap
         | StepKey::SecEdgar => Some(icon(step)),
-        StepKey::MetaTrader | StepKey::Sync | StepKey::TradingView => None,
+        StepKey::MetaTrader | StepKey::Sync | StepKey::Microphone | StepKey::TradingView => None,
     }
 }
 
 pub fn icon(step: StepKey) -> Icon {
-    service(step).map_or_else(
-        || section(step).map_or(Icon::Download, SettingsSection::icon),
-        Service::icon,
-    )
+    match step {
+        StepKey::Microphone => Icon::Microphone,
+        _ => service(step).map_or_else(
+            || section(step).map_or(Icon::Download, SettingsSection::icon),
+            Service::icon,
+        ),
+    }
 }
 
 pub fn title(step: StepKey) -> &'static str {
     match step {
         StepKey::TradingView => tr!("Import from TradingView"),
+        StepKey::Microphone => tr!("Voice dictation"),
         _ => service(step).map_or_else(
             || section(step).map_or("", SettingsSection::title),
             Service::title,
@@ -85,6 +89,7 @@ pub fn subtitle(step: StepKey) -> &'static str {
         StepKey::MetaTrader => tr!("Your broker's markets"),
         StepKey::SecEdgar => tr!("Earnings dates and filings"),
         StepKey::Sync => tr!("The same setup on every Mac"),
+        StepKey::Microphone => tr!("Dictate trade journal notes"),
         StepKey::TradingView => tr!("Bring layouts, drawings, watchlists and scripts over"),
     }
 }
@@ -100,6 +105,7 @@ pub fn chips(step: StepKey) -> Vec<&'static str> {
         StepKey::MetaTrader => vec![tr!("Free, no account"), tr!("Optional")],
         StepKey::SecEdgar => vec![tr!("Free, no account")],
         StepKey::Sync => vec![tr!("Free with your Apple Account")],
+        StepKey::Microphone => vec![tr!("Free, no account"), tr!("Optional")],
         StepKey::TradingView => vec![tr!("Preview first")],
     }
 }
@@ -130,6 +136,9 @@ pub fn why(step: StepKey) -> &'static str {
         ),
         StepKey::Sync => tr!(
             "iCloud Sync uses your Apple Account and your own iCloud storage, so there is nothing else to sign up for."
+        ),
+        StepKey::Microphone => tr!(
+            "DegenView uses Windows' built-in speech recognition to turn your voice into text in the Trade journal. Audio is not saved."
         ),
         StepKey::TradingView => {
             tr!("Layouts, drawings, watchlists and scripts the TradingView app has loaded.")
@@ -174,6 +183,11 @@ pub fn benefits(step: StepKey) -> Vec<&'static str> {
             tr!("Watchlists, layouts, drawings, templates and scripts, the same on every Mac"),
             tr!("Portfolios and paper-trading accounts too"),
             tr!("API keys are never synced"),
+        ],
+        StepKey::Microphone => vec![
+            tr!("Dictate a note instead of typing it"),
+            tr!("The transcript goes into the note, where you can edit it"),
+            tr!("Audio is not kept"),
         ],
         StepKey::TradingView => Vec::new(),
     }

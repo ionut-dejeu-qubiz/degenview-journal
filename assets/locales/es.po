@@ -28204,3 +28204,71 @@ msgstr "Eliminar descripción"
 
 msgid "Trade"
 msgstr "Operación"
+
+msgid "Speak"
+msgstr "Hablar"
+
+msgid "Stop dictation"
+msgstr "Detener dictado"
+
+msgid "Cancel dictation"
+msgstr "Cancelar dictado"
+
+msgid "Listening…"
+msgstr "Escuchando…"
+
+msgid "Transcribing…"
+msgstr "Transcribiendo…"
+
+msgid "Dictation is available only on Windows."
+msgstr "El dictado solo está disponible en Windows."
+
+msgid "Microphone access is off. Turn it on in Windows Settings."
+msgstr ""
+"El acceso al micrófono está desactivado. Actívalo en la configuración "
+"de Windows."
+
+msgid "Dictation is not available on this computer."
+msgstr "El dictado no está disponible en este equipo."
+
+msgid "Could not transcribe the recording. Try again."
+msgstr "No se pudo transcribir la grabación. Inténtalo de nuevo."
+
+msgid "No speech was heard. Try again."
+msgstr "No se oyó voz. Inténtalo de nuevo."
+
+msgid "Open Windows Settings"
+msgstr "Abrir la configuración de Windows"
+
+msgid "Voice dictation"
+msgstr "Dictado por voz"
+
+msgid "Dictate trade journal notes"
+msgstr "Dicta notas del diario de operaciones"
+
+msgid ""
+"DegenView uses Windows' built-in speech recognition to turn your voice "
+"into text in the Trade journal. Audio is not saved."
+msgstr ""
+"DegenView usa el reconocimiento de voz integrado de Windows para "
+"convertir tu voz en texto en el diario de operaciones. El audio no se "
+"guarda."
+
+msgid "Dictate a note instead of typing it"
+msgstr "Dicta una nota en lugar de escribirla"
+
+msgid "The transcript goes into the note, where you can edit it"
+msgstr "La transcripción va a la nota, donde puedes editarla"
+
+msgid "Audio is not kept"
+msgstr "El audio no se conserva"
+
+msgid ""
+"Windows may use online speech recognition if you have it turned on in "
+"Windows Settings."
+msgstr ""
+"Windows puede usar el reconocimiento de voz en línea si lo tienes "
+"activado en la configuración de Windows."
+
+msgid "Microphone access is allowed."
+msgstr "El acceso al micrófono está permitido."

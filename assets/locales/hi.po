@@ -28263,3 +28263,68 @@ msgstr "विवरण हटाएँ"
 
 msgid "Trade"
 msgstr "ट्रेड"
+
+msgid "Speak"
+msgstr "बोलें"
+
+msgid "Stop dictation"
+msgstr "डिक्टेशन रोकें"
+
+msgid "Cancel dictation"
+msgstr "डिक्टेशन रद्द करें"
+
+msgid "Listening…"
+msgstr "सुन रहा है…"
+
+msgid "Transcribing…"
+msgstr "ट्रांसक्राइब हो रहा है…"
+
+msgid "Dictation is available only on Windows."
+msgstr "डिक्टेशन केवल Windows पर उपलब्ध है।"
+
+msgid "Microphone access is off. Turn it on in Windows Settings."
+msgstr "माइक्रोफ़ोन की पहुँच बंद है। इसे Windows सेटिंग्स में चालू करें।"
+
+msgid "Dictation is not available on this computer."
+msgstr "इस कंप्यूटर पर डिक्टेशन उपलब्ध नहीं है।"
+
+msgid "Could not transcribe the recording. Try again."
+msgstr "रिकॉर्डिंग ट्रांसक्राइब नहीं हो सकी। फिर से कोशिश करें।"
+
+msgid "No speech was heard. Try again."
+msgstr "कोई आवाज़ नहीं सुनाई दी। फिर से कोशिश करें।"
+
+msgid "Open Windows Settings"
+msgstr "Windows सेटिंग्स खोलें"
+
+msgid "Voice dictation"
+msgstr "वॉइस डिक्टेशन"
+
+msgid "Dictate trade journal notes"
+msgstr "ट्रेड जर्नल के नोट्स बोलकर लिखें"
+
+msgid ""
+"DegenView uses Windows' built-in speech recognition to turn your voice "
+"into text in the Trade journal. Audio is not saved."
+msgstr ""
+"DegenView आपकी आवाज़ को ट्रेड जर्नल में टेक्स्ट बनाने के लिए Windows "
+"की अंतर्निहित स्पीच रिकग्निशन का उपयोग करता है। ऑडियो सेव नहीं होता।"
+
+msgid "Dictate a note instead of typing it"
+msgstr "नोट टाइप करने के बजाय बोलें"
+
+msgid "The transcript goes into the note, where you can edit it"
+msgstr "ट्रांसक्रिप्ट नोट में जाता है, जहाँ आप उसे संपादित कर सकते हैं"
+
+msgid "Audio is not kept"
+msgstr "ऑडियो नहीं रखा जाता"
+
+msgid ""
+"Windows may use online speech recognition if you have it turned on in "
+"Windows Settings."
+msgstr ""
+"अगर आपने Windows सेटिंग्स में ऑनलाइन स्पीच रिकग्निशन चालू किया है, तो "
+"Windows उसका उपयोग कर सकता है।"
+
+msgid "Microphone access is allowed."
+msgstr "माइक्रोफ़ोन की पहुँच की अनुमति है।"

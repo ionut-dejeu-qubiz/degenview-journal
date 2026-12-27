@@ -48,6 +48,11 @@ pub struct SheetState {
         >,
     >,
     pub(super) capture_error: Option<String>,
+    /// One dictation under way for the description field.
+    pub(super) voice: Option<crate::service::speech::Session>,
+    pub(super) voice_error: Option<String>,
+    /// The user asked to stop listening; the transcript is still on its way.
+    pub(super) voice_stopping: bool,
     /// A suggestion-bound draft must never use the generic venue submission path.
     pub(super) suggestion: Option<crate::model::trade_suggestion::SignalKey>,
     pub(super) suggestion_done: bool,
@@ -81,6 +86,9 @@ impl Default for SheetState {
             image_preview: None,
             capture: None,
             capture_error: None,
+            voice: None,
+            voice_error: None,
+            voice_stopping: false,
             suggestion: None,
             suggestion_done: false,
             historical_suggestion: false,
@@ -144,6 +152,49 @@ impl SheetState {
         self.image = None;
         self.image_preview = None;
         self.capture_error = None;
+        self.cancel_voice();
+    }
+
+    /// Starts dictating into the description field. The system may ask for the microphone here,
+    /// because the user chose Speak.
+    pub(super) fn start_voice(&mut self, ctx: &eframe::egui::Context) {
+        self.cancel_voice();
+        self.voice = Some(crate::service::speech::start(Some(ctx.into())));
+    }
+
+    /// Stops listening; the transcript heard so far still arrives.
+    pub(super) fn stop_voice(&mut self) {
+        if let Some(session) = &self.voice {
+            session.stop();
+            self.voice_stopping = true;
+        }
+    }
+
+    /// Ends the dictation and forgets its answer.
+    pub(super) fn cancel_voice(&mut self) {
+        if let Some(session) = &self.voice {
+            session.stop();
+        }
+        self.voice = None;
+        self.voice_stopping = false;
+        self.voice_error = None;
+    }
+
+    /// Takes the transcript when the dictation ends and adds it to the description.
+    pub(super) fn poll_voice(&mut self) {
+        let Some(result) = self.voice.as_mut().and_then(|session| session.poll()) else {
+            return;
+        };
+        self.voice = None;
+        self.voice_stopping = false;
+        match result {
+            Ok(text) => {
+                crate::service::speech::append_transcript(&mut self.reflection, &text);
+                self.voice_error = None;
+            }
+            Err(crate::service::speech::SpeechError::Cancelled) => {}
+            Err(error) => self.voice_error = Some(error.message().to_owned()),
+        }
     }
 
     pub(super) fn poll_capture(&mut self, ctx: &eframe::egui::Context) {
@@ -646,5 +697,80 @@ mod tests {
         assert!(state.historical_suggestion);
         state.follow(&other, TradingVenue::Paper);
         assert!(!state.historical_suggestion);
+    }
+
+    #[test]
+    fn a_transcript_is_added_to_the_description_and_an_error_is_shown() {
+        use crate::service::speech::{Session, SpeechError};
+        use std::sync::atomic::{AtomicBool, Ordering};
+        let (sender, receiver) = std::sync::mpsc::channel();
+        let stopped = std::sync::Arc::new(AtomicBool::new(false));
+        let flag = std::sync::Arc::clone(&stopped);
+        let mut state = SheetState {
+            reflection: "typed".into(),
+            voice: Some(Session::from_parts(
+                crate::service::work_queue::Pending::from_receiver(receiver),
+                std::sync::Arc::new(move || flag.store(true, Ordering::SeqCst)),
+            )),
+            ..SheetState::default()
+        };
+        state.poll_voice();
+        assert!(state.voice.is_some());
+        sender.send(Ok("spoken".into())).unwrap();
+        state.poll_voice();
+        assert!(state.voice.is_none());
+        assert_eq!(state.reflection, "typed spoken");
+        assert!(state.voice_error.is_none());
+
+        let (sender, receiver) = std::sync::mpsc::channel();
+        state.voice = Some(Session::from_parts(
+            crate::service::work_queue::Pending::from_receiver(receiver),
+            std::sync::Arc::new(|| {}),
+        ));
+        sender.send(Err(SpeechError::NoSpeech)).unwrap();
+        state.poll_voice();
+        assert!(state.voice.is_none());
+        assert_eq!(
+            state.voice_error.as_deref(),
+            Some(SpeechError::NoSpeech.message())
+        );
+        assert_eq!(state.reflection, "typed spoken");
+    }
+
+    #[test]
+    fn a_new_ticket_or_a_market_change_stops_the_dictation() {
+        use crate::service::speech::Session;
+        use std::sync::atomic::{AtomicBool, Ordering};
+        let market = MarketRef {
+            source: "binance".into(),
+            symbol: "BTCUSDT".into(),
+        };
+        let other = MarketRef {
+            source: "binance".into(),
+            symbol: "ETHUSDT".into(),
+        };
+        let mut state = SheetState::default();
+        state.follow(&market, TradingVenue::Paper);
+        let stopped = std::sync::Arc::new(AtomicBool::new(false));
+        let flag = std::sync::Arc::clone(&stopped);
+        let (_, receiver) = std::sync::mpsc::channel();
+        state.voice = Some(Session::from_parts(
+            crate::service::work_queue::Pending::from_receiver(receiver),
+            std::sync::Arc::new(move || flag.store(true, Ordering::SeqCst)),
+        ));
+        state.follow(&other, TradingVenue::Paper);
+        assert!(state.voice.is_none());
+        assert!(stopped.load(Ordering::SeqCst));
+
+        let stopped = std::sync::Arc::new(AtomicBool::new(false));
+        let flag = std::sync::Arc::clone(&stopped);
+        let (_, receiver) = std::sync::mpsc::channel();
+        state.voice = Some(Session::from_parts(
+            crate::service::work_queue::Pending::from_receiver(receiver),
+            std::sync::Arc::new(move || flag.store(true, Ordering::SeqCst)),
+        ));
+        state.start(Side::Buy, None, None);
+        assert!(state.voice.is_none());
+        assert!(stopped.load(Ordering::SeqCst));
     }
 }

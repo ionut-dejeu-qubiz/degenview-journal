@@ -7,7 +7,8 @@ use crate::model::paper::PaperClosedTrade;
 use crate::model::paper::format as fmt;
 use crate::model::paper::trade_journal::{DraftImage, JournalImageChange, TradeJournalAnchor};
 use crate::service::work_queue::Pending;
-use crate::ui::{kit, theme};
+use crate::ui::icons::Icon;
+use crate::ui::{kit, paper, theme};
 use eframe::egui::{self, Id};
 
 struct Entry {
@@ -44,6 +45,9 @@ pub(super) struct TradeDetail {
     )>,
     replacement: Option<Replacement>,
     saving_image: Option<Pending<Result<(), PaperHostError>>>,
+    voice: Option<crate::service::speech::Session>,
+    voice_error: Option<String>,
+    voice_stopping: bool,
 }
 
 impl TradeDetail {
@@ -66,12 +70,16 @@ impl TradeDetail {
             capture: None,
             replacement: None,
             saving_image: None,
+            voice: None,
+            voice_error: None,
+            voice_stopping: false,
         };
         detail.reload(host, ctx);
         detail
     }
 
     fn reload(&mut self, host: &PaperHost, ctx: &egui::Context) {
+        self.cancel_voice();
         match host.load_trade_reflections(self.trade.account_id, self.trade.id, Some(ctx.into())) {
             Ok(pending) => {
                 self.pending = Some(pending);
@@ -111,6 +119,46 @@ impl TradeDetail {
 
     pub fn trade(&self) -> &PaperClosedTrade {
         &self.trade
+    }
+
+    /// Starts dictating into the open description editor.
+    fn start_voice(&mut self, ctx: &egui::Context) {
+        self.cancel_voice();
+        self.voice = Some(crate::service::speech::start(Some(ctx.into())));
+    }
+
+    fn stop_voice(&mut self) {
+        if let Some(session) = &self.voice {
+            session.stop();
+            self.voice_stopping = true;
+        }
+    }
+
+    fn cancel_voice(&mut self) {
+        if let Some(session) = &self.voice {
+            session.stop();
+        }
+        self.voice = None;
+        self.voice_stopping = false;
+        self.voice_error = None;
+    }
+
+    fn poll_voice(&mut self) {
+        let Some(result) = self.voice.as_mut().and_then(|session| session.poll()) else {
+            return;
+        };
+        self.voice = None;
+        self.voice_stopping = false;
+        match result {
+            Ok(text) => {
+                if let Some((_, editing)) = &mut self.editing {
+                    crate::service::speech::append_transcript(editing, &text);
+                }
+                self.voice_error = None;
+            }
+            Err(crate::service::speech::SpeechError::Cancelled) => {}
+            Err(error) => self.voice_error = Some(error.message().to_owned()),
+        }
     }
 
     /// Compact docked preview. Editing and image enlargement use the full detail sheet.
@@ -201,6 +249,7 @@ impl TradeDetail {
     }
 
     fn poll(&mut self, ctx: &egui::Context, host: &mut PaperHost) {
+        self.poll_voice();
         if let Some(result) = self
             .pending
             .as_mut()
@@ -323,6 +372,13 @@ impl TradeDetail {
         let mut cancel_image = false;
         let mut close = false;
         let mut cancel = false;
+        let mut start_voice = false;
+        let mut stop_voice = false;
+        let mut cancel_dictation = false;
+        let mut edit_journal: Option<(TradeJournalAnchor, String)> = None;
+        let voice_active = self.voice.is_some();
+        let voice_stopping = self.voice_stopping;
+        let voice_error = self.voice_error.clone();
         let image_busy =
             self.capture.is_some() || self.replacement.is_some() || self.saving_image.is_some();
         let width = (ctx.content_rect().width() - 48.0).clamp(240.0, 520.0);
@@ -384,7 +440,7 @@ impl TradeDetail {
                             });
                             if !entry.description.is_empty() { ui.label(&entry.description); }
                             if self.loaded && self.editing.is_none() && !image_busy && kit::push_button(ui, None, tr!("Edit journal"), true).clicked() {
-                                self.editing = Some((entry.anchor, entry.description.clone()));
+                                edit_journal = Some((entry.anchor, entry.description.clone()));
                             }
                             ui.add_space(8.0);
                             });
@@ -394,7 +450,7 @@ impl TradeDetail {
                         }
                         ui.horizontal_wrapped(|ui| {
                         if self.loaded && self.editing.is_none() && !image_busy && !self.entries.iter().any(|entry| entry.anchor == TradeJournalAnchor::ClosedTrade(self.trade.id)) && kit::push_button(ui, None, tr!("Add journal entry"), true).clicked() {
-                            self.editing = Some((TradeJournalAnchor::ClosedTrade(self.trade.id), String::new()));
+                            edit_journal = Some((TradeJournalAnchor::ClosedTrade(self.trade.id), String::new()));
                         }
                         if self.editing.is_none() && !self.entries.iter().any(|entry| entry.anchor == TradeJournalAnchor::ClosedTrade(self.trade.id))
                             && kit::push_button(ui, None, tr!("Capture chart snapshot"), self.loaded && capture_available && self.capture.is_none() && self.replacement.is_none() && self.saving_image.is_none()).clicked() {
@@ -421,6 +477,34 @@ impl TradeDetail {
                         }
                         if let Some((anchor, text)) = &mut self.editing {
                             ui.add(kit::TextEdit::multiline(text).id_salt("paper-trade-reflection-editor").desired_width(f32::INFINITY).desired_rows(4).char_limit(crate::model::paper::trade_journal::MAX_DESCRIPTION_BYTES / 4));
+                            ui.add_space(6.0);
+                            let supported = crate::service::speech::supported();
+                            ui.horizontal_wrapped(|ui| {
+                                if !supported {
+                                    kit::push_button(ui, Some(Icon::Microphone), tr!("Speak"), false);
+                                } else if voice_active {
+                                    ui.label(kit::text(
+                                        if voice_stopping { tr!("Transcribing…") } else { tr!("Listening…") },
+                                        kit::size::BODY,
+                                        kit::REGULAR,
+                                        theme::text_secondary(),
+                                    ));
+                                    if kit::push_button(ui, None, tr!("Stop dictation"), !voice_stopping).clicked() {
+                                        stop_voice = true;
+                                    }
+                                    if kit::push_button(ui, None, tr!("Cancel dictation"), true).clicked() {
+                                        cancel_dictation = true;
+                                    }
+                                } else if kit::push_button(ui, Some(Icon::Microphone), tr!("Speak"), true).clicked() {
+                                    start_voice = true;
+                                }
+                            });
+                            if !supported {
+                                paper::form::field_footer(ui, None, Some(tr!("Dictation is available only on Windows.")));
+                            } else if let Some(error) = &voice_error {
+                                paper::form::field_footer(ui, Some(error), None);
+                            }
+                            ui.add_space(6.0);
                             ui.horizontal_wrapped(|ui| {
                                 if kit::sheet_button(ui, tr!("Save"), true, true).clicked() { save = Some((*anchor, text.clone())); }
                                 if !text.is_empty() && kit::sheet_button(ui, tr!("Remove description"), false, true).clicked() { save = Some((*anchor, String::new())); }
@@ -434,8 +518,12 @@ impl TradeDetail {
             });
             },
         );
+        if let Some((anchor, text)) = edit_journal {
+            self.cancel_voice();
+            self.editing = Some((anchor, text));
+        }
         if let Some((anchor, text)) = save {
-            match host.save_trade_reflection(
+            self.cancel_voice();            match host.save_trade_reflection(
                 self.trade.account_id,
                 anchor,
                 Some(text),
@@ -449,6 +537,7 @@ impl TradeDetail {
             }
         }
         if let Some(index) = enlarge {
+            self.cancel_voice();
             self.enlarged = Some(index);
         }
         if let Some(anchor) = request_capture {
@@ -480,9 +569,22 @@ impl TradeDetail {
             }
         }
         if cancel {
+            self.cancel_voice();
             self.editing = None;
             self.error = None;
             return false;
+        }
+        if start_voice {
+            self.start_voice(ctx);
+        }
+        if stop_voice {
+            self.stop_voice();
+        }
+        if cancel_dictation {
+            self.cancel_voice();
+        }
+        if escaped || close {
+            self.cancel_voice();
         }
         escaped || close
     }
@@ -577,6 +679,9 @@ mod tests {
             capture: None,
             replacement: None,
             saving_image: None,
+            voice: None,
+            voice_error: None,
+            voice_stopping: false,
             loaded: true,
             entries: vec![Entry {
                 anchor: TradeJournalAnchor::Order(2),
@@ -627,6 +732,9 @@ mod tests {
             capture: None,
             replacement: None,
             saving_image: None,
+            voice: None,
+            voice_error: None,
+            voice_stopping: false,
             loaded: true,
             entries: Vec::new(),
         };
@@ -664,6 +772,71 @@ mod tests {
         }
         assert!(detail.replacement.is_none());
         assert!(detail.saving_image.is_none());
+    }
+
+    #[test]
+    fn a_dictated_transcript_goes_into_the_open_editor() {
+        use crate::service::speech::Session;
+        use crate::ui::render_tests::Clicker;
+        let mut host = PaperHost::load(Arc::new(Mutex::new(Store::open_in_memory().unwrap())));
+        let mut screen = Clicker::new(egui::vec2(760.0, 620.0));
+        let trade = PaperClosedTrade {
+            id: 5,
+            account_id: 1,
+            entry_order_ids: None,
+            instrument: PaperInstrument::chart("BTCUSDT", "Bitcoin", DataSource::Binance),
+            side: PaperPositionSide::Long,
+            entry_timestamp: 0,
+            exit_timestamp: 0,
+            entry_price: 100.0,
+            exit_price: 110.0,
+            quantity: 1.0,
+            gross_pnl: 10.0,
+            commission: 0.0,
+        };
+        let mut detail = TradeDetail {
+            trade,
+            utc_offset_secs: 0,
+            pending: None,
+            entries: Vec::new(),
+            loaded: true,
+            error: None,
+            editing: None,
+            enlarged: None,
+            capture_request: None,
+            capture: None,
+            replacement: None,
+            saving_image: None,
+            voice: None,
+            voice_error: None,
+            voice_stopping: false,
+        };
+        {
+            let mut draw = |ui: &mut egui::Ui| {
+                detail.show(ui.ctx(), &mut host, true);
+            };
+            screen.frame(vec![], &mut draw);
+            screen.frame(vec![], &mut draw);
+            screen.click("Add journal entry", &mut draw);
+        }
+        assert!(detail.editing.is_some());
+        let (sender, receiver) = std::sync::mpsc::channel();
+        detail.voice = Some(Session::from_parts(
+            crate::service::work_queue::Pending::from_receiver(receiver),
+            Arc::new(|| {}),
+        ));
+        sender.send(Ok("waited for the breakout".into())).unwrap();
+        {
+            let mut draw = |ui: &mut egui::Ui| {
+                detail.show(ui.ctx(), &mut host, true);
+            };
+            screen.frame(vec![], &mut draw);
+        }
+        assert!(detail.voice.is_none());
+        assert_eq!(
+            detail.editing.as_ref().map(|(_, text)| text.as_str()),
+            Some("waited for the breakout")
+        );
     }
 
     #[test]
@@ -739,6 +912,9 @@ mod tests {
                 capture: None,
                 replacement: None,
                 saving_image: None,
+                voice: None,
+                voice_error: None,
+                voice_stopping: false,
                 loaded: true,
                 entries: vec![Entry {
                     anchor: TradeJournalAnchor::Order(2),
@@ -866,6 +1042,97 @@ mod tests {
                     }
                     screen.save("paper-trade-preview-pseudo", output.unwrap());
                 });
+            }
+        }
+    }
+
+    /// The detail sheet's editor with its dictation controls, at a narrow and a wide window, in
+    /// both themes and in the pseudo-locale.
+    #[test]
+    #[ignore = "writes pictures"]
+    fn gallery_of_trade_detail_editor() {
+        let _restore = crate::ui::theme::RestoreDefaultTheme;
+        let mut host = PaperHost::load(Arc::new(Mutex::new(Store::open_in_memory().unwrap())));
+        for (shape, size) in [
+            ("narrow", egui::vec2(360.0, 620.0)),
+            ("wide", egui::vec2(900.0, 620.0)),
+        ] {
+            for light in [false, true] {
+                let tag = if light { "light" } else { "dark" };
+                let mut screen = Screen::new(size);
+                screen.ctx.set_theme(if light {
+                    egui::ThemePreference::Light
+                } else {
+                    egui::ThemePreference::Dark
+                });
+                let mut detail = TradeDetail {
+                    trade: PaperClosedTrade {
+                        id: 5,
+                        account_id: 1,
+                        entry_order_ids: Some(vec![2]),
+                        instrument: PaperInstrument::chart(
+                            "BTCUSDT",
+                            "Bitcoin",
+                            DataSource::Binance,
+                        ),
+                        side: PaperPositionSide::Long,
+                        entry_timestamp: 0,
+                        exit_timestamp: 0,
+                        entry_price: 100.0,
+                        exit_price: 110.0,
+                        quantity: 1.0,
+                        gross_pnl: 10.0,
+                        commission: 0.0,
+                    },
+                    pending: None,
+                    utc_offset_secs: 0,
+                    error: None,
+                    editing: Some((
+                        TradeJournalAnchor::Order(2),
+                        "I waited for the breakout and planned the exit before entering.".into(),
+                    )),
+                    enlarged: None,
+                    capture_request: None,
+                    capture: None,
+                    replacement: None,
+                    saving_image: None,
+                    voice: None,
+                    voice_error: None,
+                    voice_stopping: false,
+                    loaded: true,
+                    entries: vec![Entry {
+                        anchor: TradeJournalAnchor::Order(2),
+                        description: "I waited for the breakout and planned the exit before entering."
+                            .into(),
+                        image: None,
+                        image_unavailable: false,
+                    }],
+                };
+                let mut output = None;
+                for _ in 0..4 {
+                    output = Some(screen.run(vec![], |ui| {
+                        crate::ui::theme::sync(ui.ctx());
+                        let ctx = ui.ctx().clone();
+                        detail.show(&ctx, &mut host, true);
+                    }));
+                }
+                screen.save(&format!("paper-trade-editor-{shape}-{tag}"), output.unwrap());
+                if light {
+                    crate::i18n::with_locale(crate::i18n::Locale::PSEUDO, || {
+                        let mut output = None;
+                        for _ in 0..4 {
+                            output = Some(screen.run(vec![], |ui| {
+                                crate::ui::theme::sync(ui.ctx());
+                                let ctx = ui.ctx().clone();
+                                detail.show(&ctx, &mut host, true);
+                            }));
+                        }
+                        screen.save(
+                            &format!("paper-trade-editor-{shape}-pseudo"),
+                            output.unwrap(),
+                        );
+                    });
+                }
             }
         }
     }

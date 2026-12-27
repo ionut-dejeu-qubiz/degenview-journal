@@ -48,4 +48,6 @@ pub struct FormInputs {
     pub ibkr: crate::service::ibkr::Connection,
     pub metatrader: crate::model::metatrader::Settings,
     pub dxfeed: crate::model::dxfeed::Settings,
+    /// Whether the microphone is allowed for dictation right now (the Setup Assistant's probe).
+    pub microphone_allowed: bool,
 }

@@ -67,6 +67,15 @@ pub fn show(
             words::subtitle(step),
             |ui, rect| art::paint(ui, rect, page),
         );
+    } else if step == StepKey::Microphone {
+        kit::sheet::header_picture(
+            ui,
+            Vec2::splat(TILE),
+            0.0,
+            words::title(step),
+            words::subtitle(step),
+            |ui, rect| logo_tile(ui, rect, words::icon(step)),
+        );
     }
     ui.add_space(AFTER_HEADER);
     chips(ui, step, done);
@@ -188,6 +197,35 @@ fn form(
         }
         StepKey::Sync => {
             sync::setup(ui, view.sync, view.sync_view, view.now_ms);
+        }
+        StepKey::Microphone => {
+            let allowed = view.done.contains(&StepKey::Microphone);
+            ui.label(kit::text(
+                if allowed {
+                    tr!("Microphone access is allowed.")
+                } else {
+                    tr!("Microphone access is off. Turn it on in Windows Settings.")
+                },
+                size::BODY,
+                REGULAR,
+                theme::text_secondary(),
+            ));
+            ui.add_space(8.0);
+            if kit::push_button(ui, None, tr!("Open Windows Settings"), true).clicked() {
+                crate::platform::open_microphone_settings();
+            }
+            ui.add_space(8.0);
+            ui.add(
+                egui::Label::new(kit::text(
+                    tr!(
+                        "Windows may use online speech recognition if you have it turned on in Windows Settings."
+                    ),
+                    size::CAPTION,
+                    REGULAR,
+                    theme::text_tertiary(),
+                ))
+                .wrap(),
+            );
         }
         _ => {}
     }

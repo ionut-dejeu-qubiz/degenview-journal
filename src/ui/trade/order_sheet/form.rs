@@ -274,6 +274,8 @@ pub(super) fn show(
                     .char_limit(crate::model::paper::trade_journal::MAX_DESCRIPTION_BYTES / 4),
             );
             ui.add_space(8.0);
+            voice_controls(ui, state);
+            ui.add_space(8.0);
             if let Some(texture) = &state.image_preview {
                 let size = texture.size_vec2();
                 let scale = (ui.available_width() / size.x).min(1.0);
@@ -625,6 +627,60 @@ fn options(ui: &mut egui::Ui, state: &mut SheetState, rules: &MarketRules, check
             ui.add_space(8.0);
         }
         ui.add_space(8.0);
+    }
+}
+
+/// The Speak control under the description field: Speak, or while listening the state and the
+/// Stop and Cancel buttons. On a platform without dictation the button is disabled with a hint.
+fn voice_controls(ui: &mut egui::Ui, state: &mut SheetState) {
+    let supported = crate::service::speech::supported();
+    let listening = state.voice.is_some();
+    let stopping = state.voice_stopping;
+    let error = state.voice_error.clone();
+    let mut start = false;
+    let mut stop = false;
+    let mut cancel = false;
+    ui.horizontal_wrapped(|ui| {
+        if !supported {
+            kit::push_button(ui, Some(Icon::Microphone), tr!("Speak"), false);
+        } else if listening {
+            ui.label(kit::text(
+                if stopping {
+                    tr!("Transcribing…")
+                } else {
+                    tr!("Listening…")
+                },
+                kit::size::BODY,
+                kit::REGULAR,
+                theme::text_secondary(),
+            ));
+            if kit::push_button(ui, None, tr!("Stop dictation"), !stopping).clicked() {
+                stop = true;
+            }
+            if kit::push_button(ui, None, tr!("Cancel dictation"), true).clicked() {
+                cancel = true;
+            }
+        } else if kit::push_button(ui, Some(Icon::Microphone), tr!("Speak"), true).clicked() {
+            start = true;
+        }
+    });
+    if start {
+        state.start_voice(ui.ctx());
+    }
+    if stop {
+        state.stop_voice();
+    }
+    if cancel {
+        state.cancel_voice();
+    }
+    if !supported {
+        paper::form::field_footer(
+            ui,
+            None,
+            Some(tr!("Dictation is available only on Windows.")),
+        );
+    } else if let Some(error) = &error {
+        paper::form::field_footer(ui, Some(error), None);
     }
 }
 

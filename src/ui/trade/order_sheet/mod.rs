@@ -82,6 +82,7 @@ pub enum SheetAction {
 pub fn show(ui: &mut egui::Ui, state: &mut SheetState, input: &SheetInput) -> Vec<SheetAction> {
     let mut actions = Vec::new();
     state.poll_capture(ui.ctx());
+    state.poll_voice();
     ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
     #[cfg(test)]
     {

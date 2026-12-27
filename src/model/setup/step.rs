@@ -24,13 +24,14 @@ pub enum StepKey {
     MetaTrader,
     SecEdgar,
     Sync,
+    Microphone,
     TradingView,
 }
 
 impl StepKey {
     /// Every step, in the order the assistant shows them. TradingView is last: it is not a setting
     /// but an offer to bring a whole account over, which is best done once the rest is ready.
-    pub const ORDER: [Self; 9] = [
+    pub const ORDER: [Self; 10] = [
         Self::Alpaca,
         Self::Oanda,
         Self::Tiingo,
@@ -39,6 +40,7 @@ impl StepKey {
         Self::MetaTrader,
         Self::SecEdgar,
         Self::Sync,
+        Self::Microphone,
         Self::TradingView,
     ];
 
@@ -53,6 +55,7 @@ impl StepKey {
             Self::MetaTrader => "metatrader",
             Self::SecEdgar => "sec-edgar",
             Self::Sync => "icloud-sync",
+            Self::Microphone => "microphone",
             Self::TradingView => "tradingview",
         }
     }

@@ -28266,3 +28266,71 @@ msgstr "Beschreibung entfernen"
 
 msgid "Trade"
 msgstr "Trade"
+
+msgid "Speak"
+msgstr "Sprechen"
+
+msgid "Stop dictation"
+msgstr "Diktat beenden"
+
+msgid "Cancel dictation"
+msgstr "Diktat abbrechen"
+
+msgid "Listening…"
+msgstr "Hört zu…"
+
+msgid "Transcribing…"
+msgstr "Wird transkribiert…"
+
+msgid "Dictation is available only on Windows."
+msgstr "Diktat ist nur unter Windows verfügbar."
+
+msgid "Microphone access is off. Turn it on in Windows Settings."
+msgstr ""
+"Der Mikrofonzugriff ist aus. Schalte ihn in den Windows-Einstellungen "
+"ein."
+
+msgid "Dictation is not available on this computer."
+msgstr "Diktat ist auf diesem Computer nicht verfügbar."
+
+msgid "Could not transcribe the recording. Try again."
+msgstr "Die Aufnahme konnte nicht transkribiert werden. Versuche es erneut."
+
+msgid "No speech was heard. Try again."
+msgstr "Keine Sprache gehört. Versuche es erneut."
+
+msgid "Open Windows Settings"
+msgstr "Windows-Einstellungen öffnen"
+
+msgid "Voice dictation"
+msgstr "Sprachdiktat"
+
+msgid "Dictate trade journal notes"
+msgstr "Notizen für das Handelsjournal diktieren"
+
+msgid ""
+"DegenView uses Windows' built-in speech recognition to turn your voice "
+"into text in the Trade journal. Audio is not saved."
+msgstr ""
+"DegenView nutzt die integrierte Spracherkennung von Windows, um deine "
+"Stimme im Handelsjournal in Text umzuwandeln. Audio wird nicht "
+"gespeichert."
+
+msgid "Dictate a note instead of typing it"
+msgstr "Diktiere eine Notiz, statt sie zu tippen"
+
+msgid "The transcript goes into the note, where you can edit it"
+msgstr "Der Text landet in der Notiz, wo du ihn bearbeiten kannst"
+
+msgid "Audio is not kept"
+msgstr "Audio wird nicht aufbewahrt"
+
+msgid ""
+"Windows may use online speech recognition if you have it turned on in "
+"Windows Settings."
+msgstr ""
+"Windows kann die Online-Spracherkennung nutzen, wenn du sie in den "
+"Windows-Einstellungen eingeschaltet hast."
+
+msgid "Microphone access is allowed."
+msgstr "Der Mikrofonzugriff ist erlaubt."

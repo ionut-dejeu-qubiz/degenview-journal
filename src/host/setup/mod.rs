@@ -253,6 +253,11 @@ impl SetupAssistant {
                 .get(store.change_stamp(), || store.sync_enabled());
             (inputs, enabled)
         };
+        let mut inputs = inputs;
+        inputs.microphone_allowed = session
+            .survey
+            .as_ref()
+            .is_some_and(|survey| survey.done.contains(&StepKey::Microphone));
         let sync_view = self.sync.view();
         let from_env = session
             .survey

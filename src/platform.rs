@@ -564,6 +564,21 @@ pub const fn reads_metatrader() -> bool {
     cfg!(windows)
 }
 
+/// Whether this build can dictate trade journal notes: Windows' own speech recognition
+/// (`service::speech`). The Speak control is hidden or disabled elsewhere.
+pub const fn has_voice_dictation() -> bool {
+    cfg!(windows)
+}
+
+/// Opens the system's microphone privacy settings, where DegenView's access is turned back on.
+pub fn open_microphone_settings() {
+    if cfg!(windows) {
+        let mut command = std::process::Command::new("explorer");
+        command.arg("ms-settings:privacy-microphone");
+        let _ = command.spawn();
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

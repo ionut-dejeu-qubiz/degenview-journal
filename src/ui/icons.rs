@@ -198,6 +198,8 @@ pub enum Icon {
     DocText,
     /// A paperclip: attach a file.
     Paperclip,
+    /// A microphone: dictate a note.
+    Microphone,
     ShareUp,
     Minus,
     RectFill,
@@ -1310,6 +1312,19 @@ pub fn paint(painter: &Painter, rect: Rect, icon: Icon, color: Color32) {
             line(&[p(3.6, 4.0), p(4.5, 14.0), p(11.5, 14.0), p(12.4, 4.0)]);
             line(&[p(6.6, 6.8), p(6.8, 11.4)]);
             line(&[p(9.4, 6.8), p(9.2, 11.4)]);
+        }
+        Icon::Microphone => {
+            painter.rect_stroke(
+                rect_of(p(5.6, 1.8), p(10.4, 9.6)),
+                round(2.4),
+                stroke,
+                StrokeKind::Middle,
+            );
+            line(&[p(3.4, 7.6), p(3.4, 8.6)]);
+            line(&[p(12.6, 7.6), p(12.6, 8.6)]);
+            line(&[p(3.4, 8.6), p(4.6, 10.8), p(8.0, 11.6), p(11.4, 10.8), p(12.6, 8.6)]);
+            line(&[p(8.0, 11.6), p(8.0, 14.2)]);
+            line(&[p(5.6, 14.2), p(10.4, 14.2)]);
         }
         Icon::BellSlash => {
             closed(&[
@@ -2898,6 +2913,7 @@ mod tests {
             Repeat,
             OneCircle,
             Trash,
+            Microphone,
             BellSlash,
             PauseCircle,
             PlayCircle,

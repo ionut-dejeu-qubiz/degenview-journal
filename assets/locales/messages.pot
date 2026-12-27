@@ -2639,6 +2639,10 @@ msgid ""
 "Attached take-profit and stop-loss editing is not supported for this market."
 msgstr ""
 
+#: src/ui/setup/words.rs
+msgid "Audio is not kept"
+msgstr ""
+
 #: src/ui/settings/mcp/security.rs
 msgid "Authentication"
 msgstr ""
@@ -3664,6 +3668,11 @@ msgstr ""
 
 #: src/ui/paper/header.rs
 msgid "Cancel all working orders?"
+msgstr ""
+
+#: src/ui/paper/panel/trade_detail.rs
+#: src/ui/trade/order_sheet/form.rs
+msgid "Cancel dictation"
 msgstr ""
 
 #: src/ui/paper/header.rs
@@ -4812,6 +4821,7 @@ msgstr ""
 #: src/ui/chart/symbol_picker/footer.rs
 #: src/ui/indicator_picker/footer.rs
 #: src/ui/kit/dialog/mod.rs
+#: src/ui/paper/panel/order_detail.rs
 #: src/ui/paper/panel/trade_detail.rs
 #: src/ui/paper/tables.rs
 #: src/ui/pine/settings_popover.rs
@@ -6081,6 +6091,10 @@ msgstr ""
 msgid "Could not switch to that Apple Account: {error}"
 msgstr ""
 
+#: src/service/speech/mod.rs
+msgid "Could not transcribe the recording. Try again."
+msgstr ""
+
 #: src/host/sync/mod.rs
 msgid "Could not turn iCloud Sync off: {error}"
 msgstr ""
@@ -6975,6 +6989,12 @@ msgstr ""
 msgid "DegenView sets this header itself."
 msgstr ""
 
+#: src/ui/setup/words.rs
+msgid ""
+"DegenView uses Windows' built-in speech recognition to turn your voice into "
+"text in the Trade journal. Audio is not saved."
+msgstr ""
+
 #: src/ui/settings/window.rs
 msgid "DegenView will close and reopen."
 msgstr ""
@@ -7360,6 +7380,23 @@ msgstr ""
 
 #: src/model/editor_theme/roles.rs
 msgid "Diagnostics"
+msgstr ""
+
+#: src/ui/setup/words.rs
+msgid "Dictate a note instead of typing it"
+msgstr ""
+
+#: src/ui/setup/words.rs
+msgid "Dictate trade journal notes"
+msgstr ""
+
+#: src/ui/paper/panel/trade_detail.rs
+#: src/ui/trade/order_sheet/form.rs
+msgid "Dictation is available only on Windows."
+msgstr ""
+
+#: src/service/speech/mod.rs
+msgid "Dictation is not available on this computer."
 msgstr ""
 
 #: src/ui/fundamentals/labels.rs
@@ -10804,6 +10841,7 @@ msgstr ""
 msgid "Image hosting with your own API key"
 msgstr ""
 
+#: src/ui/paper/panel/order_detail.rs
 #: src/ui/paper/panel/trade_detail.rs
 msgid "Image unavailable"
 msgstr ""
@@ -12301,6 +12339,11 @@ msgid ""
 "bearer tokens over plain HTTP"
 msgstr ""
 
+#: src/ui/paper/panel/trade_detail.rs
+#: src/ui/trade/order_sheet/form.rs
+msgid "Listening…"
+msgstr ""
+
 #: src/ui/settings/dxfeed.rs
 msgid ""
 "Lists its markets in the symbol search. DXFEED: before a symbol searches it "
@@ -12507,6 +12550,7 @@ msgstr ""
 #: src/ui/chart/settings/compare.rs
 #: src/ui/fundamentals/labels.rs
 #: src/ui/fundamentals/summary/mod.rs
+#: src/ui/paper/panel/order_detail.rs
 #: src/ui/paper/panel/trade_detail.rs
 #: src/workspace/replay/scenarios.rs
 msgid "Loading…"
@@ -13134,6 +13178,15 @@ msgstr ""
 
 #: src/ui/settings/data_sources/sheet/request.rs
 msgid "Method"
+msgstr ""
+
+#: src/ui/setup/step_page.rs
+msgid "Microphone access is allowed."
+msgstr ""
+
+#: src/service/speech/mod.rs
+#: src/ui/setup/step_page.rs
+msgid "Microphone access is off. Turn it on in Windows Settings."
 msgstr ""
 
 #: src/model/drawings/style.rs
@@ -14370,6 +14423,10 @@ msgstr ""
 msgid "No signal"
 msgstr ""
 
+#: src/service/speech/mod.rs
+msgid "No speech was heard. Try again."
+msgstr ""
+
 #: src/ui/chart/symbol_picker/results.rs
 msgid "No strike starts with “{query}”."
 msgstr ""
@@ -15398,6 +15455,10 @@ msgstr ""
 msgid "Open Twelve Data’s API keys page"
 msgstr ""
 
+#: src/ui/setup/step_page.rs
+msgid "Open Windows Settings"
+msgstr ""
+
 #: src/pine_studio/workspace.rs
 msgid "Open a Script"
 msgstr ""
@@ -15566,6 +15627,7 @@ msgid "Orange"
 msgstr ""
 
 #: src/ui/broker/panel.rs
+#: src/ui/paper/panel/order_detail.rs
 #: src/ui/paper/panel/trade_detail.rs
 msgid "Order"
 msgstr ""
@@ -20789,6 +20851,11 @@ msgstr ""
 msgid "Source: {source}"
 msgstr ""
 
+#: src/ui/paper/panel/trade_detail.rs
+#: src/ui/trade/order_sheet/form.rs
+msgid "Speak"
+msgstr ""
+
 #: src/ui/fundamentals/labels.rs
 msgid "Special cash dividend"
 msgstr ""
@@ -21173,6 +21240,11 @@ msgstr ""
 
 #: src/pine_studio/debug/panel/toolbar.rs
 msgid "Stop debugging"
+msgstr ""
+
+#: src/ui/paper/panel/trade_detail.rs
+#: src/ui/trade/order_sheet/form.rs
+msgid "Stop dictation"
 msgstr ""
 
 #: src/ui/replay/overlay.rs
@@ -22615,6 +22687,7 @@ msgstr ""
 msgid "The interval must be a whole number of minutes."
 msgstr ""
 
+#: src/ui/paper/panel/order_detail.rs
 #: src/ui/paper/panel/trade_detail.rs
 #: src/ui/paper/tables.rs
 msgid "The journal is empty"
@@ -23348,6 +23421,10 @@ msgstr ""
 
 #: src/ui/settings/data_sources/sheet/mod.rs
 msgid "The top level"
+msgstr ""
+
+#: src/ui/setup/words.rs
+msgid "The transcript goes into the note, where you can edit it"
 msgstr ""
 
 #: src/ui/chart/session_stats_view/result.rs
@@ -24383,6 +24460,7 @@ msgstr ""
 msgid "Trade id column"
 msgstr ""
 
+#: src/ui/paper/panel/order_detail.rs
 #: src/ui/paper/panel/trade_detail.rs
 #: src/ui/paper/tables.rs
 #: src/ui/trade/order_sheet/form.rs
@@ -24487,6 +24565,11 @@ msgstr ""
 msgid ""
 "Transactions in this portfolio are valued in {currency}. You can still view it"
 " in any currency later."
+msgstr ""
+
+#: src/ui/paper/panel/trade_detail.rs
+#: src/ui/trade/order_sheet/form.rs
+msgid "Transcribing…"
 msgstr ""
 
 #: src/ui/portfolio/transaction_editor.rs
@@ -25545,6 +25628,10 @@ msgstr ""
 msgid "Visual order"
 msgstr ""
 
+#: src/ui/setup/words.rs
+msgid "Voice dictation"
+msgstr ""
+
 #: src/model/watchlist/mod.rs
 msgid "Vol"
 msgstr ""
@@ -26150,6 +26237,12 @@ msgstr ""
 
 #: src/mcp/transport/tls_protect.rs
 msgid "Windows could not protect the TLS key (error {code})"
+msgstr ""
+
+#: src/ui/setup/step_page.rs
+msgid ""
+"Windows may use online speech recognition if you have it turned on in Windows "
+"Settings."
 msgstr ""
 
 #: src/ui/settings/window.rs

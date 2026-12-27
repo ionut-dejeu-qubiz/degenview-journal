@@ -63,7 +63,7 @@ The first release covers Paper Trading orders submitted from the chart ticket an
 
 - Should journal data attach to each submitted order, each position/trade lineage, or both with one shared journal entry? The proposed behavior uses one optional entry that follows an order into its resulting trade.
 - What are the maximum image dimensions/bytes and retention policy, and should images be included in any future sync/export path? The proposed first-release storage is a local SQLite BLOB in a separate table, outside Paper JSON and iCloud sync.
-- Which supported speech recognition API meets the privacy and platform requirements? Voice should not ship until its on-device/network behavior is known.
+- Which supported speech recognition API meets the privacy and platform requirements? Voice should not ship until its on-device/network behavior is known. **Decided:** Windows' built-in speech recognition, Windows only; see the implementation notes.
 - Should the capture include visible Paper order/position overlays when the global snapshot preference is off? The safe default is to exclude them, consistent with chart snapshot privacy settings.
 
 
@@ -95,21 +95,15 @@ order's own reflection even when an older trade's lineage is unknown. Reflection
 are read and decoded on a worker. The detail sheet can add, edit or remove text and remove an
 image; removing text retains any image. The saved image can also be opened at a larger size. From
 trade details, a matching focused chart can supply a replacement snapshot; the preview must be
-saved to replace the old image. The voice route is not implemented yet.
+saved to replace the old image.
 
-Voice recognition remains undecided. Apple's Speech framework can require on-device recognition
-only when the recognizer reports it is supported ([Apple](https://developer.apple.com/documentation/speech/sfspeechrecognitionrequest/requiresondevicerecognition)); otherwise that
-route must be unavailable rather than sending audio off-device. Microsoft's newer on-device
-speech API is currently documented as experimental and not for production
-([Microsoft](https://learn.microsoft.com/en-us/windows/ai/apis/speech-recognition)). A supported
-route for Windows and Linux has not been selected. Do not present voice as available until this
-decision is made. Snapshot capture must retain the existing include-trading preference.
-
-A possible cross-platform route is [whisper.cpp](https://github.com/ggml-org/whisper.cpp), which
-supports local inference on macOS, Windows and Linux. It is not yet a selected or verified
-dependency: the app has no microphone-capture service, and the engine's model files need a
-reviewed distribution, storage and update policy. For example, the upstream base English model is
-about 141 MB ([model documentation](https://github.com/ggml-org/whisper.cpp/blob/master/models/README.md));
-language coverage, model licensing and performance on supported hardware still need assessment.
-Any integration must meet the repository's dependency and release rules, explain microphone access
-in Setup Assistant, and keep audio on device. Do not fetch a model or enable voice implicitly.
+Voice dictation uses Windows' built-in speech recognition (`Windows.Media.SpeechRecognition`,
+`service::speech`), with no other speech service and no account. The Speak control sits under the
+description field in the ticket and in the trade detail editor; choosing it is what may ask for the
+microphone. The transcript is appended to the editable description, and audio is never written to
+disk. Windows may use online speech recognition if the person has turned it on in Windows privacy
+settings; the Setup Assistant's Microphone step says so. Dictation is unavailable on macOS and
+Linux, where the control is disabled with a hint. The Setup Assistant has a Microphone step
+(`microphone`), available only where `platform::has_voice_dictation` is true and done when
+`service::speech::microphone_allowed` reports the microphone is allowed. Snapshot capture must
+retain the existing include-trading preference.
