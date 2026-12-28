@@ -30180,53 +30180,6 @@ msgstr "Daj kluczowi dostęp do odczytu „Unified account management” oraz do
 msgid "Demo keys read and trade the demo account only. No real money is involved."
 msgstr "Klucze demo czytają i handlują tylko na koncie demo. Nie ma w tym prawdziwych pieniędzy."
 
-#: src/ui/fundamentals/message.rs
-msgid "Add your email under Settings ▸ SEC EDGAR to load earnings and filings."
-msgstr ""
-"Dodaj swój adres e-mail w Ustawienia ▸ SEC EDGAR, aby załadować wyniki "
-"finansowe i raporty."
-
-#: src/ui/settings/window.rs
-msgid "Data Sources"
-msgstr "Źródła danych"
-
-#: src/model/pine/bundled/mod.rs
-msgid ""
-"Ichimoku Kinko Hyo draws a conversion and a base line and a cloud between "
-"two leading spans shifted forward. Price above the cloud is bullish, below "
-"is bearish, inside is indecision. The lagging span is not drawn."
-msgstr ""
-"Ichimoku Kinko Hyo rysuje linię konwersji i linię bazową oraz chmurę między "
-"dwiema przesuniętymi do przodu liniami prowadzącymi. Cena powyżej chmury "
-"jest bycza, poniżej niedźwiedzia, wewnątrz niezdecydowana. Linia opóźniona "
-"nie jest rysowana."
-
-#: src/model/alert/draft/mod.rs
-msgid ""
-"This series has no update schedule, so only a value from the last {count} "
-"minute can set off an alert. Set “New data expected every” in Settings ▸ "
-"Data Sources."
-msgid_plural ""
-"This series has no update schedule, so only a value from the last {count} "
-"minutes can set off an alert. Set “New data expected every” in Settings ▸ "
-"Data Sources."
-msgstr[0] ""
-"Ta seria nie ma harmonogramu aktualizacji, więc alert może wywołać tylko "
-"wartość z ostatniej {count} minuty. Ustaw „Nowe dane oczekiwane co” w "
-"Ustawienia ▸ Źródła danych."
-msgstr[1] ""
-"Ta seria nie ma harmonogramu aktualizacji, więc alert może wywołać tylko "
-"wartość z ostatnich {count} minut. Ustaw „Nowe dane oczekiwane co” w "
-"Ustawienia ▸ Źródła danych."
-msgstr[2] ""
-"Ta seria nie ma harmonogramu aktualizacji, więc alert może wywołać tylko "
-"wartość z ostatnich {count} minut. Ustaw „Nowe dane oczekiwane co” w "
-"Ustawienia ▸ Źródła danych."
-
-#: src/ui/chart/symbol_picker/results.rs
-msgid "Yahoo Finance lists no options on it."
-msgstr "Yahoo Finance nie udostępnia opcji dla tego instrumentu."
-
 msgid "A fresh executable quote is required to edit protection for a market entry."
 msgstr "Do edycji zabezpieczenia zlecenia rynkowego potrzebna jest aktualna cena realizacji."
 
@@ -30377,14 +30330,8 @@ msgstr "Najpierw sprawdź lub odrzuć drugą zmianę zabezpieczenia."
 msgid "Scanner settings need attention."
 msgstr "Sprawdź ustawienia skanera."
 
-msgid "Send alerts through Windows notifications while DegenView is running."
-msgstr "Wysyłaj alerty przez powiadomienia Windows, gdy DegenView jest uruchomiony."
-
 msgid "Status: {note}"
 msgstr "Stan: {note}"
-
-msgid "System Notifications"
-msgstr "Powiadomienia systemowe"
 
 msgid "System notifications"
 msgstr "Powiadomienia systemowe"
@@ -30637,9 +30584,6 @@ msgstr "Wysyłaj alerty"
 msgid "Could not enable replay paper trading."
 msgstr "Nie udało się włączyć Paper Trading w Replay."
 
-msgid "Delete replay run…"
-msgstr "Usuń sesję Replay…"
-
 msgid "Delete run"
 msgstr "Usuń sesję"
 
@@ -30672,9 +30616,6 @@ msgstr "Profile dla przyszłych sesji"
 
 msgid "Replay paper processing stopped."
 msgstr "Przetwarzanie Paper Trading w Replay zostało zatrzymane."
-
-msgid "Replay paper trading"
-msgstr "Paper Trading w Replay"
 
 msgid "The replay paper run was not found."
 msgstr "Nie znaleziono sesji Paper Trading w Replay."
@@ -30835,3 +30776,132 @@ msgstr ""
 
 msgid "Microphone access is allowed."
 msgstr "Dostęp do mikrofonu jest dozwolony."
+
+msgid "Challenges"
+msgstr "Wyzwania"
+
+msgid "Monitoring unavailable"
+msgstr "Monitorowanie niedostępne"
+
+msgid "Initial balance"
+msgstr "Saldo początkowe"
+
+msgid "Profit target"
+msgstr "Cel zysku"
+
+msgid "Daily loss limit"
+msgstr "Dzienny limit straty"
+
+msgid "Overall loss limit"
+msgstr "Całkowity limit straty"
+
+msgid "Minimum trading days"
+msgstr "Minimalna liczba dni handlowych"
+
+msgid "Static"
+msgstr "Stały"
+
+msgid "End of day"
+msgstr "Koniec dnia"
+
+msgid "Intraday"
+msgstr "W ciągu dnia"
+
+
+msgid "Challenge account is locked. Close positions or cancel orders."
+msgstr "Konto wyzwania jest zablokowane. Zamknij pozycje lub anuluj zlecenia."
+
+
+msgid "Passed"
+msgstr "Zaliczono"
+
+msgid "Abandoned"
+msgstr "Porzucono"
+
+
+msgid "Archive"
+msgstr "Archiwizuj"
+
+msgid "Daily reset"
+msgstr "Dzienny reset"
+
+msgid "Verification"
+msgstr "Weryfikacja"
+
+msgid "Consistency"
+msgstr "Spójność"
+
+msgid "Total profit"
+msgstr "Całkowity zysk"
+
+msgid "Positive days profit"
+msgstr "Zysk z dodatnich dni"
+
+msgid "Choose at least one replay paper profile for this run."
+msgstr "Wybierz co najmniej jeden profil Paper Replay dla tego przebiegu."
+
+msgid "No markets found"
+msgstr "Nie znaleziono rynków"
+
+msgid "The replay paper profile was not selected for this run."
+msgstr "Profil Paper Replay nie został wybrany dla tego przebiegu."
+
+msgid "Verified"
+msgstr "Zweryfikowano"
+
+msgid "Trade on a challenge account"
+msgstr "Handluj na koncie wyzwania"
+
+msgid "Replay-only paper account"
+msgstr "Konto demo tylko do odtwarzania"
+
+msgid "Replay trades will be recorded in this challenge's Paper account."
+msgstr "Transakcje z odtwarzania zostaną zapisane na koncie demo tego wyzwania."
+
+msgid "The selected challenge is no longer active."
+msgstr "Wybrane wyzwanie nie jest już aktywne."
+
+msgid "Challenge replay processing stopped."
+msgstr "Przetwarzanie odtwarzania wyzwania zostało zatrzymane."
+msgid "Open previous replay Paper session"
+msgstr "Otwórz poprzednią sesję Paper Replay"
+
+msgid "Challenge summary"
+msgstr "Podsumowanie wyzwań"
+
+msgid "Show challenge summary"
+msgstr "Pokaż podsumowanie wyzwań"
+
+msgid "Hide challenge summary"
+msgstr "Ukryj podsumowanie wyzwań"
+
+msgid "No active challenges"
+msgstr "Brak aktywnych wyzwań"
+
+#: src/ui/settings/window.rs
+msgid "Keyboard Bindings"
+msgstr "Skróty klawiszowe"
+
+#: src/ui/settings/window.rs
+msgid "Keyboard shortcuts for chart and replay controls."
+msgstr "Skróty klawiszowe do sterowania wykresem i odtwarzaniem."
+
+#: src/ui/settings/window.rs
+msgid "Bar Replay"
+msgstr "Odtwarzanie świec"
+
+#: src/ui/settings/window.rs
+msgid "Play or pause"
+msgstr "Odtwórz lub wstrzymaj"
+
+#: src/ui/workspace/tool_sidebar.rs
+msgid "Paper Accounts"
+msgstr "Konta Paper"
+
+#: src/ui/workspace/tool_sidebar.rs
+msgid "Manage Paper Accounts"
+msgstr "Zarządzaj kontami Paper"
+
+#: src/ui/workspace/tool_sidebar.rs
+msgid "Hide Paper Accounts"
+msgstr "Ukryj konta Paper"

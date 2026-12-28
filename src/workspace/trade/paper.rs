@@ -660,11 +660,14 @@ impl ChartWorkspace {
             chart.chart.paper.show_markers = chart_enabled && markers_enabled;
             let paper_edits_allowed = chart_enabled
                 && account.is_some()
-                && (!self.replay.is_engaged() || self.replay.paper_run_id().is_some());
+                && (!self.replay.is_engaged()
+                    || self.replay.paper_run_id().is_some()
+                    || self.replay.challenge_replay_active());
             chart.chart.paper.bracket_edit_allowed = paper_edits_allowed;
             chart.chart.paper.position_bracket_edit_allowed = paper_edits_allowed
                 && !host.load_failed()
                 && (self.replay.paper_run_id().is_some()
+                    || self.replay.challenge_replay_active()
                     || self
                         .trade
                         .paper_position

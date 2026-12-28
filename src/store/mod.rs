@@ -16,6 +16,7 @@ pub mod app_theme;
 pub mod asset_store;
 mod calendar;
 pub mod candle_archive;
+pub mod challenge;
 pub mod chart;
 mod custom;
 pub mod daily_change;

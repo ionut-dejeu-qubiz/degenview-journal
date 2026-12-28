@@ -51,11 +51,12 @@ pub enum SettingsSection {
     Network,
     Graphics,
     Storage,
+    KeyboardBindings,
     About,
 }
 
 impl SettingsSection {
-    pub const ALL: [Self; 16] = [
+    pub const ALL: [Self; 17] = [
         Self::Appearance,
         Self::PineStudio,
         Self::MarketData,
@@ -71,6 +72,7 @@ impl SettingsSection {
         Self::Network,
         Self::Graphics,
         Self::Storage,
+        Self::KeyboardBindings,
         Self::About,
     ];
 
@@ -102,6 +104,7 @@ impl SettingsSection {
             Self::Mcp => tr!("MCP Server"),
             Self::Sync => tr!("iCloud Sync"),
             Self::About => tr!("About"),
+            Self::KeyboardBindings => tr!("Keyboard Bindings"),
         }
     }
 
@@ -124,6 +127,7 @@ impl SettingsSection {
             Self::Mcp => Color32::from_rgb(191, 90, 242),
             Self::Sync => Color32::from_rgb(64, 156, 255),
             Self::About => Color32::from_rgb(142, 142, 147),
+            Self::KeyboardBindings => Color32::from_rgb(142, 142, 147),
         }
     }
 
@@ -146,6 +150,7 @@ impl SettingsSection {
             Self::Mcp => "mcp",
             Self::Sync => "icloud",
             Self::About => "about",
+            Self::KeyboardBindings => "keyboard-bindings",
         }
     }
 }
@@ -396,6 +401,7 @@ impl SettingsSection {
             Self::Mcp => Icon::LockFill,
             Self::Sync => Icon::Cycle,
             Self::About => Icon::InfoCircle,
+            Self::KeyboardBindings => Icon::Key,
         }
     }
 }
@@ -715,6 +721,32 @@ pub fn show(
             if about.open_setup {
                 actions.push(SettingsAction::OpenSetupAssistant);
             }
+        }
+        SettingsSection::KeyboardBindings => {
+            page_shell(
+                &mut page,
+                section,
+                tr!("Keyboard shortcuts for chart and replay controls."),
+                |ui| {
+                    ui.add_space(4.0);
+                    crate::ui::settings::window::section(ui, tr!("Bar Replay"), None, |ui| {
+                        card(ui, |ui| {
+                            ui.horizontal(|ui| {
+                                ui.label(tr!("Play or pause"));
+                                ui.with_layout(
+                                    egui::Layout::right_to_left(egui::Align::Center),
+                                    |ui| {
+                                        crate::ui::kit::keycap::keycap(
+                                            ui,
+                                            &crate::ui::shortcut::TOGGLE_REPLAY_PLAYBACK.label(),
+                                        );
+                                    },
+                                );
+                            });
+                        });
+                    });
+                },
+            );
         }
         SettingsSection::Sync => {
             page_shell(

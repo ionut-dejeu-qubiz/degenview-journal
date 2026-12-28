@@ -27538,27 +27538,6 @@ msgstr "授予金鑰「Unified account management」的讀取權限，以及「U
 msgid "Demo keys read and trade the demo account only. No real money is involved."
 msgstr "模擬金鑰只讀取和交易模擬帳戶。不涉及真實資金。"
 
-#: src/ui/fundamentals/message.rs
-msgid "Add your email under Settings ▸ SEC EDGAR to load earnings and filings."
-msgstr "請在設定 ▸ SEC EDGAR 中填寫電子郵件地址以載入財報和申報文件。"
-
-#: src/ui/settings/window.rs
-msgid "Data Sources"
-msgstr "資料來源"
-
-#: src/model/pine/bundled/mod.rs
-msgid "Ichimoku Kinko Hyo draws a conversion and a base line and a cloud between two leading spans shifted forward. Price above the cloud is bullish, below is bearish, inside is indecision. The lagging span is not drawn."
-msgstr "一目均衡表繪製轉換線、基準線，以及位於兩條前移先行帶之間的雲帶。價格在雲上為看多，在雲下為看空，在雲中則表示方向不明。遲行線不繪製。"
-
-#: src/model/alert/draft/mod.rs
-msgid "This series has no update schedule, so only a value from the last {count} minute can set off an alert. Set “New data expected every” in Settings ▸ Data Sources."
-msgid_plural "This series has no update schedule, so only a value from the last {count} minutes can set off an alert. Set “New data expected every” in Settings ▸ Data Sources."
-msgstr[0] "此資料序列沒有更新排程，因此只有最近 {count} 分鐘內的數值才能觸發提醒。請在設定 ▸ 資料來源中設定「預期新資料間隔」。"
-
-#: src/ui/chart/symbol_picker/results.rs
-msgid "Yahoo Finance lists no options on it."
-msgstr "Yahoo Finance 未提供其選擇權。"
-
 msgid "A fresh executable quote is required to edit protection for a market entry."
 msgstr "編輯市價進場單的保護設定需要最新可成交報價。"
 
@@ -27709,14 +27688,8 @@ msgstr "請先檢視或捨棄另一項保護組變更。"
 msgid "Scanner settings need attention."
 msgstr "掃描器設定需要檢查。"
 
-msgid "Send alerts through Windows notifications while DegenView is running."
-msgstr "在 DegenView 執行時透過 Windows 通知傳送警示。"
-
 msgid "Status: {note}"
 msgstr "狀態：{note}"
-
-msgid "System Notifications"
-msgstr "系統通知"
 
 msgid "System notifications"
 msgstr "系統通知"
@@ -27969,9 +27942,6 @@ msgstr "傳送提醒"
 msgid "Could not enable replay paper trading."
 msgstr "無法啟用 Replay 模擬交易。"
 
-msgid "Delete replay run…"
-msgstr "刪除 Replay 執行記錄…"
-
 msgid "Delete run"
 msgstr "刪除執行記錄"
 
@@ -28004,9 +27974,6 @@ msgstr "供後續執行使用的設定"
 
 msgid "Replay paper processing stopped."
 msgstr "Replay 模擬交易處理已停止。"
-
-msgid "Replay paper trading"
-msgstr "Replay 模擬交易"
 
 msgid "The replay paper run was not found."
 msgstr "找不到 Replay 模擬交易執行記錄。"
@@ -28162,3 +28129,132 @@ msgstr "如果你在 Windows 設定中開啟了線上語音辨識，Windows 可�
 
 msgid "Microphone access is allowed."
 msgstr "已允許存取麥克風。"
+
+msgid "Challenges"
+msgstr "挑戰"
+
+msgid "Monitoring unavailable"
+msgstr "監控無法使用"
+
+msgid "Initial balance"
+msgstr "初始餘額"
+
+msgid "Profit target"
+msgstr "獲利目標"
+
+msgid "Daily loss limit"
+msgstr "每日虧損限額"
+
+msgid "Overall loss limit"
+msgstr "總虧損限額"
+
+msgid "Minimum trading days"
+msgstr "最少交易日"
+
+msgid "Static"
+msgstr "固定"
+
+msgid "End of day"
+msgstr "日終"
+
+msgid "Intraday"
+msgstr "日內"
+
+
+msgid "Challenge account is locked. Close positions or cancel orders."
+msgstr "挑戰帳戶已鎖定。請平倉或取消委託。"
+
+
+msgid "Passed"
+msgstr "???"
+
+msgid "Abandoned"
+msgstr "???"
+
+
+msgid "Archive"
+msgstr "??"
+
+msgid "Daily reset"
+msgstr "每日重設"
+
+msgid "Verification"
+msgstr "驗證"
+
+msgid "Consistency"
+msgstr "一致性"
+
+msgid "Total profit"
+msgstr "總利潤"
+
+msgid "Positive days profit"
+msgstr "獲利日利潤"
+
+msgid "Choose at least one replay paper profile for this run."
+msgstr "請至少為這次執行選擇一個 Replay Paper 設定檔。"
+
+msgid "No markets found"
+msgstr "找不到市場"
+
+msgid "The replay paper profile was not selected for this run."
+msgstr "這次執行未選擇 Replay Paper 設定檔。"
+
+msgid "Verified"
+msgstr "已驗證"
+
+msgid "Trade on a challenge account"
+msgstr "在挑戰帳戶中交易"
+
+msgid "Replay-only paper account"
+msgstr "僅用於回放的模擬帳戶"
+
+msgid "Replay trades will be recorded in this challenge's Paper account."
+msgstr "回放交易將記錄到此挑戰的模擬帳戶中。"
+
+msgid "The selected challenge is no longer active."
+msgstr "所選挑戰已不再處於活動狀態。"
+
+msgid "Challenge replay processing stopped."
+msgstr "挑戰回放處理已停止。"
+msgid "Open previous replay Paper session"
+msgstr "開啟先前的 Paper 回放工作階段"
+
+msgid "Challenge summary"
+msgstr "挑戰摘要"
+
+msgid "Show challenge summary"
+msgstr "顯示挑戰摘要"
+
+msgid "Hide challenge summary"
+msgstr "隱藏挑戰摘要"
+
+msgid "No active challenges"
+msgstr "沒有進行中的挑戰"
+
+#: src/ui/settings/window.rs
+msgid "Keyboard Bindings"
+msgstr "鍵盤快捷鍵"
+
+#: src/ui/settings/window.rs
+msgid "Keyboard shortcuts for chart and replay controls."
+msgstr "圖表與重播控制的鍵盤快捷鍵。"
+
+#: src/ui/settings/window.rs
+msgid "Bar Replay"
+msgstr "K 線重播"
+
+#: src/ui/settings/window.rs
+msgid "Play or pause"
+msgstr "播放或暫停"
+
+#: src/ui/workspace/tool_sidebar.rs
+msgid "Paper Accounts"
+msgstr "Paper 帳戶"
+
+#: src/ui/workspace/tool_sidebar.rs
+msgid "Manage Paper Accounts"
+msgstr "管理 Paper 帳戶"
+
+#: src/ui/workspace/tool_sidebar.rs
+msgid "Hide Paper Accounts"
+msgstr "隱藏 Paper 帳戶"

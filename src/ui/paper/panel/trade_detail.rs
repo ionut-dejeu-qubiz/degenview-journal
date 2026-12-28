@@ -523,7 +523,8 @@ impl TradeDetail {
             self.editing = Some((anchor, text));
         }
         if let Some((anchor, text)) = save {
-            self.cancel_voice();            match host.save_trade_reflection(
+            self.cancel_voice();
+            match host.save_trade_reflection(
                 self.trade.account_id,
                 anchor,
                 Some(text),
@@ -1102,8 +1103,8 @@ mod tests {
                     loaded: true,
                     entries: vec![Entry {
                         anchor: TradeJournalAnchor::Order(2),
-                        description: "I waited for the breakout and planned the exit before entering."
-                            .into(),
+                        description:
+                            "I waited for the breakout and planned the exit before entering.".into(),
                         image: None,
                         image_unavailable: false,
                     }],
@@ -1116,7 +1117,10 @@ mod tests {
                         detail.show(&ctx, &mut host, true);
                     }));
                 }
-                screen.save(&format!("paper-trade-editor-{shape}-{tag}"), output.unwrap());
+                screen.save(
+                    &format!("paper-trade-editor-{shape}-{tag}"),
+                    output.unwrap(),
+                );
                 if light {
                     crate::i18n::with_locale(crate::i18n::Locale::PSEUDO, || {
                         let mut output = None;

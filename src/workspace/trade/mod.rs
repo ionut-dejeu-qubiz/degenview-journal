@@ -132,6 +132,7 @@ impl TradeSide {
     ) {
         self.replay_history_run_id = run;
         self.panel_visible = true;
+        self.sheet_visible = false;
     }
 
     pub(in crate::workspace) fn replay_history_is_open(&self) -> bool {

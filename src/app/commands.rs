@@ -200,6 +200,11 @@ impl DegenViewApp {
                     }
                 }
                 AppAction::OpenPortfolio => self.open_portfolio(ctx),
+                AppAction::OpenChallenges => {
+                    self.challenge_viewport_open
+                        .store(true, std::sync::atomic::Ordering::Release);
+                    self.sync_challenges_viewport(ctx);
+                }
                 AppAction::OpenPine => self.open_pine(ctx),
                 AppAction::ScriptsImported => self.sync.note_scripts_changed(),
                 AppAction::ChooseTradingViewImport => self.import_tradingview(Start::Choose, ctx),

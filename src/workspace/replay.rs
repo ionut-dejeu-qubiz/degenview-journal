@@ -56,6 +56,11 @@ pub(super) struct ReplayState {
     scenarios: scenarios::ScenarioPanel,
     pub(super) paper_setup_open: bool,
     pub(super) selected_paper_profiles: Vec<ReplayPaperProfileId>,
+    /// An active challenge whose Paper account receives replay trades and bar fills.
+    pub(super) challenge_attempt_id: Option<u64>,
+    /// Selection alone does not start processing. Set only after the user enables challenge replay.
+    challenge_replay_started: bool,
+    pub(super) challenge_processed_through_ms: Option<i64>,
 }
 
 impl Default for ReplayState {
@@ -71,6 +76,9 @@ impl Default for ReplayState {
             scenarios: Default::default(),
             paper_setup_open: false,
             selected_paper_profiles: Vec::new(),
+            challenge_attempt_id: None,
+            challenge_replay_started: false,
+            challenge_processed_through_ms: None,
         }
     }
 }
@@ -78,6 +86,10 @@ impl Default for ReplayState {
 impl ReplayState {
     pub(super) fn paper_run_id(&self) -> Option<ReplayPaperRunId> {
         self.paper_run_id
+    }
+
+    pub(super) fn challenge_replay_active(&self) -> bool {
+        self.challenge_replay_started && self.challenge_attempt_id.is_some()
     }
 
     pub(super) fn pending_candle(&self, chart_id: u64) -> Option<i64> {
@@ -92,6 +104,9 @@ impl ReplayState {
         self.scenarios.pending = None;
         self.paper_run_id = None;
         self.paper_run_owner = None;
+        self.challenge_attempt_id = None;
+        self.challenge_replay_started = false;
+        self.challenge_processed_through_ms = None;
     }
 
     pub(super) fn status(&self) -> ReplayStatus {
@@ -347,6 +362,23 @@ impl ChartWorkspace {
         }
     }
 
+    pub(super) fn replay_bar_visible(&self) -> bool {
+        self.replay.engine.is_bar_visible()
+    }
+
+    pub(super) fn toggle_replay_playback_from_keyboard(&mut self) {
+        match self.replay.engine.status {
+            ReplayStatus::Playing => self.replay.engine.pause(),
+            ReplayStatus::Completed => {
+                self.replay.engine.restart();
+                self.replay.engine.play();
+            }
+            ReplayStatus::Paused => self.replay.engine.play(),
+            ReplayStatus::Inactive | ReplayStatus::Ready | ReplayStatus::SelectingStart => {}
+        }
+        self.replay.last_step = Instant::now();
+    }
+
     /// After a timeframe change: once the chart the replay steps through has its new bars, back
     /// to the moment the replay had reached, the replay moves onto them: to the last that was
     /// over by then (candles cut at the old timeframe's cursor would otherwise hide a chart
@@ -502,7 +534,8 @@ impl ChartWorkspace {
             notice: None,
             resolved_interval: None,
             available_intervals: &available,
-            paper_enabled: self.replay.paper_run_id.is_some(),
+            paper_enabled: self.replay.paper_run_id.is_some()
+                || self.replay.challenge_replay_active(),
         };
         let actions = bar::show(ui, &input);
         self.apply_replay_actions(actions, paper);
@@ -518,6 +551,20 @@ impl ChartWorkspace {
         if !self.replay.paper_setup_open {
             return;
         }
+        let active_challenges = self
+            .challenge_host
+            .as_ref()
+            .map(|challenges| {
+                lock(challenges)
+                    .attempts()
+                    .iter()
+                    .filter(|attempt| {
+                        attempt.status == crate::model::challenge::ChallengeStatus::Active
+                    })
+                    .map(|attempt| (attempt.id, attempt.name.clone()))
+                    .collect::<Vec<_>>()
+            })
+            .unwrap_or_default();
         let mut host = lock(paper);
         let profiles = host
             .replay_paper()
@@ -540,6 +587,35 @@ impl ChartWorkspace {
                     .show(ui, |ui| {
                         ui.set_max_width(420.0);
                         ui.heading(tr!("Enable paper"));
+                        ui.label(tr!("Trade on a challenge account"));
+                        let mut challenge_labels =
+                            vec![tr!("Replay-only paper account").to_owned()];
+                        challenge_labels
+                            .extend(active_challenges.iter().map(|(_, name)| name.clone()));
+                        let selected_challenge = self
+                            .replay
+                            .challenge_attempt_id
+                            .and_then(|id| {
+                                active_challenges
+                                    .iter()
+                                    .position(|(attempt, _)| *attempt == id)
+                            })
+                            .map_or(0, |index| index + 1);
+                        if let Some(selected) = crate::ui::kit::menu_picker(
+                            ui,
+                            280.0,
+                            &challenge_labels,
+                            selected_challenge,
+                            true,
+                        ) {
+                            self.replay.challenge_attempt_id =
+                                (selected > 0).then(|| active_challenges[selected - 1].0);
+                        }
+                        if self.replay.challenge_attempt_id.is_some() {
+                            ui.label(tr!(
+                                "Replay trades will be recorded in this challenge's Paper account."
+                            ));
+                        }
                         for profile in &profiles {
                             let mut selected =
                                 self.replay.selected_paper_profiles.contains(&profile.id);
@@ -593,11 +669,58 @@ impl ChartWorkspace {
             self.replay.paper_setup_open = false;
         }
         if start {
+            let challenge_account = self.replay.challenge_attempt_id.and_then(|attempt_id| {
+                self.challenge_host.as_ref().and_then(|challenges| {
+                    lock(challenges)
+                        .attempts()
+                        .iter()
+                        .find(|attempt| {
+                            attempt.id == attempt_id
+                                && attempt.status
+                                    == crate::model::challenge::ChallengeStatus::Active
+                        })
+                        .map(|attempt| attempt.paper_account_id)
+                })
+            });
+            let challenge_mark = self.replay.engine.current_ms().and_then(|current_ms| {
+                let chart = self
+                    .replay
+                    .source
+                    .and_then(|source| source.chart_id)
+                    .and_then(|id| self.charts.iter().find(|chart| chart.id == id))?;
+                let candle = chart
+                    .candles
+                    .iter()
+                    .find(|candle| candle.open_time == current_ms)?;
+                Some((chart.venue_symbol(), candle.close))
+            });
             let mut host = lock(paper);
-            if self
-                .enable_replay_paper(&mut host, &self.replay.selected_paper_profiles.clone())
-                .is_ok()
-            {
+            let enabled = if self.replay.challenge_attempt_id.is_some() {
+                let account_id = challenge_account;
+                account_id
+                    .ok_or(crate::host::paper::replay::ReplayPaperError::RunNotFound)
+                    .and_then(|account_id| {
+                        host.select_account(account_id).map_err(|_| {
+                            crate::host::paper::replay::ReplayPaperError::RunNotFound
+                        })?;
+                        let (symbol, price) = challenge_mark
+                            .as_ref()
+                            .ok_or(crate::host::paper::replay::ReplayPaperError::RunNotFound)?;
+                        host.set_replay_mark(account_id, symbol, *price)
+                            .map_err(|_| crate::host::paper::replay::ReplayPaperError::RunNotFound)
+                    })
+            } else {
+                self.enable_replay_paper(&mut host, &self.replay.selected_paper_profiles.clone())
+                    .map(|_| ())
+            };
+            if enabled.is_ok() {
+                if self.replay.challenge_attempt_id.is_some() {
+                    self.replay.challenge_replay_started = true;
+                    self.replay.challenge_processed_through_ms = self.replay.engine.current_ms();
+                    if let Some(account_id) = challenge_account {
+                        host.set_replay_controlled_account(Some(account_id));
+                    }
+                }
                 self.replay.paper_setup_open = false;
             } else {
                 self.say(
@@ -612,7 +735,84 @@ impl ChartWorkspace {
         &mut self,
         paper: &std::sync::Arc<std::sync::Mutex<PaperHost>>,
     ) {
+        if !self.replay.challenge_replay_active() {
+            lock(paper).set_replay_controlled_account(None);
+        }
         let Some(run_id) = self.replay.paper_run_id else {
+            if !self.replay.challenge_replay_active() {
+                return;
+            }
+            // Challenge-linked replay uses the ordinary Paper account and is processed below.
+            let Some(session) = self.replay.engine.session.as_ref() else {
+                return;
+            };
+            let Some(chart) = self
+                .replay
+                .source
+                .and_then(|source| source.chart_id)
+                .and_then(|id| self.charts.iter().find(|chart| chart.id == id))
+            else {
+                return;
+            };
+            let through = session.current_ms;
+            let attempt_id = self.replay.challenge_attempt_id.unwrap();
+            let attempt = self.challenge_host.as_ref().and_then(|challenges| {
+                lock(challenges)
+                    .attempts()
+                    .iter()
+                    .find(|attempt| attempt.id == attempt_id)
+                    .cloned()
+            });
+            let Some(attempt) = attempt else {
+                self.replay.end_paper_run();
+                self.say(
+                    tr!("The selected challenge is no longer active.").to_owned(),
+                    true,
+                );
+                return;
+            };
+            let Some(challenges) = self.challenge_host.clone() else {
+                self.replay.end_paper_run();
+                return;
+            };
+            // Keep the shared lock order (challenge host, then Paper host) while the Paper host
+            // reports each OHLC observation back to the challenge evaluator.
+            let mut challenge_host = lock(&challenges);
+            let mut host = lock(paper);
+            if host.snapshot().selected_account_id != Some(attempt.paper_account_id)
+                && host.select_account(attempt.paper_account_id).is_err()
+            {
+                self.replay.end_paper_run();
+                self.say(tr!("Challenge replay processing stopped.").to_owned(), true);
+                return;
+            }
+            host.set_replay_controlled_account(Some(attempt.paper_account_id));
+            let checkpoint = self.replay.challenge_processed_through_ms;
+            for candle in chart.candles.iter().filter(|candle| {
+                candle.open_time <= through
+                    && checkpoint.is_none_or(|value| candle.open_time > value)
+            }) {
+                if host
+                    .process_replay_bar(
+                        attempt.paper_account_id,
+                        &chart.venue_symbol(),
+                        candle,
+                        |paper, timestamp| {
+                            challenge_host
+                                .observe_paper(paper, timestamp)
+                                .map_err(|error| {
+                                    crate::host::paper::PaperHostError::Load(error.to_string())
+                                })
+                        },
+                    )
+                    .is_err()
+                {
+                    self.replay.end_paper_run();
+                    self.say(tr!("Challenge replay processing stopped.").to_owned(), true);
+                    return;
+                }
+                self.replay.challenge_processed_through_ms = Some(candle.open_time);
+            }
             return;
         };
         let Some(session) = self.replay.engine.session.as_ref() else {
@@ -746,7 +946,9 @@ impl ChartWorkspace {
                     self.replay.scenarios.visible = !self.replay.scenarios.visible;
                 }
                 ReplayBarAction::TogglePaperTrading => {
-                    if self.replay.paper_run_id.is_some() {
+                    if self.replay.paper_run_id.is_some()
+                        || self.replay.challenge_attempt_id.is_some()
+                    {
                         self.replay.end_paper_run();
                     } else {
                         let mut host = lock(paper);

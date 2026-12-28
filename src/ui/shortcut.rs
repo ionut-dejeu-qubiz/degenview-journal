@@ -257,6 +257,10 @@ pub const TOGGLE_DOJI: Shortcut = Shortcut::new(
     &[Chord::new(Key::J).primary()],
 );
 
+/// Start or resume the active bar replay.
+pub const TOGGLE_REPLAY_PLAYBACK: Shortcut =
+    Shortcut::new(&[Chord::new(Key::Space)], &[Chord::new(Key::Space)]);
+
 /// Create a script in the Pine Studio. macOS gets ⌘N from File ▸ New Script; this is for every
 /// other platform.
 pub const NEW_SCRIPT: Shortcut = Shortcut::new(

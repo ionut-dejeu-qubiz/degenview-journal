@@ -42,7 +42,12 @@ impl PaperHost {
             store
                 .lock()
                 .map_err(|_| PaperHostError::StoreUnavailable)?
-                .save_paper_trade_reflection(account, anchor, Some(description), JournalImageChange::Keep)
+                .save_paper_trade_reflection(
+                    account,
+                    anchor,
+                    Some(description),
+                    JournalImageChange::Keep,
+                )
                 .map_err(|error| PaperHostError::Persistence(error.to_string()))
         }))
     }
@@ -133,6 +138,32 @@ impl PaperHost {
             ));
         }
         Ok(self.load_reflections(account, vec![TradeJournalAnchor::Order(order_id)], notify))
+    }
+
+    /// Loads every entry-order reflection with verified lineage for an open position. An old
+    /// position whose entry lineage is unknown intentionally produces an empty reflection list.
+    pub fn load_position_reflections(
+        &self,
+        account: u64,
+        instrument_key: &str,
+        notify: Option<Notify>,
+    ) -> Result<Pending<Result<Vec<LoadedReflection>, PaperHostError>>, PaperHostError> {
+        let position = self
+            .snapshot()
+            .positions
+            .iter()
+            .find(|position| {
+                position.account_id == account && position.instrument.key == instrument_key
+            })
+            .ok_or(PaperHostError::TradeNotFound)?;
+        let anchors = position
+            .entry_order_ids
+            .iter()
+            .flatten()
+            .copied()
+            .map(TradeJournalAnchor::Order)
+            .collect();
+        Ok(self.load_reflections(account, anchors, notify))
     }
 
     fn load_reflections(

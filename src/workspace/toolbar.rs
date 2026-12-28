@@ -11,6 +11,7 @@ use crate::ui::chart::settings::ChartSettingsState;
 use crate::ui::workspace::grid::menu::{GridMenu, Linking};
 use crate::ui::workspace::layout_prompts::NamePrompt;
 use crate::ui::workspace::toolbar::{self, ToolbarAction};
+use degenview_market_core::lock::lock;
 use degenview_market_core::{DataSource, InstrumentId, Listing};
 use eframe::egui;
 
@@ -19,6 +20,7 @@ impl ChartWorkspace {
         &mut self,
         ui: &mut egui::Ui,
         ctx: &egui::Context,
+        paper: &std::sync::Arc<std::sync::Mutex<crate::host::paper::PaperHost>>,
     ) -> Vec<WorkspaceAction> {
         let mut actions = Vec::new();
         let active_view_id = self.layout.active_view_id();
@@ -104,6 +106,14 @@ impl ChartWorkspace {
             can_undo: self.history.can_undo(),
             can_redo: self.history.can_redo(),
             replay_open: self.replay.is_bar_visible(),
+            replay_paper_history_available: lock(paper).replay_paper().is_ok_and(|replay| {
+                replay
+                    .state()
+                    .runs
+                    .iter()
+                    .any(|run| !replay.is_attached(run.context.id))
+            }),
+            challenge_summary_visible: self.challenge_summary_visible,
             can_replay: self
                 .charts
                 .iter()
@@ -163,6 +173,7 @@ impl ChartWorkspace {
                 }
                 ToolbarAction::ToggleObjectTree => self.toggle_object_tree(),
                 ToolbarAction::OpenPortfolio => actions.push(WorkspaceAction::OpenPortfolio),
+                ToolbarAction::OpenChallenges => actions.push(WorkspaceAction::OpenChallenges),
                 ToolbarAction::OpenPineStudio => {
                     actions.push(WorkspaceAction::OpenPineScripts);
                 }
@@ -173,6 +184,21 @@ impl ChartWorkspace {
                 ToolbarAction::SetSync(sync) => self.set_sync(sync, ctx),
                 ToolbarAction::OpenChartSettings => self.open_focused_chart_settings(),
                 ToolbarAction::ToggleReplay => self.toggle_replay(),
+                ToolbarAction::OpenReplayPaperHistory => {
+                    let run = lock(paper).replay_paper().ok().and_then(|replay| {
+                        replay
+                            .state()
+                            .runs
+                            .iter()
+                            .rev()
+                            .find(|run| !replay.is_attached(run.context.id))
+                            .map(|run| run.context.id)
+                    });
+                    self.trade.show_replay_history(run);
+                }
+                ToolbarAction::ToggleChallengeSummary => {
+                    self.challenge_summary_visible = !self.challenge_summary_visible;
+                }
                 ToolbarAction::CreateAlert => self.create_alert_for_focused_chart(),
                 ToolbarAction::Snapshot(action) => {
                     if let Some(chart_id) = self.focused_market_chart().map(|chart| chart.id) {

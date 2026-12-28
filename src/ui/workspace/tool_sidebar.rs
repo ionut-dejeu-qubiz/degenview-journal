@@ -56,6 +56,7 @@ pub struct ToolSidebarInput {
     /// There is at least one drawing to lock or hide.
     pub has_drawings: bool,
     pub paper_open: bool,
+    pub paper_accounts_open: bool,
     /// Zoom In needs a market chart to zoom.
     pub has_market: bool,
     /// Alerts fired since the Alerts window was last looked at.
@@ -79,6 +80,7 @@ pub enum ToolSidebarAction {
     ToggleLockAll,
     ToggleHideAll,
     TogglePaper,
+    TogglePaperAccounts,
     OpenAlerts,
     /// Star `item`, or take its star away. The menu stays open.
     ToggleFavorite(Favorite),
@@ -643,6 +645,36 @@ pub fn show(ui: &mut Ui, input: &ToolSidebarInput) -> Vec<ToolSidebarAction> {
     .clicked()
     {
         actions.push(ToolSidebarAction::TogglePaper);
+    }
+    y -= SPACING + BUTTON;
+    let accounts = Rect::from_min_size(pos2(x, y), Vec2::splat(BUTTON));
+    if tile_button(
+        ui,
+        accounts,
+        &Tile {
+            icon: Icon::Banknote,
+            label: if input.paper_accounts_open {
+                tr!("Hide Paper Accounts")
+            } else {
+                tr!("Manage Paper Accounts")
+            },
+            tooltip: tr!("Paper Accounts"),
+            active: if input.paper_accounts_open {
+                Active::Tinted
+            } else {
+                Active::Off
+            },
+            tint: None,
+            enabled: true,
+            badge: 0,
+            key: "paper-accounts",
+            mark: None,
+        },
+        strip.right(),
+    )
+    .clicked()
+    {
+        actions.push(ToolSidebarAction::TogglePaperAccounts);
     }
 
     actions
@@ -1276,6 +1308,7 @@ mod tests {
                 all_locked: false,
                 has_drawings: true,
                 paper_open: paper,
+                paper_accounts_open: false,
                 has_market: market,
                 unseen_alerts: unseen,
                 favorites: Arc::default(),
@@ -1312,6 +1345,7 @@ mod tests {
             all_locked: false,
             has_drawings: true,
             paper_open: false,
+            paper_accounts_open: false,
             has_market: true,
             unseen_alerts: 0,
             favorites: Arc::default(),

@@ -2,6 +2,7 @@ pub mod alert;
 pub mod app_theme;
 pub mod broker;
 pub mod calendar;
+pub mod challenge;
 pub mod custom;
 pub mod depth;
 pub mod doji;

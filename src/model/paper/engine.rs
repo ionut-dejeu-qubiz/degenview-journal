@@ -5,6 +5,7 @@
 use std::collections::HashSet;
 
 use crate::clock::now_ms;
+use crate::i18n::tr;
 use crate::model::paper::{
     PaperAccount, PaperAccountMetrics, PaperAccountSettings, PaperBracketEdit, PaperBracketLeg,
     PaperClosedTrade, PaperCommissionConfiguration, PaperCurrency, PaperFill, PaperFillPriceSource,
@@ -117,6 +118,41 @@ impl PaperTradingEngine {
             return Err(PaperTradingError::AccountNotFound);
         }
         self.snapshot.selected_account_id = Some(id);
+        Ok(())
+    }
+
+    pub fn update_account_properties(
+        &mut self,
+        id: u64,
+        name: &str,
+        settings: PaperAccountSettings,
+    ) -> Result<(), PaperTradingError> {
+        let index = self
+            .account_index(id)
+            .ok_or(PaperTradingError::AccountNotFound)?;
+        if name.trim().is_empty() {
+            return Err(PaperTradingError::InvalidQuantity(
+                tr!("Enter a name.").to_owned(),
+            ));
+        }
+        let leverage = [
+            settings.leverage.stocks,
+            settings.leverage.crypto,
+            settings.leverage.forex,
+            settings.leverage.futures,
+            settings.leverage.prediction,
+        ];
+        if leverage
+            .into_iter()
+            .any(|value| !value.is_finite() || !(1.0..=1000.0).contains(&value))
+        {
+            return Err(PaperTradingError::InvalidQuantity(
+                tr!("Must be between 1× and 1000×.").to_owned(),
+            ));
+        }
+        let account = &mut self.snapshot.accounts[index];
+        account.name = name.trim().to_owned();
+        account.settings = settings;
         Ok(())
     }
 

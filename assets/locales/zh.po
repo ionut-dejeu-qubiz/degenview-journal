@@ -27464,10 +27464,6 @@ msgstr "{size} @ {price}"
 msgid "{size} @ {price}{note}"
 msgstr "{size} @ {price}{note}"
 
-#: src/model/pine/bundled/mod.rs
-msgid "Ichimoku Kinko Hyo draws a conversion and a base line and a cloud between two leading spans shifted forward. Price above the cloud is bullish, below is bearish, inside is indecision. The lagging span is not drawn."
-msgstr "一目均衡表绘制转换线、基准线，以及位于两条前移先行线之间的云带。价格在云上为看涨，在云下为看跌，在云中则表示方向不明。滞后线不绘制。"
-
 #: src/workspace/trade/paper.rs
 msgid "The market's price step is unavailable."
 msgstr "市场价格步长不可用。"
@@ -27547,15 +27543,6 @@ msgstr "无法保留剩余保护订单更改。重新复核一次。"
 msgid "Review or discard the other bracket change first."
 msgstr "先复核或放弃另一项保护订单更改。"
 
-#: src/ui/settings/window.rs
-msgid "Data Sources"
-msgstr "数据源"
-
-#: src/model/alert/draft/mod.rs
-msgid "This series has no update schedule, so only a value from the last {count} minute can set off an alert. Set “New data expected every” in Settings ▸ Data Sources."
-msgid_plural ""
-msgstr[0] "此数据序列没有更新计划，因此只有最近 {count} 分钟内的数值才能触发提醒。请在设置 ▸ 数据源中设置“预计新数据间隔”。"
-
 #: src/app/alert/center.rs
 msgid "No Rectangle Alerts"
 msgstr "没有矩形提醒"
@@ -27563,14 +27550,6 @@ msgstr "没有矩形提醒"
 #: src/app/alert/center.rs
 msgid "Rectangles"
 msgstr "矩形"
-
-#: src/app/alert/center.rs
-msgid "Send alerts through Windows notifications while DegenView is running."
-msgstr "DegenView运行时通过Windows通知发送提醒。"
-
-#: src/app/alert/center.rs
-msgid "System Notifications"
-msgstr "系统通知"
 
 #: src/app/alert/center.rs
 msgid "System notifications"
@@ -27618,13 +27597,6 @@ msgstr "部分成交后无法编辑待成交保护。"
 
 msgid "A fresh executable quote is required to edit protection for a market entry."
 msgstr "编辑市价入场订单的保护价位需要最新的可执行报价。"
-
-#: src/ui/fundamentals/message.rs
-msgid "Add your email under Settings ▸ SEC EDGAR to load earnings and filings."
-msgstr "请在设置 ▸ SEC EDGAR 中填写邮箱以加载财报和申报文件。"
-
-msgid "Yahoo Finance lists no options on it."
-msgstr "Yahoo Finance 未提供其期权。"
 
 msgid "Picture in Picture"
 msgstr "画中画"
@@ -27835,9 +27807,6 @@ msgstr "发送提醒"
 msgid "Could not enable replay paper trading."
 msgstr "无法启用 Replay 模拟交易。"
 
-msgid "Delete replay run…"
-msgstr "删除 Replay 运行记录…"
-
 msgid "Delete run"
 msgstr "删除运行记录"
 
@@ -27870,9 +27839,6 @@ msgstr "供后续运行使用的配置"
 
 msgid "Replay paper processing stopped."
 msgstr "Replay 模拟交易处理已停止。"
-
-msgid "Replay paper trading"
-msgstr "Replay 模拟交易"
 
 msgid "The replay paper run was not found."
 msgstr "找不到 Replay 模拟交易运行记录。"
@@ -28033,3 +27999,132 @@ msgstr "如果你在 Windows 设置中开启了在线语音识别，Windows 可�
 
 msgid "Microphone access is allowed."
 msgstr "已允许访问麦克风。"
+
+msgid "Challenges"
+msgstr "挑战"
+
+msgid "Monitoring unavailable"
+msgstr "监控不可用"
+
+msgid "Initial balance"
+msgstr "初始余额"
+
+msgid "Profit target"
+msgstr "盈利目标"
+
+msgid "Daily loss limit"
+msgstr "每日亏损限额"
+
+msgid "Overall loss limit"
+msgstr "总亏损限额"
+
+msgid "Minimum trading days"
+msgstr "最少交易日"
+
+msgid "Static"
+msgstr "固定"
+
+msgid "End of day"
+msgstr "日终"
+
+msgid "Intraday"
+msgstr "日内"
+
+
+msgid "Challenge account is locked. Close positions or cancel orders."
+msgstr "挑战账户已锁定。请平仓或取消订单。"
+
+
+msgid "Passed"
+msgstr "???"
+
+msgid "Abandoned"
+msgstr "???"
+
+
+msgid "Archive"
+msgstr "??"
+
+msgid "Daily reset"
+msgstr "每日重置"
+
+msgid "Verification"
+msgstr "验证"
+
+msgid "Consistency"
+msgstr "一致性"
+
+msgid "Total profit"
+msgstr "总利润"
+
+msgid "Positive days profit"
+msgstr "盈利日利润"
+
+msgid "Choose at least one replay paper profile for this run."
+msgstr "请至少为此次运行选择一个 Replay Paper 配置档。"
+
+msgid "No markets found"
+msgstr "未找到市场"
+
+msgid "The replay paper profile was not selected for this run."
+msgstr "此次运行未选择 Replay Paper 配置档。"
+
+msgid "Verified"
+msgstr "已核验"
+
+msgid "Trade on a challenge account"
+msgstr "在挑战账户中交易"
+
+msgid "Replay-only paper account"
+msgstr "仅用于回放的模拟账户"
+
+msgid "Replay trades will be recorded in this challenge's Paper account."
+msgstr "回放交易将记录到此挑战的模拟账户中。"
+
+msgid "The selected challenge is no longer active."
+msgstr "所选挑战已不再处于活动状态。"
+
+msgid "Challenge replay processing stopped."
+msgstr "挑战回放处理已停止。"
+msgid "Open previous replay Paper session"
+msgstr "打开之前的 Paper 回放会话"
+
+msgid "Challenge summary"
+msgstr "挑战摘要"
+
+msgid "Show challenge summary"
+msgstr "显示挑战摘要"
+
+msgid "Hide challenge summary"
+msgstr "隐藏挑战摘要"
+
+msgid "No active challenges"
+msgstr "没有进行中的挑战"
+
+#: src/ui/settings/window.rs
+msgid "Keyboard Bindings"
+msgstr "键盘快捷键"
+
+#: src/ui/settings/window.rs
+msgid "Keyboard shortcuts for chart and replay controls."
+msgstr "用于控制图表和回放的键盘快捷键。"
+
+#: src/ui/settings/window.rs
+msgid "Bar Replay"
+msgstr "K 线回放"
+
+#: src/ui/settings/window.rs
+msgid "Play or pause"
+msgstr "播放或暂停"
+
+#: src/ui/workspace/tool_sidebar.rs
+msgid "Paper Accounts"
+msgstr "Paper 账户"
+
+#: src/ui/workspace/tool_sidebar.rs
+msgid "Manage Paper Accounts"
+msgstr "管理 Paper 账户"
+
+#: src/ui/workspace/tool_sidebar.rs
+msgid "Hide Paper Accounts"
+msgstr "隐藏 Paper 账户"

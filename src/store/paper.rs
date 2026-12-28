@@ -700,7 +700,10 @@ mod tests {
         assert!(!trade_png_dimensions_fit(1, 0));
         assert!(!trade_png_dimensions_fit(MAX_IMAGE_DIMENSION + 1, 1));
         assert!(!trade_png_dimensions_fit(1, MAX_IMAGE_DIMENSION + 1));
-        assert!(!trade_png_dimensions_fit(MAX_IMAGE_DIMENSION, MAX_IMAGE_DIMENSION));
+        assert!(!trade_png_dimensions_fit(
+            MAX_IMAGE_DIMENSION,
+            MAX_IMAGE_DIMENSION
+        ));
         let wide = MAX_IMAGE_DIMENSION;
         let tall = (MAX_IMAGE_PIXELS / u64::from(wide)) as u32 + 1;
         assert!(tall <= MAX_IMAGE_DIMENSION);

@@ -16,6 +16,7 @@ use crate::model::paper::{
 use crate::service::sound::{Sound, Sounder};
 use crate::store::sync::Elsewhere;
 use crate::store::{SharedStore, Store};
+use degenview_market_core::{Kline, VenueSymbol};
 use std::collections::{HashMap, HashSet};
 
 pub mod background;
@@ -38,10 +39,16 @@ pub enum PaperHostError {
     StoreUnavailable,
     #[error("{}", trade_not_found())]
     TradeNotFound,
+    #[error("{}", challenge_account_locked())]
+    ChallengeAccountLocked,
 }
 
 fn trade_not_found() -> &'static str {
     tr!("Paper trade not found.")
+}
+
+fn challenge_account_locked() -> &'static str {
+    tr!("Challenge account is locked. Close positions or cancel orders.")
 }
 
 pub struct PaperHost {
@@ -62,6 +69,7 @@ pub struct PaperHost {
     unheard_fills: usize,
     replay_paper: Option<replay::ReplayPaperHost>,
     replay_paper_error: Option<replay::ReplayPaperError>,
+    replay_controlled_accounts: HashSet<u64>,
 }
 
 /// Whether two snapshots hold the same accounts and history, ignoring the transient quotes.
@@ -141,6 +149,7 @@ impl PaperHost {
                     unheard_fills: 0,
                     replay_paper,
                     replay_paper_error,
+                    replay_controlled_accounts: HashSet::new(),
                 };
                 host.refresh_ownership();
                 host.retire_unbookable();
@@ -157,6 +166,7 @@ impl PaperHost {
                 unheard_fills: 0,
                 replay_paper,
                 replay_paper_error,
+                replay_controlled_accounts: HashSet::new(),
             },
         }
     }
@@ -378,6 +388,10 @@ impl PaperHost {
         self.revision
     }
 
+    pub fn account_is_elsewhere(&self, account_id: u64) -> bool {
+        self.elsewhere.contains_key(&account_id)
+    }
+
     pub fn prefs(&self) -> PaperPrefs {
         self.prefs
     }
@@ -466,6 +480,17 @@ impl PaperHost {
         self.apply(|engine| engine.select_account(id))
     }
 
+    pub fn update_account_properties(
+        &mut self,
+        id: u64,
+        name: String,
+        settings: PaperAccountSettings,
+    ) -> Result<(), PaperHostError> {
+        self.apply_for(Some(id), move |engine| {
+            engine.update_account_properties(id, &name, settings)
+        })
+    }
+
     pub fn reset_account(
         &mut self,
         id: u64,
@@ -473,17 +498,24 @@ impl PaperHost {
         initial_balance: f64,
         settings: PaperAccountSettings,
     ) -> Result<(), PaperHostError> {
+        if self.challenge_owns_account(id)? {
+            return Err(PaperHostError::ChallengeAccountLocked);
+        }
         self.apply_for(Some(id), move |engine| {
             engine.reset_account(id, currency, initial_balance, settings)
         })
     }
 
     pub fn delete_account(&mut self, id: u64) -> Result<(), PaperHostError> {
+        if self.challenge_owns_account(id)? {
+            return Err(PaperHostError::ChallengeAccountLocked);
+        }
         self.apply_for(Some(id), |engine| engine.delete_account(id))
     }
 
     pub fn submit(&mut self, request: PaperOrderRequest) -> Result<u64, PaperHostError> {
         let account = request.account_id;
+        self.ensure_challenge_order_allowed(&request)?;
         self.apply_for(Some(account), move |engine| engine.submit(request))
     }
 
@@ -496,6 +528,7 @@ impl PaperHost {
         image: crate::model::paper::trade_journal::JournalImageChange<'_>,
     ) -> Result<u64, PaperHostError> {
         let account = request.account_id;
+        self.ensure_challenge_order_allowed(&request)?;
         self.apply_for_with(
             Some(account),
             move |engine| engine.submit(request),
@@ -513,6 +546,105 @@ impl PaperHost {
         )
     }
 
+    fn challenge_account_locked(&self, account_id: u64) -> Result<bool, PaperHostError> {
+        let attempts = self
+            .store
+            .lock()
+            .map_err(|_| PaperHostError::StoreUnavailable)?
+            .challenge_attempts()
+            .map_err(|error| PaperHostError::Load(error.to_string()))?;
+        Ok(attempts.iter().any(|attempt| {
+            let belongs = attempt.paper_account_id == account_id
+                || attempt.paper_account_ids.contains(&account_id);
+            belongs
+                && (attempt.status != crate::model::challenge::ChallengeStatus::Active
+                    || attempt.paper_account_id != account_id
+                    || attempt.phase_passed)
+        }))
+    }
+
+    fn challenge_owns_account(&self, account_id: u64) -> Result<bool, PaperHostError> {
+        let attempts = self
+            .store
+            .lock()
+            .map_err(|_| PaperHostError::StoreUnavailable)?
+            .challenge_attempts()
+            .map_err(|error| PaperHostError::Load(error.to_string()))?;
+        Ok(attempts.iter().any(|attempt| {
+            attempt.paper_account_id == account_id
+                || attempt.paper_account_ids.contains(&account_id)
+        }))
+    }
+
+    /// Once a challenge is locked, accept only an order that strictly reduces an existing
+    /// position. A cross through zero or a new entry is rejected.
+    fn ensure_challenge_order_allowed(
+        &self,
+        request: &PaperOrderRequest,
+    ) -> Result<(), PaperHostError> {
+        if !self.challenge_account_locked(request.account_id)? {
+            return Ok(());
+        }
+        let reducing = self.snapshot().positions.iter().any(|position| {
+            if position.account_id != request.account_id
+                || position.instrument.key != request.instrument.key
+                || request.quantity <= 0.0
+                || request.quantity > position.quantity()
+            {
+                return false;
+            }
+            (position.signed_quantity > 0.0 && !request.side.is_buy())
+                || (position.signed_quantity < 0.0 && request.side.is_buy())
+        });
+        if reducing {
+            Ok(())
+        } else {
+            Err(PaperHostError::ChallengeAccountLocked)
+        }
+    }
+
+    fn cancel_locked_challenge_entries(&mut self) -> Result<(), PaperHostError> {
+        if !self.snapshot().orders.iter().any(|order| {
+            order.role == crate::model::paper::PaperOrderRole::Entry && order.status.is_working()
+        }) {
+            return Ok(());
+        }
+        let attempts = self
+            .store
+            .lock()
+            .map_err(|_| PaperHostError::StoreUnavailable)?
+            .challenge_attempts()
+            .map_err(|error| PaperHostError::Load(error.to_string()))?;
+        let locked: HashSet<u64> = attempts
+            .iter()
+            .flat_map(|attempt| {
+                let locked = attempt.status != crate::model::challenge::ChallengeStatus::Active
+                    || attempt.phase_passed;
+                attempt
+                    .paper_account_ids
+                    .iter()
+                    .copied()
+                    .filter(move |account_id| locked || *account_id != attempt.paper_account_id)
+            })
+            .collect();
+        let entries: Vec<u64> = self
+            .snapshot()
+            .orders
+            .iter()
+            .filter(|order| {
+                locked.contains(&order.account_id)
+                    && !self.elsewhere.contains_key(&order.account_id)
+                    && order.role == crate::model::paper::PaperOrderRole::Entry
+                    && order.status.is_working()
+            })
+            .map(|order| order.id)
+            .collect();
+        for id in entries {
+            self.cancel(id)?;
+        }
+        Ok(())
+    }
+
     fn account_of_order(&self, order_id: u64) -> Option<u64> {
         self.snapshot()
             .orders
@@ -524,6 +656,7 @@ impl PaperHost {
     /// Whether `request` would be accepted right now, decided on a throwaway copy: nothing is
     /// saved, no order is recorded (not even a refused one) and no account changes hands.
     pub fn check_order(&self, request: PaperOrderRequest) -> Result<(), PaperHostError> {
+        self.ensure_challenge_order_allowed(&request)?;
         if let Some(error) = &self.load_error {
             return Err(error.clone());
         }
@@ -545,11 +678,19 @@ impl PaperHost {
         changes: PaperOrderChanges,
     ) -> Result<(), PaperHostError> {
         let account = self.account_of_order(order_id);
+        if let Some(account) = account
+            && self.challenge_account_locked(account)?
+        {
+            return Err(PaperHostError::ChallengeAccountLocked);
+        }
         self.apply_for(account, move |engine| engine.modify(order_id, changes))
     }
 
     pub fn modify_bracket(&mut self, edit: PaperBracketEdit) -> Result<(), PaperHostError> {
         let account_id = edit.account_id;
+        if self.challenge_account_locked(account_id)? {
+            return Err(PaperHostError::ChallengeAccountLocked);
+        }
         self.apply_for(Some(account_id), move |engine| engine.modify_bracket(edit))
     }
 
@@ -558,6 +699,9 @@ impl PaperHost {
         edit: crate::model::paper::PaperPendingBracketEdit,
     ) -> Result<(), PaperHostError> {
         let account_id = edit.expected.parent.account_id;
+        if self.challenge_account_locked(account_id)? {
+            return Err(PaperHostError::ChallengeAccountLocked);
+        }
         self.apply_for(Some(account_id), move |engine| {
             engine.modify_pending_bracket(edit)
         })
@@ -591,6 +735,13 @@ impl PaperHost {
             self.last_error = Some(error.clone());
             return Err(error.clone());
         }
+        // Challenge-linked Bar Replay supplies its own deterministic prices and fills. A live
+        // quote is shared across Paper accounts, so accepting one here would also mark the
+        // replay-controlled challenge account with a price it has not replayed.
+        if !self.replay_controlled_accounts.is_empty() {
+            return Ok(());
+        }
+        self.cancel_locked_challenge_entries()?;
 
         // Quotes are transient marks. Match the Swift actor: publish all of them in memory, but
         // rewrite the paper tables only when this quote could evaluate a working order.
@@ -599,7 +750,12 @@ impl PaperHost {
             .quotes
             .get(&quote.instrument_key)
             .is_some_and(|previous| quote.timestamp < previous.timestamp);
-        let skip: HashSet<u64> = self.elsewhere.keys().copied().collect();
+        let skip: HashSet<u64> = self
+            .elsewhere
+            .keys()
+            .chain(self.replay_controlled_accounts.iter())
+            .copied()
+            .collect();
         let should_persist = !is_outdated
             && self.snapshot().orders.iter().any(|order| {
                 order.instrument.key == quote.instrument_key
@@ -652,6 +808,158 @@ impl PaperHost {
                 Err(error)
             }
         }
+    }
+
+    pub fn set_replay_controlled_account(&mut self, account_id: Option<u64>) {
+        self.replay_controlled_accounts.clear();
+        if let Some(account_id) = account_id {
+            self.replay_controlled_accounts.insert(account_id);
+        }
+    }
+
+    /// Marks the Paper snapshot with the replay cursor's current close without matching orders
+    /// against a candle that was already open when challenge replay was enabled.
+    pub fn set_replay_mark(
+        &mut self,
+        account_id: u64,
+        symbol: &VenueSymbol,
+        price: f64,
+    ) -> Result<(), PaperHostError> {
+        if !price.is_finite() || price <= 0.0 {
+            return Err(PaperHostError::Engine(PaperTradingError::UnsupportedSymbol));
+        }
+        if !self
+            .snapshot()
+            .accounts
+            .iter()
+            .any(|account| account.id == account_id)
+        {
+            return Err(PaperHostError::Engine(PaperTradingError::AccountNotFound));
+        }
+        let instrument = crate::model::paper::PaperInstrument::chart(
+            symbol.as_str().to_owned(),
+            symbol.as_str().to_owned(),
+            symbol.source(),
+        );
+        let mut candidate = PaperTradingEngine::new(self.engine.snapshot().clone());
+        let skip: HashSet<u64> = candidate
+            .snapshot()
+            .accounts
+            .iter()
+            .map(|account| account.id)
+            .collect();
+        let timestamp = crate::clock::now_ms();
+        candidate.set_execution_time(Some(timestamp));
+        let _ = candidate.process_except(
+            PaperQuote {
+                instrument_key: instrument.key,
+                bid: None,
+                ask: None,
+                last: Some(price),
+                timestamp,
+                is_market_open: true,
+            },
+            &skip,
+        );
+        if let Err(error) = check_integrity(candidate.snapshot()) {
+            return Err(error);
+        }
+        self.store
+            .lock()
+            .map_err(|_| PaperHostError::StoreUnavailable)?
+            .save_paper_trading(candidate.snapshot())
+            .map_err(|error| PaperHostError::Persistence(error.to_string()))?;
+        self.engine = candidate;
+        self.revision = self.revision.wrapping_add(1);
+        self.last_error = None;
+        Ok(())
+    }
+
+    /// Applies one revealed candle to one challenge account, leaving every other Paper account
+    /// untouched. Prices follow the conservative open/adverse/favourable/close path used by
+    /// replay paper. The event timestamps use the current challenge session clock.
+    pub fn process_replay_bar(
+        &mut self,
+        account_id: u64,
+        symbol: &VenueSymbol,
+        candle: &Kline,
+        mut observe: impl FnMut(&PaperHost, i64) -> Result<(), PaperHostError>,
+    ) -> Result<(), PaperHostError> {
+        if [candle.open, candle.high, candle.low, candle.close]
+            .into_iter()
+            .any(|price| !price.is_finite() || price <= 0.0)
+            || candle.low > candle.high
+            || candle.low > candle.open
+            || candle.low > candle.close
+            || candle.high < candle.open
+            || candle.high < candle.close
+        {
+            return Err(PaperHostError::Engine(PaperTradingError::UnsupportedSymbol));
+        }
+        let account = self
+            .snapshot()
+            .accounts
+            .iter()
+            .find(|row| row.id == account_id)
+            .ok_or(PaperHostError::Engine(PaperTradingError::AccountNotFound))?;
+        let instrument = crate::model::paper::PaperInstrument::chart(
+            symbol.as_str().to_owned(),
+            symbol.as_str().to_owned(),
+            symbol.source(),
+        );
+        account
+            .check_currency(&instrument)
+            .map_err(PaperHostError::Engine)?;
+        let short = self.engine.snapshot().positions.iter().any(|position| {
+            position.account_id == account_id
+                && position.instrument.key == instrument.key
+                && position.signed_quantity < 0.0
+        });
+        let extremes = if short {
+            [candle.high, candle.low]
+        } else {
+            [candle.low, candle.high]
+        };
+        let timestamp = crate::clock::now_ms();
+        for price in [candle.open, extremes[0], extremes[1], candle.close] {
+            // A breach on an earlier extreme locks the attempt before the next price can fill
+            // another entry. Protective exits remain eligible to execute.
+            self.cancel_locked_challenge_entries()?;
+            let mut candidate = PaperTradingEngine::new(self.engine.snapshot().clone());
+            let other_accounts: HashSet<u64> = candidate
+                .snapshot()
+                .accounts
+                .iter()
+                .map(|row| row.id)
+                .filter(|id| *id != account_id)
+                .collect();
+            candidate.set_execution_time(Some(timestamp));
+            let _ = candidate.process_except(
+                PaperQuote {
+                    instrument_key: instrument.key.clone(),
+                    bid: None,
+                    ask: None,
+                    last: Some(price),
+                    timestamp,
+                    is_market_open: true,
+                },
+                &other_accounts,
+            );
+            if let Err(error) = check_integrity(candidate.snapshot()) {
+                return Err(error);
+            }
+            self.store
+                .lock()
+                .map_err(|_| PaperHostError::StoreUnavailable)?
+                .save_paper_trading(candidate.snapshot())
+                .map_err(|error| PaperHostError::Persistence(error.to_string()))?;
+            self.unheard_fills += new_fills(self.engine.snapshot(), candidate.snapshot());
+            self.engine = candidate;
+            self.revision = self.revision.wrapping_add(1);
+            self.last_error = None;
+            observe(self, timestamp)?;
+        }
+        Ok(())
     }
 
     pub fn close_position(

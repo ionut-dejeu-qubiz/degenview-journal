@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "new",
+    "rank": 3,
+    "text": {
+      "en": "Manage Paper accounts from a side panel: switch accounts, edit names and leverage, and delete accounts.",
+      "de": "Paper-Konten in einer Seitenleiste verwalten, wechseln, Namen und Hebel bearbeiten und Konten l\u00f6schen.",
+      "es": "Gestiona cuentas Paper desde un panel lateral: cambia de cuenta, edita nombres y apalancamiento y elimina cuentas.",
+      "hi": "साइड पैनल से Paper खातों को प्रबंधित करें: खाते बदलें, नाम और लीवरेज संपादित करें और खाते हटाएँ।",
+      "pl": "Zarz\u0105dzaj kontami Paper w panelu bocznym: prze\u0142\u0105czaj konta, edytuj nazwy i d\u017awigni\u0119 oraz usuwaj konta.",
+      "ru": "\u0423\u043f\u0440\u0430\u0432\u043b\u044f\u0439\u0442\u0435 \u0441\u0447\u0435\u0442\u0430\u043c\u0438 Paper \u0432 \u0431\u043e\u043a\u043e\u0432\u043e\u0439 \u043f\u0430\u043d\u0435\u043b\u0438: \u043f\u0435\u0440\u0435\u043a\u043b\u044e\u0447\u0430\u0439\u0442\u0435 \u0441\u0447\u0435\u0442\u0430, \u0438\u0437\u043c\u0435\u043d\u044f\u0439\u0442\u0435 \u0438\u043c\u0435\u043d\u0430 \u0438 \u043a\u0440\u0435\u0434\u0438\u0442\u043d\u043e\u0435 \u043f\u043b\u0435\u0447\u043e, \u0443\u0434\u0430\u043b\u044f\u0439\u0442\u0435 \u0441\u0447\u0435\u0442\u0430.",
+      "zh": "\u5728\u5074\u908a\u9762\u677f\u7ba1\u7406 Paper \u5e33\u6236\uff1a\u5207\u63db\u5e33\u6236\u3001\u7de8\u8f2f\u540d\u7a31\u8207\u69d3\u687f\uff0c\u4e26\u522a\u9664\u5e33\u6236\u3002",
+      "zh-Hant": "\u5728\u5074\u908a\u9762\u677f\u7ba1\u7406 Paper \u5e33\u6236\uff1a\u5207\u63db\u5e33\u6236\u3001\u7de8\u8f2f\u540d\u7a31\u8207\u69d3\u687f\uff0c\u4e26\u522a\u9664\u5e33\u6236\u3002"
+    }
+  }
+]

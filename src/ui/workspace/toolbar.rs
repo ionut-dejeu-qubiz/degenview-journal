@@ -58,6 +58,10 @@ pub struct ToolbarInput<'a> {
     pub can_undo: bool,
     pub can_redo: bool,
     pub replay_open: bool,
+    /// There is a saved replay Paper run that is not attached to an active replay.
+    pub replay_paper_history_available: bool,
+    /// The compact challenge sidebar is visible beside the chart.
+    pub challenge_summary_visible: bool,
     /// There is a market to replay (or a replay to close).
     pub can_replay: bool,
     /// What the camera menu needs: whether a snapshot is under way, and what the hosted rows lack.
@@ -122,12 +126,16 @@ pub enum ToolbarAction {
     ToggleDoji,
     ToggleObjectTree,
     OpenPortfolio,
+    OpenChallenges,
     OpenPineStudio,
     /// Open the indicator picker for the focused chart.
     OpenIndicators,
     /// Open the focused chart's settings sheet.
     OpenChartSettings,
     ToggleReplay,
+    /// Open the newest saved replay Paper run in review mode.
+    OpenReplayPaperHistory,
+    ToggleChallengeSummary,
     /// Start a price alert on the focused chart's market.
     CreateAlert,
     /// Take this snapshot of the focused chart.
@@ -323,6 +331,15 @@ fn left_items(input: &ToolbarInput) -> Vec<Item> {
     replay.tint = Some(theme::REPLAY);
     items.push(Item::Button(replay));
     items.push(Item::Button(
+        Button::new(
+            "replay-paper-history",
+            tr!("Open previous replay Paper session"),
+        )
+        .icon(Icon::ClockArrow)
+        .enabled(input.replay_paper_history_available)
+        .on_click(ToolbarAction::OpenReplayPaperHistory),
+    ));
+    items.push(Item::Button(
         Button::new("alert", tr!("Create price alert"))
             .icon(Icon::BellPlus)
             .enabled(
@@ -429,6 +446,24 @@ fn right_items(input: &ToolbarInput) -> Vec<Item> {
             Button::new("portfolio", tr!("Portfolio Tracker"))
                 .icon(Icon::Briefcase)
                 .on_click(ToolbarAction::OpenPortfolio),
+        ),
+        Item::Button(
+            Button::new("challenges", tr!("Challenges"))
+                .icon(Icon::Shield)
+                .on_click(ToolbarAction::OpenChallenges),
+        ),
+        Item::Button(
+            Button::new(
+                "challenge-summary",
+                if input.challenge_summary_visible {
+                    tr!("Hide challenge summary")
+                } else {
+                    tr!("Show challenge summary")
+                },
+            )
+            .icon(Icon::Target)
+            .active(input.challenge_summary_visible)
+            .on_click(ToolbarAction::ToggleChallengeSummary),
         ),
         Item::Button(
             Button::new("pine-studio", "Pine Studio")
@@ -757,6 +792,8 @@ mod tests {
             can_undo: true,
             can_redo: false,
             replay_open: false,
+            replay_paper_history_available: false,
+            challenge_summary_visible: false,
             can_replay: focused,
             grid: None,
             snapshot: crate::ui::workspace::snapshot_menu::SnapshotMenu {

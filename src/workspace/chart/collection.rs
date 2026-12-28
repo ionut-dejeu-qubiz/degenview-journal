@@ -603,6 +603,13 @@ impl ChartWorkspace {
         self.trade.set_hub(hub);
     }
 
+    pub fn set_challenge_host(
+        &mut self,
+        host: &Arc<std::sync::Mutex<crate::host::challenge::ChallengeHost>>,
+    ) {
+        self.challenge_host = Some(Arc::clone(host));
+    }
+
     /// The identity a chart has in a watchlist: its market, or its card's placeholder.
     pub(in crate::workspace) fn chart_instrument(chart: &Chart) -> InstrumentId {
         chart.card.as_ref().map_or_else(

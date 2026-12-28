@@ -35,6 +35,59 @@ fn market_request(account_id: u64) -> PaperOrderRequest {
 }
 
 #[test]
+fn failed_challenge_accounts_reject_new_risk_in_every_order_check_path() {
+    let shared = store();
+    let mut host = PaperHost::load(shared.clone());
+    let mut challenges = crate::host::challenge::ChallengeHost::load(shared);
+    let id = challenges
+        .start(
+            &mut host,
+            crate::model::challenge::verified_presets().remove(0),
+            "Practice challenge".into(),
+            now_ms(),
+        )
+        .unwrap();
+    let account_id = challenges.attempts()[0].paper_account_id;
+    challenges
+        .record_observation(
+            id,
+            crate::model::challenge::ChallengeObservation {
+                equity: 89_000.0,
+                session_balance: 100_000.0,
+                high_eod_balance: 100_000.0,
+                high_equity: 100_000.0,
+                equity_available: true,
+                ..Default::default()
+            },
+            now_ms(),
+        )
+        .unwrap();
+    let request = market_request(account_id);
+    assert!(matches!(
+        host.check_order(request.clone()),
+        Err(PaperHostError::ChallengeAccountLocked)
+    ));
+    assert!(matches!(
+        host.submit(request),
+        Err(PaperHostError::ChallengeAccountLocked)
+    ));
+    assert!(matches!(
+        host.reset_account(
+            account_id,
+            PaperCurrency::Usd,
+            100_000.0,
+            PaperAccountSettings::default()
+        ),
+        Err(PaperHostError::ChallengeAccountLocked)
+    ));
+    assert!(matches!(
+        host.delete_account(account_id),
+        Err(PaperHostError::ChallengeAccountLocked)
+    ));
+    assert!(host.snapshot().orders.is_empty());
+}
+
+#[test]
 fn submitting_a_reflection_is_atomic_with_the_order() {
     use crate::model::paper::trade_journal::{JournalImageChange, TradeJournalAnchor};
 
@@ -138,6 +191,53 @@ fn a_closed_trade_keeps_each_entry_orders_reflection() {
             .map(|entry| entry.description.as_deref().unwrap())
             .collect::<Vec<_>>(),
         ["first", "second"]
+    );
+}
+
+#[test]
+fn an_open_position_loads_every_verified_entry_reflection() {
+    use crate::host::paper::trade_journal::JournalImage;
+    use crate::model::paper::trade_journal::JournalImageChange;
+
+    let store = store();
+    let mut host = PaperHost::load(store.clone());
+    let account_id = account(&mut host);
+    host.process_quote(PaperQuote {
+        instrument_key: "Binance:BTCUSDT".into(),
+        bid: Some(99.5),
+        ask: Some(100.5),
+        last: Some(100.0),
+        timestamp: now_ms(),
+        is_market_open: true,
+    })
+    .unwrap();
+    for text in ["first entry", "scale in"] {
+        host.submit_with_reflection(
+            market_request(account_id),
+            Some(text.into()),
+            JournalImageChange::Keep,
+        )
+        .unwrap();
+    }
+    let mut load = host
+        .load_position_reflections(account_id, "Binance:BTCUSDT", None)
+        .unwrap();
+    let mut result = None;
+    crate::service::work_queue::wait_until("load open position journal", || {
+        result = load.poll_or(|| Err(PaperHostError::StoreUnavailable));
+        result.is_some()
+    });
+    let rows = result.unwrap().unwrap();
+    assert_eq!(rows.len(), 2);
+    assert_eq!(
+        rows.iter()
+            .map(|row| row.entry.description.as_deref().unwrap())
+            .collect::<Vec<_>>(),
+        ["first entry", "scale in"]
+    );
+    assert!(
+        rows.iter()
+            .all(|row| matches!(row.image, JournalImage::None))
     );
 }
 

@@ -29412,18 +29412,6 @@ msgid "{size} @ {price}{note}"
 msgstr "{size} @ {price}{note}"
 
 
-#: src/model/pine/bundled/mod.rs
-msgid ""
-"Ichimoku Kinko Hyo draws a conversion and a base line and a cloud between "
-"two leading spans shifted forward. Price above the cloud is bullish, below "
-"is bearish, inside is indecision. The lagging span is not drawn."
-msgstr ""
-"Ichimoku Kinko Hyo строит линии переворота и базы, а также облако между "
-"двумя опережающими линиями, сдвинутыми вперёд. Цена выше облака — бычий "
-"сигнал, ниже — медвежий, внутри — неопределённость. Запаздывающая линия не "
-"отображается."
-
-
 #: src/workspace/trade/paper.rs
 msgid "The market's price step is unavailable."
 msgstr "Шаг цены рынка недоступен."
@@ -29534,30 +29522,6 @@ msgid "Review or discard the other bracket change first."
 msgstr "Сначала проверьте или отмените другое изменение защитного ордера."
 
 
-#: src/ui/settings/window.rs
-msgid "Data Sources"
-msgstr "Источники данных"
-
-
-#: src/model/alert/draft/mod.rs
-msgid ""
-"This series has no update schedule, so only a value from the last {count} "
-"minute can set off an alert. Set “New data expected every” in Settings ▸ "
-"Data Sources."
-msgstr[0] ""
-"У этого ряда нет расписания обновлений, поэтому оповещение может сработать "
-"только по значению за последнюю {count} минуту. Задайте «Новые данные "
-"ожидаются каждые» в Настройки ▸ Источники данных."
-msgstr[1] ""
-"У этого ряда нет расписания обновлений, поэтому оповещение может сработать "
-"только по значению за последние {count} минуты. Задайте «Новые данные "
-"ожидаются каждые» в Настройки ▸ Источники данных."
-msgstr[2] ""
-"У этого ряда нет расписания обновлений, поэтому оповещение может сработать "
-"только по значению за последние {count} минут. Задайте «Новые данные "
-"ожидаются каждые» в Настройки ▸ Источники данных."
-
-
 #: src/app/alert/center.rs
 msgid "Draw a rectangle, right-click it, and choose Create rectangle alert."
 msgstr ""
@@ -29573,17 +29537,6 @@ msgstr "Нет оповещений для прямоугольников"
 #: src/app/alert/center.rs
 msgid "Rectangles"
 msgstr "Прямоугольники"
-
-
-#: src/app/alert/center.rs
-msgid "Send alerts through Windows notifications while DegenView is running."
-msgstr ""
-"Отправлять оповещения через уведомления Windows, пока открыт DegenView."
-
-
-#: src/app/alert/center.rs
-msgid "System Notifications"
-msgstr "Системные уведомления"
 
 
 #: src/app/alert/center.rs
@@ -29660,18 +29613,6 @@ msgid ""
 "A fresh executable quote is required to edit protection for a market entry."
 msgstr ""
 "Для изменения защиты рыночного ордера нужна свежая исполнимая котировка."
-
-
-#: src/ui/fundamentals/message.rs
-msgid ""
-"Add your email under Settings ▸ SEC EDGAR to load earnings and filings."
-msgstr ""
-"Укажите свой email в разделе Настройки ▸ SEC EDGAR, чтобы загружать "
-"отчётности и документы."
-
-
-msgid "Yahoo Finance lists no options on it."
-msgstr "В Yahoo Finance нет опционов на этот инструмент."
 
 
 msgid "Picture in Picture"
@@ -29942,10 +29883,6 @@ msgid "Could not enable replay paper trading."
 msgstr "Не удалось включить бумажную торговлю в Replay."
 
 
-msgid "Delete replay run…"
-msgstr "Удалить запуск Replay…"
-
-
 msgid "Delete run"
 msgstr "Удалить запуск"
 
@@ -29996,10 +29933,6 @@ msgstr "Профили для будущих запусков"
 
 msgid "Replay paper processing stopped."
 msgstr "Обработка бумажной торговли Replay остановлена."
-
-
-msgid "Replay paper trading"
-msgstr "Бумажная торговля Replay"
 
 
 msgid "The replay paper run was not found."
@@ -30166,3 +30099,132 @@ msgstr ""
 
 msgid "Microphone access is allowed."
 msgstr "Доступ к микрофону разрешён."
+
+msgid "Challenges"
+msgstr "Испытания"
+
+msgid "Monitoring unavailable"
+msgstr "Мониторинг недоступен"
+
+msgid "Initial balance"
+msgstr "Начальный баланс"
+
+msgid "Profit target"
+msgstr "Целевая прибыль"
+
+msgid "Daily loss limit"
+msgstr "Дневной лимит убытка"
+
+msgid "Overall loss limit"
+msgstr "Общий лимит убытка"
+
+msgid "Minimum trading days"
+msgstr "Минимум торговых дней"
+
+msgid "Static"
+msgstr "Статичный"
+
+msgid "End of day"
+msgstr "Конец дня"
+
+msgid "Intraday"
+msgstr "Внутридневной"
+
+
+msgid "Challenge account is locked. Close positions or cancel orders."
+msgstr "Счёт испытания заблокирован. Закройте позиции или отмените ордера."
+
+
+msgid "Passed"
+msgstr "????????"
+
+msgid "Abandoned"
+msgstr "????????"
+
+
+msgid "Archive"
+msgstr "????????????"
+
+msgid "Daily reset"
+msgstr "Ежедневный сброс"
+
+msgid "Verification"
+msgstr "Верификация"
+
+msgid "Consistency"
+msgstr "Согласованность"
+
+msgid "Total profit"
+msgstr "Общая прибыль"
+
+msgid "Positive days profit"
+msgstr "Прибыль за прибыльные дни"
+
+msgid "Choose at least one replay paper profile for this run."
+msgstr "Выберите хотя бы один профиль Paper Replay для этого запуска."
+
+msgid "No markets found"
+msgstr "Рынки не найдены"
+
+msgid "The replay paper profile was not selected for this run."
+msgstr "Профиль Paper Replay не был выбран для этого запуска."
+
+msgid "Verified"
+msgstr "Проверено"
+
+msgid "Trade on a challenge account"
+msgstr "Торговать на счёте челленджа"
+
+msgid "Replay-only paper account"
+msgstr "Paper-счёт только для повтора"
+
+msgid "Replay trades will be recorded in this challenge's Paper account."
+msgstr "Сделки в повторе будут записаны в Paper-счёт этого челленджа."
+
+msgid "The selected challenge is no longer active."
+msgstr "Выбранный челлендж больше не активен."
+
+msgid "Challenge replay processing stopped."
+msgstr "Обработка повтора челленджа остановлена."
+msgid "Open previous replay Paper session"
+msgstr "Открыть предыдущую сессию Paper Replay"
+
+msgid "Challenge summary"
+msgstr "Сводка челленджей"
+
+msgid "Show challenge summary"
+msgstr "Показать сводку челленджей"
+
+msgid "Hide challenge summary"
+msgstr "Скрыть сводку челленджей"
+
+msgid "No active challenges"
+msgstr "Нет активных челленджей"
+
+#: src/ui/settings/window.rs
+msgid "Keyboard Bindings"
+msgstr "Сочетания клавиш"
+
+#: src/ui/settings/window.rs
+msgid "Keyboard shortcuts for chart and replay controls."
+msgstr "Сочетания клавиш для управления графиком и воспроизведением."
+
+#: src/ui/settings/window.rs
+msgid "Bar Replay"
+msgstr "Воспроизведение баров"
+
+#: src/ui/settings/window.rs
+msgid "Play or pause"
+msgstr "Запустить или приостановить"
+
+#: src/ui/workspace/tool_sidebar.rs
+msgid "Paper Accounts"
+msgstr "Счета Paper"
+
+#: src/ui/workspace/tool_sidebar.rs
+msgid "Manage Paper Accounts"
+msgstr "Управлять счетами Paper"
+
+#: src/ui/workspace/tool_sidebar.rs
+msgid "Hide Paper Accounts"
+msgstr "Скрыть счета Paper"

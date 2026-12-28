@@ -40,6 +40,7 @@ pub fn paint(ui: &Ui, rect: Rect, section: SettingsSection) {
         SettingsSection::Network => art.network(),
         SettingsSection::Storage => art.storage(),
         SettingsSection::About => art.about(),
+        SettingsSection::KeyboardBindings => art.about(),
     }
 }
 

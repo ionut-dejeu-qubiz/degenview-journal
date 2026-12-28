@@ -28,6 +28,14 @@ impl ChartWorkspace {
         // A text field (the properties dialog's) keeps its own undo and its Option+letters, and a
         // modal dialog keeps everything.
         let reach = crate::ui::kit::focus::chords_reach(ui);
+        // Space starts or resumes replay only while a chart replay is active. Text fields and
+        // modal controls keep Space because this shares the normal shortcut focus gate.
+        if reach
+            && self.replay_bar_visible()
+            && ui.input_mut(|input| shortcut::TOGGLE_REPLAY_PLAYBACK.consume(input))
+        {
+            self.toggle_replay_playback_from_keyboard();
+        }
         let (undo, redo) =
             ui.input(|input| (shortcut::UNDO.peek(input), shortcut::REDO.peek(input)));
         if undo && reach {

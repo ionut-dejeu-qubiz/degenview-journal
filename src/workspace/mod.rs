@@ -3,6 +3,7 @@ use crate::host::calendar::CalendarHost;
 use crate::host::fundamentals::FundamentalsHost;
 use crate::host::paper::PaperHost;
 use crate::host::portfolio::card::PortfolioCardEnv;
+use crate::i18n::tr;
 use crate::model::IndicatorKey;
 use crate::model::alert::PriceAlert;
 use crate::model::chart::sync::SyncHub;
@@ -89,6 +90,7 @@ pub use pine::PineRunView;
 #[derive(Clone, Debug, PartialEq)]
 pub enum WorkspaceAction {
     OpenPortfolio,
+    OpenChallenges,
     /// Open the Pine Studio tab.
     OpenPineScripts,
     /// Open the Pine Studio on the source of a Pine logs message.
@@ -311,6 +313,10 @@ pub struct ChartWorkspace {
     history: UndoHistory,
     /// The replay clock, its bar and its date sheet.
     replay: ReplayState,
+    challenge_host: Option<std::sync::Arc<std::sync::Mutex<crate::host::challenge::ChallengeHost>>>,
+    challenge_summary_visible: bool,
+    paper_accounts_visible: bool,
+    paper_accounts: crate::ui::paper::accounts::State,
     watchlist: Arc<Mutex<WatchlistStore>>,
     quote_book: WatchlistQuoteBook,
     /// What the stock charts are listed as, for their headers.
@@ -472,6 +478,10 @@ impl ChartWorkspace {
             crosshair: None,
             history: UndoHistory::default(),
             replay: ReplayState::default(),
+            challenge_host: None,
+            challenge_summary_visible: false,
+            paper_accounts_visible: false,
+            paper_accounts: crate::ui::paper::accounts::State::default(),
             watchlist,
             quote_book,
             listings: chart::listing::StockListings::default(),
@@ -743,7 +753,7 @@ impl ChartWorkspace {
         let mut actions = egui::Panel::top("workspace_toolbar")
             .exact_size(ui::kit::bar::HEIGHT)
             .frame(egui::Frame::new().fill(ui::theme::chrome()))
-            .show(ui, |ui| self.show_toolbar(ui, &ctx))
+            .show(ui, |ui| self.show_toolbar(ui, &ctx, paper))
             .inner;
 
         if self.replay.is_bar_visible() {
@@ -781,6 +791,80 @@ impl ChartWorkspace {
 
         self.show_replay_scenarios(ui, paper);
         actions.extend(self.show_trade_panels(ui, paper));
+        if self.paper_accounts_visible {
+            let mut host = lock(paper);
+            let accounts = host.snapshot().accounts.clone();
+            let selected = host.snapshot().selected_account_id;
+            let account_actions = egui::Panel::right(egui::Id::unique(("paper_accounts", self.id)))
+                .resizable(true)
+                .default_size(300.0)
+                .min_size(250.0)
+                .max_size(440.0)
+                .frame(
+                    egui::Frame::new()
+                        .fill(ui::theme::chrome())
+                        .inner_margin(egui::Margin::ZERO),
+                )
+                .show(ui, |ui| {
+                    ui::paper::accounts::show(ui, &mut self.paper_accounts, &accounts, selected)
+                })
+                .inner;
+            for action in account_actions {
+                let result = match action {
+                    ui::paper::accounts::Action::Select(id) => host.select_account(id),
+                    ui::paper::accounts::Action::Update {
+                        account_id,
+                        name,
+                        leverage,
+                    } => {
+                        let Some(account) = host
+                            .snapshot()
+                            .accounts
+                            .iter()
+                            .find(|account| account.id == account_id)
+                        else {
+                            self.paper_accounts.error =
+                                Some(tr!("Paper account not found.").to_owned());
+                            continue;
+                        };
+                        let mut settings = account.settings.clone();
+                        settings.leverage = crate::model::paper::PaperLeverageConfiguration {
+                            stocks: leverage,
+                            crypto: leverage,
+                            forex: leverage,
+                            futures: leverage,
+                            prediction: leverage,
+                        };
+                        host.update_account_properties(account_id, name, settings)
+                    }
+                    ui::paper::accounts::Action::Delete(id) => host.delete_account(id),
+                };
+                self.paper_accounts.error = result.err().map(|error| error.to_string());
+            }
+        }
+        if self.challenge_summary_visible
+            && let Some(challenges) = self.challenge_host.clone()
+        {
+            let challenges = lock(&challenges);
+            let paper_host = lock(paper);
+            if egui::Panel::right(egui::Id::unique(("challenge_summary", self.id)))
+                .resizable(true)
+                .default_size(300.0)
+                .min_size(250.0)
+                .max_size(440.0)
+                .frame(
+                    egui::Frame::new()
+                        .fill(ui::theme::chrome())
+                        .inner_margin(egui::Margin::ZERO),
+                )
+                .show(ui, |ui| {
+                    ui::challenge::summary_sidebar(ui, &challenges, &paper_host)
+                })
+                .inner
+            {
+                actions.push(WorkspaceAction::OpenChallenges);
+            }
+        }
         self.configure_paper_cards(&lock(paper));
         self.configure_broker_cards();
 

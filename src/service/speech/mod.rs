@@ -100,7 +100,8 @@ pub fn start(notify: Option<Notify>) -> Session {
     {
         let _ = notify;
         Session {
-            pending: crate::service::work_queue::SPEECH.start(None, || Err(SpeechError::Unavailable)),
+            pending: crate::service::work_queue::SPEECH
+                .start(None, || Err(SpeechError::Unavailable)),
             stop: Arc::new(|| {}),
         }
     }
@@ -238,7 +239,9 @@ mod platform_windows {
         let operation: IAsyncOperation<SpeechRecognitionResult> = recognizer
             .RecognizeAsync()
             .map_err(|_| SpeechError::RecognitionFailed)?;
-        let result = operation.join().map_err(|_| SpeechError::RecognitionFailed)?;
+        let result = operation
+            .join()
+            .map_err(|_| SpeechError::RecognitionFailed)?;
         let status = result
             .Status()
             .map_err(|_| SpeechError::RecognitionFailed)?;

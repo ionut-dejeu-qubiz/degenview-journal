@@ -75,6 +75,7 @@ pub(super) struct WindowEnv {
     pub(super) portfolio_host: Arc<Mutex<PortfolioHost>>,
     pub(super) card_env: PortfolioCardEnv,
     pub(super) paper_host: Arc<Mutex<PaperHost>>,
+    pub(super) challenge_host: Arc<Mutex<crate::host::challenge::ChallengeHost>>,
     pub(super) trading_hub: Arc<crate::host::trading::TradingHub>,
     pub(super) alert_host: Arc<Mutex<AlertHost>>,
     pub(super) alert_fx: SharedFxRates,
@@ -404,6 +405,7 @@ fn show_restart_prompt(ctx: &egui::Context, env: &WindowEnv, update: &UpdateView
 
 impl DegenViewApp {
     pub(super) fn sync_viewports(&self, ctx: &egui::Context) {
+        self.sync_challenges_viewport(ctx);
         // What a script alert would watch: the focused chart's market.
         let chart_info = self
             .focused_pine_target()
@@ -428,6 +430,7 @@ impl DegenViewApp {
             portfolio_host: Arc::clone(&self.portfolio),
             card_env: self.card_env.clone(),
             paper_host: Arc::clone(&self.paper),
+            challenge_host: Arc::clone(&self.challenge_host),
             trading_hub: Arc::clone(&self.trading_hub),
             alert_host: Arc::clone(self.alerts.host()),
             alert_fx: self.alerts.fx_shared().clone(),
@@ -492,6 +495,42 @@ impl DegenViewApp {
                 .lock()
                 .is_ok_and(|content| matches!(&*content, TabContent::Pine(_)))
         }));
+    }
+
+    pub(super) fn sync_challenges_viewport(&self, ctx: &egui::Context) {
+        if !self
+            .challenge_viewport_open
+            .load(std::sync::atomic::Ordering::Acquire)
+        {
+            return;
+        }
+        let open = Arc::clone(&self.challenge_viewport_open);
+        let screen = Arc::clone(&self.challenge_screen);
+        let challenge = Arc::clone(&self.challenge_host);
+        let paper = Arc::clone(&self.paper);
+        let builder = egui::ViewportBuilder::default()
+            .with_title(tr!("Challenges"))
+            .with_inner_size([1120.0, 760.0])
+            .with_min_inner_size([760.0, 520.0]);
+        ctx.show_viewport_deferred(
+            egui::ViewportId::from_hash_of("degenview-challenge-hub"),
+            builder,
+            move |ui, _class| {
+                if ui.input(|input| input.viewport().close_requested()) {
+                    open.store(false, std::sync::atomic::Ordering::Release);
+                    ui.ctx()
+                        .send_viewport_cmd(egui::ViewportCommand::CancelClose);
+                    ui.ctx()
+                        .send_viewport_cmd(egui::ViewportCommand::Visible(false));
+                    return;
+                }
+                if let (Ok(mut screen), Ok(mut challenge), Ok(mut paper)) =
+                    (screen.lock(), challenge.lock(), paper.lock())
+                {
+                    crate::ui::challenge::show(ui, &mut screen, &mut challenge, &mut paper);
+                }
+            },
+        );
     }
 
     /// The assistant's own window, while it is open and set to sit in one. Closing it with its

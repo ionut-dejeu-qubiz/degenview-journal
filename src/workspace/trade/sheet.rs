@@ -287,7 +287,7 @@ impl ChartWorkspace {
     /// The venue this tab trades on: the one it chose while that is still enabled, else the one
     /// used last, else none (the sheet then offers the list to choose from).
     fn resolved_venue(&mut self, hub: &TradingHub) -> Option<TradingVenue> {
-        if self.replay.paper_run_id().is_some() {
+        if self.replay.paper_run_id().is_some() || self.replay.challenge_replay_active() {
             return Some(TradingVenue::Paper);
         }
         let venue = if hub.is_enabled(self.trade.venue) {
@@ -390,7 +390,9 @@ impl ChartWorkspace {
             confirm_resting,
             capture_available,
             replay: self.replay_blocks_trading()
-                && !(venue == Some(TradingVenue::Paper) && self.replay.paper_run_id().is_some()),
+                && !(venue == Some(TradingVenue::Paper)
+                    && (self.replay.paper_run_id().is_some()
+                        || self.replay.challenge_replay_active())),
         };
         for action in order_sheet::show(ui, &mut self.trade.sheet, &input) {
             if action == SheetAction::CaptureJournal {
@@ -511,6 +513,7 @@ impl ChartWorkspace {
     ) -> Option<(TradingVenue, VenueBar)> {
         if self.trade.replay_history_is_open()
             || self.replay.paper_run_id().is_some()
+            || self.replay.challenge_replay_active()
             || self.trade.hub.is_none()
         {
             return Some((

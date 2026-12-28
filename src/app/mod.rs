@@ -33,6 +33,7 @@ use crate::app::window::settings_viewport_id;
 use crate::clock::now_ms;
 use crate::host::alert::AlertHost;
 use crate::host::app_theme::AppThemeHost;
+use crate::host::challenge::ChallengeHost;
 use crate::host::editor_theme::EditorThemeHost;
 use crate::host::paper::PaperHost;
 use crate::host::pine::subscription::PineSubscriptionHost;
@@ -79,6 +80,7 @@ enum AppAction {
         proceed: bool,
     },
     OpenPortfolio,
+    OpenChallenges,
     OpenPine,
     /// Open the Pine Studio on the source of a Pine logs message.
     OpenPineSource(crate::model::pine::logs_view::SourceTarget),
@@ -177,6 +179,9 @@ pub struct DegenViewApp {
     card_env: PortfolioCardEnv,
     portfolio: Arc<Mutex<PortfolioHost>>,
     paper: Arc<Mutex<PaperHost>>,
+    challenge_host: Arc<Mutex<ChallengeHost>>,
+    challenge_viewport_open: Arc<std::sync::atomic::AtomicBool>,
+    challenge_screen: Arc<Mutex<crate::ui::challenge::ChallengeScreenState>>,
     paper_prices: crate::host::paper::background::BackgroundPrices,
     /// Live broker connections, shared by every window (never reachable from MCP or scripts).
     broker_host: Arc<crate::host::broker::BrokerHost>,
@@ -300,6 +305,7 @@ impl DegenViewApp {
 
         let portfolio = Arc::new(Mutex::new(PortfolioHost::load(store.clone())));
         let paper = Arc::new(Mutex::new(PaperHost::load(store.clone())));
+        let challenge_host = Arc::new(Mutex::new(ChallengeHost::load(store.clone())));
         // Live trading: shared by every window, outside the paper lock. A broker with saved
         // credentials connects now (on its own thread), so an account is live when it is wanted.
         let broker_host = crate::host::broker::BrokerHost::production(store.clone());
@@ -535,6 +541,11 @@ impl DegenViewApp {
             portfolio_quotes,
             portfolio,
             paper,
+            challenge_host,
+            challenge_viewport_open: Arc::new(std::sync::atomic::AtomicBool::new(false)),
+            challenge_screen: Arc::new(Mutex::new(
+                crate::ui::challenge::ChallengeScreenState::default(),
+            )),
             paper_prices: Default::default(),
             broker_host,
             trading_hub,
@@ -605,12 +616,16 @@ impl eframe::App for DegenViewApp {
         // Runs once per frame (not in `ui`, which also fires for the root viewport).
         #[cfg(target_os = "windows")]
         self.tick_picture_in_picture(ctx);
+        let paper_timestamp = now_ms();
         self.paper_prices.tick(
             &mut lock(&self.paper),
             &self.quote_book,
             &self.quote_coordinator,
-            now_ms(),
+            paper_timestamp,
         );
+        if let (Ok(mut challenges), Ok(paper)) = (self.challenge_host.lock(), self.paper.lock()) {
+            let _ = challenges.observe_paper(&paper, paper_timestamp);
+        }
         self.tick_scanners(ctx);
         self.tick_trade_suggestions(ctx);
         if let Some(delay) = self.suggestion_deadlines.tick(

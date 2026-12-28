@@ -885,6 +885,10 @@ msgstr ""
 msgid "ATR length"
 msgstr ""
 
+#: src/ui/challenge.rs
+msgid "Abandoned"
+msgstr ""
+
 #: src/ui/settings/window.rs
 msgid "About"
 msgstr ""
@@ -941,6 +945,7 @@ msgid "Accession {number}"
 msgstr ""
 
 #: src/trading/confirm.rs
+#: src/ui/challenge.rs
 #: src/ui/drawing/properties/forecast_pages.rs
 #: src/ui/drawing/properties/tests.rs
 #: src/ui/settings/brokers.rs
@@ -996,6 +1001,7 @@ msgstr ""
 
 #: src/ui/alert/center.rs
 #: src/ui/alert/script_list.rs
+#: src/ui/challenge.rs
 #: src/ui/settings/provider_card.rs
 #: src/ui/trade_suggestions.rs
 #: src/workspace/replay/scenarios.rs
@@ -2402,6 +2408,11 @@ msgstr ""
 msgid "Arc"
 msgstr ""
 
+#: src/ui/challenge.rs
+msgid "Archive"
+msgstr ""
+
+#: src/ui/challenge.rs
 #: src/ui/portfolio/sheets.rs
 msgid "Archived"
 msgstr ""
@@ -2860,6 +2871,7 @@ msgid "Backtest"
 msgstr ""
 
 #: src/trading/paper/stats.rs
+#: src/ui/challenge.rs
 msgid "Balance"
 msgstr ""
 
@@ -3612,6 +3624,7 @@ msgstr ""
 #: src/ui/alert/editor.rs
 #: src/ui/alert/pine_editor.rs
 #: src/ui/broker/panel.rs
+#: src/ui/challenge.rs
 #: src/ui/chart/settings/compare.rs
 #: src/ui/chart/settings/templates/mod.rs
 #: src/ui/drawing/content/sheet.rs
@@ -3923,6 +3936,16 @@ msgstr ""
 
 #: src/model/pine/bundled/mod.rs
 msgid "Chaikin Money Flow"
+msgstr ""
+
+#: src/host/paper/mod.rs
+msgid "Challenge account is locked. Close positions or cancel orders."
+msgstr ""
+
+#: src/app/window.rs
+#: src/ui/challenge.rs
+#: src/ui/workspace/toolbar.rs
+msgid "Challenges"
 msgstr ""
 
 #: src/pine_studio/drawer/simulation.rs
@@ -5442,6 +5465,10 @@ msgstr ""
 msgid "Connects directly, whatever the system or the environment says."
 msgstr ""
 
+#: src/ui/challenge.rs
+msgid "Consistency"
+msgstr ""
+
 #: src/pine_studio/debug/panel/mod.rs
 msgid "Console"
 msgstr ""
@@ -6635,6 +6662,7 @@ msgid "Curve"
 msgstr ""
 
 #: src/ui/alert/pine_editor.rs
+#: src/ui/challenge.rs
 #: src/ui/chart/settings/overlay.rs
 #: src/ui/settings/app_themes/mod.rs
 #: src/ui/settings/network/dns.rs
@@ -6739,6 +6767,14 @@ msgstr ""
 
 #: src/ui/settings/appearance.rs
 msgid "Daily change"
+msgstr ""
+
+#: src/ui/challenge.rs
+msgid "Daily loss limit"
+msgstr ""
+
+#: src/ui/challenge.rs
+msgid "Daily reset"
 msgstr ""
 
 #: src/model/app_theme/builtin.rs
@@ -7364,6 +7400,7 @@ msgstr ""
 msgid "Desktop notifications"
 msgstr ""
 
+#: src/ui/challenge.rs
 #: src/ui/drawing/properties/style.rs
 #: src/ui/paper/tables.rs
 #: src/ui/settings/data_sources/mod.rs
@@ -8446,6 +8483,10 @@ msgstr ""
 msgid "End of arc"
 msgstr ""
 
+#: src/ui/challenge.rs
+msgid "End of day"
+msgstr ""
+
 #: src/ui/drawing/properties/coordinates.rs
 msgid "End of first cycle"
 msgstr ""
@@ -8672,6 +8713,7 @@ msgstr ""
 #: src/pine_studio/drawer/figures.rs
 #: src/trading/broker/backend.rs
 #: src/trading/paper/stats.rs
+#: src/ui/challenge.rs
 #: src/ui/pine/report.rs
 #: src/ui/trade/stats_strip.rs
 #: src/workspace/trade/paper.rs
@@ -9109,6 +9151,7 @@ msgstr ""
 
 #: src/mcp/state.rs
 #: src/model/mcp/activity.rs
+#: src/ui/challenge.rs
 #: src/ui/settings/data_sources/words.rs
 #: src/ui/webhook/settings.rs
 msgid "Failed"
@@ -10519,6 +10562,7 @@ msgstr ""
 
 #: src/ui/alert/center.rs
 #: src/ui/broker/panel.rs
+#: src/ui/challenge.rs
 #: src/ui/paper/tables.rs
 #: src/ui/trade_suggestions.rs
 #: src/workspace/replay/scenarios.rs
@@ -11181,6 +11225,10 @@ msgstr ""
 msgid "Info line"
 msgstr ""
 
+#: src/ui/challenge.rs
+msgid "Initial balance"
+msgstr ""
+
 #: src/pine_studio/drawer/simulation.rs
 msgid "Initial capital"
 msgstr ""
@@ -11250,6 +11298,10 @@ msgstr ""
 
 #: src/ui/window/tab_link_menu/mod.rs
 msgid "Interval"
+msgstr ""
+
+#: src/ui/challenge.rs
+msgid "Intraday"
 msgstr ""
 
 #: src/model/watchlist/mod.rs
@@ -11392,6 +11444,7 @@ msgstr ""
 msgid "Japanese Yen"
 msgstr ""
 
+#: src/ui/challenge.rs
 #: src/ui/paper/tables.rs
 msgid "Journal"
 msgstr ""
@@ -13221,6 +13274,10 @@ msgstr ""
 msgid "Minimum is {minimum}."
 msgstr ""
 
+#: src/ui/challenge.rs
+msgid "Minimum trading days"
+msgstr ""
+
 #: src/ui/portfolio/transactions.rs
 msgid "Mining"
 msgstr ""
@@ -13303,6 +13360,10 @@ msgstr ""
 
 #: src/ui/trade_suggestions.rs
 msgid "Monitoring paused"
+msgstr ""
+
+#: src/ui/challenge.rs
+msgid "Monitoring unavailable"
 msgstr ""
 
 #: src/ui/fundamentals/labels.rs
@@ -15627,6 +15688,7 @@ msgid "Orange"
 msgstr ""
 
 #: src/ui/broker/panel.rs
+#: src/ui/challenge.rs
 #: src/ui/paper/panel/order_detail.rs
 #: src/ui/paper/panel/trade_detail.rs
 msgid "Order"
@@ -15779,6 +15841,10 @@ msgstr ""
 
 #: src/ui/portfolio/cards/top_performers.rs
 msgid "Over {period}"
+msgstr ""
+
+#: src/ui/challenge.rs
+msgid "Overall loss limit"
 msgstr ""
 
 #: src/ui/indicator_picker/sections.rs
@@ -16010,6 +16076,10 @@ msgstr ""
 
 #: src/pine_studio/profiler/marks.rs
 msgid "Partial: the script ran out of time during bar {bars}."
+msgstr ""
+
+#: src/ui/challenge.rs
+msgid "Passed"
 msgstr ""
 
 #: src/ui/settings/broker_words.rs
@@ -16692,6 +16762,7 @@ msgstr ""
 msgid "Position on screen"
 msgstr ""
 
+#: src/ui/challenge.rs
 #: src/ui/paper/tables.rs
 msgid "Positions"
 msgstr ""
@@ -16702,6 +16773,10 @@ msgstr ""
 
 #: src/trading/paper/stats.rs
 msgid "Positions {positions} · Orders {orders}"
+msgstr ""
+
+#: src/ui/challenge.rs
+msgid "Positive days profit"
 msgstr ""
 
 #: src/model/drawings/tool.rs
@@ -17135,6 +17210,10 @@ msgstr ""
 #: src/pine_studio/drawer/figures.rs
 #: src/ui/pine/report.rs
 msgid "Profit factor"
+msgstr ""
+
+#: src/ui/challenge.rs
+msgid "Profit target"
 msgstr ""
 
 #: src/pine_studio/ai/panel.rs
@@ -19352,6 +19431,7 @@ msgid "Screenshot pending"
 msgstr ""
 
 #: src/ui/alert/center.rs
+#: src/ui/challenge.rs
 #: src/ui/trade_suggestions.rs
 msgid "Screenshot unavailable"
 msgstr ""
@@ -20963,6 +21043,7 @@ msgstr ""
 msgid "Star one to put it on the toolbar"
 msgstr ""
 
+#: src/ui/challenge.rs
 #: src/ui/drawing/properties/coordinates.rs
 #: src/ui/drawing/properties/style.rs
 msgid "Start"
@@ -21088,6 +21169,10 @@ msgstr ""
 
 #: src/ui/fundamentals/financials/mod.rs
 msgid "Statements"
+msgstr ""
+
+#: src/ui/challenge.rs
+msgid "Static"
 msgstr ""
 
 #: src/ui/drawing/properties/style.rs
@@ -24422,6 +24507,10 @@ msgstr ""
 msgid "Total liabilities"
 msgstr ""
 
+#: src/ui/challenge.rs
+msgid "Total profit"
+msgstr ""
+
 #: src/ui/fundamentals/labels.rs
 msgid "Total revenue"
 msgstr ""
@@ -24446,6 +24535,7 @@ msgstr ""
 msgid "Tracking Since"
 msgstr ""
 
+#: src/ui/challenge.rs
 #: src/ui/paper/panel/trade_detail.rs
 msgid "Trade"
 msgstr ""
@@ -24486,6 +24576,7 @@ msgid ""
 msgstr ""
 
 #: src/pine_studio/drawer/trades.rs
+#: src/ui/challenge.rs
 #: src/ui/paper/tables.rs
 #: src/ui/settings/data_sources/words.rs
 msgid "Trades"
@@ -25501,6 +25592,14 @@ msgstr ""
 #: src/ui/chart/symbol_picker/results.rs
 #: src/ui/market_flow/flow.rs
 msgid "Venue"
+msgstr ""
+
+#: src/ui/challenge.rs
+msgid "Verification"
+msgstr ""
+
+#: src/ui/challenge.rs
+msgid "Verified"
 msgstr ""
 
 #: src/ui/settings/about.rs
@@ -30891,4 +30990,70 @@ msgstr ""
 #: src/ui/window/chrome.rs
 msgctxt "window button"
 msgid "Minimize"
+msgstr ""
+#: src/workspace/replay.rs
+msgid "Trade on a challenge account"
+msgstr ""
+
+#: src/workspace/replay.rs
+msgid "Replay-only paper account"
+msgstr ""
+
+#: src/workspace/replay.rs
+msgid "Replay trades will be recorded in this challenge's Paper account."
+msgstr ""
+
+#: src/workspace/replay.rs
+msgid "The selected challenge is no longer active."
+msgstr ""
+
+#: src/workspace/replay.rs
+msgid "Challenge replay processing stopped."
+msgstr ""
+#: src/workspace/toolbar.rs
+msgid "Open previous replay Paper session"
+msgstr ""
+
+#: src/ui/challenge.rs
+msgid "Challenge summary"
+msgstr ""
+
+#: src/ui/workspace/toolbar.rs
+msgid "Show challenge summary"
+msgstr ""
+
+#: src/ui/workspace/toolbar.rs
+msgid "Hide challenge summary"
+msgstr ""
+
+#: src/ui/challenge.rs
+msgid "No active challenges"
+msgstr ""
+
+#: src/ui/settings/window.rs
+msgid "Keyboard Bindings"
+msgstr ""
+
+#: src/ui/settings/window.rs
+msgid "Keyboard shortcuts for chart and replay controls."
+msgstr ""
+
+#: src/ui/settings/window.rs
+msgid "Bar Replay"
+msgstr ""
+
+#: src/ui/settings/window.rs
+msgid "Play or pause"
+msgstr ""
+
+#: src/ui/workspace/tool_sidebar.rs
+msgid "Paper Accounts"
+msgstr ""
+
+#: src/ui/workspace/tool_sidebar.rs
+msgid "Manage Paper Accounts"
+msgstr ""
+
+#: src/ui/workspace/tool_sidebar.rs
+msgid "Hide Paper Accounts"
 msgstr ""

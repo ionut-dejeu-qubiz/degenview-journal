@@ -110,6 +110,7 @@ pub(super) fn show_tab(
                 .with(|rates| workspace.set_alert_fx_rates(rates));
             workspace.set_card_env(&env.card_env);
             workspace.set_trading_hub(&env.trading_hub);
+            workspace.set_challenge_host(&env.challenge_host);
             workspace.set_snapshots(&env.snapshots);
             workspace.set_doji(env.doji.host());
             workspace.set_market_flow(&env.liquidations, &env.taker_flow, &env.depth);
@@ -126,6 +127,7 @@ pub(super) fn show_tab(
             {
                 pending.extend(actions.into_iter().map(|action| match action {
                     WorkspaceAction::OpenPortfolio => AppAction::OpenPortfolio,
+                    WorkspaceAction::OpenChallenges => AppAction::OpenChallenges,
                     WorkspaceAction::OpenPineScripts => AppAction::OpenPine,
                     WorkspaceAction::ScriptsImported => AppAction::ScriptsImported,
                     WorkspaceAction::OpenPineSource(target) => AppAction::OpenPineSource(target),

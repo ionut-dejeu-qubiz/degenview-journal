@@ -80,3 +80,9 @@ FTMO's newer consistency rule divides the best profitable day's closed result by
 - Confirm whether simulation-only Paper accounts are the desired initial source; connecting an actual broker or importing third-party accounts needs a separate design for credentials, permissions and authoritative history.
 - Decide the product policy for gaps: first release proposes keeping the attempt playable but unverified, with no verified pass until evidence resolves the gap. If the necessary continuous valuation cannot be provided, describe results as estimates rather than compliance.
 - Confirm exact Swing eligibility and verification target for each offered preset, target threshold equality, cost modeling, and the funded-phase scope before presenting any firm-specific terms. An unsupported or unverified rule stays visible but cannot be represented as checked.
+
+## Bar Replay challenge trading
+
+The Bar Replay Paper setup can target an active challenge. Choosing one selects its existing Paper account; order tickets and chart orders continue through the Paper host, and fills from each revealed replay bar are persisted to that account so the challenge tracker and journal can show them. Replay mode temporarily suppresses live quote processing while replay bars control the account. Returning to live replay clears that control. A challenge that fails still cancels working entry orders and processes protective exits; new risk remains blocked by the existing challenge account rules.
+
+The chart toolbar includes a review action for the newest detached replay Paper run, so saved replay trades can be inspected without restarting Bar Replay. A separate toolbar toggle opens a right-side challenge summary beside the trading panel, with active challenge balances, target progress, daily and overall buffers, monitoring status and recent failures.

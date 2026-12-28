@@ -38,6 +38,7 @@ impl ChartWorkspace {
             all_locked,
             has_drawings,
             paper_open: self.trade.is_panel_open(),
+            paper_accounts_open: self.paper_accounts_visible,
             has_market: self
                 .charts
                 .iter()
@@ -68,6 +69,9 @@ impl ChartWorkspace {
                 }
                 ToolSidebarAction::TogglePaper => {
                     self.trade.toggle_panel();
+                }
+                ToolSidebarAction::TogglePaperAccounts => {
+                    self.paper_accounts_visible = !self.paper_accounts_visible;
                 }
                 ToolSidebarAction::OpenAlerts => actions.push(WorkspaceAction::OpenAlerts),
                 ToolSidebarAction::ToggleFavorite(item) => self.toggle_favorite(item),
