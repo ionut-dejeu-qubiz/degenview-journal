@@ -212,7 +212,7 @@ impl ChartWorkspace {
     ) {
         if !self.trade.panel_visible
             || self.trade.venue.is_live()
-            || self.replay.is_engaged()
+            || (self.replay.is_engaged() && !self.replay.challenge_replay_active())
             || host.snapshot().selected_account_id != Some(account_id)
         {
             return;
@@ -351,7 +351,7 @@ impl ChartWorkspace {
         let valid = self.trade.paper_position.as_ref().is_some_and(|editor| {
             self.trade.panel_visible
                 && !self.trade.venue.is_live()
-                && !self.replay.is_engaged()
+                && (!self.replay.is_engaged() || self.replay.challenge_replay_active())
                 && host.snapshot().selected_account_id == Some(editor.account_id)
                 && self.focused_market_chart().is_some_and(|chart| {
                     editor.chart_id == chart.id

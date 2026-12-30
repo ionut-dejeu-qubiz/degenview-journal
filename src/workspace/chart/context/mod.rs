@@ -936,6 +936,7 @@ impl ChartWorkspace {
                     vec![PaperOverlayAction::CancelOrder(id)],
                     self.replay.is_engaged(),
                     self.replay.paper_run_id(),
+                    self.replay.challenge_replay_active(),
                 );
                 self.trade.report_paper_messages(&failures);
             }
@@ -956,6 +957,7 @@ impl ChartWorkspace {
                         }],
                         self.replay.is_engaged(),
                         self.replay.paper_run_id(),
+                        self.replay.challenge_replay_active(),
                     );
                     self.trade.report_paper_messages(&failures);
                 }

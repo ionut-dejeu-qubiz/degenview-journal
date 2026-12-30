@@ -64,6 +64,9 @@ pub struct ReplayPaperRunContext {
     pub start_ms: i64,
     pub strategy: ReplayStrategyIdentity,
     pub policy: ReplayPaperExecutionPolicy,
+    /// Challenge attempts keep their orders in the challenge's ordinary Paper account.
+    #[serde(default)]
+    pub challenge_attempt_id: Option<u64>,
     /// Each selected profile is copied into the run at creation time.
     pub profiles: Vec<ReplayPaperProfile>,
 }

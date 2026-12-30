@@ -310,6 +310,7 @@ impl ReplayPaperHost {
                 policy: ReplayPaperExecutionPolicy {
                     version: EXECUTION_POLICY_VERSION,
                 },
+                challenge_attempt_id: None,
                 profiles,
             },
             checkpoint: ReplayPaperCheckpoint {
@@ -324,6 +325,79 @@ impl ReplayPaperHost {
         candidate.selected_run_id = Some(id);
         self.save(candidate)?;
         Ok(id)
+    }
+
+    /// Saves replay context and a checkpoint for a challenge whose ledger remains in PaperHost.
+    pub fn start_challenge_run(
+        &mut self,
+        market: VenueSymbol,
+        timeframe: Timeframe,
+        reference_candle: &Kline,
+        attempt_id: u64,
+    ) -> Result<ReplayPaperRunId, ReplayPaperError> {
+        let next_id = self.state.next_run_id.max(
+            self.state
+                .runs
+                .iter()
+                .map(|run| run.context.id.0)
+                .max()
+                .unwrap_or(0)
+                .saturating_add(1),
+        );
+        let id = ReplayPaperRunId(next_id);
+        let run = ReplayPaperRun {
+            context: ReplayPaperRunContext {
+                id,
+                source: market.source(),
+                symbol: market.as_str().to_owned(),
+                timeframe,
+                session: market.session(),
+                start_ms: reference_candle.open_time,
+                strategy: ReplayStrategyIdentity::manual(),
+                policy: ReplayPaperExecutionPolicy {
+                    version: EXECUTION_POLICY_VERSION,
+                },
+                challenge_attempt_id: Some(attempt_id),
+                profiles: Vec::new(),
+            },
+            checkpoint: ReplayPaperCheckpoint {
+                processed_through_ms: Some(reference_candle.open_time),
+            },
+            ledgers: Vec::new(),
+            ambiguous_bars: Vec::new(),
+        };
+        let mut candidate = self.state.clone();
+        candidate.next_run_id = next_id.saturating_add(1);
+        candidate.runs.push(run);
+        candidate.selected_run_id = Some(id);
+        self.save(candidate)?;
+        Ok(id)
+    }
+
+    pub fn checkpoint_challenge_run(
+        &mut self,
+        id: ReplayPaperRunId,
+        attempt_id: u64,
+        candle_ms: i64,
+    ) -> Result<(), ReplayPaperError> {
+        let mut candidate = self.state.clone();
+        let run = candidate
+            .runs
+            .iter_mut()
+            .find(|run| run.context.id == id)
+            .ok_or(ReplayPaperError::RunNotFound)?;
+        if run.context.challenge_attempt_id != Some(attempt_id) {
+            return Err(ReplayPaperError::RunNotFound);
+        }
+        if run
+            .checkpoint
+            .processed_through_ms
+            .is_some_and(|processed| candle_ms <= processed)
+        {
+            return Err(ReplayPaperError::NonMonotonicCandle);
+        }
+        run.checkpoint.processed_through_ms = Some(candle_ms);
+        self.save(candidate)
     }
 
     pub fn delete_run(&mut self, id: ReplayPaperRunId) -> Result<(), ReplayPaperError> {
@@ -878,5 +952,27 @@ mod tests {
             reloaded.state().runs[0].checkpoint.processed_through_ms,
             Some(61_000)
         );
+    }
+
+    #[test]
+    fn challenge_replay_sessions_and_checkpoints_survive_reloading_the_host() {
+        let store = Arc::new(Mutex::new(Store::open_in_memory().unwrap()));
+        let mut host = ReplayPaperHost::load(Arc::clone(&store)).unwrap();
+        let run = host
+            .start_challenge_run(
+                VenueSymbol::new(DataSource::Binance, "BTCUSDT"),
+                Timeframe::MINUTE_1,
+                &candle(1_000, 100.0, 101.0, 99.0, 100.5),
+                42,
+            )
+            .unwrap();
+        host.checkpoint_challenge_run(run, 42, 61_000).unwrap();
+
+        let reloaded = ReplayPaperHost::load(store).unwrap();
+        let saved = &reloaded.state().runs[0];
+        assert_eq!(saved.context.id, run);
+        assert_eq!(saved.context.challenge_attempt_id, Some(42));
+        assert!(saved.ledgers.is_empty());
+        assert_eq!(saved.checkpoint.processed_through_ms, Some(61_000));
     }
 }

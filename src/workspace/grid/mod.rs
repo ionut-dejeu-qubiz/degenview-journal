@@ -916,6 +916,7 @@ impl ChartWorkspace {
             paper_host_actions,
             self.replay.is_engaged(),
             self.replay.paper_run_id(),
+            self.replay.challenge_replay_active(),
         );
         self.trade.report_paper_messages(&paper_failures);
         if let Some((chart_id, side, _)) = quick_trade {

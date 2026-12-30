@@ -673,7 +673,7 @@ impl ChartWorkspace {
                         .paper_position
                         .as_ref()
                         .is_some_and(|editor| editor.chart_id == chart.id));
-            chart.chart.paper.order_edit_allowed = chart_enabled && account.is_some();
+            chart.chart.paper.order_edit_allowed = paper_edits_allowed;
             chart.chart.paper.ticket_draft_edit_allowed = ticket_draft_edit_allowed;
             chart
                 .chart
@@ -1065,21 +1065,26 @@ impl ChartWorkspace {
             .into_iter()
             .chain(snapshot.unprotected_brackets(edit.account_id))
             .any(|bracket| edit.matches(&bracket));
+        let can_edit_position = if self.replay.is_engaged() {
+            // Challenge replay exposes bracket handles directly on the chart.
+            self.replay.challenge_replay_active() && chart.chart.paper.position_bracket_edit_allowed
+        } else {
+            self.focused_market_chart_id() == Some(chart_id)
+                && self.trade.paper_position.as_ref().is_some_and(|editor| {
+                    editor.chart_id == chart.id
+                        && editor.account_id == edit.account_id
+                        && editor.instrument_key == edit.instrument_key
+                        && snapshot
+                            .positions
+                            .iter()
+                            .any(|position| editor.matches(position))
+                })
+        };
         if host.load_failed()
             || !self.trade.panel_visible
             || self.trade.venue != TradingVenue::Paper
-            || self.replay.is_engaged()
-            || self.focused_market_chart_id() != Some(chart_id)
+            || !can_edit_position
             || snapshot.selected_account_id != Some(edit.account_id)
-            || !self.trade.paper_position.as_ref().is_some_and(|editor| {
-                editor.chart_id == chart.id
-                    && editor.account_id == edit.account_id
-                    && editor.instrument_key == edit.instrument_key
-                    && snapshot
-                        .positions
-                        .iter()
-                        .any(|position| editor.matches(position))
-            })
             || Self::paper_instrument(chart).key != edit.instrument_key
             || !bracket_matches
             || chart.chart.paper.bracket_proposal.as_ref() != Some(edit)
@@ -1137,7 +1142,7 @@ impl ChartWorkspace {
         if host.load_failed()
             || !self.trade.panel_visible
             || self.trade.venue != TradingVenue::Paper
-            || self.replay.is_engaged()
+            || (self.replay.is_engaged() && !self.replay.challenge_replay_active())
             || host.snapshot().selected_account_id != Some(edit.expected.parent.account_id)
             || !chart.chart.paper.bracket_edit_allowed
             || chart_instrument.key != edit.expected.parent.instrument.key
@@ -1263,10 +1268,11 @@ impl ChartWorkspace {
         actions: Vec<PaperOverlayAction>,
         replay_active: bool,
         replay_run_id: Option<crate::model::paper::replay::ReplayPaperRunId>,
+        challenge_replay_active: bool,
     ) -> Vec<String> {
         let mut failures = Vec::new();
         for action in actions {
-            if replay_active && replay_run_id.is_none() {
+            if replay_active && replay_run_id.is_none() && !challenge_replay_active {
                 failures.push(tr!("Paper orders are not available during replay.").to_owned());
                 continue;
             }
@@ -1299,7 +1305,9 @@ impl ChartWorkspace {
                     account_id,
                     instrument_key,
                 } => host.close_position(account_id, &instrument_key).map(drop),
-                PaperOverlayAction::ModifyOrder { .. } if replay_active => {
+                PaperOverlayAction::ModifyOrder { .. }
+                    if replay_active && !challenge_replay_active =>
+                {
                     Err(crate::host::paper::PaperHostError::Engine(
                         crate::model::paper::PaperTradingError::InvalidTransition,
                     ))
@@ -1856,6 +1864,7 @@ mod tests {
             }],
             true,
             None,
+            false,
         );
 
         assert_eq!(
@@ -1870,10 +1879,23 @@ mod tests {
             }],
             true,
             None,
+            false,
         );
         assert_eq!(
             order_failures,
             vec![tr!("Paper orders are not available during replay.").to_owned()]
+        );
+        let challenge_order_failures = ChartWorkspace::apply_paper_overlay_actions(
+            &mut host,
+            vec![PaperOverlayAction::CancelOrder(1)],
+            true,
+            None,
+            true,
+        );
+        assert_ne!(
+            challenge_order_failures,
+            vec![tr!("Paper orders are not available during replay.").to_owned()],
+            "challenge replay routes chart order actions to the challenge Paper account"
         );
         assert_eq!(host.snapshot(), &before);
     }

@@ -42,7 +42,10 @@ impl ChartWorkspace {
         }
         let mut action = None;
         let mut host = lock(paper);
-        let active = self.replay.paper_run_id();
+        let active = self
+            .replay
+            .paper_run_id()
+            .or(self.replay.challenge_replay_run_id);
         let state = &mut self.replay.scenarios;
         egui::Panel::right(egui::Id::unique(("replay_scenarios", self.id)))
             .resizable(true)
@@ -110,14 +113,31 @@ impl ChartWorkspace {
                                     candle,
                                     crate::service::system::timezone::local_utc_offset_secs(candle),
                                 ));
-                                ui.label(
-                                    context
-                                        .profiles
-                                        .iter()
-                                        .map(|profile| profile.name.as_str())
-                                        .collect::<Vec<_>>()
-                                        .join(", "),
-                                );
+                                if context.challenge_attempt_id.is_some() {
+                                    let name = self
+                                        .challenge_host
+                                        .as_ref()
+                                        .and_then(|host| {
+                                            lock(host)
+                                                .attempts()
+                                                .iter()
+                                                .find(|attempt| {
+                                                    Some(attempt.id) == context.challenge_attempt_id
+                                                })
+                                                .map(|attempt| attempt.name.clone())
+                                        })
+                                        .unwrap_or_default();
+                                    ui.label(name);
+                                } else {
+                                    ui.label(
+                                        context
+                                            .profiles
+                                            .iter()
+                                            .map(|profile| profile.name.as_str())
+                                            .collect::<Vec<_>>()
+                                            .join(", "),
+                                    );
+                                }
                                 if attached {
                                     ui.label(tr!("Active"));
                                 }
@@ -151,23 +171,25 @@ impl ChartWorkspace {
                                         {
                                             action = Some(Action::Resume(id));
                                         }
-                                        if ui
-                                            .add_enabled(
-                                                !attached || active == Some(id),
-                                                egui::Button::new(tr!("History")),
-                                            )
-                                            .clicked()
-                                        {
-                                            action = Some(Action::Review(id));
-                                        }
-                                        if ui
-                                            .add_enabled(
-                                                !attached,
-                                                egui::Button::new(tr!("Delete")),
-                                            )
-                                            .clicked()
-                                        {
-                                            state.delete = Some(id);
+                                        if context.challenge_attempt_id.is_none() {
+                                            if ui
+                                                .add_enabled(
+                                                    !attached || active == Some(id),
+                                                    egui::Button::new(tr!("History")),
+                                                )
+                                                .clicked()
+                                            {
+                                                action = Some(Action::Review(id));
+                                            }
+                                            if ui
+                                                .add_enabled(
+                                                    !attached,
+                                                    egui::Button::new(tr!("Delete")),
+                                                )
+                                                .clicked()
+                                            {
+                                                state.delete = Some(id);
+                                            }
                                         }
                                     });
                                 }
@@ -294,7 +316,16 @@ impl ChartWorkspace {
                 .any(|bar| bar.open_time == pending.candle)
             {
                 let context = run.context.clone();
-                if let Some(owner) = replay.attach(pending.id) {
+                let challenge_is_active = context.challenge_attempt_id.is_none_or(|attempt_id| {
+                    self.challenge_host.as_ref().is_some_and(|host| {
+                        lock(host).attempts().iter().any(|attempt| {
+                            attempt.id == attempt_id
+                                && attempt.status
+                                    == crate::model::challenge::ChallengeStatus::Active
+                        })
+                    })
+                });
+                if challenge_is_active && let Some(owner) = replay.attach(pending.id) {
                     self.restore_scenario(&context, pending, owner);
                     return;
                 }
@@ -336,9 +367,16 @@ impl ChartWorkspace {
         }
         self.replay.rebase = false;
         self.replay.last_step = Instant::now();
-        self.replay.paper_run_id = Some(pending.id);
         self.replay.paper_run_owner = Some(owner);
-        self.trade.show_replay_history(Some(pending.id));
+        if let Some(attempt_id) = context.challenge_attempt_id {
+            self.replay.challenge_attempt_id = Some(attempt_id);
+            self.replay.challenge_replay_started = true;
+            self.replay.challenge_replay_run_id = Some(pending.id);
+            self.replay.challenge_processed_through_ms = Some(pending.candle);
+        } else {
+            self.replay.paper_run_id = Some(pending.id);
+            self.trade.show_replay_history(Some(pending.id));
+        }
         for index in 0..self.charts.len() {
             self.apply_replay_cut(index);
         }

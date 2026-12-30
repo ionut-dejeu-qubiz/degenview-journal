@@ -60,6 +60,8 @@ pub(super) struct ReplayState {
     pub(super) challenge_attempt_id: Option<u64>,
     /// Selection alone does not start processing. Set only after the user enables challenge replay.
     challenge_replay_started: bool,
+    /// Persistent history row for a challenge-linked replay session.
+    challenge_replay_run_id: Option<ReplayPaperRunId>,
     pub(super) challenge_processed_through_ms: Option<i64>,
 }
 
@@ -78,6 +80,7 @@ impl Default for ReplayState {
             selected_paper_profiles: Vec::new(),
             challenge_attempt_id: None,
             challenge_replay_started: false,
+            challenge_replay_run_id: None,
             challenge_processed_through_ms: None,
         }
     }
@@ -106,6 +109,7 @@ impl ReplayState {
         self.paper_run_owner = None;
         self.challenge_attempt_id = None;
         self.challenge_replay_started = false;
+        self.challenge_replay_run_id = None;
         self.challenge_processed_through_ms = None;
     }
 
@@ -692,7 +696,7 @@ impl ChartWorkspace {
                     .candles
                     .iter()
                     .find(|candle| candle.open_time == current_ms)?;
-                Some((chart.venue_symbol(), candle.close))
+                Some((chart.venue_symbol(), candle.clone()))
             });
             let mut host = lock(paper);
             let enabled = if self.replay.challenge_attempt_id.is_some() {
@@ -703,11 +707,36 @@ impl ChartWorkspace {
                         host.select_account(account_id).map_err(|_| {
                             crate::host::paper::replay::ReplayPaperError::RunNotFound
                         })?;
-                        let (symbol, price) = challenge_mark
+                        let (symbol, candle) = challenge_mark
                             .as_ref()
                             .ok_or(crate::host::paper::replay::ReplayPaperError::RunNotFound)?;
-                        host.set_replay_mark(account_id, symbol, *price)
-                            .map_err(|_| crate::host::paper::replay::ReplayPaperError::RunNotFound)
+                        host.set_replay_mark(account_id, symbol, candle.close)
+                            .map_err(|_| {
+                                crate::host::paper::replay::ReplayPaperError::RunNotFound
+                            })?;
+                        let chart = self
+                            .replay
+                            .source
+                            .and_then(|source| source.chart_id)
+                            .and_then(|id| self.charts.iter().find(|chart| chart.id == id))
+                            .ok_or(crate::host::paper::replay::ReplayPaperError::RunNotFound)?;
+                        let attempt_id = self
+                            .replay
+                            .challenge_attempt_id
+                            .ok_or(crate::host::paper::replay::ReplayPaperError::RunNotFound)?;
+                        let run_id = host.replay_paper_mut()?.start_challenge_run(
+                            chart.venue_symbol(),
+                            chart.timeframe_in(self.shared_timeframe),
+                            candle,
+                            attempt_id,
+                        )?;
+                        let owner = host
+                            .replay_paper_mut()?
+                            .attach(run_id)
+                            .ok_or(crate::host::paper::replay::ReplayPaperError::RunNotFound)?;
+                        self.replay.challenge_replay_run_id = Some(run_id);
+                        self.replay.paper_run_owner = Some(owner);
+                        Ok(())
                     })
             } else {
                 self.enable_replay_paper(&mut host, &self.replay.selected_paper_profiles.clone())
@@ -716,7 +745,17 @@ impl ChartWorkspace {
             if enabled.is_ok() {
                 if self.replay.challenge_attempt_id.is_some() {
                     self.replay.challenge_replay_started = true;
-                    self.replay.challenge_processed_through_ms = self.replay.engine.current_ms();
+                    self.replay.challenge_processed_through_ms =
+                        self.replay.challenge_replay_run_id.and_then(|run_id| {
+                            host.replay_paper()
+                                .ok()?
+                                .state()
+                                .runs
+                                .iter()
+                                .find(|run| run.context.id == run_id)?
+                                .checkpoint
+                                .processed_through_ms
+                        });
                     if let Some(account_id) = challenge_account {
                         host.set_replay_controlled_account(Some(account_id));
                     }
@@ -787,7 +826,22 @@ impl ChartWorkspace {
                 return;
             }
             host.set_replay_controlled_account(Some(attempt.paper_account_id));
-            let checkpoint = self.replay.challenge_processed_through_ms;
+            let challenge_run_id = self.replay.challenge_replay_run_id;
+            let checkpoint = challenge_run_id
+                .and_then(|run_id| {
+                    host.replay_paper()
+                        .ok()?
+                        .state()
+                        .runs
+                        .iter()
+                        .find(|run| {
+                            run.context.id == run_id
+                                && run.context.challenge_attempt_id == Some(attempt_id)
+                        })?
+                        .checkpoint
+                        .processed_through_ms
+                })
+                .or(self.replay.challenge_processed_through_ms);
             for candle in chart.candles.iter().filter(|candle| {
                 candle.open_time <= through
                     && checkpoint.is_none_or(|value| candle.open_time > value)
@@ -806,6 +860,18 @@ impl ChartWorkspace {
                         },
                     )
                     .is_err()
+                {
+                    self.replay.end_paper_run();
+                    self.say(tr!("Challenge replay processing stopped.").to_owned(), true);
+                    return;
+                }
+                if let Some(run_id) = challenge_run_id
+                    && host
+                        .replay_paper_mut()
+                        .and_then(|replay| {
+                            replay.checkpoint_challenge_run(run_id, attempt_id, candle.open_time)
+                        })
+                        .is_err()
                 {
                     self.replay.end_paper_run();
                     self.say(tr!("Challenge replay processing stopped.").to_owned(), true);
@@ -1113,6 +1179,163 @@ mod tests {
         assert_eq!(runs.len(), 1);
         assert_eq!(runs[0].context.id, id);
         assert_eq!(runs[0].checkpoint.processed_through_ms, Some(180_000));
+    }
+
+    #[test]
+    fn reopening_a_saved_challenge_replay_restores_its_challenge_account_and_checkpoint() {
+        let (mut workspace, _chart_id) = rig();
+        let ctx = egui::Context::default();
+        workspace.apply_timeframe(Timeframe::MINUTE_1, &ctx);
+        workspace
+            .charts
+            .iter_mut()
+            .find(|chart| chart.is_market())
+            .unwrap()
+            .candles = (0..10)
+            .map(|n| candle(1_000 + n * 100, 100.0 + n as f64))
+            .collect();
+        let store = workspace.store.clone();
+        let mut paper = PaperHost::load(store.clone());
+        let mut challenges = crate::host::challenge::ChallengeHost::load(store.clone());
+        let attempt_id = challenges
+            .start(
+                &mut paper,
+                crate::model::challenge::verified_presets().remove(0),
+                "Resume challenge".to_owned(),
+                1_000,
+            )
+            .unwrap();
+        workspace.challenge_host = Some(std::sync::Arc::new(std::sync::Mutex::new(challenges)));
+        let run_id = paper
+            .replay_paper_mut()
+            .unwrap()
+            .start_challenge_run(
+                degenview_market_core::VenueSymbol::new(DataSource::Binance, "BTCUSDT"),
+                Timeframe::MINUTE_1,
+                &candle(1_000, 100.0),
+                attempt_id,
+            )
+            .unwrap();
+        paper
+            .replay_paper_mut()
+            .unwrap()
+            .checkpoint_challenge_run(run_id, attempt_id, 1_200)
+            .unwrap();
+        drop(paper);
+
+        let paper = std::sync::Arc::new(std::sync::Mutex::new(PaperHost::load(store)));
+        workspace.queue_replay_resume(run_id, &lock(&paper), &ctx);
+        workspace.poll_replay_resume(&paper);
+
+        assert_eq!(workspace.replay.challenge_attempt_id, Some(attempt_id));
+        assert_eq!(workspace.replay.challenge_replay_run_id, Some(run_id));
+        assert!(workspace.replay.challenge_replay_active());
+        assert_eq!(workspace.replay.engine.current_ms(), Some(1_200));
+        assert!(workspace.replay.engine.step_forward());
+        workspace.process_replay_paper(&paper);
+        assert_eq!(
+            lock(&paper).replay_paper().unwrap().state().runs[0]
+                .checkpoint
+                .processed_through_ms,
+            Some(1_300)
+        );
+    }
+
+    #[test]
+    fn challenge_replay_saves_bracket_changes_from_the_chart_without_opening_the_editor() {
+        use crate::model::paper::{
+            PaperOrderRequest, PaperOrderRole, PaperOrderSide, PaperOrderType, PaperTimeInForce,
+        };
+
+        let (mut workspace, chart_id) = rig();
+        let store = workspace.store.clone();
+        let mut paper = PaperHost::load(store.clone());
+        let mut challenges = crate::host::challenge::ChallengeHost::load(store);
+        let attempt_id = challenges
+            .start(
+                &mut paper,
+                crate::model::challenge::verified_presets().remove(0),
+                "Bracket challenge".to_owned(),
+                1_000,
+            )
+            .unwrap();
+        let account_id = challenges.attempts()[0].paper_account_id;
+        workspace.challenge_host = Some(std::sync::Arc::new(std::sync::Mutex::new(challenges)));
+        workspace
+            .replay
+            .start(1_000, "BTCUSDT", vec![1_000, 1_100], None);
+        workspace.replay.challenge_attempt_id = Some(attempt_id);
+        workspace.replay.challenge_replay_started = true;
+        workspace.trade.open_panel();
+
+        let instrument =
+            crate::model::paper::PaperInstrument::chart("BTCUSDT", "BTCUSDT", DataSource::Binance);
+        paper.select_account(account_id).unwrap();
+        paper
+            .process_quote(crate::model::paper::PaperQuote {
+                instrument_key: instrument.key.clone(),
+                bid: Some(99.5),
+                ask: Some(100.5),
+                last: Some(100.0),
+                timestamp: crate::clock::now_ms(),
+                is_market_open: true,
+            })
+            .unwrap();
+        paper
+            .submit(PaperOrderRequest {
+                account_id,
+                instrument: instrument.clone(),
+                side: PaperOrderSide::Buy,
+                kind: PaperOrderType::Market,
+                quantity: 1.0,
+                limit_price: None,
+                stop_price: None,
+                time_in_force: PaperTimeInForce::GoodTilCanceled,
+                take_profit: Some(120.0),
+                stop_loss: Some(80.0),
+            })
+            .unwrap();
+
+        workspace.configure_paper_cards(&paper);
+        let bracket = paper.snapshot().working_brackets(account_id).remove(0);
+        let edit = bracket.edit(Some(121.0), Some(79.0)).unwrap();
+        workspace.charts[0].chart.paper.bracket_proposal = Some(edit.clone());
+        workspace
+            .apply_paper_bracket_leg(
+                &mut paper,
+                chart_id,
+                edit.clone(),
+                PaperOrderRole::TakeProfit,
+            )
+            .unwrap();
+
+        assert!(
+            workspace
+                .apply_paper_bracket_leg(&mut paper, chart_id, edit, PaperOrderRole::StopLoss)
+                .is_err(),
+            "the old proposal must still be rejected after the take profit changes"
+        );
+        workspace.configure_paper_cards(&paper);
+        let remaining = workspace.charts[0]
+            .chart
+            .paper
+            .bracket_proposal
+            .clone()
+            .unwrap();
+        workspace
+            .apply_paper_bracket_leg(&mut paper, chart_id, remaining, PaperOrderRole::StopLoss)
+            .unwrap();
+
+        let saved = workspace
+            .store
+            .lock()
+            .unwrap()
+            .paper_trading()
+            .unwrap()
+            .working_brackets(account_id)
+            .remove(0);
+        assert_eq!(saved.take_profit.as_ref().unwrap().price, 121.0);
+        assert_eq!(saved.stop_loss.as_ref().unwrap().price, 79.0);
     }
 
     #[test]
