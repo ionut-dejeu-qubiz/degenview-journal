@@ -40,6 +40,7 @@ impl IndicatorPicker {
         let ctx = ui.ctx().clone();
         let preview = self.previews.get(&ctx, entry);
         let missing = self.previews.is_missing(entry);
+        let screenshot = self.screenshot(&ctx, &entry.key);
 
         let mut child = ui.new_child(egui::UiBuilder::new().max_rect(inner));
         let ui = &mut child;
@@ -58,7 +59,9 @@ impl IndicatorPicker {
                 let width = ui.available_width();
                 let (art, _) = ui.allocate_exact_size(vec2(width, 150.0), Sense::hover());
                 kit::paint_well(ui, art, 8.0);
-                if missing || matches!(entry.key, EntryKey::Script(_)) {
+                if let Some(screenshot) = &screenshot {
+                    super::screenshots::paint(ui.painter(), art, screenshot);
+                } else if missing || matches!(entry.key, EntryKey::Script(_)) {
                     icons::paint(
                         ui.painter(),
                         Rect::from_center_size(art.center(), vec2(32.0, 32.0)),

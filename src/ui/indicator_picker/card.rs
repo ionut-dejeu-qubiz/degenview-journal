@@ -60,6 +60,7 @@ pub(super) fn card_ui(
     entry: &CatalogEntry,
     look: &CardLook,
     preview: Option<&preview::Preview>,
+    screenshot: Option<&egui::TextureHandle>,
 ) -> CardOutcome {
     let id = salt.with(("indicator_card", entry.key.stored()));
     let response = ui.interact(rect, id, Sense::click());
@@ -91,7 +92,9 @@ pub(super) fn card_ui(
         vec2(rect.width() - 12.0, PREVIEW_HEIGHT),
     );
     painter.rect_filled(art, 7.0, theme::well_fill());
-    if look.missing || matches!(entry.key, EntryKey::Script(_)) {
+    if let Some(screenshot) = screenshot {
+        super::screenshots::paint(painter, art, screenshot);
+    } else if look.missing || matches!(entry.key, EntryKey::Script(_)) {
         icons::paint(
             painter,
             Rect::from_center_size(art.center(), vec2(30.0, 30.0)),

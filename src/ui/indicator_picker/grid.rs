@@ -69,6 +69,10 @@ impl IndicatorPicker {
                             let look = host.look(entry);
                             let preview = self.previews.get(ui.ctx(), entry);
                             let missing = self.previews.is_missing(entry);
+                            let screenshot = ui
+                                .is_rect_visible(card)
+                                .then(|| self.screenshot(ui.ctx(), &entry.key))
+                                .flatten();
                             let outcome = card_ui(
                                 ui,
                                 self.salt,
@@ -82,6 +86,7 @@ impl IndicatorPicker {
                                     missing,
                                 },
                                 preview.as_deref(),
+                                screenshot.as_ref(),
                             );
                             if is_selected && scroll {
                                 ui.scroll_to_rect(card, None);

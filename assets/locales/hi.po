@@ -28424,3 +28424,12 @@ msgstr "Paper खाते मैनेज करें"
 #: src/ui/workspace/tool_sidebar.rs
 msgid "Hide Paper Accounts"
 msgstr "Paper खाते छिपाएँ"
+
+msgid "Save chart screenshot to the indicator gallery"
+msgstr "चार्ट का स्क्रीनशॉट इंडिकेटर गैलरी में सहेजें"
+
+msgid "Indicator screenshot saved"
+msgstr "इंडिकेटर का स्क्रीनशॉट सहेजा गया"
+
+msgid "Could not save the indicator screenshot."
+msgstr "इंडिकेटर का स्क्रीनशॉट सहेजा नहीं जा सका।"

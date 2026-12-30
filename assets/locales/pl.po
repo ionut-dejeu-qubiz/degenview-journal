@@ -30905,3 +30905,12 @@ msgstr "Zarządzaj kontami Paper"
 #: src/ui/workspace/tool_sidebar.rs
 msgid "Hide Paper Accounts"
 msgstr "Ukryj konta Paper"
+
+msgid "Save chart screenshot to the indicator gallery"
+msgstr "Zapisz zrzut wykresu w galerii wskaźników"
+
+msgid "Indicator screenshot saved"
+msgstr "Zapisano zrzut wskaźnika"
+
+msgid "Could not save the indicator screenshot."
+msgstr "Nie udało się zapisać zrzutu wskaźnika."

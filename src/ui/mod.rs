@@ -50,7 +50,7 @@ pub use chart::card::{
 };
 pub use chart::card::{ContextRequest, PlusButton, PlusSpot};
 pub use chart::card::{PendingScript, PickView, PointMove, SetupEvent, SetupView};
-pub use chart::card::{SnapshotError, SnapshotFrame};
+pub use chart::card::{SnapshotError, SnapshotFrame, SnapshotInput};
 pub use chart::card::{ViewMove, ViewStep};
 pub use chart::card::{table_cell_selected, take_table_cell_selected};
 pub use drawing::layer::{DrawingFrame, LinkRequest};

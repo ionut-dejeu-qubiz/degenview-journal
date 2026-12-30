@@ -31057,3 +31057,12 @@ msgstr ""
 #: src/ui/workspace/tool_sidebar.rs
 msgid "Hide Paper Accounts"
 msgstr ""
+
+msgid "Save chart screenshot to the indicator gallery"
+msgstr ""
+
+msgid "Indicator screenshot saved"
+msgstr ""
+
+msgid "Could not save the indicator screenshot."
+msgstr ""

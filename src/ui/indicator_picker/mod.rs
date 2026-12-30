@@ -10,6 +10,7 @@ mod footer;
 mod grid;
 mod host;
 mod preview;
+mod screenshots;
 mod sections;
 mod sidebar;
 
@@ -94,6 +95,7 @@ pub struct IndicatorPicker {
     focus_frames: u8,
     scroll_to_selected: bool,
     previews: Previews,
+    screenshots: std::collections::HashMap<String, screenshots::Screenshot>,
     /// A search that read script sources, kept until the query or the listing changes.
     searched: Option<Searched>,
 }
@@ -116,6 +118,7 @@ impl IndicatorPicker {
             focus_frames: 0,
             scroll_to_selected: false,
             previews: Previews::default(),
+            screenshots: Default::default(),
             searched: None,
         }
     }
@@ -135,6 +138,7 @@ impl IndicatorPicker {
         self.focus_frames = 0;
         self.selected = None;
         self.searched = None;
+        self.screenshots.clear();
         let (recents, section) = self
             .store
             .lock()

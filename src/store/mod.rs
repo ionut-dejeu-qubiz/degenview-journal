@@ -228,6 +228,10 @@ impl Store {
             CREATE TABLE IF NOT EXISTS window_group (
                 position INTEGER PRIMARY KEY,
                 tab_ids TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS script_chart_preview (
+                script_id TEXT PRIMARY KEY,
+                png BLOB NOT NULL
             );",
         )?;
         self.create_synced_revision()?;

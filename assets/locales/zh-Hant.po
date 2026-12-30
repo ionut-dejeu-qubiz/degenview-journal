@@ -28258,3 +28258,12 @@ msgstr "管理 Paper 帳戶"
 #: src/ui/workspace/tool_sidebar.rs
 msgid "Hide Paper Accounts"
 msgstr "隱藏 Paper 帳戶"
+
+msgid "Save chart screenshot to the indicator gallery"
+msgstr "將圖表截圖儲存到指標圖庫"
+
+msgid "Indicator screenshot saved"
+msgstr "指標截圖已儲存"
+
+msgid "Could not save the indicator screenshot."
+msgstr "無法儲存指標截圖。"

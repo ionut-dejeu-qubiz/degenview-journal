@@ -319,6 +319,10 @@ impl ChartCard {
         self.pine.has_valid_output(PREVIEW_INSTANCE)
     }
 
+    pub fn pine_preview_finished(&self, source: &str) -> bool {
+        self.pine.finished_output_for(PREVIEW_INSTANCE, source)
+    }
+
     /// The preview run's output (strategy report, alerts), for the Report tab.
     pub fn pine_visual(&self) -> Option<&VisualOutput> {
         self.pine.output(PREVIEW_INSTANCE)

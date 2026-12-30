@@ -202,6 +202,7 @@ pub enum TablePolicy {
 /// Classifies a document table. Unknown tables are local.
 pub fn table_policy(table: &str) -> TablePolicy {
     match table {
+        "script_chart_preview" => TablePolicy::Local("captured chart previews stay on this device"),
         "saved_view" => TablePolicy::Synced(EntityKind::Layout),
         "watchlist" => TablePolicy::Synced(EntityKind::Watchlist),
         "chart_template" => TablePolicy::Synced(EntityKind::ChartTemplate),

@@ -30228,3 +30228,12 @@ msgstr "Управлять счетами Paper"
 #: src/ui/workspace/tool_sidebar.rs
 msgid "Hide Paper Accounts"
 msgstr "Скрыть счета Paper"
+
+msgid "Save chart screenshot to the indicator gallery"
+msgstr "Сохранить снимок графика в галерее индикаторов"
+
+msgid "Indicator screenshot saved"
+msgstr "Снимок индикатора сохранён"
+
+msgid "Could not save the indicator screenshot."
+msgstr "Не удалось сохранить снимок индикатора."

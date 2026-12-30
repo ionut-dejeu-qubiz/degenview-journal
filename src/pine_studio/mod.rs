@@ -167,6 +167,9 @@ pub struct PineStudio {
     pub(crate) problems_copied: Option<Instant>,
     actions: Vec<PineStudioAction>,
     export: Option<Pending<(ScriptId, Option<PathBuf>)>>,
+    gallery_capture_requested: Option<ScriptId>,
+    gallery_capture: Option<Pending<Option<preview::capture::Screenshot>>>,
+    gallery_saved_at: Option<Instant>,
     /// The editor's themes, which the Theme menu lists and chooses from.
     themes: EditorThemeHost,
 }
@@ -212,6 +215,9 @@ impl PineStudio {
             cmds: Vec::new(),
             actions: Vec::new(),
             export: None,
+            gallery_capture_requested: None,
+            gallery_capture: None,
+            gallery_saved_at: None,
             problems_copied: None,
             // A placeholder that publishes nothing; the app's host comes through `new`.
             themes: EditorThemeHost::default(),
@@ -484,6 +490,7 @@ impl PineStudio {
             Duration::from_millis(1500)
         });
         self.ai_begin_frame(ctx);
+        self.poll_gallery_capture(ctx);
         let exported = self.export.as_mut().and_then(Pending::poll);
         if self
             .export
@@ -575,6 +582,7 @@ impl PineStudio {
                 ctx.request_repaint_after(editor::COMPILE_DELAY);
             }
         }
+        self.capture_saved_preview_when_ready(ctx);
         self.preview.tick(ctx);
         if self.prefs != self.saved_prefs {
             self.prefs.save(&self.shared);

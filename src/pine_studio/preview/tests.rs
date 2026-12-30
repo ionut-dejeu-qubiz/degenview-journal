@@ -455,6 +455,70 @@ fn run_script(preview: &mut PreviewState, screen: &mut Screen, input: &PreviewIn
 }
 
 #[test]
+fn saving_a_script_captures_its_updated_preview_automatically() {
+    let (mut studio, root) = crate::pine_studio::tests::manager("indicator-screenshot");
+    studio.first_load();
+    let script = studio
+        .scripts
+        .iter()
+        .find(|script| script.script_type == ScriptType::Strategy)
+        .unwrap()
+        .clone();
+    studio.open_script(&script.id);
+    studio.prefs.chart_visible = true;
+    studio.preview.take_newest(days(10_000, 200));
+    studio.preview.fetched_for = Some((studio.preview.market.clone(), studio.preview.timeframe));
+    studio.preview.last_fetch = Some(Instant::now());
+    let mut screen = Screen::new(egui::vec2(800.0, 600.0));
+    let mut script_input = input(&script.source, false);
+    script_input.script_type = ScriptType::Strategy;
+    run_script(&mut studio.preview, &mut screen, &script_input);
+
+    studio
+        .open
+        .as_mut()
+        .unwrap()
+        .editor
+        .source
+        .push_str("// Saved edit\n");
+    studio.save_open();
+    assert_eq!(
+        studio.gallery_capture_requested.as_deref(),
+        Some(script.id.as_str())
+    );
+    studio.capture_saved_preview_when_ready(&screen.ctx);
+    assert!(
+        studio.gallery_capture.is_none(),
+        "the old preview must not be captured"
+    );
+
+    script_input.source = studio.open.as_ref().unwrap().editor.source.clone();
+    let cmds = RefCell::new(Vec::new());
+    crate::service::work_queue::wait_until("the saved source did not render", || {
+        screen.run(Vec::new(), |ui| {
+            chart::chart(ui, &mut studio.preview, &script_input, &cmds)
+        });
+        studio.capture_saved_preview_when_ready(&screen.ctx);
+        studio.gallery_capture.is_some()
+    });
+    crate::service::work_queue::wait_until("the gallery screenshot did not save", || {
+        studio.poll_gallery_capture(&screen.ctx);
+        studio.gallery_capture.is_none()
+    });
+    let store = studio.shared.lock().unwrap();
+    let png = store.script_chart_preview(&script.id).unwrap().unwrap();
+    let decoded = image::load_from_memory_with_format(&png, image::ImageFormat::Png).unwrap();
+    assert!(decoded.width() > 0 && decoded.height() > 0);
+    assert!(
+        store
+            .script_chart_preview("other-script")
+            .unwrap()
+            .is_none()
+    );
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
 fn the_pointer_on_the_chart_leaves_a_crosshair_for_the_next_frame() {
     let mut preview = state();
     let mut screen = Screen::new(egui::vec2(800.0, 600.0));

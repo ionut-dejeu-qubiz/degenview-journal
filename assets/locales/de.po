@@ -28428,3 +28428,12 @@ msgstr "Paper-Konten verwalten"
 #: src/ui/workspace/tool_sidebar.rs
 msgid "Hide Paper Accounts"
 msgstr "Paper-Konten ausblenden"
+
+msgid "Save chart screenshot to the indicator gallery"
+msgstr "Chartbild in der Indikatorgalerie speichern"
+
+msgid "Indicator screenshot saved"
+msgstr "Indikatorbild gespeichert"
+
+msgid "Could not save the indicator screenshot."
+msgstr "Das Indikatorbild konnte nicht gespeichert werden."

@@ -35,6 +35,7 @@ pub(crate) enum Cmd {
     AddToChart(ScriptId),
     CreateAlert(ScriptId),
     Save,
+    CaptureGalleryPreview,
     /// An item of an Edit menu, run by the editor on its next frame.
     Edit(editor::EditAction),
     Reveal(degenview_pine::syntax::token::Diagnostic),
@@ -152,6 +153,7 @@ impl PineStudio {
             }
             Cmd::CreateAlert(id) => self.open_alert_sheet(&id),
             Cmd::Save => self.save_open(),
+            Cmd::CaptureGalleryPreview => self.capture_gallery_preview(ctx),
             Cmd::Edit(action) => {
                 self.edit_command(action);
                 // The editor runs it at the start of its next frame, which nothing else asks for.
@@ -303,6 +305,8 @@ impl PineStudio {
                     open.editor.mark_saved();
                     open.script_type = script.script_type;
                 }
+                self.gallery_capture_requested =
+                    (script.script_type != ScriptType::Library).then_some(id);
                 self.refresh();
             }
             Some(Err(crate::store::scripts::ScriptStoreError::ChangedOnDisk)) => {
@@ -323,7 +327,9 @@ impl PineStudio {
         self.debug.script_deleted(id);
         self.profiler.script_deleted(id);
         self.ai_forget_history(id);
-        self.with_store(|store| store.delete(id));
+        if self.with_store(|store| store.delete(id)).is_some() {
+            let _ = degenview_market_core::lock::lock(&self.shared).remove_script_chart_preview(id);
+        }
         self.refresh();
     }
 

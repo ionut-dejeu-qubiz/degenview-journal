@@ -30,8 +30,9 @@ a portfolio card is not a target) through `apply_indicator_action`, so undo is o
   seed, so a shuffle is repeatable and needs no random source). `sections` is pure and tested.
 - **Cards** show a generated chart (`preview.rs`): fixed synthetic bars, natives computed on the spot,
   each bundled script run once in the background on first open (`host::pine::batch`, on the work
-  queue) and cached; a saved script, or one whose run failed, gets a glyph. Never run a script on
-  the UI thread.
+  queue) and cached. A saved script shows its Pine Studio screenshot, if one has been captured.
+  Otherwise it gets a glyph, as does a bundled script whose run failed. Never run a script on the UI
+  thread.
 - **Detail panel** (dropped below 900pt of window): preview, description, author and license, a
   neutral "Add to chart" (never the accent colour), Favorite. A native indicator already on the
   chart offers "Remove from chart"; a script or bundled one "Add another copy".
@@ -58,6 +59,9 @@ if the section lists it. It is the only place to list, open, rename or delete sc
   instead of making another ("Open your copy").
 - A card's right-click menu is the script's actions (`library::script_actions`); the footer has New
   Script and the community scripts link; an empty library shows `library::empty_library::short`.
+- Saving an indicator or strategy captures its preview chart once the saved code has rendered.
+  The toolbar camera also refreshes the screenshot on demand. The shared picker shows the image on
+  the card and in its detail pane. Screenshots stay in the local store and load for visible previews.
 - The picker is drawn before the toolbar and editor so it gets arrows, Return and Esc first, and it
   closes if a sheet or prompt comes up.
 

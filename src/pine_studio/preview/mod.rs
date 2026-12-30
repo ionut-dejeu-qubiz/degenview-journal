@@ -22,6 +22,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
+pub(super) mod capture;
 pub(super) mod chart;
 mod fetch;
 mod header;

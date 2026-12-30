@@ -415,6 +415,16 @@ impl ChartRuns {
             .is_some_and(|run| run.last_valid.is_some())
     }
 
+    /// The latest requested run of this source finished successfully.
+    pub fn finished_output_for(&self, id: u64, source: &str) -> bool {
+        self.runs.get(&id).is_some_and(|run| {
+            run.source.as_ref() == source
+                && run.last_valid.is_some()
+                && run.busy_since.is_none()
+                && run.error.is_none()
+        })
+    }
+
     /// The instance's output as the script made it (strategy report, alerts), on the run's own bar
     /// numbers, once a script that compiled has computed one.
     pub fn output(&self, id: u64) -> Option<&VisualOutput> {

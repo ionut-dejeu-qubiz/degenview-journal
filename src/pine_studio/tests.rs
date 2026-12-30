@@ -7,7 +7,7 @@ use eframe::egui::{Event, pos2, vec2};
 use library::prefs::{ChartPosition, DrawerTab};
 use std::sync::{Arc, Mutex};
 
-fn manager(tag: &str) -> (PineStudio, PathBuf) {
+pub(super) fn manager(tag: &str) -> (PineStudio, PathBuf) {
     let root = std::env::temp_dir().join(format!("degenview-sm-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     let shared: SharedStore = Arc::new(Mutex::new(Store::open_in_memory().unwrap()));

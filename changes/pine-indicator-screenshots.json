@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "new",
+    "rank": 4,
+    "text": {
+      "en": "Saving an indicator or strategy in Pine Studio automatically adds a chart screenshot to its gallery entry.",
+      "de": "Beim Speichern eines Indikators oder einer Strategie in Pine Studio wird automatisch ein Chartbild zum Galerieeintrag hinzugefügt.",
+      "es": "Al guardar un indicador o una estrategia en Pine Studio, se añade automáticamente una captura del gráfico a su entrada en la galería.",
+      "hi": "Pine Studio में इंडिकेटर या रणनीति सहेजने पर उसका चार्ट स्क्रीनशॉट अपने आप गैलरी में जुड़ जाता है।",
+      "pl": "Zapisanie wskaźnika lub strategii w Pine Studio automatycznie dodaje zrzut wykresu do jego pozycji w galerii.",
+      "ru": "При сохранении индикатора или стратегии в Pine Studio снимок графика автоматически добавляется к записи в галерее.",
+      "zh": "在 Pine Studio 保存指标或策略时，图表截图会自动添加到对应的图库条目。",
+      "zh-Hant": "在 Pine Studio 儲存指標或策略時，圖表截圖會自動加入對應的圖庫項目。"
+    }
+  }
+]

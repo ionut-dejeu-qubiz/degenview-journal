@@ -9,6 +9,7 @@
 use super::Store;
 use super::scripts::ScriptStore;
 use crate::model::indicators::catalog::EntryKey;
+use rusqlite::OptionalExtension;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
@@ -37,6 +38,33 @@ impl PickerPlace {
 }
 
 impl Store {
+    pub fn script_chart_preview(&self, id: &str) -> rusqlite::Result<Option<Vec<u8>>> {
+        self.connection
+            .query_row(
+                "SELECT png FROM script_chart_preview WHERE script_id = ?1",
+                [id],
+                |row| row.get(0),
+            )
+            .optional()
+    }
+
+    pub fn save_script_chart_preview(&self, id: &str, png: &[u8]) -> rusqlite::Result<()> {
+        self.connection.execute(
+            "INSERT INTO script_chart_preview (script_id, png) VALUES (?1, ?2)
+             ON CONFLICT(script_id) DO UPDATE SET png = excluded.png",
+            rusqlite::params![id, png],
+        )?;
+        Ok(())
+    }
+
+    pub fn remove_script_chart_preview(&self, id: &str) -> rusqlite::Result<()> {
+        self.connection.execute(
+            "DELETE FROM script_chart_preview WHERE script_id = ?1",
+            [id],
+        )?;
+        Ok(())
+    }
+
     /// The sidebar section `place`'s picker was left on; `None` before one was chosen, or for one
     /// this build does not have. The section's type is the picker's.
     pub fn picker_section<T: DeserializeOwned>(&self, place: PickerPlace) -> Option<T> {

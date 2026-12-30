@@ -1,7 +1,8 @@
 //! The Pine Studio's bar, on the shared flat bar (`ui::kit::bar`) so it is as tall and looks like
 //! the chart's toolbar. Left to right: the market, timeframe (with the favorite timeframes) and
 //! history range the script is tried on (the preview chart's own controls, which used to sit over it) and the
-//! script button, which opens the indicator picker over the scripts. Its right end is empty: the panels and the
+//! script button, which opens the indicator picker over the scripts. The camera saves a gallery
+//! preview on the right. The panels and the
 //! preview chart's place are on the editor's rail (`rail`).
 
 use super::PineStudio;
@@ -21,6 +22,7 @@ use eframe::egui::{RectAlign, Response, Ui};
 enum BarAction {
     Market,
     Scripts,
+    CaptureGalleryPreview,
     Timeframe(TimeframePick),
     Range(BacktestRange),
 }
@@ -41,6 +43,8 @@ struct BarState {
     picker_open: bool,
     market_picker_open: bool,
     chart_visible: bool,
+    can_capture: bool,
+    capture_saved: bool,
     market: preview::Summary,
     /// The custom timeframes pinned in the picker.
     pinned: Vec<Timeframe>,
@@ -95,7 +99,22 @@ fn items(state: &BarState) -> (Vec<BarItem>, Vec<BarItem>) {
     .on_click(BarAction::Scripts);
     scripts.keep_label = true;
     left.push(Item::Button(scripts));
-    (left, Vec::new())
+    let capture = BarButton::new(
+        "gallery-preview",
+        if state.capture_saved {
+            tr!("Indicator screenshot saved")
+        } else {
+            tr!("Save chart screenshot to the indicator gallery")
+        },
+    )
+    .icon(if state.capture_saved {
+        Icon::Check
+    } else {
+        Icon::Camera
+    })
+    .enabled(state.can_capture)
+    .on_click(BarAction::CaptureGalleryPreview);
+    (left, vec![Item::Button(capture)])
 }
 
 /// The pull-down of the history ranges; the one picked this frame.
@@ -131,6 +150,10 @@ impl PineStudio {
             picker_open: self.picker.is_open(),
             market_picker_open: self.preview.picking_market(),
             chart_visible: self.prefs.chart_visible,
+            can_capture: self.can_capture_gallery_preview(),
+            capture_saved: self
+                .gallery_saved_at
+                .is_some_and(|at| at.elapsed().as_secs() < 3),
             market: self.preview.summary(),
             pinned,
             hidden,
@@ -165,6 +188,7 @@ impl PineStudio {
             match action {
                 BarAction::Market => self.preview.open_market_picker(),
                 BarAction::Scripts => self.cmds.push(Cmd::OpenScriptPicker),
+                BarAction::CaptureGalleryPreview => self.cmds.push(Cmd::CaptureGalleryPreview),
                 BarAction::Range(range) => self.preview.select_range(range),
                 BarAction::Timeframe(TimeframePick::Chart(timeframe)) => {
                     self.preview.select_timeframe(timeframe);
@@ -205,6 +229,8 @@ mod tests {
             picker_open: false,
             market_picker_open: false,
             chart_visible,
+            can_capture: script_open && chart_visible,
+            capture_saved: false,
             market: preview::Summary {
                 title: "BTCUSDT".to_owned(),
                 timeframe: Timeframe::DAY_1,
@@ -225,13 +251,6 @@ mod tests {
                 Item::Separator => None,
             })
             .collect()
-    }
-
-    #[test]
-    fn the_right_end_of_the_bar_is_empty() {
-        for open in [true, false] {
-            assert!(items(&state(open, true)).1.is_empty());
-        }
     }
 
     #[test]
