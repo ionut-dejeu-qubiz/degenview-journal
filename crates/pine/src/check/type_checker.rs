@@ -6,7 +6,7 @@ use std::collections::{HashMap, HashSet};
 use super::builtin_overloads;
 use super::builtin_types::{self, value_type_name};
 use super::callables::{Callables, Given, NoFit, Resolution};
-use super::types::{Ty, TyId, Types};
+use super::types::{Ty, TyId, Types, qualifier_fits};
 use crate::compiler::{registry, symbol_catalog};
 use crate::outputs::visuals::FillForm;
 use crate::syntax::ast::{
@@ -75,6 +75,9 @@ pub struct Checked {
     /// The calls of a builtin function's name that only the values can give to the script's own
     /// function or to the builtin (see `builtin_overloads`).
     pub either: HashSet<usize>,
+    /// The calls the script's own function takes only with the builtin's parameter names read as
+    /// places: for each, the arguments in the order of those places.
+    pub by_place: HashMap<usize, Vec<usize>>,
     /// The names (by source offset) whose history is read while they hold a value of a user type,
     /// an object or an enum.
     pub user_type_histories: HashSet<usize>,
@@ -82,6 +85,8 @@ pub struct Checked {
     pub constant_fills: HashSet<usize>,
     /// The form of each `fill()` call site, which says what its positional arguments are.
     pub fill_forms: HashMap<usize, FillForm>,
+    /// The `nz()` call sites that give an int, also where there is nothing to give it from.
+    pub int_nz: HashSet<usize>,
     /// The structures and functions that give something other than `na` where their last line
     /// gives nothing, by the source offset they start at (see [`Blank`]).
     pub blanks: HashMap<usize, Blank>,
@@ -120,9 +125,11 @@ pub struct TypeChecker {
     candidates: HashMap<usize, Vec<usize>>,
     maybe_builtin: HashSet<usize>,
     either: HashSet<usize>,
+    by_place: HashMap<usize, Vec<usize>>,
     user_type_histories: HashSet<usize>,
     constant_fills: HashSet<usize>,
     fill_forms: HashMap<usize, FillForm>,
+    int_nz: HashSet<usize>,
     blanks: HashMap<usize, Blank>,
     request_blanks: HashMap<usize, Blank>,
     /// What each callable gives where its body's last line gives nothing, like `returns`.
@@ -195,9 +202,11 @@ impl TypeChecker {
             candidates: HashMap::new(),
             maybe_builtin: HashSet::new(),
             either: HashSet::new(),
+            by_place: HashMap::new(),
             user_type_histories: HashSet::new(),
             constant_fills: HashSet::new(),
             fill_forms: HashMap::new(),
+            int_nz: HashSet::new(),
             blanks: HashMap::new(),
             request_blanks: HashMap::new(),
             returns_blank: vec![Blank::Na; callables_len],
@@ -229,9 +238,11 @@ impl TypeChecker {
             candidates: checker.candidates,
             maybe_builtin: checker.maybe_builtin,
             either: checker.either,
+            by_place: checker.by_place,
             user_type_histories: checker.user_type_histories,
             constant_fills: checker.constant_fills,
             fill_forms: checker.fill_forms,
+            int_nz: checker.int_nz,
             blanks: checker.blanks,
             request_blanks: checker.request_blanks,
         }
@@ -246,7 +257,9 @@ impl TypeChecker {
         self.candidates.clear();
         self.maybe_builtin.clear();
         self.either.clear();
+        self.by_place.clear();
         self.user_type_histories.clear();
+        self.int_nz.clear();
         self.blanks.clear();
         self.request_blanks.clear();
         self.bool_arguments.clear();
@@ -1213,12 +1226,18 @@ impl TypeChecker {
             return self.inferred_of(&ty, Some(Qualifier::Series));
         }
         match name {
-            "plot" => return self.inferred_of(&Ty::Plot, Some(Qualifier::Series)),
+            "plot" => {
+                self.check_plot_linestyle(arguments, &values);
+                return self.inferred_of(&Ty::Plot, Some(Qualifier::Series));
+            }
             "hline" => return self.inferred_of(&Ty::Hline, Some(Qualifier::Series)),
             "fill" => self.check_fill(arguments, &values, site),
             _ => {}
         }
         let result = builtin_types::call(name, arguments, &values, qualifier);
+        if name == "nz" && result.kind() == Some(ValueType::Int) {
+            self.int_nz.insert(site);
+        }
         if let Some(member) = name.strip_prefix("map.")
             && let Some((map, written)) = values.split_first()
         {
@@ -1439,7 +1458,8 @@ impl TypeChecker {
             && let Some(first) = values.first()
         {
             let receiver = self.ty_of(*first);
-            if let Some(typed) = self.collection_result(namespace, member, &receiver) {
+            if let Some(typed) = self.collection_result(namespace, member, &receiver, &values[1..])
+            {
                 return typed;
             }
         }
@@ -1460,7 +1480,14 @@ impl TypeChecker {
                 _ => Ty::Any,
             })
         } else if name == "array.from" {
-            values.first().map(|first| self.ty_of(*first))
+            // One float among numbers makes a float array.
+            let float = values
+                .iter()
+                .any(|value| value.kind() == Some(ValueType::Float));
+            values.first().map(|first| match self.ty_of(*first) {
+                Ty::Scalar(ValueType::Int) if float => Ty::Scalar(ValueType::Float),
+                first => first,
+            })
         } else if name == "str.split" {
             Some(Ty::Scalar(ValueType::String))
         } else {
@@ -1483,33 +1510,68 @@ impl TypeChecker {
         namespace: &str,
         member: &str,
         receiver: &Ty,
+        operands: &[Inferred],
     ) -> Option<Inferred> {
+        let int = Ty::Scalar(ValueType::Int);
         let ty = match (namespace, receiver, member) {
             // The same members as `builtin_types` names, called on the collection.
             ("array", Ty::Array(_), "includes" | "every" | "some")
             | ("map", Ty::Map(..), "contains") => Ty::Scalar(ValueType::Bool),
+            // Places in an array are ints, whatever it holds.
+            (
+                "array",
+                Ty::Array(_),
+                "indexof"
+                | "lastindexof"
+                | "binary_search"
+                | "binary_search_leftmost"
+                | "binary_search_rightmost",
+            ) => int,
+            // What is worked out from ints is an int to TradingView, an average too
+            // (`translate_light`, 2026-12-30).
+            (
+                "array",
+                Ty::Array(element),
+                "sum"
+                | "min"
+                | "max"
+                | "median"
+                | "mode"
+                | "range"
+                | "avg"
+                | "stdev"
+                | "variance"
+                | "percentile_nearest_rank"
+                | "percentile_linear_interpolation"
+                | "percentrank",
+            )
+            | (
+                "matrix",
+                Ty::Matrix(element),
+                "min" | "max" | "avg" | "median" | "mode" | "trace" | "det",
+            ) if **element == int => int,
+            ("array", Ty::Array(element), "abs" | "standardize") if **element == int => {
+                receiver.clone()
+            }
+            // With a second matrix, both must hold ints; a float scalar leaves an int matrix one.
+            ("matrix", Ty::Matrix(element), "sum" | "diff" | "mult" | "pow")
+                if **element == int =>
+            {
+                match self.ty_of(*operands.first()?) {
+                    Ty::Matrix(other) if *other == int => receiver.clone(),
+                    Ty::Scalar(ValueType::Int | ValueType::Float) => receiver.clone(),
+                    Ty::Array(other) if member == "mult" && *other == int => Ty::Array(other),
+                    _ => return None,
+                }
+            }
             ("matrix", Ty::Matrix(_), member) if member.starts_with("is_") => {
                 Ty::Scalar(ValueType::Bool)
             }
-            // A bool matrix gives bools back, singly or as arrays and matrices of them.
-            ("matrix", Ty::Matrix(element), "get") if **element == Ty::Scalar(ValueType::Bool) => {
-                (**element).clone()
-            }
-            ("matrix", Ty::Matrix(element), "row" | "col" | "remove_row" | "remove_col")
-                if **element == Ty::Scalar(ValueType::Bool) =>
-            {
+            // A matrix or map gives what it holds, singly or as arrays and matrices of it.
+            ("matrix", Ty::Matrix(element), "get")
+            | ("map", Ty::Map(_, element), "get" | "put" | "remove") => (**element).clone(),
+            ("matrix", Ty::Matrix(element), "row" | "col" | "remove_row" | "remove_col") => {
                 Ty::Array(element.clone())
-            }
-            ("matrix", Ty::Matrix(element), "submatrix" | "transpose")
-                if **element == Ty::Scalar(ValueType::Bool) =>
-            {
-                receiver.clone()
-            }
-            // A bool map gives bools back.
-            ("map", Ty::Map(_, element), "get" | "put" | "remove")
-                if **element == Ty::Scalar(ValueType::Bool) =>
-            {
-                (**element).clone()
             }
             (
                 "array",
@@ -1518,7 +1580,7 @@ impl TypeChecker {
             ) => (**element).clone(),
             ("array", Ty::Array(_), "copy" | "slice")
             | ("map", Ty::Map(..), "copy")
-            | ("matrix", Ty::Matrix(_), "copy") => receiver.clone(),
+            | ("matrix", Ty::Matrix(_), "copy" | "submatrix" | "transpose") => receiver.clone(),
             _ => return None,
         };
         Some(self.inferred_of(&ty, Some(Qualifier::Series)))
@@ -1608,6 +1670,10 @@ impl TypeChecker {
     /// `name(a, b)` where the script declares a function with a builtin function's name: one more
     /// overload of it. The script's runs when it takes the call; None leaves the call to the
     /// builtin. Where that rests on a value of a type nothing here can tell, the run decides.
+    ///
+    /// The builtin's parameter names reach the script's function too, each as the place it has in
+    /// the builtin: `nz(replacement = 2, source = 1)` calls an `nz(a, b)` with 1 and 2 (TradingView,
+    /// measured 2026-12-25).
     fn overload_of_builtin(
         &mut self,
         name: &str,
@@ -1617,8 +1683,25 @@ impl TypeChecker {
         range: SourceRange,
     ) -> Option<Inferred> {
         let ids = self.callables.above(name, range.start.offset, self.current);
-        let given = self.given(None, arguments, values);
-        let candidates = match self.callables.resolve_among(&ids, &given, false) {
+        let mut given = self.given(None, arguments, values);
+        let mut resolution = self.callables.resolve_among(&ids, &given, false);
+        if matches!(resolution, Resolution::NoFit(_))
+            && let Some(order) = builtin_overloads::places(name, arguments)
+        {
+            let mut written: Vec<Option<Given>> = given.into_iter().map(Some).collect();
+            given = (order.iter())
+                .filter_map(|&at| written[at].take())
+                .map(|given| Given {
+                    label: None,
+                    ..given
+                })
+                .collect();
+            resolution = self.callables.resolve_among(&ids, &given, false);
+            if !matches!(resolution, Resolution::NoFit(_)) {
+                self.by_place.insert(site, order);
+            }
+        }
+        let candidates = match resolution {
             Resolution::Selected(id) if self.callables.get(id).proves(&given) => {
                 return Some(self.select(id, site, range));
             }
@@ -1776,9 +1859,8 @@ impl TypeChecker {
         }
         self.builtin_methods
             .insert(site, format!("{namespace}.{member}"));
-        let _ = values;
         Some(
-            self.collection_result(namespace, member, receiver)
+            self.collection_result(namespace, member, receiver, values)
                 .unwrap_or(Inferred::Unknown),
         )
     }
@@ -2009,6 +2091,38 @@ impl TypeChecker {
                     value_type_name(kind)
                 ),
                 range,
+            );
+        }
+    }
+
+    /// `plot(linestyle =)` is fixed for the whole run: TradingView refuses one that is `simple` or
+    /// `series`, as a choice between the constants on a bar's prices is.
+    fn check_plot_linestyle(
+        &mut self,
+        arguments: &[crate::syntax::ast::Argument],
+        values: &[Inferred],
+    ) {
+        /// `linestyle` is the last of `plot()`'s parameters.
+        const POSITION: usize = 15;
+        let Some(index) = arguments
+            .iter()
+            .position(|argument| argument.name.as_deref() == Some("linestyle"))
+            .or_else(|| {
+                arguments
+                    .get(POSITION)
+                    .filter(|argument| argument.name.is_none())
+                    .map(|_| POSITION)
+            })
+        else {
+            return;
+        };
+        if !qualifier_fits(Some(Qualifier::Input), values[index].qualifier()) {
+            self.error(
+                "PINE3067",
+                "Argument 'linestyle' of 'plot' must be input or lower, but it changes from \
+                 bar to bar or with the symbol."
+                    .to_owned(),
+                arguments[index].value.range(),
             );
         }
     }

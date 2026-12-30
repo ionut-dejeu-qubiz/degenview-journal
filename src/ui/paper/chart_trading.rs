@@ -155,6 +155,7 @@ pub struct Pill {
     pub protection: bool,
     pub text: String,
     pub pnl: Option<(String, Color32)>,
+    /// What the close mark does; empty for a marker that has none.
     pub close_label: String,
 }
 

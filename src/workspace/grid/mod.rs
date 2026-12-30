@@ -330,6 +330,7 @@ impl ChartWorkspace {
                         });
                     }
                     let timeframe = chart.timeframe_in(shared_timeframe);
+                    let daily = (!timeframe.is_intraday()).then(|| chart.grid());
                     let replay_ms = self.replay.cut_for(chart, shared_timeframe);
                     chart.chart.set_series_cutoff(replay_ms);
                     chart.chart.set_replay_end(self.replay.end_ms());
@@ -446,6 +447,7 @@ impl ChartWorkspace {
                             )
                             .with_style_clipboard(style_clipboard)
                             .with_keys_blocked(dialog_open)
+                            .with_daily(daily)
                             .with_cursor(cursor)
                             .with_defaults(&drawing_defaults)
                             .with_preview(

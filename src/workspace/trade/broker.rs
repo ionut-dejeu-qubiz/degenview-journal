@@ -15,13 +15,14 @@ use eframe::egui;
 use crate::model::broker::chart::Unavailable;
 use crate::model::broker::prefs::BrokerPrefs;
 use crate::model::broker::ticket::{self as rules};
-use crate::model::chart::context::{LiveFacts, LiveOrderRequest};
+use crate::model::broker::venue::TradingVenue;
+use crate::model::chart::context::{LiveFacts, LiveOrderRequest, PaperAccess};
 use crate::model::chart::kind::ChartType;
 use crate::trading::backend::TradingBackend;
 #[cfg(broker_brackets_api)]
 use crate::trading::model::BracketLeg;
 use crate::trading::model::{MarketAccess, OrderClass};
-use crate::ui::broker::chart_trading::{BrokerOverlayAction, OrderLine};
+use crate::ui::broker::chart_trading::{BrokerOverlayAction, OrderLine, position_lines};
 use crate::ui::broker::panel::{self, PanelContext};
 use crate::ui::theme;
 use crate::workspace::ChartWorkspace;
@@ -161,6 +162,7 @@ impl ChartWorkspace {
                     live.lines.clear();
                     live.set_brackets(Vec::new());
                     live.set_ticket_bracket_draft(None);
+                    live.positions.clear();
                     live.bid = None;
                     live.ask = None;
                 }
@@ -298,7 +300,8 @@ impl ChartWorkspace {
                     Some(
                         Unavailable::NotAMarket
                         | Unavailable::OtherSource
-                        | Unavailable::UnknownMarket,
+                        | Unavailable::UnknownMarket
+                        | Unavailable::ReadOnly,
                     ) => None,
                     Some(reason) => Some(Err(reason)),
                 }
@@ -318,6 +321,7 @@ impl ChartWorkspace {
                 live.lines.clear();
                 live.set_brackets(Vec::new());
                 live.set_ticket_bracket_draft(None);
+                live.positions.clear();
                 live.bid = None;
                 live.ask = None;
                 continue;
@@ -337,6 +341,11 @@ impl ChartWorkspace {
                 live.ask = None;
             }
             live.show_lines = show_lines;
+            live.positions = lines
+                .positions
+                .into_iter()
+                .flat_map(position_lines)
+                .collect();
             live.lines = lines
                 .orders
                 .into_iter()
@@ -380,9 +389,23 @@ impl ChartWorkspace {
         }
     }
 
+    /// Whether the menu offers paper orders on this chart: never on a live venue's tab, which
+    /// includes one that is only read and so offers no live orders either.
+    pub(in crate::workspace) fn menu_paper_access(&self, chart: &Chart) -> PaperAccess {
+        if matches!(self.trade.venue, TradingVenue::Broker(_)) {
+            PaperAccess::Unsupported
+        } else {
+            Self::paper_access(chart)
+        }
+    }
+
     /// What the context menu needs to offer live orders on this chart, when a broker is active.
     pub(in crate::workspace) fn live_facts(&self, chart: &Chart) -> Option<LiveFacts> {
         let (backend, _) = self.active_broker()?;
+        // Nothing is ordered through a venue that is only read, so the menu offers nothing.
+        if backend.read_only() {
+            return None;
+        }
         let market = Self::broker_market(chart);
         let unavailable = backend.chart_unavailable(market.as_ref(), self.replay_blocks_trading());
         let rules = market
@@ -1149,6 +1172,18 @@ mod tests {
         assert!(
             !line.can_cancel && !line.can_edit,
             "nothing more can be asked of it"
+        );
+    }
+
+    #[test]
+    fn a_venue_that_only_reads_offers_neither_live_nor_paper_orders_in_the_menu() {
+        let ((_, _, hub), _turn) = shared();
+        let mut workspace = workspace(hub);
+        workspace.trade.venue = TradingVenue::Broker(degenview_brokers::bingx::perp::ID);
+        assert!(workspace.live_facts(&workspace.charts[0]).is_none());
+        assert_eq!(
+            workspace.menu_paper_access(&workspace.charts[0]),
+            PaperAccess::Unsupported
         );
     }
 

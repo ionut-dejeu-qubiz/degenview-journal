@@ -155,7 +155,8 @@ pub fn empty_orders(ui: &mut egui::Ui) {
 }
 
 /// The table of `rows`. `selected` holds the ids ticked for a bulk cancel; ids that are no longer
-/// working are dropped from it. Editing is offered only when `allow_edit`.
+/// working are dropped from it. Editing is offered only when `allow_edit`; a row that can neither be
+/// edited nor cancelled where nothing is allowed shows no buttons at all.
 pub fn orders(
     ui: &mut egui::Ui,
     scope: &str,
@@ -286,7 +287,7 @@ pub fn orders(
                     actions.push(OrderAction::Check(row.id.clone()));
                 }
             }
-            9 if row.working => {
+            9 if row.working && (allow_edit || row.can_cancel) => {
                 if allow_edit {
                     let hint = row.edit_hint.as_deref();
                     let pencil = ui

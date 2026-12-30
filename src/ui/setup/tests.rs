@@ -686,6 +686,7 @@ const KNOWN: [&str; 12] = [
     "Oanda",
     "Tiingo",
     "dxFeed",
+    "tastytrade",
     "CoinMarketCap",
     "SEC EDGAR",
     "MetaTrader 5",

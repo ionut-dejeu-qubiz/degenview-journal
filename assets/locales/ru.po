@@ -653,6 +653,10 @@ msgid ""
 msgstr "День — это дата UTC: Колумбийская биржа торгует с 09:30 до 16:00 по времени Нью-Йорка."
 
 #: src/ui/chart/session_stats_view/result.rs
+msgid "A day is a UTC date: India's National Stock Exchange trades from 09:15 to 15:30 in Mumbai."
+msgstr "День — это дата по UTC: Национальная фондовая биржа Индии торгует с 09:15 до 15:30 по Мумбаи."
+
+#: src/ui/chart/session_stats_view/result.rs
 msgid ""
 "A day is a UTC date: the Saudi Exchange trades from 10:00 to 15:00 in "
 "Riyadh."
@@ -4183,6 +4187,14 @@ msgstr "Свернуть раздел"
 #: src/model/session_stats/mod.rs
 msgid "Colombian exchange days"
 msgstr "Биржевые дни Колумбии"
+
+#: src/model/session_stats/mod.rs
+msgid "Indian exchange days"
+msgstr "Дни индийской биржи"
+
+#: src/ui/chart/symbol_picker/mod.rs
+msgid "Indian indices"
+msgstr "Индексы Индии"
 
 #: src/ui/drawing/properties/style.rs
 msgid "Color"
@@ -7937,12 +7949,8 @@ msgid "Hide Others"
 msgstr "Скрыть остальные"
 
 #: src/ui/workspace/tool_sidebar.rs
-msgid "Hide Paper Trading"
-msgstr "Скрыть демо-торговлю"
-
-#: src/ui/workspace/tool_sidebar.rs
-msgid "Hide Paper Trading panel"
-msgstr "Скрыть панель демо-торговли"
+msgid "Hide trading panel"
+msgstr "Скрыть панель торговли"
 
 #: src/pine_studio/menu_bar/view.rs
 msgid "Hide Preview Chart"
@@ -9735,10 +9743,6 @@ msgstr "Загрузка «{name}»…"
 msgid "Loading…"
 msgstr "Загрузка…"
 
-#: src/ui/replay/date_sheet.rs
-msgid "Local time"
-msgstr "Местное время"
-
 #: src/ui/settings/storage.rs
 msgid "Location"
 msgstr "Расположение"
@@ -10958,8 +10962,8 @@ msgid "No data arrived. The server's last message: {message}"
 msgstr "Данные не пришли. Последнее сообщение сервера: {message}"
 
 #: src/service/provider_message.rs
-msgid "No data is available for {symbol} on Alpaca's free {feed} feed."
-msgstr "Нет данных по {symbol} в бесплатной ленте {feed} от Alpaca."
+msgid "No data is available for {symbol} on Alpaca's {feed} feed."
+msgstr "Нет данных по {symbol} в ленте {feed} от Alpaca."
 
 #: src/ui/chart/symbol_picker/results.rs
 msgid "No data series yet"
@@ -12377,7 +12381,6 @@ msgstr "Разделители панелей"
 msgid "Panning one chart moves the others to the same point in time."
 msgstr "Перемещение одного графика сдвигает остальные к той же точке времени."
 
-#: src/ui/workspace/tool_sidebar.rs
 msgid "Paper Trading"
 msgstr "Демо-торговля"
 
@@ -12873,6 +12876,10 @@ msgstr "Ломаная линия"
 #: src/ui/chart/indicator_picker/sections.rs src/ui/chart/symbol_picker/mod.rs
 msgid "Popular"
 msgstr "Популярные"
+
+#: src/ui/portfolio/asset_picker.rs
+msgid "Popular US stocks and ETFs"
+msgstr "Популярные акции США и ETF"
 
 #: src/ui/portfolio/asset_picker.rs
 msgid "Popular US stocks and ETFs · free IEX feed"
@@ -15653,8 +15660,12 @@ msgid "Show Next Tab"
 msgstr "Показать следующую вкладку"
 
 #: src/ui/workspace/tool_sidebar.rs
-msgid "Show Paper Trading panel"
-msgstr "Показать панель демо-торговли"
+msgid "Show trading panel"
+msgstr "Показать панель торговли"
+
+#: src/ui/workspace/tool_sidebar.rs
+msgid "Trading panel"
+msgstr "Панель торговли"
 
 #: src/pine_studio/menu_bar/view.rs
 msgid "Show Preview Chart"
@@ -16100,6 +16111,10 @@ msgstr "Малая выборка"
 #: src/ui/replay/date_sheet.rs
 msgid "Snaps to the bar at {date} {time}"
 msgstr "Привязывается к бару {date} {time}"
+
+#: src/ui/replay/date_sheet.rs
+msgid "Snaps to the bar on {date}"
+msgstr "Привязывается к бару {date}"
 
 #: src/ui/settings/window.rs
 msgid "Snapshots"
@@ -18848,8 +18863,8 @@ msgid "Time levels"
 msgstr "Уровни времени"
 
 #: src/ui/replay/bar.rs
-msgid "Time of the replay cursor, in your time zone"
-msgstr "Время курсора реплея в вашем часовом поясе"
+msgid "Time of the replay cursor"
+msgstr "Время курсора реплея"
 
 #: src/ui/drawing/properties/style.rs
 msgid "Time range"
@@ -24669,8 +24684,8 @@ msgstr "Часовой пояс графика"
 msgid "Time zone of the data"
 msgstr "Часовой пояс данных"
 
-msgid "Time zone shown on chart scales and tooltips."
-msgstr "Часовой пояс на шкалах и подсказках графика."
+msgid "Time zone for charts, replay, order history and alerts."
+msgstr "Часовой пояс графиков, реплея, истории ордеров и оповещений."
 
 msgid "Same as system"
 msgstr "Как в системе"
@@ -26176,6 +26191,10 @@ msgstr "Объём"
 msgctxt "symbol picker tab"
 msgid "Options"
 msgstr "Опционы"
+
+#: src/ui/chart/session_menu.rs
+msgid "Intraday bars of this session may be 15 minutes late."
+msgstr "Внутридневные свечи этой сессии могут приходить с задержкой 15 минут."
 
 msgid "The night is Blue Ocean's, one overnight venue."
 msgstr "Ночь — данные Blue Ocean, одной из ночных площадок."
@@ -28022,6 +28041,10 @@ msgstr "Ответы от"
 msgid "Draw the trades from my CSV file on this chart"
 msgstr "Нанеси на этот график сделки из моего CSV-файла"
 
+#: src/ui/doji/transcript.rs
+msgid "Turn my trading strategy into a backtest"
+msgstr "Превратить мою торговую стратегию в бэктест"
+
 #: src/ui/settings/window.rs
 msgid "Choose the AI behind Doji, with your Claude subscription or your own key, and what it may do on its own."
 msgstr "Выберите ИИ для Doji, по подписке Claude или со своим ключом, и что он может делать самостоятельно."
@@ -28874,6 +28897,14 @@ msgstr "MetaTrader помечает свечи временем брокера. 
 msgid "Not a MetaTrader 5 symbol like EURUSD"
 msgstr "Это не инструмент MetaTrader 5 вида EURUSD"
 
+#: src/model/watchlist/text.rs
+msgid "CoinGecko coins are written by their id, like bitcoin or wrapped-bitcoin"
+msgstr "Монеты CoinGecko записываются их идентификатором, например bitcoin или wrapped-bitcoin"
+
+#: src/model/watchlist/text.rs
+msgid "DEXScreener markets are written as a pool address, like solana/ADDRESS"
+msgstr "Рынки DEXScreener записываются адресом пула, например solana/АДРЕС"
+
 #: src/service/provider_message.rs
 #: src/ui/settings/metatrader.rs
 msgid "Open MetaTrader 5 and sign in to see its prices"
@@ -29191,8 +29222,8 @@ msgstr "Бесплатное демо"
 msgid "Kept in the system's password storage. Leave empty to keep the saved one."
 msgstr "Хранится в системном хранилище паролей. Оставьте пустым, чтобы сохранить прежний."
 
-msgid "Chart markets from dxFeed: its public demo, or the data your own dxFeed account has."
-msgstr "Графики рынков из dxFeed: открытая демоверсия или данные вашего собственного счёта dxFeed."
+msgid "Chart markets from dxFeed: its public demo, or the data your dxFeed or tastytrade account has."
+msgstr "Графики рынков из dxFeed: открытая демоверсия или данные вашего счёта dxFeed или tastytrade."
 
 msgid "Enter the whole address, starting with wss://"
 msgstr "Введите адрес целиком, начиная с wss://"
@@ -29294,10 +29325,386 @@ msgstr "Дайте ключу доступ на чтение к «Unified accoun
 msgid "Demo keys read and trade the demo account only. No real money is involved."
 msgstr "Демо-ключи читают и торгуют только на демо-счёте. Реальные деньги не участвуют."
 
+#: src/pine_studio/drawer/figures.rs
+#: src/ui/pine/report.rs
+msgid "Buy & hold"
+msgstr "Купить и держать"
+
+#: src/ui/pine/metric_help.rs
+msgid "Profit of the closed trades after costs. The percentage also counts open positions."
+msgstr "Прибыль закрытых сделок после издержек. Процент учитывает и открытые позиции."
+
+#: src/ui/pine/metric_help.rs
+msgid "Share of the closed trades that made money. How large the wins and losses are matters as much."
+msgstr "Доля закрытых сделок с прибылью. Не менее важно, насколько велики выигрыши и убытки."
+
+#: src/ui/pine/metric_help.rs
+msgid "Total gains divided by total losses. Above 1 the trades made money, below 1 they lost it."
+msgstr "Сумма прибылей, делённая на сумму убытков. Выше 1 сделки заработали, ниже 1 потеряли."
+
+#: src/ui/pine/metric_help.rs
+msgid "The largest fall of the equity from a peak, in percent of that peak and in money. Smaller is better."
+msgstr "Самое большое падение капитала от пика, в процентах от этого пика и в деньгах. Чем меньше, тем лучше."
+
+#: src/ui/pine/metric_help.rs
+msgid "How many trades were closed. The fewer there are, the less the other figures prove. A partial exit counts as a trade of its own."
+msgstr "Сколько сделок закрыто. Чем их меньше, тем меньше доказывают остальные показатели. Частичный выход считается отдельной сделкой."
+
+#: src/ui/pine/metric_help.rs
+msgid "Net profit per closed trade. A small one can vanish with higher costs."
+msgstr "Чистая прибыль на одну закрытую сделку. Небольшая может исчезнуть при более высоких издержках."
+
+#: src/ui/pine/metric_help.rs
+msgid "Gain or loss of the positions still open at the last bar. It is not final until they close."
+msgstr "Прибыль или убыток позиций, ещё открытых на последнем баре. До их закрытия результат не окончательный."
+
+#: src/ui/pine/metric_help.rs
+msgid "The account at the last bar, open positions included."
+msgstr "Счёт на последнем баре вместе с открытыми позициями."
+
+#: src/ui/pine/metric_help.rs
+msgid "Return from buying at the first trade's entry price and holding to the last bar, without costs."
+msgstr "Доходность, если купить по цене входа первой сделки и держать до последнего бара, без издержек."
+
+#: src/ui/pine/metric_help.rs
+msgid "What each order is charged, as the script sets it. With none, the result leaves out fees a real account pays."
+msgstr "Сколько берётся с каждого ордера, как задано в скрипте. Если комиссии нет, результат не учитывает расходы, которые несёт реальный счёт."
+
+#: src/ui/pine/metric_help.rs
+msgid "How many ticks worse market and stop orders fill, as the script sets it. With none, the result assumes perfect fills."
+msgstr "На сколько тиков хуже исполняются рыночные и стоп-ордера, как задано в скрипте. Если проскальзывания нет, результат предполагает идеальное исполнение."
+
+#: src/ui/pine/metric_help.rs
+msgid "Average monthly return of the trades above the risk-free rate, divided by how much the returns vary. Runs under three months use daily returns. Needs at least two trades. Higher is better."
+msgstr "Средняя месячная доходность сделок сверх безрисковой ставки, делённая на разброс доходностей. Если прогон короче трёх месяцев, берутся дневные доходности. Нужны минимум две сделки. Чем выше, тем лучше."
+
+#: src/ui/pine/metric_help.rs
+msgid "Like the Sharpe ratio, but only returns below the risk-free rate count as risk. Higher is better."
+msgstr "Как коэффициент Шарпа, но риском считаются только доходности ниже безрисковой ставки. Чем выше, тем лучше."
+
+#: src/ui/pine/metric_help.rs
+msgid "Yearly growth divided by the deepest fall from a peak in percent. Above 1 a year's growth exceeds that fall, below 0 the account shrank."
+msgstr "Годовой рост, делённый на самое глубокое падение от пика в процентах. Выше 1 рост за год больше этого падения, ниже 0 счёт уменьшился."
+
+#: src/ui/pine/metric_help.rs
+msgid "Returns of the good days added up, divided by those of the bad days, open positions included. Above 1 the good days outweigh the bad. A bar longer than a day counts as one."
+msgstr "Сумма доходностей хороших дней, делённая на сумму доходностей плохих, с учётом открытых позиций. Выше 1 перевешивают хорошие дни. Бар длиннее дня считается за один день."
+
+#: src/ui/pine/metric_help.rs
+msgid "Growth of the account per year, compounded, over all the bars of the run, those before the first trade included."
+msgstr "Рост счёта за год с учётом сложного процента, по всем барам прогона, включая бары до первой сделки."
+
+#: src/ui/pine/metric_help.rs
+msgid "How much the daily returns vary, scaled to a year, open positions included. Lower means a steadier account. A bar longer than a day gives one return."
+msgstr "Насколько меняются дневные доходности, в пересчёте на год, с учётом открытых позиций. Чем меньше, тем ровнее счёт. Бар длиннее дня даёт одну доходность."
+
+#: src/ui/pine/metric_help.rs
+msgid "What the account made, divided by its largest drawdown in money. Above 1 it made more than that fall, below 0 it lost."
+msgstr "Сколько заработал счёт, делённое на его наибольшую просадку в деньгах. Выше 1 он заработал больше этого падения, ниже 0 потерял."
+
+#: src/ui/pine/metric_help.rs
+msgid "The average winning trade divided by the average losing one. Below 1 the strategy has to win more often than it loses."
+msgstr "Средняя прибыльная сделка, делённая на среднюю убыточную. Ниже 1 стратегии нужно выигрывать чаще, чем проигрывать."
+
+#: src/ui/pine/metric_help.rs
+msgid "The middle result of the simulation: half the runs ended above it, half below."
+msgstr "Середина результатов симуляции: половина прогонов закончилась выше, половина ниже."
+
+#: src/ui/pine/metric_help.rs
+msgid "About 5% of the runs ended at this result or worse."
+msgstr "Около 5% прогонов закончились таким результатом или хуже."
+
+#: src/ui/pine/metric_help.rs
+msgid "About 5% of the runs ended at this result or better."
+msgstr "Около 5% прогонов закончились таким результатом или лучше."
+
+#: src/ui/pine/metric_help.rs
+msgid "Share of the runs that ended with less than the starting capital. Zero does not rule out a loss in trading."
+msgstr "Доля прогонов, которые закончились с капиталом ниже начального. Ноль не исключает убытка в торговле."
+
+#: src/ui/pine/metric_help.rs
+msgid "The middle of the runs' largest drawdowns: half of them fell deeper."
+msgstr "Середина наибольших просадок по прогонам: половина падала глубже."
+
+#: src/ui/pine/metric_help.rs
+msgid "About 5% of the runs fell deeper than this at some point."
+msgstr "Около 5% прогонов в какой-то момент падали глубже."
+
+#: src/pine_studio/drawer/figures.rs
+msgid "CAGR and Calmar need a run of 30 days, Omega and annual volatility 30 daily returns."
+msgstr "Для CAGR и коэффициента Кальмара нужен прогон в 30 дней, для Омеги и волатильности за год — 30 дневных доходностей."
+
+#: src/ui/pine/metric_help.rs
+msgid "Annual volatility"
+msgstr "Волатильность за год"
+
+#: src/ui/pine/metric_help.rs
+msgid "Avg win / avg loss"
+msgstr "Ср. прибыль / ср. убыток"
+
+#: src/ui/pine/metric_help.rs
+msgid "CAGR"
+msgstr "CAGR"
+
+#: src/ui/pine/metric_help.rs
+msgid "Calmar"
+msgstr "Коэф. Кальмара"
+
+#: src/ui/pine/metric_help.rs
+msgid "Omega"
+msgstr "Коэф. Омега"
+
+#: src/ui/pine/metric_help.rs
+msgid "Recovery factor"
+msgstr "Фактор восстановления"
+
+#: src/pine_studio/drawer/figures.rs
+msgid "Risk and return"
+msgstr "Риск и доходность"
+
+#: src/ui/pine/metric_help.rs
+msgid "Sharpe"
+msgstr "Коэф. Шарпа"
+
+#: src/ui/pine/metric_help.rs
+msgid "Sortino"
+msgstr "Коэф. Сортино"
+
+#: src/pine_studio/drawer/figures.rs
+#: src/ui/pine/report.rs
+msgid "Slippage"
+msgstr "Проскальзывание"
+
+#: src/ui/pine/report.rs
+msgid "{amount} per order"
+msgstr "{amount} за ордер"
+
+#: src/ui/pine/report.rs
+msgid "{amount} per contract"
+msgstr "{amount} за контракт"
+
+#: src/ui/pine/report.rs
+msgid "{count} tick"
+msgid_plural "{count} ticks"
+msgstr[0] "{count} тик"
+msgstr[1] "{count} тика"
+msgstr[2] "{count} тиков"
+
+#: src/trading/broker/backend.rs
+msgid "Available margin"
+msgstr "Доступная маржа"
+
+#: src/ui/settings/broker_words.rs
+msgid "Create a new API key, preferably on a sub-account: BingX uses the same key for its demo and for real trading."
+msgstr "Создайте новый API-ключ, лучше на субаккаунте: BingX использует один и тот же ключ для демо и для реальной торговли."
+
+#: src/ui/settings/broker_words.rs
+msgid "Create a new API key. BingX makes a new key read-only, and that is what DegenView needs: it only reads your futures account."
+msgstr "Создайте новый API-ключ. BingX создаёт новые ключи только для чтения, а DegenView больше и не нужно: он только читает ваш фьючерсный счёт."
+
+#: src/ui/settings/broker_words.rs
+msgid "DegenView only reads the demo account. The same key also reaches your real account and may trade there, so restrict it to your IP address and keep it private."
+msgstr "DegenView только читает демосчёт. Тот же ключ открывает и реальный счёт, и с ним там можно торговать, поэтому ограничьте его своим IP-адресом и держите в секрете."
+
+#: src/ui/settings/broker_words.rs
+msgid "DegenView only reads this account. Withdrawal and transfer permissions are never needed."
+msgstr "DegenView только читает этот счёт. Права на вывод и переводы никогда не нужны."
+
+#: src/trading/broker/backend.rs
+msgid "Experimental: reads your {broker} account. Orders are not placed from here."
+msgstr "Экспериментально: читает ваш счёт {broker}. Заявки отсюда не выставляются."
+
+#: src/trading/broker/backend.rs
+msgid "Free to open new positions"
+msgstr "Свободно для открытия новых позиций"
+
+#: src/trading/broker/backend.rs
+msgid "Held by open positions and orders"
+msgstr "Занято открытыми позициями и заявками"
+
+#: src/workspace/trade/broker.rs
+msgid "LIQUIDATION"
+msgstr "ЛИКВИДАЦИЯ"
+
+#: src/workspace/trade/broker.rs
+msgid "LIVE LONG"
+msgstr "РЕАЛ ЛОНГ"
+
+#: src/workspace/trade/broker.rs
+msgid "LIVE SHORT"
+msgstr "РЕАЛ ШОРТ"
+
+#: src/ui/settings/broker_words.rs
+msgid "Enable reading and perpetual futures trading, which BingX asks for on its demo. Leave withdrawals and every transfer permission off. DegenView only reads your demo account."
+msgstr "Включите чтение и торговлю бессрочными фьючерсами: этого BingX требует на демосчёте. Оставьте вывод и все права на переводы выключенными. DegenView только читает ваш демосчёт."
+
+#: src/ui/settings/broker_words.rs
+msgid "Leave trading, withdrawals and every transfer permission off. If BingX then refuses to show your futures account, enable perpetual futures trading for the key: BingX may require it even to read. DegenView still sends no order."
+msgstr "Оставьте торговлю, вывод и все права на переводы выключенными. Если тогда BingX не покажет фьючерсный счёт, включите для ключа торговлю бессрочными фьючерсами: BingX может требовать это даже для чтения. DegenView всё равно не отправляет заявки."
+
+#: src/ui/broker/positions.rs
+msgid "Liquidation"
+msgstr "Ликвидация"
+
+#: src/trading/broker/backend.rs
+msgid "Maker / taker"
+msgstr "Мейкер / тейкер"
+
+#: src/trading/broker/backend.rs
+msgid "Open positions"
+msgstr "Открытые позиции"
+
+#: src/ui/broker/positions.rs
+msgid "Positions not read yet"
+msgstr "Позиции ещё не прочитаны"
+
+#: src/ui/broker/positions.rs
+msgid "Positions opened at the broker show up here."
+msgstr "Здесь появляются позиции, открытые у брокера."
+
+#: src/trading/broker/backend.rs
+msgid "Positions were last read {count} second ago."
+msgid_plural "Positions were last read {count} seconds ago."
+msgstr[0] "Позиции прочитаны {count} секунду назад."
+msgstr[1] "Позиции прочитаны {count} секунды назад."
+msgstr[2] "Позиции прочитаны {count} секунд назад."
+
+#: src/trading/broker/backend.rs
+msgid "Profit or loss of the open positions at the mark price"
+msgstr "Прибыль или убыток открытых позиций по цене маркировки"
+
+#: src/model/broker/ticket.rs
+msgid "Stop-market"
+msgstr "Стоп-маркет"
+
+#: src/model/broker/ticket.rs
+msgid "Take-profit"
+msgstr "Тейк-профит"
+
+#: src/model/broker/ticket.rs
+msgid "Take-profit market"
+msgstr "Тейк-профит по рынку"
+
+#: src/ui/broker/positions.rs
+msgid "They show up once the broker answers."
+msgstr "Они появятся, когда брокер ответит."
+
+#: src/model/broker/chart.rs
+#: src/trading/broker/backend.rs
+msgid "This connection only reads. Orders are not placed from here."
+msgstr "Это подключение только читает данные. Заявки отсюда не выставляются."
+
+#: src/trading/broker/backend.rs
+msgid "Used margin"
+msgstr "Использованная маржа"
+
+#: src/workspace/trade/broker.rs
+msgid "{size} @ {price}"
+msgstr "{size} @ {price}"
+
+#: src/ui/broker/positions.rs
+msgctxt "margin mode"
+msgid "Cross"
+msgstr "Кросс"
+
+#: src/ui/broker/positions.rs
+msgctxt "margin mode"
+msgid "Isolated"
+msgstr "Изолированная"
+
+#: src/ui/broker/positions.rs
+msgctxt "position side"
+msgid "LONG"
+msgstr "ЛОНГ"
+
+#: src/ui/broker/positions.rs
+msgctxt "position side"
+msgid "SHORT"
+msgstr "ШОРТ"
+
+#: src/ui/settings/brokers.rs
+msgid "Add an API key to view your account"
+msgstr "Добавьте API-ключ, чтобы видеть свой счёт"
+
+msgid "{size} @ {price} · out of date"
+msgstr "{size} @ {price} · устарело"
+
+msgid "{asset} equity"
+msgstr "Средства в {asset}"
+
+msgid "Available {available}, used {used}"
+msgstr "Доступно {available}, использовано {used}"
+
+msgid "Reconnecting ({reason}). What is shown may be out of date."
+msgstr "Переподключение ({reason}). Показанные данные могли устареть."
+
+#: src/ui/broker/panel.rs
+msgid "Connect this broker in Settings ▸ Brokers to see your account here."
+msgstr "Подключите этого брокера в Настройки ▸ Брокеры, чтобы видеть здесь свой счёт."
+
+#: src/ui/trade/order_sheet/mod.rs
+msgid "Connect it in Settings to see your account here."
+msgstr "Подключите его в настройках, чтобы видеть здесь свой счёт."
+
+#: src/ui/settings/dxfeed.rs
+msgid "Create an OAuth application with the read scope at tastytrade (Manage ▸ My Profile ▸ API), then a grant for it. DegenView fetches the daily quote token itself."
+msgstr "Создайте в tastytrade OAuth-приложение с правом read (Manage ▸ My Profile ▸ API), затем grant для него. DegenView сам получает ежедневный токен котировок."
+
+#: src/ui/settings/dxfeed.rs
+msgid "Open tastytrade"
+msgstr "Открыть tastytrade"
+
+#: src/ui/settings/dxfeed.rs
+msgid "Client secret"
+msgstr "Секрет клиента"
+
+#: src/ui/settings/dxfeed.rs
+msgid "Refresh token"
+msgstr "Токен обновления"
+
+#: src/ui/settings/dxfeed.rs
+msgid "Both are kept in the system's password storage. Leave empty to keep the saved ones."
+msgstr "Оба хранятся в системном хранилище паролей. Оставьте пустыми, чтобы сохранить прежние."
+
+#: src/ui/settings/dxfeed.rs
+msgid "Signing in…"
+msgstr "Вход…"
+
+#: src/ui/settings/dxfeed.rs
+msgid "Signed in to tastytrade."
+msgstr "Выполнен вход в tastytrade."
+
+#: src/ui/settings/dxfeed.rs
+msgid "Remove credentials"
+msgstr "Удалить учётные данные"
+
+#: src/ui/settings/dxfeed.rs
+msgid "tastytrade did not accept the client secret or refresh token."
+msgstr "tastytrade не принял секрет клиента или токен обновления."
+
+#: src/ui/settings/dxfeed.rs
+msgid "tastytrade could not be reached. It will be tried again."
+msgstr "Не удалось связаться с tastytrade. Будет повторная попытка."
+
+#: src/ui/settings/dxfeed.rs
+msgid "tastytrade did not give a quote token."
+msgstr "tastytrade не выдал токен котировок."
+
+#: src/ui/settings/dxfeed.rs
+msgid "The saved credentials could not be read. Enter them again."
+msgstr "Не удалось прочитать сохранённые учётные данные. Введите их заново."
+
+#: src/host/settings/forms.rs
+msgid "The credentials could not be removed: {error}"
+msgstr "Не удалось удалить учётные данные: {error}"
+
+#: src/host/settings/forms.rs
+msgid "The credentials could not be saved: {error}"
+msgstr "Не удалось сохранить учётные данные: {error}"
+
 #: src/model/broker/ticket.rs
 msgid "An entry with an attached bracket cannot be edited here."
 msgstr "Входной ордер с прикреплённым брекетом здесь изменить нельзя."
-
 
 #: src/workspace/trade/broker.rs
 msgid ""
@@ -29306,180 +29713,137 @@ msgstr ""
 "Редактирование прикреплённых тейк-профита и стоп-лосса для этого рынка не "
 "поддерживается."
 
-
 #: src/model/broker/ticket.rs
 msgid "Bracket"
 msgstr "Брекет"
-
 
 #: src/ui/broker/chart_trading.rs
 msgid "Broker bracket entry price, fixed"
 msgstr "Фиксированная цена входа брокерского брекета"
 
-
 #: src/ui/broker/chart_trading.rs
 msgid "Cancel the full broker bracket (take profit and stop loss)"
 msgstr "Отменить весь брокерский брекет (тейк-профит и стоп-лосс)"
-
 
 #: src/ui/broker/chart_trading.rs
 msgid "DRAFT ENTRY"
 msgstr "ЧЕРНОВИК ВХОДА"
 
-
 #: src/ui/broker/chart_trading.rs
 msgid "DRAFT SL"
 msgstr "ЧЕРНОВИК SL"
-
 
 #: src/ui/broker/chart_trading.rs
 msgid "DRAFT TP"
 msgstr "ЧЕРНОВИК TP"
 
-
 #: src/ui/broker/chart_trading.rs src/ui/paper/chart_trading.rs
 msgid "Drag to set"
 msgstr "Перетащите, чтобы задать"
-
 
 #: src/model/broker/ticket.rs
 msgid "Enter a stop-loss price."
 msgstr "Введите цену стоп-лосса."
 
-
 #: src/model/broker/ticket.rs
 msgid "Enter a take-profit price."
 msgstr "Введите цену тейк-профита."
-
 
 #: src/ui/broker/chart_trading.rs
 msgid "Gross est. {value} {asset}"
 msgstr "Оценка брутто: {value} {asset}"
 
-
 #: src/ui/broker/chart_trading.rs
 msgid "LIVE ENTRY"
 msgstr "LIVE ВХОД"
-
 
 #: src/ui/broker/chart_trading.rs
 msgid "LIVE SL"
 msgstr "LIVE SL"
 
-
 #: src/ui/broker/chart_trading.rs
 msgid "LIVE TP"
 msgstr "LIVE TP"
-
 
 #: src/ui/broker/chart_trading.rs
 msgid "Live {tag} order at {price}"
 msgstr "Живой ордер {tag} по цене {price}"
 
-
 #: src/ui/broker/chart_trading.rs
 msgid "Live stop-loss level at {price}, quantity {size}"
 msgstr "Уровень стоп-лосса по цене {price}, количество {size}"
-
 
 #: src/ui/broker/chart_trading.rs
 msgid "Live take-profit level at {price}, quantity {size}"
 msgstr "Уровень тейк-профита по цене {price}, количество {size}"
 
-
 #: src/ui/broker/chart_trading.rs
 msgid "Status: {note}"
 msgstr "Статус: {note}"
-
 
 #: src/workspace/trade/broker.rs
 msgid "That bracket is no longer working."
 msgstr "Этот брекет больше не активен."
 
-
 #: src/trading/edit/mod.rs
 msgid "The stop-loss price is not a number."
 msgstr "Цена стоп-лосса должна быть числом."
-
-
-#: src/ui/broker/chart_trading.rs
-msgid "{size} @ {price}"
-msgstr "{size} @ {price}"
-
 
 #: src/ui/broker/chart_trading.rs
 msgid "{size} @ {price}{note}"
 msgstr "{size} @ {price}{note}"
 
-
 #: src/workspace/trade/paper.rs
 msgid "The market's price step is unavailable."
 msgstr "Шаг цены рынка недоступен."
 
-
 msgid "Pine Scanner"
 msgstr "Сканер Pine"
-
 
 msgid "Output"
 msgstr "Выход"
 
-
 msgid "Scanner settings need attention."
 msgstr "Настройки сканера требуют внимания."
-
 
 msgid "This scanner supports stock and crypto markets with candle history."
 msgstr "Сканер поддерживает акции и криптовалюты с историей свечей."
 
-
 msgid "Market already added"
 msgstr "Рынок уже добавлен"
-
 
 msgid "The script library could not be loaded."
 msgstr "Не удалось загрузить библиотеку скриптов."
 
-
 msgid "This script has no selectable plots, signals, or alerts."
 msgstr "В скрипте нет доступных графиков, сигналов или оповещений."
-
 
 msgid "Input profile"
 msgstr "Профиль входных данных"
 
-
 msgid "Remove this input profile?"
 msgstr "Удалить этот профиль входных данных?"
-
 
 msgid "Columns that use this profile will also be removed."
 msgstr "Столбцы, использующие этот профиль, тоже будут удалены."
 
-
 msgid "Polling"
 msgstr "Опрос"
-
 
 msgid "Move Left"
 msgstr "Переместить влево"
 
-
 msgid "Move Right"
 msgstr "Переместить вправо"
-
 
 msgid "This source is no longer available."
 msgstr "Источник больше недоступен."
 
-
 msgid "No signal"
 msgstr "Нет сигнала"
 
-
 msgid "No alert fired in evaluated history"
 msgstr "В проверенной истории не сработало ни одного оповещения."
-
 
 msgid ""
 "The script changed. Add a new input profile to use its current outputs."
@@ -29487,40 +29851,31 @@ msgstr ""
 "Скрипт изменён. Создайте новый профиль входных данных, чтобы использовать "
 "текущие выходы."
 
-
 msgid "Inputs that require chart clicks are unavailable in the scanner."
 msgstr "В сканере недоступны входные данные, требующие нажатий на график."
-
 
 msgid "This script is no longer in the library."
 msgstr "Этого скрипта больше нет в библиотеке."
 
-
 msgid "Apply take-profit change"
 msgstr "Применить изменение тейк-профита"
-
 
 msgid "Apply stop-loss change"
 msgstr "Применить изменение стоп-лосса"
 
-
 msgid "Remove draft take profit"
 msgstr "Удалить тейк-профит из черновика"
 
-
 msgid "Remove draft stop loss"
 msgstr "Удалить стоп-лосс из черновика"
-
 
 msgid "The remaining bracket change could not be kept. Review it again."
 msgstr ""
 "Не удалось сохранить оставшееся изменение защитных ордеров. Проверьте его "
 "снова."
 
-
 msgid "Review or discard the other bracket change first."
 msgstr "Сначала проверьте или отмените другое изменение защитного ордера."
-
 
 #: src/app/alert/center.rs
 msgid "Draw a rectangle, right-click it, and choose Create rectangle alert."
@@ -29528,26 +29883,21 @@ msgstr ""
 "Нарисуйте прямоугольник, щёлкните по нему правой кнопкой и выберите «Создать"
 " оповещение для прямоугольника»."
 
-
 #: src/app/alert/center.rs
 msgid "No Rectangle Alerts"
 msgstr "Нет оповещений для прямоугольников"
-
 
 #: src/app/alert/center.rs
 msgid "Rectangles"
 msgstr "Прямоугольники"
 
-
 #: src/app/alert/center.rs
 msgid "System notifications"
 msgstr "Системные уведомления"
 
-
 #: src/app/alert/center.rs
 msgid "Windows notifications are sent while DegenView is running."
 msgstr "Уведомления Windows отправляются, пока открыт DegenView."
-
 
 #: src/model/paper/mod.rs
 msgid ""
@@ -29557,45 +29907,37 @@ msgstr ""
 "Цены тейк-профита и стоп-лосса должны оставаться по правильную сторону цены "
 "входа."
 
-
 #: src/ui/paper/chart_trading.rs
 msgid "Drag or use arrow keys to propose a bracket edit"
 msgstr ""
 "Перетащите или используйте клавиши со стрелками, чтобы предложить изменение "
 "тейк-профита или стоп-лосса."
 
-
 #: src/ui/paper/chart_trading.rs
 msgid "Est. {amount}"
 msgstr "Оценка: {amount}"
 
-
 #: src/ui/paper/chart_trading.rs
 msgid "{side} {tag}: {details}"
 msgstr "{side}, {tag}: {details}"
-
 
 #: src/ui/paper/chart_trading.rs
 msgid "Widen the chart to edit bracket levels."
 msgstr ""
 "Расширьте график, чтобы редактировать уровни тейк-профита и стоп-лосса."
 
-
 #: src/ui/paper/chart_trading.rs
 msgid "Cancel this protection leg; the other remains active."
 msgstr "Отменить этот защитный ордер; второй останется активным."
 
-
 msgid "Cancel this protection leg; no other protection remains."
 msgstr "Отменить этот защитный ордер; другой защиты не останется."
-
 
 msgid ""
 "Cancel this pending protection leg; the other remains attached to the entry."
 msgstr ""
 "Отменить этот ожидающий защитный ордер; другой останется связан с ордером "
 "входа."
-
 
 msgid ""
 "Cancel this pending protection leg; the entry will have no attached "
@@ -29604,296 +29946,232 @@ msgstr ""
 "Отменить этот ожидающий защитный ордер; после этого у ордера входа не "
 "останется защиты."
 
-
 msgid "Pending protection cannot be edited after a partial fill."
 msgstr "Ожидающую защиту нельзя изменить после частичного исполнения."
-
 
 msgid ""
 "A fresh executable quote is required to edit protection for a market entry."
 msgstr ""
 "Для изменения защиты рыночного ордера нужна свежая исполнимая котировка."
 
-
 msgid "Picture in Picture"
 msgstr "Картинка в картинке"
-
 
 msgid "{symbol} · {timeframe}"
 msgstr "{symbol} · {timeframe}"
 
-
 msgid "Loading chart data"
 msgstr "Загрузка данных графика"
-
 
 msgid "No chart data"
 msgstr "Нет данных графика"
 
-
 msgid "Waiting for chart data"
 msgstr "Ожидание данных графика"
-
 
 #: src/ui/trade_suggestions.rs
 msgid "Trade Suggestions"
 msgstr "Торговые предложения"
 
-
 #: src/ui/trade_suggestions.rs
 msgid "Could not load suggestions. Trying again."
 msgstr "Не удалось загрузить предложения. Повторная попытка."
-
 
 #: src/ui/trade_suggestions.rs
 msgid "All charts in this workspace"
 msgstr "Все графики в этой рабочей области"
 
-
 #: src/ui/trade_suggestions.rs
 msgid "Scripts on this chart"
 msgstr "Скрипты на этом графике"
-
 
 #: src/ui/trade_suggestions.rs
 msgid "Add a Pine script to this chart."
 msgstr "Добавьте на график скрипт Pine."
 
-
 #: src/ui/trade_suggestions.rs
 msgid "Preparing suggestions…"
 msgstr "Подготовка предложений…"
-
 
 #: src/ui/trade_suggestions.rs
 msgid "Monitoring"
 msgstr "Отслеживание"
 
-
 #: src/ui/trade_suggestions.rs
 msgid "Monitoring paused"
 msgstr "Отслеживание приостановлено"
-
 
 #: src/ui/trade_suggestions.rs
 msgid "Script or storage error"
 msgstr "Ошибка скрипта или хранилища"
 
-
 #: src/ui/trade_suggestions.rs
 msgid "Chart is not supported"
 msgstr "График не поддерживается"
-
 
 #: src/ui/trade_suggestions.rs
 msgid "No active suggestions."
 msgstr "Нет активных предложений."
 
-
 #: src/ui/trade_suggestions.rs
 msgid "No suggestion history."
 msgstr "История предложений пуста."
-
 
 #: src/ui/trade_suggestions.rs
 msgid "{market} · {timeframe}"
 msgstr "{market} · {timeframe}"
 
-
 #: src/ui/trade_suggestions.rs
 msgid "Entry: {price}"
 msgstr "Вход: {price}"
-
 
 #: src/ui/trade_suggestions.rs
 msgid "Stop loss: {price}"
 msgstr "Стоп-лосс: {price}"
 
-
 #: src/ui/trade_suggestions.rs
 msgid "Take profit: {price}"
 msgstr "Тейк-профит: {price}"
-
 
 #: src/ui/trade_suggestions.rs
 msgid "Signal: {time}"
 msgstr "Сигнал: {time}"
 
-
 #: src/ui/trade_suggestions.rs
 msgid "Deadline: {time}"
 msgstr "Срок: {time}"
-
 
 #: src/ui/trade_suggestions.rs
 msgid "Bars remaining: {bars}"
 msgstr "Осталось свечей: {bars}"
 
-
 #: src/ui/trade_suggestions.rs
 msgid "Dismissed"
 msgstr "Отклонено"
-
 
 #: src/ui/trade_suggestions.rs
 msgid "Expired: time limit"
 msgstr "Истекло: по времени"
 
-
 #: src/ui/trade_suggestions.rs
 msgid "Expired: bar limit"
 msgstr "Истекло: по числу свечей"
-
 
 #: src/ui/trade_suggestions.rs
 msgid "Expired: condition failed"
 msgstr "Истекло: условие не выполнено"
 
-
 #: src/ui/trade_suggestions.rs
 msgid "Expired: monitoring interrupted"
 msgstr "Истекло: отслеживание прервано"
-
 
 #: src/ui/trade_suggestions.rs
 msgid "Accept"
 msgstr "Принять"
 
-
 #: src/ui/trade_suggestions.rs
 msgid "Back to latest"
 msgstr "К последним"
-
 
 #: src/ui/trade_suggestions.rs
 msgid "Could not enable suggestions."
 msgstr "Не удалось включить предложения."
 
-
 #: src/ui/trade_suggestions.rs
 msgid "This suggestion is not available."
 msgstr "Это предложение недоступно."
-
 
 #: src/ui/trade_suggestions.rs
 msgid "Could not save your decision."
 msgstr "Не удалось сохранить ваше решение."
 
-
 msgid "Current"
 msgstr "Текущие"
-
 
 msgid "Scan"
 msgstr "Сканировать"
 
-
 msgid "Choose Scan to find historical suggestions."
 msgstr "Нажмите «Сканировать», чтобы найти прошлые предложения."
-
 
 msgid "Scanning historical suggestions…"
 msgstr "Поиск прошлых предложений…"
 
-
 msgid "Requested {requested} bars · {available} available"
 msgstr "Запрошено баров: {requested} · доступно: {available}"
-
 
 msgid "Rejected signals: {count}"
 msgstr "Отклонено сигналов: {count}"
 
-
 msgid "Could not scan this chart and its enabled scripts."
 msgstr "Не удалось просканировать график и его включённые скрипты."
-
 
 msgid "No historical suggestions found."
 msgstr "Прошлые предложения не найдены."
 
-
 msgid "Expiry not established"
 msgstr "Истечение не определено"
-
 
 msgid ""
 "Orders from historical suggestions are not linked to suggestion history."
 msgstr "Ордера по прошлым предложениям не связаны с историей предложений."
 
-
 #: src/ui/alert/editor.rs
 msgid "Include chart screenshot"
 msgstr "Добавить снимок графика"
-
 
 #: src/ui/alert/center.rs
 msgid "Open chart"
 msgstr "Открыть график"
 
-
 #: src/ui/alert/center.rs
 msgid "Saved locally"
 msgstr "Сохранено локально"
 
-
 msgid "Scans use the selected chart."
 msgstr "Сканирование использует выбранный график."
-
 
 #: src/ui/alert/center.rs
 msgid "Screenshot unavailable"
 msgstr "Скриншот недоступен"
 
-
 #: src/ui/alert/center.rs
 msgid "Screenshot exceeds size limits"
 msgstr "Размер скриншота превышает допустимый предел"
-
 
 #: src/ui/alert/center.rs
 msgid "Screenshot capture failed"
 msgstr "Не удалось сделать скриншот"
 
-
 msgid "Notification sent"
 msgstr "Уведомление отправлено"
-
 
 msgid "Notification delivery failed"
 msgstr "Не удалось отправить уведомление"
 
-
 msgid "Notification unavailable"
 msgstr "Уведомление недоступно"
-
 
 msgid "Screenshot pending"
 msgstr "Снимок экрана обрабатывается"
 
-
 msgid "Screenshot was removed to save space"
 msgstr "Снимок экрана удалён, чтобы освободить место"
-
 
 msgid "Send alerts"
 msgstr "Отправлять уведомления"
 
-
 msgid "Could not enable replay paper trading."
 msgstr "Не удалось включить бумажную торговлю в Replay."
-
 
 msgid "Delete run"
 msgstr "Удалить запуск"
 
-
 msgid "Delete this run and its replay paper history?"
 msgstr "Удалить этот запуск и его историю бумажной торговли в Replay?"
 
-
 msgid "Enable paper"
 msgstr "Включить Paper"
-
 
 msgid ""
 "Execution: market orders fill at the next candle open; when both bracket "
@@ -29902,18 +30180,14 @@ msgstr ""
 "Исполнение: рыночные ордера исполняются на открытии следующей свечи; если "
 "свеча касается обоих уровней bracket, первым срабатывает стоп."
 
-
 msgid "Historical candles only"
 msgstr "Только исторические свечи"
-
 
 msgid "Paper fills use replay candles"
 msgstr "Исполнения Paper используют свечи Replay"
 
-
 msgid "Paper on"
 msgstr "Paper включён"
-
 
 msgid ""
 "Profile changes apply to future runs. Existing run history keeps its saved "
@@ -29922,58 +30196,44 @@ msgstr ""
 "Изменения профиля применяются к будущим запускам. История существующих "
 "запусков сохраняет прежние настройки."
 
-
 msgid "Profiles in this run"
 msgstr "Профили в этом запуске"
-
 
 msgid "Registered profiles for future runs"
 msgstr "Профили для будущих запусков"
 
-
 msgid "Replay paper processing stopped."
 msgstr "Обработка бумажной торговли Replay остановлена."
-
 
 msgid "The replay paper run was not found."
 msgstr "Запуск бумажной торговли Replay не найден."
 
-
 msgid "This replay paper action is unavailable."
 msgstr "Это действие бумажной торговли Replay недоступно."
-
 
 msgid "{source} · {symbol} · {timeframe}"
 msgstr "{source} · {symbol} · {timeframe}"
 
-
 msgid "Balance: {balance} {currency}"
 msgstr "Баланс: {balance} {currency}"
-
 
 msgid "{orders} orders · {trades} closed trades"
 msgstr "Ордеров: {orders} · закрытых сделок: {trades}"
 
-
 msgid "Add profile"
 msgstr "Добавить профиль"
-
 
 msgid "Save profile"
 msgstr "Сохранить профиль"
 
-
 msgid "Replay paper stopped because a candle is missing."
 msgstr "Бумажная торговля в Replay остановлена: отсутствует свеча."
-
 
 msgid "{symbol}: {quantity} from {entry} to {exit}, net {pnl}."
 msgstr "{symbol}: {quantity} от {entry} до {exit}, результат {pnl}."
 
-
 msgid "Slippage (ticks)"
 msgstr "Проскальзывание (тики)"
-
 
 msgid "Replay run and profile settings"
 msgstr "Сеанс Replay и настройки профиля"
@@ -30130,17 +30390,14 @@ msgstr "Конец дня"
 msgid "Intraday"
 msgstr "Внутридневной"
 
-
 msgid "Challenge account is locked. Close positions or cancel orders."
 msgstr "Счёт испытания заблокирован. Закройте позиции или отмените ордера."
-
 
 msgid "Passed"
 msgstr "????????"
 
 msgid "Abandoned"
 msgstr "????????"
-
 
 msgid "Archive"
 msgstr "????????????"
@@ -30186,6 +30443,7 @@ msgstr "Выбранный челлендж больше не активен."
 
 msgid "Challenge replay processing stopped."
 msgstr "Обработка повтора челленджа остановлена."
+
 msgid "Open previous replay Paper session"
 msgstr "Открыть предыдущую сессию Paper Replay"
 

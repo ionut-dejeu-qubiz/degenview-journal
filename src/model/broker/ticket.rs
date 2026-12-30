@@ -264,6 +264,9 @@ pub fn type_label(order: &LiveOrder) -> String {
         OrderType::StopLimit => tr!("Stop-limit"),
         #[cfg(broker_brackets_api)]
         OrderType::Bracket => tr!("Bracket"),
+        OrderType::StopMarket => tr!("Stop-market"),
+        OrderType::TakeProfit => tr!("Take-profit"),
+        OrderType::TakeProfitMarket => tr!("Take-profit market"),
         OrderType::Other => tr!("Other"),
     }
     .to_owned()

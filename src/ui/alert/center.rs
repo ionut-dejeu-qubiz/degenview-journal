@@ -143,7 +143,7 @@ pub struct AlertCenterInput<'a> {
     /// iCloud Sync is on, so the per-Mac watch choice is offered.
     pub sync_enabled: bool,
     pub now_ms: i64,
-    pub utc_offset_secs: i64,
+    pub utc_offset: fn(i64) -> i64,
     pub screenshot_event_id: Option<String>,
     pub screenshot_loading: bool,
     pub screenshot_texture: Option<&'a egui::TextureHandle>,
@@ -1601,7 +1601,7 @@ fn history_view(
                 Event::Script(event) => event.timestamp_ms,
             },
             input.now_ms,
-            input.utc_offset_secs,
+            input.utc_offset,
         );
         ui.allocate_ui(Vec2::new(ui.available_width(), body_height), |ui| {
             card_scroll(ui, body_height, |ui| {
@@ -1676,7 +1676,7 @@ fn history_row(
         ui,
         right,
         center_y,
-        &clock_time(event.timestamp_ms, input.utc_offset_secs),
+        &clock_time(event.timestamp_ms, (input.utc_offset)(event.timestamp_ms)),
         Some(&relative_time(input.now_ms, event.timestamp_ms)),
         kit::REGULAR,
     );
@@ -1798,7 +1798,7 @@ fn script_history_row(
         ui,
         right,
         center_y,
-        &clock_time(event.timestamp_ms, input.utc_offset_secs),
+        &clock_time(event.timestamp_ms, (input.utc_offset)(event.timestamp_ms)),
         Some(&relative_time(input.now_ms, event.timestamp_ms)),
         kit::REGULAR,
     );
@@ -2107,7 +2107,7 @@ mod tests {
             muted: &NO_MUTED,
             sync_enabled: false,
             now_ms: 10_000_000,
-            utc_offset_secs: 0,
+            utc_offset: |_| 0,
             screenshot_event_id: None,
             screenshot_loading: false,
             screenshot_texture: None,
@@ -2371,7 +2371,7 @@ mod tests {
                 muted: &muted,
                 sync_enabled: false,
                 now_ms: 0,
-                utc_offset_secs: 0,
+                utc_offset: |_| 0,
                 screenshot_event_id: None,
                 screenshot_loading: false,
                 screenshot_texture: None,

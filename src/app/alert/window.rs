@@ -373,7 +373,7 @@ fn show(ui: &mut egui::Ui, env: &AlertsWindowEnv) {
             muted: &muted,
             sync_enabled,
             now_ms: now_ms(),
-            utc_offset_secs: crate::service::system::timezone::local_utc_offset_secs(now_ms()),
+            utc_offset: crate::model::timezone::effective_offset_secs,
             screenshot_event_id: window.center.screenshot_event_id.clone(),
             screenshot_loading: window.screenshot_pending.is_some()
                 || window.screenshot_retry_after.is_some(),
