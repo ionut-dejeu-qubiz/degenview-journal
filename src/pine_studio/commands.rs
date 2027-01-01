@@ -29,6 +29,7 @@ pub(crate) enum Cmd {
     Duplicate(ScriptId),
     RevealFile(ScriptId),
     Export(ScriptId),
+    TransferIndicators(library::transfer::Direction),
     AskDelete(ScriptId),
     NewScript,
     AddExamples,
@@ -123,6 +124,7 @@ impl PineStudio {
                 }
             }
             Cmd::Export(id) => self.begin_export(ctx, &id),
+            Cmd::TransferIndicators(direction) => self.start_indicator_transfer(ctx, direction),
             Cmd::AskDelete(id) => {
                 if let Some(script) = self.script_named(&id) {
                     self.sheet = Some(Sheet::ConfirmDelete {

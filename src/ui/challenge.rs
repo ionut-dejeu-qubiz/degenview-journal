@@ -34,6 +34,7 @@ pub struct ChallengeScreenState {
     journal_rows: Vec<crate::host::paper::trade_journal::LoadedReflection>,
     journal_error: Option<String>,
     action_error: Option<String>,
+    pending_delete: Option<u64>,
     images: std::collections::HashMap<
         crate::model::paper::trade_journal::TradeJournalAnchor,
         egui::TextureHandle,
@@ -66,6 +67,7 @@ impl Default for ChallengeScreenState {
             journal_rows: Vec::new(),
             journal_error: None,
             action_error: None,
+            pending_delete: None,
             images: std::collections::HashMap::new(),
         }
     }
@@ -222,6 +224,60 @@ pub fn show(
             });
         }
     });
+    confirm_delete_attempt(ui.ctx(), state, challenge, paper);
+}
+
+fn confirm_delete_attempt(
+    ctx: &egui::Context,
+    state: &mut ChallengeScreenState,
+    challenge: &mut ChallengeHost,
+    paper: &mut PaperHost,
+) {
+    let Some(id) = state.pending_delete else {
+        return;
+    };
+    let Some(attempt) = challenge
+        .attempts()
+        .iter()
+        .find(|attempt| attempt.id == id && attempt.status != ChallengeStatus::Active)
+    else {
+        state.pending_delete = None;
+        return;
+    };
+    let title = crate::ui::paper::header::delete_title(&attempt.name);
+    let Some(outcome) = kit::confirm(
+        ctx,
+        egui::Id::unique(("delete-challenge-attempt", id)),
+        &kit::Confirm {
+            icon: crate::ui::icons::Icon::Trash,
+            title: &title,
+            message: tr!(
+                "This permanently deletes the challenge attempt, all its Paper accounts and trading history, including journal notes and images, and its saved replay sessions. This can't be undone."
+            ),
+            destructive: tr!("Delete"),
+        },
+    ) else {
+        return;
+    };
+    state.pending_delete = None;
+    if outcome == kit::ConfirmOutcome::Confirmed {
+        match challenge.delete_confirmed_history(paper, id) {
+            Ok(()) => {
+                state.action_error = None;
+                if state.selected_attempt == Some(id) {
+                    state.selected_attempt = None;
+                    state.show_all_attempts = true;
+                    state.selected_trade = None;
+                    state.selected_position = None;
+                    state.journal_job = None;
+                    state.journal_rows.clear();
+                    state.journal_error = None;
+                    state.images.clear();
+                }
+            }
+            Err(error) => state.action_error = Some(error.to_string()),
+        }
+    }
 }
 
 /// A compact live summary for the chart's docked trading sidebar. Returns true when the user
@@ -508,6 +564,11 @@ fn show_all_attempts(
                             state.journal_error = None;
                             state.journal_job = None;
                             state.images.clear();
+                        }
+                        if attempt.status != ChallengeStatus::Active
+                            && kit::destructive_button(ui, tr!("Delete")).clicked()
+                        {
+                            state.pending_delete = Some(attempt.id);
                         }
                     });
                 });
@@ -833,6 +894,8 @@ fn show_attempt_body(
                         Err(error) => state.action_error = Some(error.to_string()),
                     }
                 }
+            } else if kit::destructive_button(ui, tr!("Delete")).clicked() {
+                state.pending_delete = Some(attempt.id);
             }
         });
     });

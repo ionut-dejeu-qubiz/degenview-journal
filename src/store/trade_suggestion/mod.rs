@@ -141,6 +141,24 @@ pub(crate) struct HistoryPage {
 }
 
 impl Store {
+    pub(crate) fn delete_paper_suggestion_history(&self, account: u64) -> rusqlite::Result<()> {
+        let account = account.to_string();
+        let linked = "SELECT signal_key FROM suggestion_event
+                      WHERE CAST(json_extract(payload, '$.paper_link.account_id') AS TEXT) = ?1";
+        for table in [
+            "suggestion_screenshot_blob",
+            "suggestion_screenshot",
+            "suggestion_scan_acceptance",
+            "suggestion_event",
+        ] {
+            self.connection.execute(
+                &format!("DELETE FROM {table} WHERE signal_key IN ({linked})"),
+                [&account],
+            )?;
+        }
+        Ok(())
+    }
+
     /// Strict, stable pages for the suggestions panel. The extra row detects another page; a
     /// malformed selected row is an error rather than an incomplete or misleading history.
     pub(crate) fn query_suggestions(&self, query: &HistoryQuery) -> rusqlite::Result<HistoryPage> {

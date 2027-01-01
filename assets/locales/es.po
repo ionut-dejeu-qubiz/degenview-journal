@@ -6431,8 +6431,8 @@ msgid "Every position, order, fill, history and journal entry in this account is
 msgstr "Se eliminan todas las posiciones, órdenes, ejecuciones, historial y entradas del diario de esta cuenta."
 
 #: src/ui/paper/header.rs
-msgid "Every position, order, fill, history and journal entry in this account is removed. This can't be undone."
-msgstr "Se eliminan todas las posiciones, órdenes, ejecuciones, historial y entradas del diario de esta cuenta. Esto no se puede deshacer."
+msgid "This permanently deletes the account, its positions, orders, fills, and trading history, including journal notes and images. If it belongs to a challenge, the challenge, all its phase accounts and their data, and its saved replay sessions are also deleted. This can't be undone."
+msgstr "Esto elimina permanentemente la cuenta, sus posiciones, órdenes, ejecuciones e historial, incluidas las notas y las imágenes del diario. Si pertenece a un desafío, también se eliminan el desafío, todas sus cuentas de fase con sus datos y sus sesiones de Replay guardadas. No se puede deshacer."
 
 #: src/ui/webhook/picker.rs
 msgid "Every selected webhook is turned off in Settings, so nothing will be sent."
@@ -28498,9 +28498,6 @@ msgstr "Dibuja un rectángulo, haz clic derecho sobre él y elige Crear alerta d
 msgid "Add profile"
 msgstr "Añadir perfil"
 
-msgid "Replay paper stopped because a candle is missing."
-msgstr "El trading simulado del replay se detuvo porque falta una vela."
-
 msgid "Save profile"
 msgstr "Guardar perfil"
 
@@ -28770,3 +28767,59 @@ msgstr "Captura del indicador guardada"
 
 msgid "Could not save the indicator screenshot."
 msgstr "No se pudo guardar la captura del indicador."
+
+#: src/ui/challenge.rs
+msgid "This permanently deletes the challenge attempt, all its Paper accounts and trading history, including journal notes and images, and its saved replay sessions. This can't be undone."
+msgstr "Esto elimina permanentemente el intento del desafío, todas sus cuentas Paper y su historial de operaciones, incluidas las notas y las imágenes del diario, y sus sesiones de Replay guardadas. No se puede deshacer."
+
+#: src/pine_studio/library/transfer.rs
+msgid "Import Indicators…"
+msgstr "Importar indicadores…"
+
+#: src/pine_studio/library/transfer.rs
+msgid "Export Indicators…"
+msgstr "Exportar indicadores…"
+
+#: src/pine_studio/bar.rs
+msgid "Import or export indicators"
+msgstr "Importar o exportar indicadores"
+
+#: src/pine_studio/library/transfer.rs
+msgid "Choose the folder to import indicators from"
+msgstr "Elige la carpeta desde la que importar los indicadores"
+
+#: src/pine_studio/library/transfer.rs
+msgid "Choose where to export indicators"
+msgstr "Elige dónde exportar los indicadores"
+
+#: src/pine_studio/library/transfer.rs
+msgid "The indicator transfer was interrupted."
+msgstr "Se ha interrumpido la transferencia de indicadores."
+
+#: src/pine_studio/library/transfer.rs
+msgid "Could not transfer indicators ({error})."
+msgstr "No se han podido transferir los indicadores ({error})."
+
+#: src/pine_studio/library/transfer.rs
+msgid "Indicators exported ({count}).\n{folder}"
+msgstr "Indicadores exportados ({count}).\n{folder}"
+
+#: src/pine_studio/library/transfer.rs
+msgid "There are no saved indicators to export."
+msgstr "No hay indicadores guardados para exportar."
+
+#: src/pine_studio/library/transfer.rs
+msgid "This folder has no indicators or Pine libraries."
+msgstr "Esta carpeta no contiene indicadores ni bibliotecas de Pine."
+
+#: src/pine_studio/library/transfer.rs
+msgid "Scripts imported ({added}). Already in your library ({existing})."
+msgstr "Scripts importados ({added}). Ya estaban en tu biblioteca ({existing})."
+
+#: src/store/scripts/transfer/mod.rs
+msgid "The indicator transfer exceeds the file size limit."
+msgstr "La transferencia de indicadores supera el límite de tamaño de archivo."
+
+#: src/store/scripts/transfer/mod.rs
+msgid "Invalid indicator export data ({detail})."
+msgstr "Los datos de exportación de indicadores no son válidos ({detail})."

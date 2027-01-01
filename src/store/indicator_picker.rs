@@ -57,6 +57,19 @@ impl Store {
         Ok(())
     }
 
+    pub(crate) fn save_script_chart_preview_if_missing(
+        &self,
+        id: &str,
+        png: &[u8],
+    ) -> rusqlite::Result<()> {
+        self.connection.execute(
+            "INSERT INTO script_chart_preview (script_id, png) VALUES (?1, ?2)
+             ON CONFLICT(script_id) DO NOTHING",
+            rusqlite::params![id, png],
+        )?;
+        Ok(())
+    }
+
     pub fn remove_script_chart_preview(&self, id: &str) -> rusqlite::Result<()> {
         self.connection.execute(
             "DELETE FROM script_chart_preview WHERE script_id = ?1",

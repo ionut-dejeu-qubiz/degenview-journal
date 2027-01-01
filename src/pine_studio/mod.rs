@@ -167,6 +167,7 @@ pub struct PineStudio {
     pub(crate) problems_copied: Option<Instant>,
     actions: Vec<PineStudioAction>,
     export: Option<Pending<(ScriptId, Option<PathBuf>)>>,
+    transfer: library::transfer::Transfer,
     gallery_capture_requested: Option<ScriptId>,
     gallery_capture: Option<Pending<Option<preview::capture::Screenshot>>>,
     gallery_saved_at: Option<Instant>,
@@ -215,6 +216,7 @@ impl PineStudio {
             cmds: Vec::new(),
             actions: Vec::new(),
             export: None,
+            transfer: library::transfer::Transfer::default(),
             gallery_capture_requested: None,
             gallery_capture: None,
             gallery_saved_at: None,
@@ -491,6 +493,7 @@ impl PineStudio {
         });
         self.ai_begin_frame(ctx);
         self.poll_gallery_capture(ctx);
+        self.poll_indicator_transfer(ctx);
         let exported = self.export.as_mut().and_then(Pending::poll);
         if self
             .export

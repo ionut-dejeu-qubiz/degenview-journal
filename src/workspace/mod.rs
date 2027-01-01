@@ -792,9 +792,13 @@ impl ChartWorkspace {
         self.show_replay_scenarios(ui, paper);
         actions.extend(self.show_trade_panels(ui, paper));
         if self.paper_accounts_visible {
-            let mut host = lock(paper);
-            let accounts = host.snapshot().accounts.clone();
-            let selected = host.snapshot().selected_account_id;
+            let (accounts, selected) = {
+                let host = lock(paper);
+                (
+                    host.snapshot().accounts.clone(),
+                    host.snapshot().selected_account_id,
+                )
+            };
             let account_actions = egui::Panel::right(egui::Id::unique(("paper_accounts", self.id)))
                 .resizable(true)
                 .default_size(300.0)
@@ -811,12 +815,13 @@ impl ChartWorkspace {
                 .inner;
             for action in account_actions {
                 let result = match action {
-                    ui::paper::accounts::Action::Select(id) => host.select_account(id),
+                    ui::paper::accounts::Action::Select(id) => lock(paper).select_account(id),
                     ui::paper::accounts::Action::Update {
                         account_id,
                         name,
                         leverage,
                     } => {
+                        let mut host = lock(paper);
                         let Some(account) = host
                             .snapshot()
                             .accounts
@@ -837,7 +842,9 @@ impl ChartWorkspace {
                         };
                         host.update_account_properties(account_id, name, settings)
                     }
-                    ui::paper::accounts::Action::Delete(id) => host.delete_account(id),
+                    ui::paper::accounts::Action::Delete(id) => {
+                        self.delete_confirmed_paper_account(paper, id)
+                    }
                 };
                 self.paper_accounts.error = result.err().map(|error| error.to_string());
             }

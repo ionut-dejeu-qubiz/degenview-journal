@@ -35,6 +35,42 @@ fn market_request(account_id: u64) -> PaperOrderRequest {
 }
 
 #[test]
+fn a_replay_quote_does_not_expire_while_reviewing_an_unsent_order() {
+    let mut host = PaperHost::load(store());
+    let ordinary = account(&mut host);
+    let replay = host
+        .create_account(
+            "Replay challenge",
+            PaperCurrency::Usd,
+            100_000.0,
+            PaperAccountSettings::default(),
+        )
+        .unwrap();
+    let owner = Arc::new(());
+    let symbol = VenueSymbol::new(DataSource::Binance, "BTCUSDT");
+    host.claim_challenge_replay(&owner, replay, &symbol, Some(100.0))
+        .unwrap();
+    let key = market_request(replay).instrument.key;
+    let mut snapshot = host.snapshot().clone();
+    snapshot.quotes.get_mut(&key).unwrap().timestamp = now_ms() - 120_000;
+    host.engine = PaperTradingEngine::new(snapshot);
+
+    host.check_order(market_request(replay)).unwrap();
+    assert!(host.snapshot().orders.is_empty());
+    assert!(matches!(
+        host.check_order(market_request(ordinary)),
+        Err(PaperHostError::Engine(PaperTradingError::NoMarketData))
+    ));
+    host.submit(market_request(replay)).unwrap();
+    assert_eq!(host.snapshot().fills[0].price, 100.0);
+    drop(owner);
+    assert!(matches!(
+        host.check_order(market_request(replay)),
+        Err(PaperHostError::Engine(PaperTradingError::NoMarketData))
+    ));
+}
+
+#[test]
 fn failed_challenge_accounts_reject_new_risk_in_every_order_check_path() {
     let shared = store();
     let mut host = PaperHost::load(shared.clone());
@@ -85,6 +121,138 @@ fn failed_challenge_accounts_reject_new_risk_in_every_order_check_path() {
         Err(PaperHostError::ChallengeAccountLocked)
     ));
     assert!(host.snapshot().orders.is_empty());
+}
+
+#[test]
+fn confirmed_challenge_deletion_removes_its_accounts_and_runs_atomically() {
+    let shared = store();
+    let mut host = PaperHost::load(shared.clone());
+    let ordinary = account(&mut host);
+    let mut challenges = crate::host::challenge::ChallengeHost::load(shared.clone());
+    let attempt = challenges
+        .start(
+            &mut host,
+            crate::model::challenge::verified_presets().remove(0),
+            "Practice challenge".into(),
+            now_ms(),
+        )
+        .unwrap();
+    let challenge_account = challenges.attempts()[0].paper_account_id;
+    let prior_phase = account(&mut host);
+    let mut attempts = challenges.attempts().to_vec();
+    attempts[0].paper_account_ids.push(prior_phase);
+    shared
+        .lock()
+        .unwrap()
+        .save_challenge_attempts(&attempts)
+        .unwrap();
+    host.select_account(challenge_account).unwrap();
+    let mut request = market_request(challenge_account);
+    request.kind = PaperOrderType::Limit;
+    request.limit_price = Some(100.0);
+    let order = host
+        .submit_with_reflection(
+            request,
+            Some("challenge trade note".into()),
+            crate::model::paper::trade_journal::JournalImageChange::Keep,
+        )
+        .unwrap();
+
+    let run = host
+        .replay_paper_mut()
+        .unwrap()
+        .start_challenge_run(
+            VenueSymbol::new(DataSource::Binance, "BTCUSDT"),
+            degenview_market_core::Timeframe::MINUTE_1,
+            &Kline {
+                open_time: 60_000,
+                close_time: 119_999,
+                open: 100.0,
+                high: 100.0,
+                low: 100.0,
+                close: 100.0,
+                volume: 1.0,
+            },
+            attempt,
+        )
+        .unwrap();
+    let owner = host.replay_paper_mut().unwrap().attach(run).unwrap();
+    let replay = host.replay_paper().unwrap().state().clone();
+    let before = host.snapshot().clone();
+
+    // Fail the last part of the cascade and check that none of the earlier writes survived.
+    shared
+        .lock()
+        .unwrap()
+        .set_setting("paper.replay.local", &false)
+        .unwrap();
+    assert!(host.delete_confirmed_account(challenge_account).is_err());
+    assert_eq!(host.snapshot(), &before);
+    assert_eq!(shared.lock().unwrap().paper_trading().unwrap(), before);
+    assert_eq!(
+        shared.lock().unwrap().challenge_attempts().unwrap(),
+        attempts
+    );
+
+    shared
+        .lock()
+        .unwrap()
+        .set_setting("paper.replay.local", &replay)
+        .unwrap();
+    let removed = host.delete_confirmed_account(challenge_account).unwrap();
+    challenges.forget_deleted_attempts(&removed);
+    assert_eq!(removed, vec![attempt]);
+    assert!(challenges.attempts().is_empty());
+    assert_eq!(host.snapshot().selected_account_id, Some(ordinary));
+    assert_eq!(host.snapshot().accounts.len(), 1);
+    assert!(host.snapshot().orders.is_empty());
+    assert!(host.replay_paper().unwrap().state().runs.is_empty());
+    assert!(!host.replay_paper().unwrap().is_attached(run));
+    drop(owner);
+    let store = shared.lock().unwrap();
+    assert!(store.challenge_attempts().unwrap().is_empty());
+    assert_eq!(store.paper_trading().unwrap(), *host.snapshot());
+    assert!(
+        store
+            .paper_trade_reflection(
+                challenge_account,
+                crate::model::paper::trade_journal::TradeJournalAnchor::Order(order),
+            )
+            .unwrap()
+            .is_none()
+    );
+    assert_eq!(store.last_deleted_challenge_id().unwrap(), attempt);
+}
+
+#[test]
+fn history_deletion_never_deletes_an_active_attempt_and_can_remove_one_without_its_account() {
+    let shared = store();
+    let mut paper = PaperHost::load(shared.clone());
+    let mut challenges = crate::host::challenge::ChallengeHost::load(shared.clone());
+    let preset = crate::model::challenge::verified_presets().remove(0);
+    let id = challenges
+        .start(&mut paper, preset, "History".into(), now_ms())
+        .unwrap();
+    let account = challenges.attempts()[0].paper_account_id;
+    assert!(challenges.delete_confirmed_history(&mut paper, id).is_err());
+    assert!(paper.delete_confirmed_historical_attempt(id).is_err());
+    assert_eq!(paper.snapshot().accounts[0].id, account);
+
+    challenges.abandon(id, now_ms()).unwrap();
+    // Older history can still reference an account removed outside the Challenge Hub.
+    paper
+        .apply(|engine| engine.delete_account(account))
+        .unwrap();
+    challenges.delete_confirmed_history(&mut paper, id).unwrap();
+    assert!(challenges.attempts().is_empty());
+    assert!(
+        shared
+            .lock()
+            .unwrap()
+            .challenge_attempts()
+            .unwrap()
+            .is_empty()
+    );
 }
 
 #[test]

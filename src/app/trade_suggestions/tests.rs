@@ -181,6 +181,7 @@ fn prepared_acceptance(
             publication_time,
             &bars,
             0,
+            0,
             None,
             Freshness {
                 as_of_ms: Some(as_of),
@@ -260,6 +261,7 @@ fn workspace_acceptance_rejects_a_candle_settling_while_queued() {
     publisher.publish(
         Instant::now() + crate::service::work_queue::JOB_DEADLINE,
         &[candle(0), candle(60_000), candle(120_000)],
+        0,
         0,
         None,
         crate::service::chart_series::Freshness {
@@ -642,6 +644,7 @@ fn workspace_rejects_a_paper_order_when_a_candle_settles_while_queued() {
     publisher.publish(
         Instant::now() + crate::service::work_queue::JOB_DEADLINE,
         &[candle(0), candle(60_000), candle(120_000)],
+        0,
         0,
         None,
         crate::service::chart_series::Freshness {

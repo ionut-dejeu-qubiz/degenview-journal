@@ -41,6 +41,8 @@ impl PineStudio {
                 Sheet::ConfirmDelete { id, name } => self.delete_sheet(ctx, id, name),
                 Sheet::Alert(sheet) => self.alert_sheet(ctx, sheet),
             };
+        } else {
+            self.indicator_transfer_notice(ctx);
         }
     }
 

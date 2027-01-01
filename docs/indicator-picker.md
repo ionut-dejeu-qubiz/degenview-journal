@@ -65,6 +65,14 @@ if the section lists it. It is the only place to list, open, rename or delete sc
 - The picker is drawn before the toolbar and editor so it gets arrows, Return and Esc first, and it
   closes if a sheet or prompt comes up.
 
+The toolbar's folder menu imports and exports saved indicators in bulk. An export creates a new
+folder containing a versioned manifest, numbered Pine sources, JSON metadata with preview inputs
+and revision histories, and any saved preview PNGs. Local Pine libraries travel with the indicators so a fresh library can
+resolve their imports. Strategies and editor drafts stay outside the transfer. Import the generated
+folder, or a folder of plain Pine files with optional same-name PNGs. An import keeps existing script
+identities and source intact, and gives conflicting copies separate names. The SQLite preview is
+restored when the local copy lacks one.
+
 ## Where it opens
 
 A picker opens on the sidebar section last clicked there, kept per `PickerPlace`

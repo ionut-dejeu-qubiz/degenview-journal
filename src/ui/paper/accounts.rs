@@ -115,14 +115,8 @@ pub fn show(
                             });
                         }
                         ui.add_space(16.0);
-                        let can_delete = accounts.len() > 1;
-                        if kit::push_button(
-                            ui,
-                            Some(Icon::Trash),
-                            tr!("Delete Account…"),
-                            can_delete,
-                        )
-                        .clicked()
+                        if kit::push_button(ui, Some(Icon::Trash), tr!("Delete Account…"), true)
+                            .clicked()
                         {
                             state.pending_delete = Some(account.id);
                         }

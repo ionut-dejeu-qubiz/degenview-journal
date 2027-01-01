@@ -7,8 +7,10 @@
 
 use super::PineStudio;
 use super::commands::Cmd;
+use super::library::transfer::Direction;
 use super::preview::{self, BacktestRange};
 use crate::i18n::tr;
+use crate::model::pine::script::ScriptType;
 use crate::store::timeframe_picker::TimeframeEdit;
 use crate::ui::icons::Icon;
 use crate::ui::kit::bar::{self, Button, Item};
@@ -23,6 +25,7 @@ enum BarAction {
     Market,
     Scripts,
     CaptureGalleryPreview,
+    Transfer(Direction),
     Timeframe(TimeframePick),
     Range(BacktestRange),
 }
@@ -31,6 +34,7 @@ enum BarAction {
 enum BarMenu {
     Timeframe,
     Range,
+    Transfer,
 }
 
 type BarItem = Item<BarAction, BarMenu>;
@@ -45,6 +49,9 @@ struct BarState {
     chart_visible: bool,
     can_capture: bool,
     capture_saved: bool,
+    transfer_available: bool,
+    transfer_busy: bool,
+    can_export_indicators: bool,
     market: preview::Summary,
     /// The custom timeframes pinned in the picker.
     pinned: Vec<Timeframe>,
@@ -114,7 +121,39 @@ fn items(state: &BarState) -> (Vec<BarItem>, Vec<BarItem>) {
     })
     .enabled(state.can_capture)
     .on_click(BarAction::CaptureGalleryPreview);
-    (left, vec![Item::Button(capture)])
+    let transfer = BarButton::new("indicator-transfer", tr!("Import or export indicators"))
+        .icon(Icon::Folder)
+        .busy(state.transfer_busy)
+        .enabled(state.transfer_available && !state.transfer_busy)
+        .chevron()
+        .with_menu(BarMenu::Transfer);
+    (left, vec![Item::Button(transfer), Item::Button(capture)])
+}
+
+fn transfer_menu(ui: &Ui, response: &Response, can_export: bool) -> Option<Direction> {
+    let directions = [Direction::Import, Direction::Export];
+    let mut picked = None;
+    kit::fitted_menu(
+        ui,
+        response,
+        RectAlign::BOTTOM_END,
+        &directions.map(Direction::label),
+        |ui| {
+            for direction in directions {
+                if kit::menu_item(
+                    ui,
+                    direction.icon(),
+                    direction.label(),
+                    direction == Direction::Import || can_export,
+                    false,
+                ) {
+                    picked = Some(direction);
+                    ui.close();
+                }
+            }
+        },
+    );
+    picked
 }
 
 /// The pull-down of the history ranges; the one picked this frame.
@@ -154,6 +193,12 @@ impl PineStudio {
             capture_saved: self
                 .gallery_saved_at
                 .is_some_and(|at| at.elapsed().as_secs() < 3),
+            transfer_available: self.script_store.is_some(),
+            transfer_busy: self.transfer.busy(),
+            can_export_indicators: self
+                .scripts
+                .iter()
+                .any(|script| script.script_type == ScriptType::Indicator),
             market: self.preview.summary(),
             pinned,
             hidden,
@@ -182,6 +227,13 @@ impl PineStudio {
                         actions.push(BarAction::Range(range));
                     }
                 }
+                BarMenu::Transfer => {
+                    if let Some(direction) =
+                        transfer_menu(ui, response, state.can_export_indicators)
+                    {
+                        actions.push(BarAction::Transfer(direction));
+                    }
+                }
             },
         );
         for action in actions {
@@ -189,6 +241,9 @@ impl PineStudio {
                 BarAction::Market => self.preview.open_market_picker(),
                 BarAction::Scripts => self.cmds.push(Cmd::OpenScriptPicker),
                 BarAction::CaptureGalleryPreview => self.cmds.push(Cmd::CaptureGalleryPreview),
+                BarAction::Transfer(direction) => {
+                    self.cmds.push(Cmd::TransferIndicators(direction))
+                }
                 BarAction::Range(range) => self.preview.select_range(range),
                 BarAction::Timeframe(TimeframePick::Chart(timeframe)) => {
                     self.preview.select_timeframe(timeframe);
@@ -231,6 +286,9 @@ mod tests {
             chart_visible,
             can_capture: script_open && chart_visible,
             capture_saved: false,
+            transfer_available: true,
+            transfer_busy: false,
+            can_export_indicators: script_open,
             market: preview::Summary {
                 title: "BTCUSDT".to_owned(),
                 timeframe: Timeframe::DAY_1,
@@ -387,6 +445,47 @@ mod tests {
             frame(&mut screen, &mut anchor, events);
         }
         assert_eq!(picked, Some(BacktestRange::Medium));
+    }
+
+    #[test]
+    fn indicator_import_is_available_without_an_open_script() {
+        use crate::ui::render_tests::Clicker;
+        use std::cell::Cell;
+
+        let picked = Cell::new(None);
+        for can_export in [false, true] {
+            let mut screen = Clicker::new(vec2(740.0, 144.0));
+            let mut bar_state = state(can_export, true);
+            bar_state.can_export_indicators = can_export;
+            let (left, right) = items(&bar_state);
+            let mut draw = |ui: &mut Ui| {
+                let strip = Rect::from_min_size(pos2(0.0, 0.0), vec2(740.0, HEIGHT));
+                let mut ui = ui.new_child(egui::UiBuilder::new().max_rect(strip));
+                bar::show(&mut ui, &left, &right, |ui, menu, response, _| {
+                    if menu == BarMenu::Transfer
+                        && let Some(direction) = transfer_menu(ui, response, can_export)
+                    {
+                        picked.set(Some(direction));
+                    }
+                });
+            };
+            screen.frame(Vec::new(), &mut draw);
+            screen.click("Import or export indicators", &mut draw);
+            assert!(screen.popup_open());
+            if can_export {
+                screen.save("pine-indicator-transfer-menu", &mut draw);
+                screen.click_text(Direction::Export.label(), &mut draw);
+                assert_eq!(picked.get(), Some(Direction::Export));
+            } else {
+                screen.click_text(Direction::Export.label(), &mut draw);
+                assert_eq!(picked.get(), None);
+                if !screen.popup_open() {
+                    screen.click("Import or export indicators", &mut draw);
+                }
+                screen.click_text(Direction::Import.label(), &mut draw);
+                assert_eq!(picked.get(), Some(Direction::Import));
+            }
+        }
     }
 
     /// Pictures of the bar at two widths in both themes, to compare with the chart toolbar's.

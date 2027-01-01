@@ -73,6 +73,7 @@ pub struct MoreItem {
 /// What the panel asks of its host, the same for every venue.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum PanelEvent {
+    DeletePaperAccount(u64),
     EditPaperPosition {
         account_id: u64,
         instrument_key: String,

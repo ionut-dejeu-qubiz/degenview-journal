@@ -20,6 +20,7 @@ use degenview_market_core::{Kline, VenueSymbol};
 use std::collections::{HashMap, HashSet};
 
 pub mod background;
+mod deletion;
 pub(crate) mod linked;
 pub mod replay;
 pub mod trade_journal;
@@ -51,6 +52,12 @@ fn challenge_account_locked() -> &'static str {
     tr!("Challenge account is locked. Close positions or cancel orders.")
 }
 
+struct ReplayControl {
+    owner: std::sync::Weak<()>,
+    account: u64,
+    instrument: String,
+}
+
 pub struct PaperHost {
     store: SharedStore,
     engine: PaperTradingEngine,
@@ -69,7 +76,7 @@ pub struct PaperHost {
     unheard_fills: usize,
     replay_paper: Option<replay::ReplayPaperHost>,
     replay_paper_error: Option<replay::ReplayPaperError>,
-    replay_controlled_accounts: HashSet<u64>,
+    replay_control: Option<ReplayControl>,
 }
 
 /// Whether two snapshots hold the same accounts and history, ignoring the transient quotes.
@@ -149,7 +156,7 @@ impl PaperHost {
                     unheard_fills: 0,
                     replay_paper,
                     replay_paper_error,
-                    replay_controlled_accounts: HashSet::new(),
+                    replay_control: None,
                 };
                 host.refresh_ownership();
                 host.retire_unbookable();
@@ -166,7 +173,7 @@ impl PaperHost {
                 unheard_fills: 0,
                 replay_paper,
                 replay_paper_error,
-                replay_controlled_accounts: HashSet::new(),
+                replay_control: None,
             },
         }
     }
@@ -660,7 +667,7 @@ impl PaperHost {
         if let Some(error) = &self.load_error {
             return Err(error.clone());
         }
-        let mut candidate = PaperTradingEngine::new(self.engine.snapshot().clone());
+        let mut candidate = self.order_engine();
         candidate
             .submit(request)
             .map(|_| ())
@@ -738,7 +745,8 @@ impl PaperHost {
         // Challenge-linked Bar Replay supplies its own deterministic prices and fills. A live
         // quote is shared across Paper accounts, so accepting one here would also mark the
         // replay-controlled challenge account with a price it has not replayed.
-        if !self.replay_controlled_accounts.is_empty() {
+        self.clear_expired_replay_control();
+        if self.replay_control.is_some() {
             return Ok(());
         }
         self.cancel_locked_challenge_entries()?;
@@ -750,12 +758,7 @@ impl PaperHost {
             .quotes
             .get(&quote.instrument_key)
             .is_some_and(|previous| quote.timestamp < previous.timestamp);
-        let skip: HashSet<u64> = self
-            .elsewhere
-            .keys()
-            .chain(self.replay_controlled_accounts.iter())
-            .copied()
-            .collect();
+        let skip: HashSet<u64> = self.elsewhere.keys().copied().collect();
         let should_persist = !is_outdated
             && self.snapshot().orders.iter().any(|order| {
                 order.instrument.key == quote.instrument_key
@@ -810,16 +813,95 @@ impl PaperHost {
         }
     }
 
-    pub fn set_replay_controlled_account(&mut self, account_id: Option<u64>) {
-        self.replay_controlled_accounts.clear();
-        if let Some(account_id) = account_id {
-            self.replay_controlled_accounts.insert(account_id);
+    pub(crate) fn has_challenge_replay(&self) -> bool {
+        self.replay_control
+            .as_ref()
+            .is_some_and(|control| control.owner.strong_count() > 0)
+    }
+
+    pub(crate) fn has_challenge_mark(&self, position: &PaperPosition, now: i64) -> bool {
+        let instrument = &position.instrument.key;
+        self.snapshot().quotes.get(instrument).is_some_and(|quote| {
+            let current = match self.replay_control.as_ref() {
+                Some(control) if control.instrument == *instrument => {
+                    control.account == position.account_id && control.owner.strong_count() > 0
+                }
+                _ => (0..=crate::model::paper::engine::QUOTE_MAX_AGE_MS)
+                    .contains(&now.saturating_sub(quote.timestamp)),
+            };
+            current
+                && quote
+                    .last
+                    .is_some_and(|price| price.is_finite() && price > 0.0)
+        })
+    }
+
+    fn clear_expired_replay_control(&mut self) {
+        if !self.has_challenge_replay()
+            && let Some(control) = self.replay_control.take()
+        {
+            self.engine.remove_quote(&control.instrument);
         }
+    }
+
+    fn order_engine(&self) -> PaperTradingEngine {
+        let mut engine = PaperTradingEngine::new(self.snapshot().clone());
+        if let Some(control) = &self.replay_control {
+            if self.has_challenge_replay() {
+                engine.set_replay_quote(control.account, control.instrument.clone());
+            } else {
+                engine.remove_quote(&control.instrument);
+            }
+        }
+        engine
+    }
+
+    pub(crate) fn claim_challenge_replay(
+        &mut self,
+        owner: &std::sync::Arc<()>,
+        account: u64,
+        symbol: &VenueSymbol,
+        close: Option<f64>,
+    ) -> Result<(), PaperHostError> {
+        self.clear_expired_replay_control();
+        let owner = std::sync::Arc::downgrade(owner);
+        let instrument = crate::model::paper::PaperInstrument::chart(
+            symbol.as_str(),
+            symbol.as_str(),
+            symbol.source(),
+        );
+        if let Some(control) = &self.replay_control {
+            return if control.owner.ptr_eq(&owner)
+                && control.account == account
+                && control.instrument == instrument.key
+            {
+                Ok(())
+            } else {
+                Err(PaperHostError::Engine(PaperTradingError::InvalidTransition))
+            };
+        }
+        let account_row = self
+            .snapshot()
+            .accounts
+            .iter()
+            .find(|row| row.id == account)
+            .ok_or(PaperHostError::Engine(PaperTradingError::AccountNotFound))?;
+        account_row
+            .check_currency(&instrument)
+            .map_err(PaperHostError::Engine)?;
+        let close = close.ok_or(PaperHostError::Engine(PaperTradingError::NoMarketData))?;
+        self.set_replay_mark(account, symbol, close)?;
+        self.replay_control = Some(ReplayControl {
+            owner,
+            account,
+            instrument: instrument.key,
+        });
+        Ok(())
     }
 
     /// Marks the Paper snapshot with the replay cursor's current close without matching orders
     /// against a candle that was already open when challenge replay was enabled.
-    pub fn set_replay_mark(
+    fn set_replay_mark(
         &mut self,
         account_id: u64,
         symbol: &VenueSymbol,
@@ -842,6 +924,7 @@ impl PaperHost {
             symbol.source(),
         );
         let mut candidate = PaperTradingEngine::new(self.engine.snapshot().clone());
+        candidate.remove_quote(&instrument.key);
         let skip: HashSet<u64> = candidate
             .snapshot()
             .accounts
@@ -1067,7 +1150,8 @@ impl PaperHost {
             return Err(error.clone());
         }
 
-        let mut candidate = PaperTradingEngine::new(self.engine.snapshot().clone());
+        self.clear_expired_replay_control();
+        let mut candidate = self.order_engine();
         // A mirror being taken over was never swept here: the Mac that ran it may be older.
         if let Some(id) = account.filter(|id| self.elsewhere.contains_key(id)) {
             candidate.retire_unbookable(id);

@@ -310,7 +310,7 @@ pub fn setting_policy(key: &str) -> SettingPolicy {
         | "timeframePicker.hidden"
         | "chart.defaultTemplate" => SettingPolicy::Portable(Merge::LastWriterWins),
         "watchlist.flags" | "watchlist.symbolDisplay" => SettingPolicy::Portable(Merge::ThreeWay),
-        "paper.replay.local" => SettingPolicy::Local,
+        "paper.replay.local" | "challenge.lastDeletedAttemptID" => SettingPolicy::Local,
         _ => SettingPolicy::Local,
     }
 }

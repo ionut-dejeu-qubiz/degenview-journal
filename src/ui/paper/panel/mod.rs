@@ -617,7 +617,9 @@ impl PaperPanel {
             self.begin_export(ui.ctx(), host, account_id);
         }
         self.show_account_sheet(ui.ctx(), host, account_id);
-        self.show_delete_confirm(ui.ctx(), host);
+        if let Some(id) = self.show_delete_confirm(ui.ctx(), host) {
+            panel_actions.push(PanelEvent::DeletePaperAccount(id));
+        }
         if self
             .order_detail
             .as_mut()
@@ -1270,10 +1272,8 @@ impl PaperPanel {
         }
     }
 
-    fn show_delete_confirm(&mut self, context: &egui::Context, host: &mut PaperHost) {
-        let Some(id) = self.pending_delete else {
-            return;
-        };
+    fn show_delete_confirm(&mut self, context: &egui::Context, host: &PaperHost) -> Option<u64> {
+        let id = self.pending_delete?;
         let Some(name) = host
             .snapshot()
             .accounts
@@ -1282,18 +1282,17 @@ impl PaperPanel {
             .map(|account| account.name.clone())
         else {
             self.pending_delete = None;
-            return;
+            return None;
         };
         match crate::ui::paper::header::delete_confirm(context, &name) {
             Some(crate::ui::kit::ConfirmOutcome::Confirmed) => {
                 self.pending_delete = None;
-                if let Err(error) = host.delete_account(id) {
-                    self.report_failures(host, &[error]);
-                }
+                return Some(id);
             }
             Some(crate::ui::kit::ConfirmOutcome::Cancelled) => self.pending_delete = None,
             None => {}
         }
+        None
     }
 }
 

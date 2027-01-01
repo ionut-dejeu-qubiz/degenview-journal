@@ -20,6 +20,7 @@ pub struct PaperTradingEngine {
     next_id: u64,
     quote_max_age_ms: i64,
     execution_time_ms: Option<i64>,
+    replay_quote: Option<(u64, String)>,
 }
 
 /// How old a price may be and still fill an order.
@@ -45,12 +46,41 @@ impl PaperTradingEngine {
             next_id,
             quote_max_age_ms: QUOTE_MAX_AGE_MS,
             execution_time_ms: None,
+            replay_quote: None,
         }
     }
 
     /// Makes ledger timestamps and quote freshness follow a replay candle instead of wall time.
     pub fn set_execution_time(&mut self, timestamp_ms: Option<i64>) {
         self.execution_time_ms = timestamp_ms;
+    }
+
+    pub(crate) fn set_replay_quote(&mut self, account: u64, instrument: String) {
+        self.replay_quote = Some((account, instrument));
+    }
+
+    pub(crate) fn remove_quote(&mut self, instrument: &str) {
+        self.replay_quote = None;
+        self.snapshot.quotes.remove(instrument);
+    }
+
+    fn execution_quote(&self, account: u64, instrument: &str) -> Option<&PaperQuote> {
+        if self
+            .replay_quote
+            .as_ref()
+            .is_some_and(|(owner, key)| key == instrument && *owner != account)
+        {
+            return None;
+        }
+        self.snapshot.quotes.get(instrument)
+    }
+
+    fn quote_is_stale(&self, account: u64, quote: &PaperQuote) -> bool {
+        !self
+            .replay_quote
+            .as_ref()
+            .is_some_and(|(owner, key)| *owner == account && *key == quote.instrument_key)
+            && self.now_ms().saturating_sub(quote.timestamp) > self.quote_max_age_ms
     }
 
     fn now_ms(&self) -> i64 {
@@ -521,15 +551,13 @@ impl PaperTradingEngine {
             validate_price(price, &parent.instrument)?;
             if parent.kind == PaperOrderType::Market {
                 let quote = self
-                    .snapshot
-                    .quotes
-                    .get(&parent.instrument.key)
+                    .execution_quote(parent.account_id, &parent.instrument.key)
                     .ok_or(PaperTradingError::NoMarketData)?;
                 let now = self.now_ms();
                 if !quote.is_market_open || quote.timestamp > now {
                     return Err(PaperTradingError::NoMarketData);
                 }
-                if now.saturating_sub(quote.timestamp) > self.quote_max_age_ms {
+                if self.quote_is_stale(parent.account_id, quote) {
                     return Err(PaperTradingError::StaleMarketData);
                 }
                 if !quote
@@ -1112,7 +1140,10 @@ impl PaperTradingEngine {
         if !bookable(&self.account(order.account_id)?, &order.instrument) {
             return Ok(());
         }
-        let Some(quote) = self.snapshot.quotes.get(&order.instrument.key).cloned() else {
+        let Some(quote) = self
+            .execution_quote(order.account_id, &order.instrument.key)
+            .cloned()
+        else {
             if order.kind == PaperOrderType::Market {
                 return Err(PaperTradingError::NoMarketData);
             }
@@ -1121,7 +1152,7 @@ impl PaperTradingEngine {
         if !quote.is_market_open {
             return Ok(());
         }
-        if self.now_ms() - quote.timestamp > self.quote_max_age_ms {
+        if self.quote_is_stale(order.account_id, &quote) {
             if order.kind == PaperOrderType::Market {
                 return Err(PaperTradingError::StaleMarketData);
             }

@@ -1,0 +1,16 @@
+[
+  {
+    "kind": "new",
+    "rank": 5,
+    "text": {
+      "en": "Move custom indicators between computers in one folder, with saved screenshots and revision history.",
+      "de": "Eigene Indikatoren lassen sich mitsamt gespeicherten Screenshots und Versionsverlauf in einem Ordner zwischen Computern übertragen.",
+      "es": "Transfiere tus indicadores personalizados entre ordenadores en una sola carpeta, con las capturas guardadas y el historial de revisiones.",
+      "hi": "सहेजे गए स्क्रीनशॉट और संशोधन इतिहास के साथ अपने कस्टम इंडिकेटर एक फ़ोल्डर में दूसरे कंप्यूटर पर ले जाएँ।",
+      "pl": "Przenoś własne wskaźniki między komputerami w jednym folderze, razem z zapisanymi zrzutami ekranu i historią wersji.",
+      "ru": "Переносите пользовательские индикаторы между компьютерами одной папкой вместе с сохранёнными снимками экрана и историей версий.",
+      "zh-Hant": "可透過單一資料夾在電腦之間轉移自訂指標，並保留已儲存的螢幕截圖和版本記錄。",
+      "zh": "可通过一个文件夹在电脑之间转移自定义指标，并保留已保存的截图和版本历史。"
+    }
+  }
+]

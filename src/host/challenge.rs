@@ -90,6 +90,30 @@ impl ChallengeHost {
         &self.attempts
     }
 
+    pub(crate) fn forget_deleted_attempts(&mut self, ids: &[u64]) {
+        self.attempts.retain(|attempt| !ids.contains(&attempt.id));
+        self.day_history_cache.clear();
+    }
+
+    pub(crate) fn delete_confirmed_history(
+        &mut self,
+        paper: &mut crate::host::paper::PaperHost,
+        id: u64,
+    ) -> Result<(), ChallengeHostError> {
+        if !self
+            .attempts
+            .iter()
+            .any(|attempt| attempt.id == id && attempt.status != ChallengeStatus::Active)
+        {
+            return Err(ChallengeHostError::NotFound);
+        }
+        paper
+            .delete_confirmed_historical_attempt(id)
+            .map_err(|error| ChallengeHostError::Save(error.to_string()))?;
+        self.forget_deleted_attempts(&[id]);
+        Ok(())
+    }
+
     pub fn error(&self) -> Option<&ChallengeHostError> {
         self.error.as_ref()
     }
@@ -140,6 +164,9 @@ impl ChallengeHost {
         for phase in &preset.phases {
             phase.validate().map_err(ChallengeHostError::Invalid)?;
         }
+        let last_deleted = degenview_market_core::lock::lock(&self.store)
+            .last_deleted_challenge_id()
+            .map_err(|error| ChallengeHostError::Load(error.to_string()))?;
         let first = &preset.phases[0];
         let account_id = paper
             .create_account(
@@ -155,6 +182,7 @@ impl ChallengeHost {
             .map(|a| a.id)
             .max()
             .unwrap_or(0)
+            .max(last_deleted)
             .saturating_add(1);
         let attempt = ChallengeAttempt {
             id,
@@ -315,19 +343,9 @@ impl ChallengeHost {
                 .iter()
                 .filter(|position| position.account_id == account_id)
                 .collect();
-            let equity_available = positions.iter().all(|position| {
-                snapshot
-                    .quotes
-                    .get(&position.instrument.key)
-                    .is_some_and(|quote| {
-                        let age = timestamp.saturating_sub(quote.timestamp);
-                        age >= 0
-                            && age <= 30_000
-                            && quote
-                                .last
-                                .is_some_and(|price| price.is_finite() && price > 0.0)
-                    })
-            });
+            let equity_available = positions
+                .iter()
+                .all(|position| paper.has_challenge_mark(position, timestamp));
             let Some(phase) = attempt.rules.phases.get(attempt.phase_index) else {
                 self.mark_monitoring_gap(attempt.id, timestamp, true, "invalid_phase_rules")?;
                 continue;

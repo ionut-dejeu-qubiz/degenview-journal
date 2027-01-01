@@ -288,6 +288,8 @@ impl ChartWorkspace {
         let Some(pending) = self.replay.scenarios.pending.take() else {
             return;
         };
+        let challenge_host = self.challenge_host.clone();
+        let challenges = challenge_host.as_ref().map(|host| lock(host));
         let mut host = lock(paper);
         if let Ok(replay) = host.replay_paper_mut()
             && !replay.is_attached(pending.id)
@@ -317,8 +319,8 @@ impl ChartWorkspace {
             {
                 let context = run.context.clone();
                 let challenge_is_active = context.challenge_attempt_id.is_none_or(|attempt_id| {
-                    self.challenge_host.as_ref().is_some_and(|host| {
-                        lock(host).attempts().iter().any(|attempt| {
+                    challenges.as_ref().is_some_and(|host| {
+                        host.attempts().iter().any(|attempt| {
                             attempt.id == attempt_id
                                 && attempt.status
                                     == crate::model::challenge::ChallengeStatus::Active
@@ -326,6 +328,7 @@ impl ChartWorkspace {
                     })
                 });
                 if challenge_is_active && let Some(owner) = replay.attach(pending.id) {
+                    drop(challenges);
                     self.restore_scenario(&context, pending, owner);
                     return;
                 }

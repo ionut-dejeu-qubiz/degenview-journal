@@ -24,6 +24,7 @@ fn snapshot(bars: Vec<Kline>, as_of_ms: i64, restated: u64) -> ChartSnapshot {
         snapshot: Snapshot {
             bars: Arc::new(bars),
             restated,
+            feed: 0,
             error: None,
             freshness: Freshness {
                 as_of_ms: Some(as_of_ms),
@@ -53,6 +54,7 @@ fn chart_reader_waits_for_publication_and_releases_demand_when_hidden() {
     publisher.publish(
         instant,
         &[candle(0), candle(60_000)],
+        0,
         0,
         None,
         Freshness {
@@ -149,6 +151,7 @@ fn chart_fence_keeps_publications_stable_until_it_is_released() {
         now,
         &[candle(0)],
         0,
+        0,
         None,
         Freshness {
             as_of_ms: Some(90_000),
@@ -166,6 +169,7 @@ fn chart_fence_keeps_publications_stable_until_it_is_released() {
         other.publish(
             Instant::now(),
             &[candle(0), candle(60_000)],
+            0,
             0,
             None,
             Freshness {
@@ -345,6 +349,7 @@ fn a_new_settled_bar_blocks_a_queued_acceptance_until_it_is_processed() {
             Instant::now(),
             &bars,
             0,
+            0,
             None,
             Freshness {
                 as_of_ms: Some(as_of),
@@ -389,6 +394,7 @@ fn a_new_settled_bar_blocks_a_queued_acceptance_until_it_is_processed() {
     publisher.publish(
         Instant::now(),
         &[candle(0), candle(60_000), candle(120_000)],
+        0,
         0,
         None,
         Freshness {

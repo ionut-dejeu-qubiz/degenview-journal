@@ -7065,8 +7065,8 @@ msgid "Every position, order, fill, history and journal entry in this account is
 msgstr "此帳戶中的所有部位、委託單、成交、歷史紀錄和日誌項目都會被移除。"
 
 #: src/ui/paper/header.rs
-msgid "Every position, order, fill, history and journal entry in this account is removed. This can't be undone."
-msgstr "此帳戶中的所有部位、委託單、成交、歷史紀錄和日誌項目都會被移除。此操作無法復原。"
+msgid "This permanently deletes the account, its positions, orders, fills, and trading history, including journal notes and images. If it belongs to a challenge, the challenge, all its phase accounts and their data, and its saved replay sessions are also deleted. This can't be undone."
+msgstr "這會永久刪除帳戶及其部位、訂單、成交紀錄和交易歷史，包括日誌筆記與圖片。如果帳戶屬於某項挑戰，也會刪除該挑戰、所有階段帳戶及其資料，以及儲存的回放工作階段。這項操作無法復原。"
 
 #: src/ui/webhook/picker.rs
 msgid "Every selected webhook is turned off in Settings, so nothing will be sent."
@@ -28397,9 +28397,6 @@ msgstr "Replay 執行階段與設定檔設定"
 msgid "Add profile"
 msgstr "新增設定檔"
 
-msgid "Replay paper stopped because a candle is missing."
-msgstr "回放模擬交易已停止，因為缺少一根 K 線。"
-
 msgid "Save profile"
 msgstr "儲存設定檔"
 
@@ -28662,3 +28659,59 @@ msgstr "指標截圖已儲存"
 
 msgid "Could not save the indicator screenshot."
 msgstr "無法儲存指標截圖。"
+
+#: src/ui/challenge.rs
+msgid "This permanently deletes the challenge attempt, all its Paper accounts and trading history, including journal notes and images, and its saved replay sessions. This can't be undone."
+msgstr "這會永久刪除該次挑戰、其所有模擬交易帳戶和交易歷史（包括日誌筆記與圖片），以及儲存的回放工作階段。這項操作無法復原。"
+
+#: src/pine_studio/library/transfer.rs
+msgid "Import Indicators…"
+msgstr "匯入指標…"
+
+#: src/pine_studio/library/transfer.rs
+msgid "Export Indicators…"
+msgstr "匯出指標…"
+
+#: src/pine_studio/bar.rs
+msgid "Import or export indicators"
+msgstr "匯入或匯出指標"
+
+#: src/pine_studio/library/transfer.rs
+msgid "Choose the folder to import indicators from"
+msgstr "選擇要從中匯入指標的資料夾"
+
+#: src/pine_studio/library/transfer.rs
+msgid "Choose where to export indicators"
+msgstr "選擇指標的匯出位置"
+
+#: src/pine_studio/library/transfer.rs
+msgid "The indicator transfer was interrupted."
+msgstr "指標傳輸已中斷。"
+
+#: src/pine_studio/library/transfer.rs
+msgid "Could not transfer indicators ({error})."
+msgstr "無法傳輸指標（{error}）。"
+
+#: src/pine_studio/library/transfer.rs
+msgid "Indicators exported ({count}).\n{folder}"
+msgstr "已匯出指標（{count} 個）。\n{folder}"
+
+#: src/pine_studio/library/transfer.rs
+msgid "There are no saved indicators to export."
+msgstr "沒有可匯出的已儲存指標。"
+
+#: src/pine_studio/library/transfer.rs
+msgid "This folder has no indicators or Pine libraries."
+msgstr "這個資料夾中沒有指標或 Pine 函式庫。"
+
+#: src/pine_studio/library/transfer.rs
+msgid "Scripts imported ({added}). Already in your library ({existing})."
+msgstr "已匯入指令碼（{added} 個）。資料庫中已有（{existing} 個）。"
+
+#: src/store/scripts/transfer/mod.rs
+msgid "The indicator transfer exceeds the file size limit."
+msgstr "指標傳輸超過檔案大小限制。"
+
+#: src/store/scripts/transfer/mod.rs
+msgid "Invalid indicator export data ({detail})."
+msgstr "指標匯出資料無效（{detail}）。"

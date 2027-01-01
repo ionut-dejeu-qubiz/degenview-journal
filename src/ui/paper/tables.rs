@@ -926,7 +926,7 @@ mod tests {
                 &rows,
                 Context {
                     currency: PaperCurrency::Usd,
-                    utc_offset_secs: 0,
+                    utc_offset: |_| 0,
                 },
                 true,
                 &mut None,

@@ -6835,12 +6835,8 @@ msgstr ""
 "будут удалены."
 
 #: src/ui/paper/header.rs
-msgid ""
-"Every position, order, fill, history and journal entry in this account is "
-"removed. This can't be undone."
-msgstr ""
-"Все позиции, ордера, исполнения, история и записи журнала на этом счёте "
-"будут удалены. Это действие нельзя отменить."
+msgid "This permanently deletes the account, its positions, orders, fills, and trading history, including journal notes and images. If it belongs to a challenge, the challenge, all its phase accounts and their data, and its saved replay sessions are also deleted. This can't be undone."
+msgstr "Счёт, его позиции, заявки, исполнения и история торговли, включая заметки и изображения в журнале, будут удалены навсегда. Если счёт относится к испытанию, будут также удалены само испытание, счета всех его этапов с их данными и сохранённые сеансы повтора. Отменить удаление нельзя."
 
 #: src/ui/webhook/picker.rs
 msgid ""
@@ -30226,9 +30222,6 @@ msgstr "Добавить профиль"
 msgid "Save profile"
 msgstr "Сохранить профиль"
 
-msgid "Replay paper stopped because a candle is missing."
-msgstr "Бумажная торговля в Replay остановлена: отсутствует свеча."
-
 msgid "{symbol}: {quantity} from {entry} to {exit}, net {pnl}."
 msgstr "{symbol}: {quantity} от {entry} до {exit}, результат {pnl}."
 
@@ -30495,3 +30488,59 @@ msgstr "Снимок индикатора сохранён"
 
 msgid "Could not save the indicator screenshot."
 msgstr "Не удалось сохранить снимок индикатора."
+
+#: src/ui/challenge.rs
+msgid "This permanently deletes the challenge attempt, all its Paper accounts and trading history, including journal notes and images, and its saved replay sessions. This can't be undone."
+msgstr "Попытка испытания, все её счета Paper и история торговли, включая заметки и изображения в журнале, а также сохранённые сеансы повтора будут удалены навсегда. Отменить удаление нельзя."
+
+#: src/pine_studio/library/transfer.rs
+msgid "Import Indicators…"
+msgstr "Импортировать индикаторы…"
+
+#: src/pine_studio/library/transfer.rs
+msgid "Export Indicators…"
+msgstr "Экспортировать индикаторы…"
+
+#: src/pine_studio/bar.rs
+msgid "Import or export indicators"
+msgstr "Импорт или экспорт индикаторов"
+
+#: src/pine_studio/library/transfer.rs
+msgid "Choose the folder to import indicators from"
+msgstr "Выберите папку для импорта индикаторов"
+
+#: src/pine_studio/library/transfer.rs
+msgid "Choose where to export indicators"
+msgstr "Выберите, куда экспортировать индикаторы"
+
+#: src/pine_studio/library/transfer.rs
+msgid "The indicator transfer was interrupted."
+msgstr "Перенос индикаторов прерван."
+
+#: src/pine_studio/library/transfer.rs
+msgid "Could not transfer indicators ({error})."
+msgstr "Не удалось перенести индикаторы ({error})."
+
+#: src/pine_studio/library/transfer.rs
+msgid "Indicators exported ({count}).\n{folder}"
+msgstr "Экспортировано индикаторов ({count}).\n{folder}"
+
+#: src/pine_studio/library/transfer.rs
+msgid "There are no saved indicators to export."
+msgstr "Нет сохранённых индикаторов для экспорта."
+
+#: src/pine_studio/library/transfer.rs
+msgid "This folder has no indicators or Pine libraries."
+msgstr "В этой папке нет индикаторов или библиотек Pine."
+
+#: src/pine_studio/library/transfer.rs
+msgid "Scripts imported ({added}). Already in your library ({existing})."
+msgstr "Импортировано скриптов ({added}). Уже есть в вашей библиотеке ({existing})."
+
+#: src/store/scripts/transfer/mod.rs
+msgid "The indicator transfer exceeds the file size limit."
+msgstr "Превышено ограничение на размер файлов при переносе индикаторов."
+
+#: src/store/scripts/transfer/mod.rs
+msgid "Invalid indicator export data ({detail})."
+msgstr "Недопустимые данные экспорта индикаторов ({detail})."

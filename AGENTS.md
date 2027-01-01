@@ -2,6 +2,11 @@
 
 Guidance for AI coding agents working in this repository.
 
+ ## Pull requests
+
+Keep changes local by default. Push branches or open pull requests, including drafts and
+documentation pull requests, only when the user explicitly asks for that action.
+
 ## Required reading
 
 Always read [Core guidance](docs/agent-guides/core.md), then every guide whose scenario matches:
@@ -129,7 +134,7 @@ first.
 
 ## Changelog
 
-A pull request with a change a person using the app would notice and care about adds
+A change a person using the app would notice and care about adds
 `changes/<short-slug>.json`: a list of changes, each with a `kind` (`new`, `fixed` or `fixed-rc`, a
 bug only release candidates had), a `rank` from 0 to 10 (how important it is; the most important is
 listed first, the number is never shown) and its `text` in English and every language of
@@ -144,9 +149,9 @@ either by hand. The update sheet and the release page are built from them. Forma
 
 ## User documentation
 
-New features are also documented on the documentation site, [degenview/docs](https://github.com/degenview/docs)
-(`docs.degenview.app`): submit a pull request there for them, and for a change that makes an existing
-page wrong. Add screenshots where they apply and help the reader. Writing and screenshot rules are in
+Update the documentation locally in [degenview/docs](https://github.com/degenview/docs)
+(`docs.degenview.app`) for new features and changes that make an existing page inaccurate.
+Add screenshots where they apply and help the reader. Writing and screenshot rules are in
 that repository's README: mark what the last release does not have as newer builds, and never take a
 picture from a real user profile. The `docs/` folder in this repository is developer documentation
 and does not count.

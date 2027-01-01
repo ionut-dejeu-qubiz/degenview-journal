@@ -7412,12 +7412,8 @@ msgstr ""
 "rachunku zostaną usunięte."
 
 #: src/ui/paper/header.rs
-msgid ""
-"Every position, order, fill, history and journal entry in this account is "
-"removed. This can't be undone."
-msgstr ""
-"Wszystkie pozycje, zlecenia, wypełnienia, wpisy historii i dziennika w tym "
-"rachunku zostaną usunięte. To nie może zostać cofnięte."
+msgid "This permanently deletes the account, its positions, orders, fills, and trading history, including journal notes and images. If it belongs to a challenge, the challenge, all its phase accounts and their data, and its saved replay sessions are also deleted. This can't be undone."
+msgstr "Spowoduje to trwałe usunięcie konta, jego pozycji, zleceń, realizacji i historii transakcji, w tym notatek i obrazów w dzienniku. Jeśli konto należy do wyzwania, usunięte zostaną również wyzwanie, wszystkie konta jego etapów z danymi oraz zapisane sesje odtwarzania. Tej operacji nie można cofnąć."
 
 #: src/ui/webhook/picker.rs
 msgid ""
@@ -31041,9 +31037,6 @@ msgstr "Sesja Replay i ustawienia profilu"
 msgid "Add profile"
 msgstr "Dodaj profil"
 
-msgid "Replay paper stopped because a candle is missing."
-msgstr "Handel symulowany w Replay zatrzymano z powodu brakującej świecy."
-
 msgid "Save profile"
 msgstr "Zapisz profil"
 
@@ -31311,3 +31304,59 @@ msgstr "Zapisano zrzut wskaźnika"
 
 msgid "Could not save the indicator screenshot."
 msgstr "Nie udało się zapisać zrzutu wskaźnika."
+
+#: src/ui/challenge.rs
+msgid "This permanently deletes the challenge attempt, all its Paper accounts and trading history, including journal notes and images, and its saved replay sessions. This can't be undone."
+msgstr "Spowoduje to trwałe usunięcie próby wyzwania, wszystkich jej kont Paper i historii transakcji, w tym notatek i obrazów w dzienniku, oraz zapisanych sesji odtwarzania. Tej operacji nie można cofnąć."
+
+#: src/pine_studio/library/transfer.rs
+msgid "Import Indicators…"
+msgstr "Importuj wskaźniki…"
+
+#: src/pine_studio/library/transfer.rs
+msgid "Export Indicators…"
+msgstr "Eksportuj wskaźniki…"
+
+#: src/pine_studio/bar.rs
+msgid "Import or export indicators"
+msgstr "Importuj lub eksportuj wskaźniki"
+
+#: src/pine_studio/library/transfer.rs
+msgid "Choose the folder to import indicators from"
+msgstr "Wybierz folder, z którego chcesz zaimportować wskaźniki"
+
+#: src/pine_studio/library/transfer.rs
+msgid "Choose where to export indicators"
+msgstr "Wybierz miejsce eksportu wskaźników"
+
+#: src/pine_studio/library/transfer.rs
+msgid "The indicator transfer was interrupted."
+msgstr "Przerwano przenoszenie wskaźników."
+
+#: src/pine_studio/library/transfer.rs
+msgid "Could not transfer indicators ({error})."
+msgstr "Nie udało się przenieść wskaźników ({error})."
+
+#: src/pine_studio/library/transfer.rs
+msgid "Indicators exported ({count}).\n{folder}"
+msgstr "Wyeksportowane wskaźniki ({count}).\n{folder}"
+
+#: src/pine_studio/library/transfer.rs
+msgid "There are no saved indicators to export."
+msgstr "Brak zapisanych wskaźników do wyeksportowania."
+
+#: src/pine_studio/library/transfer.rs
+msgid "This folder has no indicators or Pine libraries."
+msgstr "W tym folderze nie ma wskaźników ani bibliotek Pine."
+
+#: src/pine_studio/library/transfer.rs
+msgid "Scripts imported ({added}). Already in your library ({existing})."
+msgstr "Zaimportowane skrypty ({added}). Już w Twojej bibliotece ({existing})."
+
+#: src/store/scripts/transfer/mod.rs
+msgid "The indicator transfer exceeds the file size limit."
+msgstr "Przenoszenie wskaźników przekracza limit rozmiaru pliku."
+
+#: src/store/scripts/transfer/mod.rs
+msgid "Invalid indicator export data ({detail})."
+msgstr "Nieprawidłowe dane eksportu wskaźników ({detail})."

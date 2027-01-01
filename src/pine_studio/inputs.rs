@@ -3,7 +3,8 @@
 //! `ScriptPreviewInputsStore`.
 
 use crate::i18n::{tr, tr_c, tr_n};
-use crate::model::pine::instance::StoredInput as Stored;
+#[cfg(test)]
+use crate::store::scripts::preview_inputs::InputsStore;
 use crate::ui::icons::Icon;
 use crate::ui::kit::StepDirection as Direction;
 use crate::ui::settings::card;
@@ -14,86 +15,6 @@ use degenview_pine::inputs::values::{InputEdit, InputValues};
 use degenview_pine::syntax::token::ValueType;
 use eframe::egui::{self, Align, FontId, Id, Layout, Margin, Ui, vec2};
 use std::collections::HashMap;
-use std::path::PathBuf;
-
-// MARK: Persistence
-
-/// The input values a user tried in the preview, per script: a small cache beside the scripts,
-/// not part of them. Nothing here is applied to a chart.
-pub struct InputsStore {
-    path: Option<PathBuf>,
-    entries: HashMap<String, HashMap<String, Stored>>,
-}
-
-impl InputsStore {
-    pub fn open(path: Option<PathBuf>) -> Self {
-        let entries = path
-            .as_ref()
-            .and_then(|p| std::fs::read(p).ok())
-            .and_then(|bytes| serde_json::from_slice(&bytes).ok())
-            .unwrap_or_default();
-        Self { path, entries }
-    }
-
-    pub fn inputs(&self, script_id: &str) -> InputValues {
-        self.entries
-            .get(script_id)
-            .map(|map| {
-                map.iter()
-                    .map(|(k, v)| (k.clone(), v.clone().into()))
-                    .collect()
-            })
-            .unwrap_or_default()
-    }
-
-    /// An empty map forgets the script, so defaults are what the next session starts from.
-    pub fn set_inputs(&mut self, script_id: &str, inputs: &InputValues) {
-        let stored: HashMap<String, Stored> =
-            inputs.iter().map(|(k, v)| (k.clone(), v.into())).collect();
-        let before = self.entries.get(script_id);
-        if stored.is_empty() {
-            if before.is_none() {
-                return;
-            }
-            self.entries.remove(script_id);
-        } else {
-            if before == Some(&stored) {
-                return;
-            }
-            self.entries.insert(script_id.to_owned(), stored);
-        }
-        self.save();
-    }
-
-    /// Adds the values of scripts that have none yet, returning how many scripts it filled. A
-    /// script the user already tried in this app keeps its own values.
-    pub fn import_missing(&mut self, imported: HashMap<String, InputValues>) -> usize {
-        let mut added = 0;
-        for (script_id, values) in imported {
-            if values.is_empty() || self.entries.contains_key(&script_id) {
-                continue;
-            }
-            let stored = values.iter().map(|(k, v)| (k.clone(), v.into())).collect();
-            self.entries.insert(script_id, stored);
-            added += 1;
-        }
-        if added > 0 {
-            self.save();
-        }
-        added
-    }
-
-    fn save(&self) {
-        if let Some(path) = &self.path
-            && let Ok(bytes) = serde_json::to_vec_pretty(&self.entries)
-        {
-            if let Some(dir) = path.parent() {
-                let _ = std::fs::create_dir_all(dir);
-            }
-            let _ = std::fs::write(path, bytes);
-        }
-    }
-}
 
 // MARK: Layout
 

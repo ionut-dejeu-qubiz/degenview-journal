@@ -8,4 +8,5 @@ pub(in crate::pine_studio) mod external;
 pub(in crate::pine_studio) mod picker;
 pub mod prefs;
 pub(in crate::pine_studio) mod script_actions;
+pub(in crate::pine_studio) mod transfer;
 pub(in crate::pine_studio) mod unsaved;

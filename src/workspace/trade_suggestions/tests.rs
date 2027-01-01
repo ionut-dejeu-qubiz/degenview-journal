@@ -58,6 +58,7 @@ fn chart_scan_uses_only_enabled_scripts_and_rejects_changed_inputs() {
         now,
         &[candle(0, 100.0), candle(60_000, 110.0)],
         0,
+        0,
         None,
         Freshness {
             as_of_ms: Some(150_000),

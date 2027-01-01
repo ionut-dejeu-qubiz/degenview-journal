@@ -6672,8 +6672,8 @@ msgid "Every position, order, fill, history and journal entry in this account is
 msgstr "इस खाते की हर पोज़िशन, ऑर्डर, फ़िल, इतिहास और जर्नल प्रविष्टि हटा दी जाती है।"
 
 #: src/ui/paper/header.rs
-msgid "Every position, order, fill, history and journal entry in this account is removed. This can't be undone."
-msgstr "इस खाते की हर पोज़िशन, ऑर्डर, फ़िल, इतिहास और जर्नल प्रविष्टि हटा दी जाती है। इसे पहले जैसा नहीं किया जा सकता।"
+msgid "This permanently deletes the account, its positions, orders, fills, and trading history, including journal notes and images. If it belongs to a challenge, the challenge, all its phase accounts and their data, and its saved replay sessions are also deleted. This can't be undone."
+msgstr "इससे खाता, उसकी पोज़िशन, ऑर्डर, निष्पादन और ट्रेडिंग इतिहास, जर्नल नोट और चित्र सहित, हमेशा के लिए मिट जाते हैं। अगर यह किसी चैलेंज का हिस्सा है, तो चैलेंज, उसके सभी चरणों के खाते और उनका डेटा, तथा सहेजे गए रीप्ले सत्र भी मिट जाते हैं। इसे वापस नहीं किया जा सकता।"
 
 #: src/ui/webhook/picker.rs
 msgid "Every selected webhook is turned off in Settings, so nothing will be sent."
@@ -28561,9 +28561,6 @@ msgstr "Replay रन और प्रोफ़ाइल सेटिंग"
 msgid "Add profile"
 msgstr "प्रोफ़ाइल जोड़ें"
 
-msgid "Replay paper stopped because a candle is missing."
-msgstr "कैंडल न मिलने के कारण रीप्ले पेपर ट्रेडिंग रोक दी गई।"
-
 msgid "Save profile"
 msgstr "प्रोफ़ाइल सहेजें"
 
@@ -28830,3 +28827,59 @@ msgstr "इंडिकेटर का स्क्रीनशॉट सहे
 
 msgid "Could not save the indicator screenshot."
 msgstr "इंडिकेटर का स्क्रीनशॉट सहेजा नहीं जा सका।"
+
+#: src/ui/challenge.rs
+msgid "This permanently deletes the challenge attempt, all its Paper accounts and trading history, including journal notes and images, and its saved replay sessions. This can't be undone."
+msgstr "इससे चैलेंज का प्रयास, उसके सभी Paper खाते और ट्रेडिंग इतिहास, जर्नल नोट और चित्र सहित, और सहेजे गए रीप्ले सत्र हमेशा के लिए मिट जाते हैं। इसे वापस नहीं किया जा सकता।"
+
+#: src/pine_studio/library/transfer.rs
+msgid "Import Indicators…"
+msgstr "इंडिकेटर आयात करें…"
+
+#: src/pine_studio/library/transfer.rs
+msgid "Export Indicators…"
+msgstr "इंडिकेटर निर्यात करें…"
+
+#: src/pine_studio/bar.rs
+msgid "Import or export indicators"
+msgstr "इंडिकेटर आयात या निर्यात करें"
+
+#: src/pine_studio/library/transfer.rs
+msgid "Choose the folder to import indicators from"
+msgstr "इंडिकेटर आयात करने के लिए फ़ोल्डर चुनें"
+
+#: src/pine_studio/library/transfer.rs
+msgid "Choose where to export indicators"
+msgstr "इंडिकेटर निर्यात करने की जगह चुनें"
+
+#: src/pine_studio/library/transfer.rs
+msgid "The indicator transfer was interrupted."
+msgstr "इंडिकेटर का स्थानांतरण बीच में रुक गया।"
+
+#: src/pine_studio/library/transfer.rs
+msgid "Could not transfer indicators ({error})."
+msgstr "इंडिकेटर स्थानांतरित नहीं हो सके ({error})।"
+
+#: src/pine_studio/library/transfer.rs
+msgid "Indicators exported ({count}).\n{folder}"
+msgstr "निर्यात किए गए इंडिकेटर ({count})।\n{folder}"
+
+#: src/pine_studio/library/transfer.rs
+msgid "There are no saved indicators to export."
+msgstr "निर्यात करने के लिए कोई सहेजा गया इंडिकेटर नहीं है।"
+
+#: src/pine_studio/library/transfer.rs
+msgid "This folder has no indicators or Pine libraries."
+msgstr "इस फ़ोल्डर में कोई इंडिकेटर या Pine लाइब्रेरी नहीं है।"
+
+#: src/pine_studio/library/transfer.rs
+msgid "Scripts imported ({added}). Already in your library ({existing})."
+msgstr "आयात की गई स्क्रिप्ट ({added})। आपकी लाइब्रेरी में पहले से मौजूद ({existing})।"
+
+#: src/store/scripts/transfer/mod.rs
+msgid "The indicator transfer exceeds the file size limit."
+msgstr "इंडिकेटर स्थानांतरण फ़ाइल के आकार की सीमा से अधिक है।"
+
+#: src/store/scripts/transfer/mod.rs
+msgid "Invalid indicator export data ({detail})."
+msgstr "इंडिकेटर निर्यात का डेटा अमान्य है ({detail})।"

@@ -20,8 +20,9 @@ opens the script picker (⌃⌘S / Ctrl+B), the only way to list, open, rename o
 delete scripts: the sidebar that held them is gone. It is the chart tab's
 [indicator picker](indicator-picker.md#in-pine-studio) with Pine Studio's host
 (`library::picker`). The market and timeframe act on the preview chart and are disabled with no open
-script or a hidden chart; the script button is always enabled. The camera on the right saves the
-preview chart to the indicator gallery. The market and timeframe used to sit in a
+script or a hidden chart; the script button is always enabled. The folder menu on the right
+imports and exports saved indicators in bulk, and the camera saves the preview chart to the
+indicator gallery. The market and timeframe used to sit in a
 52 pt strip over the preview chart; that strip is gone.
 
 **Pine Studio editor rail** (`pine_studio/rail.rs`). A 41 pt column (`rail::WIDTH`, a right

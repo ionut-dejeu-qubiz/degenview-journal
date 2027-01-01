@@ -589,7 +589,7 @@ impl ChartWorkspace {
                 self.trade.invalidate_suggestion();
             }
             PanelEvent::NewOrder => self.start_order(degenview_brokers::Side::Buy, None, None),
-            PanelEvent::EditPaperPosition { .. } => {}
+            PanelEvent::EditPaperPosition { .. } | PanelEvent::DeletePaperAccount(_) => {}
             PanelEvent::EditBrokerPosition(id) => self.open_broker_position(&id),
             PanelEvent::OpenSettings => actions.push(WorkspaceAction::OpenBrokerSettings),
             PanelEvent::Venue(action) => {

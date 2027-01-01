@@ -7,8 +7,10 @@
 //! renames and moves) and falls back to `index.json` (id → file name) for editors whose atomic
 //! saves drop extended attributes.
 
+pub(crate) mod preview_inputs;
 pub mod registry;
 pub mod saved;
+pub(crate) mod transfer;
 
 use crate::clock::now_ms;
 use crate::i18n::tr;
@@ -17,6 +19,7 @@ use crate::model::pine::script::{
     ScriptType, ScriptVersion,
 };
 use crate::model::pine::script_name::{self, EmptyName, FILE_EXTENSION};
+use degenview_market_core::lock::lock;
 use degenview_pine::compiler;
 use degenview_pine::syntax::token::Limits;
 use registry::LibraryRegistry;
@@ -24,12 +27,15 @@ use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 pub const COMPILER_VERSION: &str = "pine-local-17";
 #[cfg(target_os = "macos")]
 pub const ID_ATTRIBUTE: &str = "es.nico.degenview.script-id";
 const MAX_REVISIONS: usize = 100;
+// Multiple studios and background jobs open the same library independently.
+static SCRIPT_FILES: Mutex<()> = Mutex::new(());
 
 #[derive(Debug, thiserror::Error)]
 pub enum ScriptStoreError {
@@ -121,6 +127,7 @@ pub struct ScriptStore {
     metadata: HashMap<ScriptId, LocalScript>,
     /// Script id → file name inside `scripts_dir`; persisted as `index.json`.
     file_names: HashMap<ScriptId, String>,
+    indexed_names: HashMap<ScriptId, String>,
     loaded: bool,
 }
 
@@ -131,6 +138,7 @@ impl ScriptStore {
             meta_root,
             metadata: HashMap::new(),
             file_names: HashMap::new(),
+            indexed_names: HashMap::new(),
             loaded: false,
         }
     }
@@ -169,6 +177,7 @@ impl ScriptStore {
         disambiguating: bool,
     ) -> Result<LocalScript> {
         self.load_if_needed()?;
+        let _files = lock(&SCRIPT_FILES);
         let base = script_name::portable(requested)?;
         if !disambiguating && self.is_name_taken(&base, None) {
             return Err(ScriptStoreError::NameConflict);
@@ -208,6 +217,7 @@ impl ScriptStore {
         favorite: bool,
     ) -> Result<LocalScript> {
         self.load_if_needed()?;
+        let files = lock(&SCRIPT_FILES);
         if self.metadata.contains_key(id) {
             return Err(ScriptStoreError::NameConflict);
         }
@@ -229,6 +239,7 @@ impl ScriptStore {
         self.write_record(&Record::of(&script))?;
         self.metadata.insert(id.to_owned(), script);
         self.save_index()?;
+        drop(files);
         self.save(id, source)
     }
 
@@ -362,6 +373,7 @@ impl ScriptStore {
     /// declaration; while the source has no single declaration (mid-edit) it keeps the old one.
     pub fn save(&mut self, id: &str, source: &str) -> Result<LocalScript> {
         self.load_if_needed()?;
+        let _files = lock(&SCRIPT_FILES);
         let source = with_trailing_newline(source);
         let source = source.as_str();
         let mut script = self
@@ -420,6 +432,7 @@ impl ScriptStore {
     /// Renames the script's file and nothing else: source, revisions and draft are untouched.
     pub fn rename(&mut self, id: &str, new_name: &str) -> Result<LocalScript> {
         self.load_if_needed()?;
+        let _files = lock(&SCRIPT_FILES);
         let mut script = self
             .metadata
             .get(id)
@@ -510,6 +523,7 @@ impl ScriptStore {
     /// Moves the script's file to the Trash (so it can be recovered) and drops its metadata.
     pub fn delete(&mut self, id: &str) -> Result<()> {
         self.load_if_needed()?;
+        let _files = lock(&SCRIPT_FILES);
         if !self.metadata.contains_key(id) {
             return Ok(());
         }
@@ -543,11 +557,15 @@ impl ScriptStore {
 
     /// Rebuilds the in-memory catalog from the `.pine` files on disk.
     fn rescan(&mut self) -> Result<()> {
+        let _files = lock(&SCRIPT_FILES);
+        self.rescan_locked()
+    }
+
+    fn rescan_locked(&mut self) -> Result<()> {
         fs::create_dir_all(&self.scripts_dir)?;
         fs::create_dir_all(&self.meta_root)?;
-        if !self.loaded {
-            self.file_names = read_json(&self.index_path()).unwrap_or_default();
-        }
+        self.indexed_names = read_json(&self.index_path()).unwrap_or_default();
+        self.file_names.clone_from(&self.indexed_names);
 
         let mut files: Vec<(PathBuf, Option<ScriptId>)> = fs::read_dir(&self.scripts_dir)?
             .flatten()
@@ -767,8 +785,24 @@ impl ScriptStore {
         Ok(())
     }
 
-    fn save_index(&self) -> Result<()> {
-        atomic_write_json(&self.file_names, &self.index_path())
+    fn save_index(&mut self) -> Result<()> {
+        // A store may have opened before another one added a script. Only write changes
+        // made by this instance since its last read or write.
+        let path = self.index_path();
+        let mut latest: HashMap<ScriptId, String> = read_json(&path).unwrap_or_default();
+        for id in self.indexed_names.keys() {
+            if !self.file_names.contains_key(id) {
+                latest.remove(id);
+            }
+        }
+        for (id, name) in &self.file_names {
+            if self.indexed_names.get(id) != Some(name) {
+                latest.insert(id.clone(), name.clone());
+            }
+        }
+        atomic_write_json(&latest, &path)?;
+        self.indexed_names.clone_from(&self.file_names);
+        Ok(())
     }
 
     fn write_record(&self, record: &Record) -> Result<()> {
@@ -884,11 +918,14 @@ fn system_time_ms(time: std::time::SystemTime) -> i64 {
 
 /// UTF-8, falling back to ISO Latin-1.
 fn read_source(path: &Path) -> Option<String> {
-    let data = fs::read(path).ok()?;
-    Some(match String::from_utf8(data) {
+    fs::read(path).ok().map(decode_source)
+}
+
+fn decode_source(data: Vec<u8>) -> String {
+    match String::from_utf8(data) {
         Ok(text) => text,
         Err(error) => error.into_bytes().iter().map(|&b| b as char).collect(),
-    })
+    }
 }
 
 fn read_json<T: DeserializeOwned>(path: &Path) -> Option<T> {

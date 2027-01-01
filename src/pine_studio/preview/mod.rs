@@ -5,10 +5,10 @@
 //! The preview never raises alerts: it only ever calls `ChartCard::set_pine_source`, which runs
 //! the script for drawing, never the alert path.
 
-use super::inputs::InputsStore;
 use crate::model::pine::script::ScriptType;
 use crate::service::work_queue::Pending;
 use crate::store::SharedStore;
+use crate::store::scripts::preview_inputs::InputsStore;
 use crate::ui::chart::symbol_picker::SymbolPicker;
 use crate::ui::pine::settings_popover::PineSettingsPopover;
 use crate::ui::{ChartCard, CrosshairInfo};
@@ -180,7 +180,7 @@ pub struct PreviewState {
     listings: StockListings,
 }
 
-fn inputs_path() -> Option<std::path::PathBuf> {
+pub(super) fn inputs_path() -> Option<std::path::PathBuf> {
     if cfg!(test) {
         return None;
     }

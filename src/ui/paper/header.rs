@@ -40,9 +40,10 @@ pub enum PaperHeaderAction {
     ToggleShowOnCharts,
 }
 
-/// Deleting needs another account to fall back to: an empty list is refilled with a default.
 pub fn can_delete_account(input: &PaperHeaderInput) -> bool {
-    input.selected.is_some() && input.accounts.len() > 1
+    input
+        .selected
+        .is_some_and(|id| input.accounts.iter().any(|account| account.id == id))
 }
 
 pub fn delete_title(name: &str) -> String {
@@ -51,7 +52,7 @@ pub fn delete_title(name: &str) -> String {
 
 pub fn delete_message() -> &'static str {
     tr!(
-        "Every position, order, fill, history and journal entry in this account is removed. This can't be undone."
+        "This permanently deletes the account, its positions, orders, fills, and trading history, including journal notes and images. If it belongs to a challenge, the challenge, all its phase accounts and their data, and its saved replay sessions are also deleted. This can't be undone."
     )
 }
 
@@ -427,7 +428,7 @@ mod tests {
     }
 
     #[test]
-    fn an_account_can_be_deleted_only_when_another_remains() {
+    fn the_delete_action_requires_an_existing_account() {
         let two = [
             AccountChoice {
                 id: 1,
@@ -440,7 +441,8 @@ mod tests {
         ];
         assert!(can_delete_account(&input(&two, Some(1))));
         assert!(!can_delete_account(&input(&two, None)));
-        assert!(!can_delete_account(&input(&two[..1], Some(1))));
+        assert!(can_delete_account(&input(&two[..1], Some(1))));
+        assert!(!can_delete_account(&input(&two[..1], Some(2))));
         assert!(!can_delete_account(&input(&[], None)));
     }
 

@@ -19,6 +19,28 @@ use crate::model::paper::{
 use crate::store::SharedStore;
 
 const STATE_KEY: &str = "paper.replay.local";
+
+pub(super) fn delete_challenge_runs(
+    store: &crate::store::Store,
+    attempts: &[u64],
+) -> rusqlite::Result<Option<ReplayPaperState>> {
+    let Some(mut state) = store.setting_strict::<ReplayPaperState>(STATE_KEY)? else {
+        return Ok(None);
+    };
+    state.runs.retain(|run| {
+        run.context
+            .challenge_attempt_id
+            .is_none_or(|id| !attempts.contains(&id))
+    });
+    if state
+        .selected_run_id
+        .is_some_and(|id| !state.runs.iter().any(|run| run.context.id == id))
+    {
+        state.selected_run_id = None;
+    }
+    store.set_setting(STATE_KEY, &state)?;
+    Ok(Some(state))
+}
 const EXECUTION_POLICY_VERSION: u32 = 1;
 
 fn bracket_is_ambiguous(snapshot: &PaperTradingSnapshot, candle: &Kline) -> bool {
@@ -86,6 +108,11 @@ pub struct ReplayPaperHost {
 }
 
 impl ReplayPaperHost {
+    pub(super) fn adopt_cascade(&mut self, state: ReplayPaperState) {
+        self.attached
+            .retain(|id, _| state.runs.iter().any(|run| run.context.id == *id));
+        self.state = state;
+    }
     pub fn load(store: SharedStore) -> Result<Self, ReplayPaperError> {
         let state = store
             .lock()

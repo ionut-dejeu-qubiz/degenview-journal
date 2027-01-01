@@ -53,6 +53,7 @@ fn coordinator_keeps_loading_subscription_and_closes_windows_on_hide() {
             instant,
             &bars,
             0,
+            0,
             None,
             Freshness {
                 as_of_ms: Some(now),

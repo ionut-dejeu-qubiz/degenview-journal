@@ -6431,8 +6431,8 @@ msgid "Every position, order, fill, history and journal entry in this account is
 msgstr "Alle Positionen, Orders, Ausführungen, Verlaufs- und Journaleinträge in diesem Konto werden entfernt."
 
 #: src/ui/paper/header.rs
-msgid "Every position, order, fill, history and journal entry in this account is removed. This can't be undone."
-msgstr "Alle Positionen, Orders, Ausführungen, Verlaufs- und Journaleinträge in diesem Konto werden entfernt. Das lässt sich nicht rückgängig machen."
+msgid "This permanently deletes the account, its positions, orders, fills, and trading history, including journal notes and images. If it belongs to a challenge, the challenge, all its phase accounts and their data, and its saved replay sessions are also deleted. This can't be undone."
+msgstr "Dadurch werden das Konto, seine Positionen, Aufträge, Ausführungen und der Handelsverlauf einschließlich Journalnotizen und Bildern dauerhaft gelöscht. Gehört es zu einer Challenge, werden auch die Challenge, alle Phasenkonten mit ihren Daten und die gespeicherten Replay-Sitzungen gelöscht. Das lässt sich nicht rückgängig machen."
 
 #: src/ui/webhook/picker.rs
 msgid "Every selected webhook is turned off in Settings, so nothing will be sent."
@@ -28560,9 +28560,6 @@ msgstr "Zeichne ein Rechteck, klicke mit der rechten Maustaste darauf und wähle
 msgid "Add profile"
 msgstr "Profil hinzufügen"
 
-msgid "Replay paper stopped because a candle is missing."
-msgstr "Replay-Paper wurde angehalten, weil eine Kerze fehlt."
-
 msgid "Save profile"
 msgstr "Profil speichern"
 
@@ -28832,3 +28829,59 @@ msgstr "Indikatorbild gespeichert"
 
 msgid "Could not save the indicator screenshot."
 msgstr "Das Indikatorbild konnte nicht gespeichert werden."
+
+#: src/ui/challenge.rs
+msgid "This permanently deletes the challenge attempt, all its Paper accounts and trading history, including journal notes and images, and its saved replay sessions. This can't be undone."
+msgstr "Dadurch werden der Challenge-Versuch, alle zugehörigen Paper-Konten und deren Handelsverlauf einschließlich Journalnotizen und Bildern sowie die gespeicherten Replay-Sitzungen dauerhaft gelöscht. Das lässt sich nicht rückgängig machen."
+
+#: src/pine_studio/library/transfer.rs
+msgid "Import Indicators…"
+msgstr "Indikatoren importieren…"
+
+#: src/pine_studio/library/transfer.rs
+msgid "Export Indicators…"
+msgstr "Indikatoren exportieren…"
+
+#: src/pine_studio/bar.rs
+msgid "Import or export indicators"
+msgstr "Indikatoren importieren oder exportieren"
+
+#: src/pine_studio/library/transfer.rs
+msgid "Choose the folder to import indicators from"
+msgstr "Ordner zum Importieren der Indikatoren wählen"
+
+#: src/pine_studio/library/transfer.rs
+msgid "Choose where to export indicators"
+msgstr "Zielordner für den Export der Indikatoren wählen"
+
+#: src/pine_studio/library/transfer.rs
+msgid "The indicator transfer was interrupted."
+msgstr "Die Übertragung der Indikatoren wurde unterbrochen."
+
+#: src/pine_studio/library/transfer.rs
+msgid "Could not transfer indicators ({error})."
+msgstr "Die Indikatoren konnten nicht übertragen werden ({error})."
+
+#: src/pine_studio/library/transfer.rs
+msgid "Indicators exported ({count}).\n{folder}"
+msgstr "Exportierte Indikatoren ({count}).\n{folder}"
+
+#: src/pine_studio/library/transfer.rs
+msgid "There are no saved indicators to export."
+msgstr "Es gibt keine gespeicherten Indikatoren zum Exportieren."
+
+#: src/pine_studio/library/transfer.rs
+msgid "This folder has no indicators or Pine libraries."
+msgstr "Dieser Ordner enthält keine Indikatoren oder Pine-Bibliotheken."
+
+#: src/pine_studio/library/transfer.rs
+msgid "Scripts imported ({added}). Already in your library ({existing})."
+msgstr "Importierte Skripte ({added}). Bereits in deiner Bibliothek ({existing})."
+
+#: src/store/scripts/transfer/mod.rs
+msgid "The indicator transfer exceeds the file size limit."
+msgstr "Die Indikatorübertragung überschreitet die zulässige Dateigröße."
+
+#: src/store/scripts/transfer/mod.rs
+msgid "Invalid indicator export data ({detail})."
+msgstr "Ungültige Daten im Indikatorexport ({detail})."

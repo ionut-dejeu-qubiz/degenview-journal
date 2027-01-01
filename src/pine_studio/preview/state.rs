@@ -8,8 +8,8 @@ use super::{
 };
 use crate::i18n::{tr, tr_n};
 use crate::model::pine::script::ScriptType;
-use crate::pine_studio::inputs::InputsStore;
 use crate::store::SharedStore;
+use crate::store::scripts::preview_inputs::InputsStore;
 use crate::ui::chart::symbol_picker::SymbolPicker;
 use crate::ui::{ChartCard, PREVIEW_INSTANCE};
 use crate::workspace::StockListings;
@@ -308,6 +308,7 @@ impl PreviewState {
         if self.script_id.as_deref() == Some(id) {
             return;
         }
+        self.flush_inputs();
         self.script_id = Some(id.to_owned());
         self.latest_source = None;
         self.changed_at = None;
@@ -316,7 +317,6 @@ impl PreviewState {
         self.compile_failed = false;
         self.card.set_pine_source(None);
         self.settings = None;
-        self.flush_inputs();
         self.input_schema = InputSchema::default();
         self.input_values = self.inputs_store.inputs(id);
         self.card.set_pine_inputs(self.input_values.clone());

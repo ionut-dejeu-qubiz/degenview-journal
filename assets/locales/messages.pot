@@ -8604,9 +8604,7 @@ msgid ""
 msgstr ""
 
 #: src/ui/paper/header.rs
-msgid ""
-"Every position, order, fill, history and journal entry in this account is "
-"removed. This can't be undone."
+msgid "This permanently deletes the account, its positions, orders, fills, and trading history, including journal notes and images. If it belongs to a challenge, the challenge, all its phase accounts and their data, and its saved replay sessions are also deleted. This can't be undone."
 msgstr ""
 
 #: src/ui/webhook/picker.rs
@@ -31049,10 +31047,6 @@ msgid "Replay paper processing stopped."
 msgstr ""
 
 #: src/workspace/replay.rs
-msgid "Replay paper stopped because a candle is missing."
-msgstr ""
-
-#: src/workspace/replay.rs
 #: src/workspace/trade/paper.rs
 msgid "Replay run and profile settings"
 msgstr ""
@@ -31405,4 +31399,60 @@ msgid "Indicator screenshot saved"
 msgstr ""
 
 msgid "Could not save the indicator screenshot."
+msgstr ""
+
+#: src/ui/challenge.rs
+msgid "This permanently deletes the challenge attempt, all its Paper accounts and trading history, including journal notes and images, and its saved replay sessions. This can't be undone."
+msgstr ""
+
+#: src/pine_studio/library/transfer.rs
+msgid "Import Indicators…"
+msgstr ""
+
+#: src/pine_studio/library/transfer.rs
+msgid "Export Indicators…"
+msgstr ""
+
+#: src/pine_studio/bar.rs
+msgid "Import or export indicators"
+msgstr ""
+
+#: src/pine_studio/library/transfer.rs
+msgid "Choose the folder to import indicators from"
+msgstr ""
+
+#: src/pine_studio/library/transfer.rs
+msgid "Choose where to export indicators"
+msgstr ""
+
+#: src/pine_studio/library/transfer.rs
+msgid "The indicator transfer was interrupted."
+msgstr ""
+
+#: src/pine_studio/library/transfer.rs
+msgid "Could not transfer indicators ({error})."
+msgstr ""
+
+#: src/pine_studio/library/transfer.rs
+msgid "Indicators exported ({count}).\n{folder}"
+msgstr ""
+
+#: src/pine_studio/library/transfer.rs
+msgid "There are no saved indicators to export."
+msgstr ""
+
+#: src/pine_studio/library/transfer.rs
+msgid "This folder has no indicators or Pine libraries."
+msgstr ""
+
+#: src/pine_studio/library/transfer.rs
+msgid "Scripts imported ({added}). Already in your library ({existing})."
+msgstr ""
+
+#: src/store/scripts/transfer/mod.rs
+msgid "The indicator transfer exceeds the file size limit."
+msgstr ""
+
+#: src/store/scripts/transfer/mod.rs
+msgid "Invalid indicator export data ({detail})."
 msgstr ""

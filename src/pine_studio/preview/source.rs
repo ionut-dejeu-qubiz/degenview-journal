@@ -114,7 +114,7 @@ impl PreviewState {
         self.inputs_store.import_missing(imported);
     }
 
-    pub(super) fn flush_inputs(&mut self) {
+    pub(in crate::pine_studio) fn flush_inputs(&mut self) {
         if self.inputs_dirty_at.take().is_some()
             && let Some(id) = self.script_id.clone()
         {

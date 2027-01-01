@@ -304,20 +304,23 @@ impl ChartWorkspace {
                 .inner;
             actions.extend(panel_actions);
             for event in events {
-                if let ui::trade::panel_header::PanelEvent::EditPaperPosition {
-                    account_id,
-                    instrument_key,
-                } = event
-                {
-                    self.open_paper_position(
+                match event {
+                    ui::trade::panel_header::PanelEvent::EditPaperPosition {
+                        account_id,
+                        instrument_key,
+                    } => self.open_paper_position(
                         &lock(paper),
                         None,
                         account_id,
                         &instrument_key,
                         ui.ctx(),
-                    );
-                } else {
-                    self.apply_panel_event(event, &mut actions);
+                    ),
+                    ui::trade::panel_header::PanelEvent::DeletePaperAccount(id) => {
+                        if let Err(error) = self.delete_confirmed_paper_account(paper, id) {
+                            self.say(error.to_string(), true);
+                        }
+                    }
+                    event => self.apply_panel_event(event, &mut actions),
                 }
             }
             if let Some(request) = self.trade.paper_panel.take_journal_capture_request() {
@@ -347,5 +350,29 @@ impl ChartWorkspace {
                 });
         }
         actions
+    }
+
+    pub(super) fn delete_confirmed_paper_account(
+        &mut self,
+        paper: &Arc<Mutex<PaperHost>>,
+        id: u64,
+    ) -> Result<(), crate::host::paper::PaperHostError> {
+        // Challenge sampling takes these same two locks in this order.
+        let mut challenges = self.challenge_host.as_ref().map(|host| lock(host));
+        let mut paper = lock(paper);
+        let attempts = paper.delete_confirmed_account(id)?;
+        if let Some(challenges) = &mut challenges {
+            challenges.forget_deleted_attempts(&attempts);
+        }
+        drop(challenges);
+        if self
+            .replay
+            .challenge_attempt_id
+            .is_some_and(|id| attempts.contains(&id))
+        {
+            self.replay.end_paper_run();
+        }
+        self.trade.clear_position_editor();
+        Ok(())
     }
 }
