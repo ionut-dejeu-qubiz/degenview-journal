@@ -558,6 +558,9 @@ pub const SCROLL_TO_LATEST: Shortcut = Shortcut::new(
     &[Chord::new(Key::ArrowRight).alt().shift()],
 );
 
+/// Opens the "Go to" dialog on the focused chart. TradingView's Alt+G.
+pub const GO_TO: Shortcut = Shortcut::new(&[Chord::new(Key::G).alt()], &[Chord::new(Key::G).alt()]);
+
 /// Switches the focused chart's price scale to Percent, or back to Regular when it already is.
 /// TradingView's Alt+P.
 pub const SCALE_PERCENT: Shortcut =
@@ -604,7 +607,8 @@ pub const REDO: Shortcut = Shortcut::new(
 mod tests {
     use super::*;
 
-    const ALL: [(&str, Shortcut); 63] = [
+    const ALL: [(&str, Shortcut); 64] = [
+        ("go to", GO_TO),
         ("add alert", ADD_ALERT),
         ("buy limit", BUY_LIMIT),
         ("sell limit", SELL_LIMIT),

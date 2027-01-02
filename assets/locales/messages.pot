@@ -43,22 +43,6 @@ msgstr ""
 msgid "\"{section}\" is not an object, so none of it was read."
 msgstr ""
 
-#: src/model/labels.rs
-msgid "$100K and up"
-msgstr ""
-
-#: src/model/labels.rs
-msgid "$10K and up"
-msgstr ""
-
-#: src/model/labels.rs
-msgid "$1K and up"
-msgstr ""
-
-#: src/model/labels.rs
-msgid "$1M and up"
-msgstr ""
-
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "% of account"
 msgstr ""
@@ -747,6 +731,12 @@ msgstr ""
 msgid "A template with that name already exists."
 msgstr ""
 
+#: src/ui/chart/settings/templates/mod.rs
+msgid ""
+"A template with that name already exists. Replacing it gives it this chart's "
+"current look. Charts that already use it keep theirs."
+msgstr ""
+
 #: src/ui/drawing/properties/templates.rs
 msgid ""
 "A template with that name already exists. Replacing it gives it this drawing's"
@@ -785,6 +775,10 @@ msgstr ""
 
 #: src/model/pine/bundled/mod.rs
 msgid "A volume-weighted RSI, 0 to 100."
+msgstr ""
+
+#: src/pine_studio/drawer/intro.rs
+msgid "A warning lets it run."
 msgstr ""
 
 #: src/ui/settings/data_sources/sheet/request.rs
@@ -2047,6 +2041,10 @@ msgstr ""
 msgid "An alert that fires once waits here until you re-enable it."
 msgstr ""
 
+#: src/pine_studio/drawer/intro.rs
+msgid "An error stops the script from running."
+msgstr ""
+
 #: src/trading/broker/backend.rs
 msgid "An estimate: {assets} could not be priced and is left out."
 msgstr ""
@@ -2272,6 +2270,10 @@ msgstr ""
 
 #: src/ui/paper/account_sheet.rs
 msgid "Applies to every market. 1× means no borrowing."
+msgstr ""
+
+#: src/ui/paper/accounts.rs
+msgid "Applies to every market."
 msgstr ""
 
 #: src/ui/pine/settings_popover.rs
@@ -2695,6 +2697,10 @@ msgstr ""
 
 #: src/trading/broker/backend.rs
 msgid "Available {available}, used {used}"
+msgstr ""
+
+#: src/ui/drawing/content/sheet.rs
+msgid "Avatars provided by Unavatar"
 msgstr ""
 
 #: src/pine_studio/profiler/marks.rs
@@ -3600,6 +3606,8 @@ msgstr ""
 #: src/ui/alert/editor.rs
 #: src/ui/alert/pine_editor.rs
 #: src/ui/broker/panel.rs
+#: src/ui/chart/go_to_sheet/mod.rs
+#: src/ui/chart/go_to_sheet/tests.rs
 #: src/ui/chart/settings/compare.rs
 #: src/ui/chart/settings/templates/mod.rs
 #: src/ui/drawing/content/sheet.rs
@@ -3633,6 +3641,7 @@ msgstr ""
 #: src/ui/window/update_sheet/mod.rs
 #: src/ui/workspace/layout_prompts.rs
 #: src/workspace/chart/snapshot/mod.rs
+#: src/workspace/mod.rs
 msgid "Cancel"
 msgstr ""
 
@@ -4755,6 +4764,7 @@ msgstr ""
 
 #: src/pine_studio/editor/diff_view.rs
 #: src/pine_studio/editor/find.rs
+#: src/ui/chart/go_to_sheet/mod.rs
 #: src/ui/chart/symbol_picker/footer.rs
 #: src/ui/indicator_picker/footer.rs
 #: src/ui/kit/dialog/mod.rs
@@ -4921,6 +4931,10 @@ msgstr ""
 
 #: src/pine_studio/profiler/marks.rs
 msgid "Code block: lines {first}–{last}"
+msgstr ""
+
+#: src/model/watchlist/text.rs
+msgid "CoinGecko coins are written by their id, like bitcoin or wrapped-bitcoin"
 msgstr ""
 
 #: src/trading/paper/backend.rs
@@ -5478,6 +5492,7 @@ msgstr ""
 #: src/pine_studio/editor/navigation.rs
 #: src/pine_studio/menu_bar/edit.rs
 #: src/ui/chart/object_tree/mod.rs
+#: src/ui/doji/transcript.rs
 #: src/ui/drawing/layer/menu.rs
 #: src/ui/kit/text_edit/menu.rs
 #: src/ui/settings/about.rs
@@ -6557,6 +6572,10 @@ msgstr ""
 msgid "Custom pattern"
 msgstr ""
 
+#: src/ui/chart/go_to_sheet/mod.rs
+msgid "Custom range"
+msgstr ""
+
 #: src/model/mcp/activity.rs
 msgid "Custom range…"
 msgstr ""
@@ -6610,6 +6629,10 @@ msgstr ""
 
 #: src/ui/chart/symbol_picker/search.rs
 msgid "DEX & aggregators"
+msgstr ""
+
+#: src/model/watchlist/text.rs
+msgid "DEXScreener markets are written as a pool address, like solana/ADDRESS"
 msgstr ""
 
 #: src/ui/settings/network/dns.rs
@@ -6677,6 +6700,7 @@ msgid "Database name"
 msgstr ""
 
 #: src/pine_studio/debug/panel/bar_break.rs
+#: src/ui/chart/go_to_sheet/mod.rs
 #: src/ui/chart/settings/appearance.rs
 #: src/ui/portfolio/asset_detail.rs
 #: src/ui/portfolio/import_preview.rs
@@ -8423,6 +8447,14 @@ msgstr ""
 msgid "Enter the address uploads are sent to."
 msgstr ""
 
+#: src/ui/chart/go_to_sheet/mod.rs
+msgid "Enter the date as YYYY-MM-DD and the time as HH:MM."
+msgstr ""
+
+#: src/ui/chart/go_to_sheet/mod.rs
+msgid "Enter the date as YYYY-MM-DD."
+msgstr ""
+
 #: src/ui/settings/network/mod.rs
 msgid "Enter the proxy's host name or address."
 msgstr ""
@@ -9626,6 +9658,7 @@ msgstr ""
 msgid "Frequency"
 msgstr ""
 
+#: src/ui/chart/go_to_sheet/mod.rs
 #: src/ui/mcp/activity.rs
 msgid "From"
 msgstr ""
@@ -9869,6 +9902,11 @@ msgstr ""
 msgid "Global (okx.com)"
 msgstr ""
 
+#: src/ui/chart/go_to_sheet/mod.rs
+#: src/ui/chart/go_to_sheet/tests.rs
+msgid "Go to"
+msgstr ""
+
 #: src/ui/settings/broker_words.rs
 msgid ""
 "Go to API keys and create a Secret API key for the portfolio you want to "
@@ -9879,6 +9917,14 @@ msgstr ""
 #: src/pine_studio/editor/navigation.rs
 #: src/pine_studio/menu_bar/edit.rs
 msgid "Go to Definition"
+msgstr ""
+
+#: src/ui/chart/buttons.rs
+msgid "Go to date"
+msgstr ""
+
+#: src/model/chart/context/mod.rs
+msgid "Go to date…"
 msgstr ""
 
 #: src/pine_studio/drawer/mod.rs
@@ -10236,6 +10282,18 @@ msgstr ""
 #: src/ui/portfolio/statistics/range.rs
 #: src/ui/settings/data_sources/words.rs
 msgid "High"
+msgstr ""
+
+#: src/ui/chart/settings/canvas.rs
+msgid "High and low"
+msgstr ""
+
+#: src/model/chart/context/mod.rs
+msgid "High and low price labels"
+msgstr ""
+
+#: src/model/chart/context/mod.rs
+msgid "High and low price lines"
 msgstr ""
 
 #: src/ui/calendar/mod.rs
@@ -11448,6 +11506,7 @@ msgstr ""
 msgid "LIVE · {name}"
 msgstr ""
 
+#: src/ui/chart/settings/canvas.rs
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "Label"
 msgstr ""
@@ -11565,17 +11624,16 @@ msgid "Last payment date"
 msgstr ""
 
 #: src/model/watchlist/mod.rs
+#: src/ui/chart/settings/canvas.rs
 #: src/ui/fundamentals/financials/overview.rs
 msgid "Last price"
 msgstr ""
 
 #: src/model/chart/context/mod.rs
-#: src/ui/chart/settings/canvas.rs
 msgid "Last price label"
 msgstr ""
 
 #: src/model/chart/context/mod.rs
-#: src/ui/chart/settings/canvas.rs
 msgid "Last price line"
 msgstr ""
 
@@ -11866,6 +11924,7 @@ msgstr ""
 msgid "Limited"
 msgstr ""
 
+#: src/ui/chart/settings/canvas.rs
 #: src/ui/chart/settings/overlay.rs
 #: src/ui/drawing/properties/style.rs
 msgid "Line"
@@ -12327,6 +12386,10 @@ msgstr ""
 msgid "Loading older candles for the replay…"
 msgstr ""
 
+#: src/ui/chart/go_to_sheet/mod.rs
+msgid "Loading older history…"
+msgstr ""
+
 #: src/ui/portfolio/overview/hero.rs
 msgid "Loading portfolio value…"
 msgstr ""
@@ -12408,6 +12471,10 @@ msgstr ""
 #: src/ui/chart/card/logs_range.rs
 #: src/ui/replay/overlay.rs
 msgid "Logs"
+msgstr ""
+
+#: src/ui/pine/logs_view/mod.rs
+msgid "Logs cleared"
 msgstr ""
 
 #: src/ui/chart/card/logs_range.rs
@@ -13581,6 +13648,10 @@ msgstr ""
 msgid "New layout"
 msgstr ""
 
+#: src/ui/pine/logs_view/mod.rs
+msgid "New messages appear here as the script writes them."
+msgstr ""
+
 #: src/ui/trade/panel_header.rs
 msgid "New order"
 msgstr ""
@@ -14264,14 +14335,6 @@ msgid "Not a MetaTrader 5 symbol like EURUSD"
 msgstr ""
 
 #: src/model/watchlist/text.rs
-msgid "CoinGecko coins are written by their id, like bitcoin or wrapped-bitcoin"
-msgstr ""
-
-#: src/model/watchlist/text.rs
-msgid "DEXScreener markets are written as a pool address, like solana/ADDRESS"
-msgstr ""
-
-#: src/model/watchlist/text.rs
 msgid "Not a custom data symbol like CUSTOM:NAME or CUSTOM:NAME.FIELD"
 msgstr ""
 
@@ -14840,6 +14903,11 @@ msgstr ""
 
 #: src/ui/chart/session_stats_view/text.rs
 msgid "Older half {older} · newer half {newer} · the halves differ"
+msgstr ""
+
+#: src/ui/chart/go_to_sheet/tests.rs
+#: src/workspace/go_to/mod.rs
+msgid "Older history could not be loaded. Try again."
 msgstr ""
 
 #: src/ui/window/update_sheet/mod.rs
@@ -17090,6 +17158,10 @@ msgid "Read lines {start}–{end}"
 msgstr ""
 
 #: src/ui/settings/data_sources/mod.rs
+msgid "Read all"
+msgstr ""
+
+#: src/ui/settings/data_sources/mod.rs
 msgid "Read now"
 msgstr ""
 
@@ -17886,6 +17958,7 @@ msgstr ""
 msgid "Repeat"
 msgstr ""
 
+#: src/ui/chart/settings/templates/mod.rs
 #: src/ui/drawing/content/sheet.rs
 #: src/ui/drawing/layer/menu.rs
 #: src/ui/drawing/properties/templates.rs
@@ -17923,6 +17996,7 @@ msgstr ""
 msgid "Replace {market}"
 msgstr ""
 
+#: src/ui/chart/settings/templates/mod.rs
 #: src/ui/drawing/properties/templates.rs
 #: src/ui/drawing/properties/tests.rs
 msgid "Replace “{name}”?"
@@ -17930,6 +18004,10 @@ msgstr ""
 
 #: src/ui/drawing/properties/templates.rs
 msgid "Replaced “{name}”"
+msgstr ""
+
+#: src/ui/chart/settings/templates/mod.rs
+msgid "Replaced “{name}”."
 msgstr ""
 
 #: src/ui/chart/settings/templates/mod.rs
@@ -19829,6 +19907,14 @@ msgstr ""
 
 #: src/ui/drawing/properties/style.rs
 msgid "Show an emoji on the marker at the anchor."
+msgstr ""
+
+#: src/ui/watchlist/sidebar/header.rs
+msgid "Show as heatmap"
+msgstr ""
+
+#: src/ui/watchlist/sidebar/header.rs
+msgid "Show as list"
 msgstr ""
 
 #: src/ui/chart/settings/style.rs
@@ -21948,6 +22034,7 @@ msgstr ""
 msgid "The chart changed while the menu was open, so nothing was done."
 msgstr ""
 
+#: src/workspace/go_to/mod.rs
 #: src/workspace/pine/logs/mod.rs
 msgid "The chart has no bars to scroll to."
 msgstr ""
@@ -22107,10 +22194,6 @@ msgid ""
 " is growing. A MACD line crossing its signal is the classic trigger."
 msgstr ""
 
-#: src/ui/chart/settings/canvas.rs
-msgid "The dotted line across the chart at the last price."
-msgstr ""
-
 #: src/service/update/archive.rs
 msgid "The download contains an unsafe file path."
 msgstr ""
@@ -22228,6 +22311,12 @@ msgid ""
 "from 1 to 3600."
 msgstr ""
 
+#: src/ui/chart/settings/canvas.rs
+msgid ""
+"The highest and lowest prices in view: their labels on the price axis and "
+"their lines across the chart."
+msgstr ""
+
 #: src/model/pine/bundled/mod.rs
 msgid "The highest high and lowest low of the last N bars."
 msgstr ""
@@ -22320,10 +22409,6 @@ msgstr ""
 
 #: src/ui/workspace/toolbar.rs
 msgid "The last autosave could not be written. Choose Save layout."
-msgstr ""
-
-#: src/ui/chart/settings/canvas.rs
-msgid "The last price's tag on the price axis."
 msgstr ""
 
 #: src/ui/chart/settings/canvas.rs
@@ -22439,6 +22524,12 @@ msgstr ""
 
 #: src/ui/workspace/layout_prompts.rs
 msgid "The name is also the tab title."
+msgstr ""
+
+#: src/ui/chart/settings/canvas.rs
+msgid ""
+"The newest price: its label on the price axis and its line across the chart. "
+"It takes the color of the price change."
 msgstr ""
 
 #: src/ui/chart/session_menu.rs
@@ -22952,6 +23043,10 @@ msgstr ""
 msgid "The start is after the end, so nothing matches."
 msgstr ""
 
+#: src/ui/chart/go_to_sheet/mod.rs
+msgid "The start of the range is after its end."
+msgstr ""
+
 #: src/pine_studio/drawer/simulation.rs
 msgid ""
 "The strategy has closed {have}; the simulation takes up to {max} so the tab "
@@ -23184,6 +23279,7 @@ msgstr ""
 msgid "Thick line"
 msgstr ""
 
+#: src/ui/chart/settings/canvas.rs
 #: src/ui/drawing/properties/fib_pages.rs
 #: src/ui/drawing/properties/levels.rs
 #: src/ui/drawing/properties/style.rs
@@ -23294,6 +23390,10 @@ msgstr ""
 
 #: src/model/chart/context/mod.rs
 msgid "This chart has no bars that close on a clock"
+msgstr ""
+
+#: src/workspace/go_to/mod.rs
+msgid "This chart has no bars that far back, so it went to the oldest one."
 msgstr ""
 
 #: src/model/broker/chart.rs
@@ -23807,6 +23907,7 @@ msgstr ""
 msgid "Tiny"
 msgstr ""
 
+#: src/ui/chart/go_to_sheet/mod.rs
 #: src/ui/mcp/activity.rs
 msgid "To"
 msgstr ""
@@ -23836,13 +23937,16 @@ msgstr ""
 #: src/ui/drawing/content/sheet.rs
 msgid ""
 "To show its text and the author's picture, DegenView sends this post's link to"
-" {host}, asks X's embed service for the author's picture and downloads it from"
-" X's image server. The few lines and the picture it gets back are kept on the "
-"card. Nothing else is sent: no account, no cookies, nothing about your charts."
+" {host} and the author's handle to {avatar_host}, a service not run by X. Both"
+" see your IP address. The few lines and the picture they send back are kept on"
+" the card. Nothing else is sent: no account, no cookies, nothing about your "
+"charts."
 msgstr ""
 
 #: src/model/alert/feed.rs
 #: src/model/mcp/activity.rs
+#: src/ui/chart/go_to_sheet/mod.rs
+#: src/ui/chart/go_to_sheet/tests.rs
 #: src/ui/chart/symbol_picker/options/rows.rs
 #: src/ui/kit/date_picker.rs
 msgid "Today"
@@ -26077,17 +26181,17 @@ msgstr ""
 #: src/ui/doji/transcript.rs
 msgid ""
 "Your messages, and what Doji reads to answer them (prices, drawings, scripts "
-"and chart pictures), are sent to Anthropic by the Claude Code on this "
-"computer, under your own Claude sign-in, which Doji never sees or keeps. "
-"Anthropic decides what a subscription may be used for: if in doubt, use an API"
-" key instead."
+"and chart pictures), are sent to the AI provider you chose in Settings ▸ AI."
+" {stored}"
 msgstr ""
 
 #: src/ui/doji/transcript.rs
 msgid ""
 "Your messages, and what Doji reads to answer them (prices, drawings, scripts "
-"and chart pictures), are sent to the AI provider you chose in Settings ▸ AI."
-" {stored}"
+"and chart pictures), go to whoever answers: your AI provider from Settings ▸"
+" AI, or Anthropic through Claude Code under your own Claude sign-in, which "
+"Doji never sees or keeps. Anthropic decides what a subscription may be used "
+"for: if in doubt, use an API key."
 msgstr ""
 
 #: src/ui/settings/ai.rs
@@ -26823,6 +26927,10 @@ msgstr ""
 
 #: src/model/broker/ticket.rs
 msgid "{amount} (spend)"
+msgstr ""
+
+#: src/model/labels.rs
+msgid "{amount} and up"
 msgstr ""
 
 #: src/ui/chart/table_view.rs
@@ -29781,6 +29889,11 @@ msgctxt "fill with the market price"
 msgid "Market"
 msgstr ""
 
+#: src/model/labels.rs
+msgctxt "highest price tag"
+msgid "High"
+msgstr ""
+
 #: src/pine_studio/debug/panel/lists.rs
 msgctxt "hit count field"
 msgid "n"
@@ -29829,6 +29942,11 @@ msgstr ""
 #: src/pine_studio/debug/panel/lists.rs
 msgctxt "logpoint tag"
 msgid "log"
+msgstr ""
+
+#: src/model/labels.rs
+msgctxt "lowest price tag"
+msgid "Low"
 msgstr ""
 
 #: src/ui/broker/positions.rs
@@ -30116,6 +30234,16 @@ msgstr ""
 #: src/model/paper/note.rs
 msgctxt "order type in a sentence"
 msgid "StopLimit"
+msgstr ""
+
+#: src/model/paper/ticket.rs
+msgctxt "order unit"
+msgid "shares"
+msgstr ""
+
+#: src/model/paper/ticket.rs
+msgctxt "order unit"
+msgid "units"
 msgstr ""
 
 #: src/model/labels.rs
@@ -31455,4 +31583,127 @@ msgstr ""
 
 #: src/store/scripts/transfer/mod.rs
 msgid "Invalid indicator export data ({detail})."
+msgstr ""
+
+#: src/ui/chart/card/events.rs
+msgid "Hide news on chart"
+msgstr ""
+
+#: src/ui/chart/card/events.rs
+msgid "Latest news"
+msgstr ""
+
+#: src/ui/chart/settings/events.rs
+msgid "A lightning bolt on the newest bar when a story about the market is less than a day old."
+msgstr ""
+
+#: src/ui/workspace/toolbar.rs
+msgid "Hide News"
+msgstr ""
+
+#: src/ui/workspace/toolbar.rs
+msgid "Show News"
+msgstr ""
+
+#: src/ui/news/mod.rs
+msgid "{time} · {publisher}"
+msgstr ""
+
+#: src/ui/news/panel/mod.rs
+msgid "No news for the markets of this watchlist."
+msgstr ""
+
+#: src/ui/news/panel/mod.rs
+msgid "No news for this market."
+msgstr ""
+
+#: src/ui/news/panel/mod.rs
+msgid "{symbol} • News"
+msgstr ""
+
+#: src/ui/news/panel/mod.rs
+msgid "News"
+msgstr ""
+
+#: src/ui/news/panel/mod.rs
+msgid "Close news"
+msgstr ""
+
+#: src/ui/news/panel/mod.rs
+msgid "Providers"
+msgstr ""
+
+#: src/ui/news/panel/mod.rs
+msgid "All providers"
+msgstr ""
+
+#: src/ui/news/panel/mod.rs
+msgid "Loading older stories…"
+msgstr ""
+
+#: src/ui/news/panel/mod.rs
+msgid "Loading news…"
+msgstr ""
+
+#: src/ui/news/panel/mod.rs
+msgid "News could not be loaded."
+msgstr ""
+
+#: src/ui/news/panel/mod.rs
+msgid "No stories yet."
+msgstr ""
+
+#: src/ui/news/panel/mod.rs
+msgid "No stories from the chosen providers."
+msgstr ""
+
+#: src/ui/news/panel/mod.rs
+msgctxt "news scope"
+msgid "All"
+msgstr ""
+
+#: src/ui/news/popover.rs
+msgid "Latest updates"
+msgstr ""
+
+#: src/ui/news/popover.rs
+msgid "See all news"
+msgstr ""
+
+#: src/ui/news/story.rs
+msgid "Next story"
+msgstr ""
+
+#: src/ui/news/story.rs
+msgid "Previous story"
+msgstr ""
+
+#: src/ui/news/story.rs
+msgid "Back to the news"
+msgstr ""
+
+#: src/ui/news/story.rs
+msgid "{date} · {length}"
+msgstr ""
+
+#: src/ui/news/story.rs
+msgid "Read the full story at {publisher}"
+msgstr ""
+
+#: src/ui/news/story.rs
+msgid "{count} min read"
+msgid_plural "{count} min read"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/drawing/layer/menu.rs
+msgid "Mixed"
+msgstr ""
+
+#: src/ui/chart/settings/events.rs
+msgid "Medium-importance releases"
+msgstr ""
+
+#: src/ui/chart/settings/events.rs
+msgid "Marked in amber; the important ones are red."
 msgstr ""

@@ -360,22 +360,6 @@ msgstr "“{key}”不是此版本支持的 {section} 颜色。"
 msgid "\"{section}\" is not an object, so none of it was read."
 msgstr "“{section}”不是对象，因此没有读取其中任何内容。"
 
-#: src/model/liquidation/mod.rs
-msgid "$100K and up"
-msgstr "$100K 及以上"
-
-#: src/model/liquidation/mod.rs
-msgid "$10K and up"
-msgstr "$10K 及以上"
-
-#: src/model/liquidation/mod.rs
-msgid "$1K and up"
-msgstr "$1K 及以上"
-
-#: src/model/liquidation/mod.rs
-msgid "$1M and up"
-msgstr "$1M 及以上"
-
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "% of account"
 msgstr "占账户 %"
@@ -1927,6 +1911,10 @@ msgstr "把随机指标应用于 RSI，而不是价格。它比 RSI 本身更频
 #: src/ui/paper/account_sheet.rs
 msgid "Applies to every market. 1× means no borrowing."
 msgstr "适用于所有市场。1× 表示不借入资金。"
+
+#: src/ui/paper/accounts.rs
+msgid "Applies to every market."
+msgstr "适用于所有市场。"
 
 #: src/ui/pine/settings_popover.rs src/ui/settings/mcp/security.rs
 #: src/ui/settings/mcp/server.rs
@@ -12702,6 +12690,10 @@ msgid "Read lines {start}–{end}"
 msgstr "已读取第 {start}–{end} 行"
 
 #: src/ui/settings/data_sources/mod.rs
+msgid "Read all"
+msgstr "全部读取"
+
+#: src/ui/settings/data_sources/mod.rs
 msgid "Read now"
 msgstr "立即读取"
 
@@ -16606,14 +16598,6 @@ msgstr "上次自动保存写入失败。选择“保存布局”。"
 msgid "The last price's tag shows the price alone."
 msgstr "最新价标签仅显示价格。"
 
-#: src/ui/chart/settings/canvas.rs
-msgid "The dotted line across the chart at the last price."
-msgstr "图表上最新价位置的横向点线。"
-
-#: src/ui/chart/settings/canvas.rs
-msgid "The last price's tag on the price axis."
-msgstr "价格轴上的最新价标签。"
-
 #: src/model/pine/bundled/mod.rs
 msgid "The least-squares line of recent closes with deviation bands."
 msgstr "近期收盘价的最小二乘直线，带有偏差通道带。"
@@ -17655,8 +17639,12 @@ msgid "To share this chart, DegenView uploads its image to {destination}."
 msgstr "要分享此图表，DegenView 会把它的图片上传到 {destination}。"
 
 #: src/ui/drawing/content/sheet.rs
-msgid "To show its text and the author's picture, DegenView sends this post's link to {host}, asks X's embed service for the author's picture and downloads it from X's image server. The few lines and the picture it gets back are kept on the card. Nothing else is sent: no account, no cookies, nothing about your charts."
-msgstr "为了显示帖子文字和作者头像，DegenView 会把此帖子的链接发送到 {host}，向 X 的嵌入服务请求作者头像，并从 X 的图片服务器下载。获取到的几行文字和头像会保存在卡片上。除此之外不会发送任何内容：没有账户、没有 Cookie，也不涉及你的图表。"
+msgid "To show its text and the author's picture, DegenView sends this post's link to {host} and the author's handle to {avatar_host}, a service not run by X. Both see your IP address. The few lines and the picture they send back are kept on the card. Nothing else is sent: no account, no cookies, nothing about your charts."
+msgstr "为了显示帖子文字和作者头像，DegenView 会把此帖子的链接发送到 {host}，并把作者的用户名发送到 {avatar_host}（并非由 X 运营的服务）。两者都能看到你的 IP 地址。返回的几行文字和头像会保存在卡片上。除此之外不会发送任何内容：没有账户、没有 Cookie，也没有任何与你的图表有关的信息。"
+
+#: src/ui/drawing/content/sheet.rs
+msgid "Avatars provided by Unavatar"
+msgstr "头像由 Unavatar 提供"
 
 #: src/model/alert/feed.rs src/model/mcp/activity.rs
 msgid "Today"
@@ -19941,6 +19929,10 @@ msgstr "{allowed} / {total}"
 msgid "{amount} (spend)"
 msgstr "{amount}（花费）"
 
+#: src/model/liquidation/mod.rs
+msgid "{amount} and up"
+msgstr "{amount} 及以上"
+
 #: src/ui/chart/table_view.rs
 msgid "{amount} bar"
 msgid_plural "{amount} bars"
@@ -22047,6 +22039,16 @@ msgstr "买入"
 msgctxt "order side in a sentence"
 msgid "SELL"
 msgstr "卖出"
+
+#: src/model/paper/ticket.rs
+msgctxt "order unit"
+msgid "shares"
+msgstr "份"
+
+#: src/model/paper/ticket.rs
+msgctxt "order unit"
+msgid "units"
+msgstr "单位"
 
 #: src/ui/trade/order_sheet/form.rs
 msgctxt "order size"
@@ -26012,8 +26014,8 @@ msgid "Sign in to Claude Code: run `claude auth login`."
 msgstr "请登录 Claude Code：运行 `claude auth login`。"
 
 #: src/ui/doji/
-msgid "Your messages, and what Doji reads to answer them (prices, drawings, scripts and chart pictures), are sent to Anthropic by the Claude Code on this computer, under your own Claude sign-in, which Doji never sees or keeps. Anthropic decides what a subscription may be used for: if in doubt, use an API key instead."
-msgstr "你的消息以及 Doji 为回答而读取的内容（价格、绘图、脚本和图表图片）会由这台电脑上的 Claude Code 使用你自己的 Claude 登录发送给 Anthropic，Doji 不会看到也不会保存该登录。订阅可用于什么由 Anthropic 决定：如有疑问，请改用 API 密钥。"
+msgid "Your messages, and what Doji reads to answer them (prices, drawings, scripts and chart pictures), go to whoever answers: your AI provider from Settings ▸ AI, or Anthropic through Claude Code under your own Claude sign-in, which Doji never sees or keeps. Anthropic decides what a subscription may be used for: if in doubt, use an API key."
+msgstr "您的消息，以及 Doji 为回答而读取的内容（价格、绘图、脚本和图表图片），会发给回答方：设置 ▸ AI 中的 AI 提供商，或通过 Claude Code、以您自己的 Claude 登录发给 Anthropic；Doji 从不查看或保存该登录信息。订阅可用于什么由 Anthropic 决定：如有疑问，请使用 API 密钥。"
 
 #: src/ui/doji/transcript.rs
 msgid "Asked"
@@ -28583,3 +28585,217 @@ msgstr "指标传输超过文件大小限制。"
 #: src/store/scripts/transfer/mod.rs
 msgid "Invalid indicator export data ({detail})."
 msgstr "指标导出数据无效（{detail}）。"
+
+msgid "Go to date"
+msgstr "跳转到日期"
+
+msgid "Go to date…"
+msgstr "跳转到日期…"
+
+msgid "Go to"
+msgstr "跳转"
+
+msgid "Custom range"
+msgstr "自定义范围"
+
+msgid "Enter the date as YYYY-MM-DD."
+msgstr "请按 YYYY-MM-DD 格式输入日期。"
+
+msgid "Enter the date as YYYY-MM-DD and the time as HH:MM."
+msgstr "请按 YYYY-MM-DD 格式输入日期，按 HH:MM 格式输入时间。"
+
+msgid "The start of the range is after its end."
+msgstr "范围的开始时间晚于结束时间。"
+
+msgid "Loading older history…"
+msgstr "正在加载更早的历史数据…"
+
+msgid "Older history could not be loaded. Try again."
+msgstr "无法加载更早的历史数据。请重试。"
+
+msgid "This chart has no bars that far back, so it went to the oldest one."
+msgstr "此图表没有那么早的 K 线，因此已跳到最早的一根。"
+
+#: src/ui/watchlist/sidebar/header.rs
+msgid "Show as heatmap"
+msgstr "以热力图显示"
+
+#: src/ui/watchlist/sidebar/header.rs
+msgid "Show as list"
+msgstr "以列表显示"
+
+#: src/model/chart/context/mod.rs
+msgid "High and low price labels"
+msgstr "最高价和最低价标签"
+
+#: src/model/chart/context/mod.rs
+msgid "High and low price lines"
+msgstr "最高价和最低价线"
+
+#: src/ui/chart/settings/canvas.rs
+msgid "High and low"
+msgstr "最高价和最低价"
+
+#: src/ui/chart/settings/canvas.rs
+msgid "The newest price: its label on the price axis and its line across the chart. It takes the color of the price change."
+msgstr "最新价：价格轴上的标签和横贯图表的线。颜色随价格涨跌变化。"
+
+#: src/ui/chart/settings/canvas.rs
+msgid "The highest and lowest prices in view: their labels on the price axis and their lines across the chart."
+msgstr "可见范围内的最高价和最低价：价格轴上的标签和横贯图表的线。"
+
+#: src/model/labels.rs
+msgctxt "highest price tag"
+msgid "High"
+msgstr "高"
+
+#: src/model/labels.rs
+msgctxt "lowest price tag"
+msgid "Low"
+msgstr "低"
+
+#: src/pine_studio/drawer/intro.rs
+msgid "An error stops the script from running."
+msgstr "有错误时脚本无法运行。"
+
+#: src/pine_studio/drawer/intro.rs
+msgid "A warning lets it run."
+msgstr "只有警告时脚本仍可运行。"
+
+#: src/ui/chart/card/events.rs
+msgid "Hide news on chart"
+msgstr "在图表上隐藏新闻"
+
+#: src/ui/chart/card/events.rs
+msgid "Latest news"
+msgstr "最新资讯"
+
+#: src/ui/chart/settings/events.rs
+msgid "A lightning bolt on the newest bar when a story about the market is less than a day old."
+msgstr "当有不到一天的市场相关新闻时，最新的 K 线上会显示闪电图标。"
+
+#: src/ui/workspace/toolbar.rs
+msgid "Hide News"
+msgstr "隐藏新闻"
+
+#: src/ui/workspace/toolbar.rs
+msgid "Show News"
+msgstr "显示新闻"
+
+#: src/ui/news/mod.rs
+msgid "{time} · {publisher}"
+msgstr "{time} · {publisher}"
+
+#: src/ui/news/panel/mod.rs
+msgid "No news for the markets of this watchlist."
+msgstr "此自选列表中的市场没有新闻。"
+
+#: src/ui/news/panel/mod.rs
+msgid "No news for this market."
+msgstr "此市场没有新闻。"
+
+#: src/ui/news/panel/mod.rs
+msgid "{symbol} • News"
+msgstr "{symbol} • 新闻"
+
+#: src/ui/news/panel/mod.rs
+msgid "News"
+msgstr "新闻"
+
+#: src/ui/news/panel/mod.rs
+msgid "Close news"
+msgstr "关闭新闻"
+
+#: src/ui/news/panel/mod.rs
+msgid "Providers"
+msgstr "来源"
+
+#: src/ui/news/panel/mod.rs
+msgid "All providers"
+msgstr "所有来源"
+
+#: src/ui/news/panel/mod.rs
+msgid "Loading older stories…"
+msgstr "正在加载更早的新闻…"
+
+#: src/ui/news/panel/mod.rs
+msgid "Loading news…"
+msgstr "正在加载新闻…"
+
+#: src/ui/news/panel/mod.rs
+msgid "News could not be loaded."
+msgstr "无法加载新闻。"
+
+#: src/ui/news/panel/mod.rs
+msgid "No stories yet."
+msgstr "暂无新闻。"
+
+#: src/ui/news/panel/mod.rs
+msgid "No stories from the chosen providers."
+msgstr "所选来源没有新闻。"
+
+#: src/ui/news/panel/mod.rs
+msgctxt "news scope"
+msgid "All"
+msgstr "全部"
+
+#: src/ui/news/popover.rs
+msgid "Latest updates"
+msgstr "最新动态"
+
+#: src/ui/news/popover.rs
+msgid "See all news"
+msgstr "查看所有新闻"
+
+#: src/ui/news/story.rs
+msgid "Next story"
+msgstr "下一条新闻"
+
+#: src/ui/news/story.rs
+msgid "Previous story"
+msgstr "上一条新闻"
+
+#: src/ui/news/story.rs
+msgid "Back to the news"
+msgstr "返回新闻"
+
+#: src/ui/news/story.rs
+msgid "{date} · {length}"
+msgstr "{date} · {length}"
+
+#: src/ui/news/story.rs
+msgid "Read the full story at {publisher}"
+msgstr "到 {publisher} 阅读全文"
+
+#: src/ui/news/story.rs
+msgid "{count} min read"
+msgid_plural "{count} min read"
+msgstr[0] "阅读时间 {count} 分钟"
+
+#: src/ui/chart/settings/templates/mod.rs
+msgid "A template with that name already exists. Replacing it gives it this chart's current look. Charts that already use it keep theirs."
+msgstr "已存在同名模板。替换后，它会采用此图表当前的外观。已使用该模板的图表保持各自的外观。"
+
+#: src/ui/chart/settings/templates/mod.rs
+msgid "Replaced “{name}”."
+msgstr "已替换“{name}”。"
+
+#: src/ui/drawing/layer/menu.rs
+msgid "Mixed"
+msgstr "混合"
+
+#: src/ui/pine/logs_view/mod.rs
+msgid "Logs cleared"
+msgstr "日志已清除"
+
+#: src/ui/pine/logs_view/mod.rs
+msgid "New messages appear here as the script writes them."
+msgstr "脚本写入新消息后，会显示在这里。"
+
+#: src/ui/chart/settings/events.rs
+msgid "Medium-importance releases"
+msgstr "中重要性公布"
+
+#: src/ui/chart/settings/events.rs
+msgid "Marked in amber; the important ones are red."
+msgstr "以琥珀色标记；重要的以红色标记。"

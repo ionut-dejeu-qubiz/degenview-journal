@@ -9,9 +9,9 @@ use crate::i18n::{tr, tr_n};
 use crate::model::paper::engine::PaperTradingEngine;
 use crate::model::paper::prefs::{KEY as PREFS_KEY, PaperPrefs};
 use crate::model::paper::{
-    PaperAccountMetrics, PaperAccountSettings, PaperBracketEdit, PaperCurrency, PaperOrderChanges,
-    PaperOrderRequest, PaperOrderSide, PaperOrderType, PaperPosition, PaperQuote, PaperTimeInForce,
-    PaperTradingError, PaperTradingSnapshot,
+    PaperAccountMetrics, PaperAccountSettings, PaperBracketEdit, PaperCurrency, PaperInstrument,
+    PaperOrderChanges, PaperOrderRequest, PaperOrderSide, PaperOrderType, PaperPosition,
+    PaperQuote, PaperTimeInForce, PaperTradingError, PaperTradingSnapshot,
 };
 use crate::service::sound::{Sound, Sounder};
 use crate::store::sync::Elsewhere;
@@ -61,6 +61,8 @@ struct ReplayControl {
 pub struct PaperHost {
     store: SharedStore,
     engine: PaperTradingEngine,
+    /// What charts call the markets whose ids say nothing, by instrument key.
+    names: HashMap<String, String>,
     load_error: Option<PaperHostError>,
     last_error: Option<PaperHostError>,
     /// Accounts another Mac runs through iCloud Sync. They are shown but never filled here, so a
@@ -148,6 +150,7 @@ impl PaperHost {
                 let mut host = Self {
                     store,
                     engine: PaperTradingEngine::new(snapshot),
+                    names: HashMap::new(),
                     load_error: None,
                     last_error: None,
                     elsewhere: HashMap::new(),
@@ -165,6 +168,7 @@ impl PaperHost {
             Err(error) => Self {
                 store,
                 engine: PaperTradingEngine::new(PaperTradingSnapshot::default()),
+                names: HashMap::new(),
                 load_error: Some(error.clone()),
                 last_error: Some(error),
                 elsewhere: HashMap::new(),
@@ -520,7 +524,27 @@ impl PaperHost {
         self.apply_for(Some(id), |engine| engine.delete_account(id))
     }
 
-    pub fn submit(&mut self, request: PaperOrderRequest) -> Result<u64, PaperHostError> {
+    /// Keeps what a chart calls `instrument`, for an order that names it by id alone.
+    pub fn name_instrument(&mut self, instrument: &PaperInstrument) {
+        if let Some(name) = instrument.given_name()
+            && instrument.source.is_opaque(&instrument.symbol)
+            && self.names.get(&instrument.key).map(String::as_str) != Some(name)
+        {
+            self.names.insert(instrument.key.clone(), name.to_owned());
+        }
+    }
+
+    /// Gives an instrument that goes by its id alone the name a chart gave it.
+    pub fn give_name(&self, instrument: &mut PaperInstrument) {
+        if instrument.given_name().is_none()
+            && let Some(name) = self.names.get(&instrument.key)
+        {
+            instrument.display_name.clone_from(name);
+        }
+    }
+
+    pub fn submit(&mut self, mut request: PaperOrderRequest) -> Result<u64, PaperHostError> {
+        self.give_name(&mut request.instrument);
         let account = request.account_id;
         self.ensure_challenge_order_allowed(&request)?;
         self.apply_for(Some(account), move |engine| engine.submit(request))

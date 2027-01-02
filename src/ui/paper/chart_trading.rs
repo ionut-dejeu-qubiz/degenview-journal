@@ -2993,14 +2993,14 @@ impl PaperCardState {
         {
             return false;
         }
-        let below_popups = crate::ui::kit::focus::escape_below_popups(ctx);
+        let escape_uncovered = crate::ui::kit::focus::escape_uncovered(ctx);
         ctx.data_mut(|data| {
             if let Some(mut drag) = data.get_temp::<TicketDraftDrag>(id) {
                 drag.cancelled = true;
                 data.insert_temp(id, drag);
             }
         });
-        if below_popups {
+        if escape_uncovered {
             crate::ui::kit::focus::take_escape(ctx)
         } else {
             false

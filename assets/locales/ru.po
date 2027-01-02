@@ -375,22 +375,6 @@ msgstr "«{key}» не является цветом раздела {section} в
 msgid "\"{section}\" is not an object, so none of it was read."
 msgstr "«{section}» не является объектом, поэтому ничего не было прочитано."
 
-#: src/model/liquidation/mod.rs
-msgid "$100K and up"
-msgstr "От $100K"
-
-#: src/model/liquidation/mod.rs
-msgid "$10K and up"
-msgstr "От $10K"
-
-#: src/model/liquidation/mod.rs
-msgid "$1K and up"
-msgstr "От $1K"
-
-#: src/model/liquidation/mod.rs
-msgid "$1M and up"
-msgstr "От $1M"
-
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "% of account"
 msgstr "% от счёта"
@@ -2084,6 +2068,10 @@ msgstr ""
 #: src/ui/paper/account_sheet.rs
 msgid "Applies to every market. 1× means no borrowing."
 msgstr "Применяется ко всем рынкам. 1× означает без заёмных средств."
+
+#: src/ui/paper/accounts.rs
+msgid "Applies to every market."
+msgstr "Применяется ко всем рынкам."
 
 #: src/ui/pine/settings_popover.rs src/ui/settings/mcp/security.rs
 #: src/ui/settings/mcp/server.rs
@@ -13546,6 +13534,10 @@ msgid "Read lines {start}–{end}"
 msgstr "Прочитаны строки {start}–{end}"
 
 #: src/ui/settings/data_sources/mod.rs
+msgid "Read all"
+msgstr "Прочитать все"
+
+#: src/ui/settings/data_sources/mod.rs
 msgid "Read now"
 msgstr "Прочитать сейчас"
 
@@ -17689,14 +17681,6 @@ msgstr "Не удалось записать автосохранение. Вы�
 msgid "The last price's tag shows the price alone."
 msgstr "Метка последней цены показывает только цену."
 
-#: src/ui/chart/settings/canvas.rs
-msgid "The dotted line across the chart at the last price."
-msgstr "Точечная линия через весь график на уровне последней цены."
-
-#: src/ui/chart/settings/canvas.rs
-msgid "The last price's tag on the price axis."
-msgstr "Метка последней цены на шкале цен."
-
 #: src/model/pine/bundled/mod.rs
 msgid "The least-squares line of recent closes with deviation bands."
 msgstr ""
@@ -18917,18 +18901,12 @@ msgstr ""
 "{destination}."
 
 #: src/ui/drawing/content/sheet.rs
-msgid ""
-"To show its text and the author's picture, DegenView sends this post's link "
-"to {host}, asks X's embed service for the author's picture and downloads it "
-"from X's image server. The few lines and the picture it gets back are kept "
-"on the card. Nothing else is sent: no account, no cookies, nothing about "
-"your charts."
-msgstr ""
-"Чтобы показать текст и аватар автора, DegenView отправляет ссылку на этот "
-"пост на {host}, запрашивает аватар через сервис встраивания X и скачивает "
-"его с сервера изображений X. Эти несколько строк и полученное изображение "
-"сохраняются на карточке. Больше ничего не отправляется: ни аккаунт, ни "
-"cookies, ни данные о ваших графиках."
+msgid "To show its text and the author's picture, DegenView sends this post's link to {host} and the author's handle to {avatar_host}, a service not run by X. Both see your IP address. The few lines and the picture they send back are kept on the card. Nothing else is sent: no account, no cookies, nothing about your charts."
+msgstr "Чтобы показать текст и фото автора, DegenView отправляет ссылку на эту публикацию на {host}, а имя пользователя автора — на {avatar_host}, сервис, не принадлежащий X. Оба видят ваш IP-адрес. Несколько строк и фото, которые они возвращают, сохраняются на карточке. Больше ничего не отправляется: ни учётная запись, ни cookie, ни сведения о ваших графиках."
+
+#: src/ui/drawing/content/sheet.rs
+msgid "Avatars provided by Unavatar"
+msgstr "Аватары предоставлены Unavatar"
 
 #: src/model/alert/feed.rs src/model/mcp/activity.rs
 msgid "Today"
@@ -21341,6 +21319,10 @@ msgstr "{allowed} из {total}"
 #: src/model/broker/ticket.rs src/ui/broker/panel.rs src/ui/trade/tables.rs
 msgid "{amount} (spend)"
 msgstr "{amount} (трата)"
+
+#: src/model/liquidation/mod.rs
+msgid "{amount} and up"
+msgstr "От {amount}"
 
 #: src/ui/chart/table_view.rs
 msgid "{amount} bar"
@@ -23803,6 +23785,16 @@ msgstr "ПОКУПКА"
 msgctxt "order side in a sentence"
 msgid "SELL"
 msgstr "ПРОДАЖА"
+
+#: src/model/paper/ticket.rs
+msgctxt "order unit"
+msgid "shares"
+msgstr "доли"
+
+#: src/model/paper/ticket.rs
+msgctxt "order unit"
+msgid "units"
+msgstr "ед."
 
 #: src/ui/trade/order_sheet/form.rs
 msgctxt "order size"
@@ -27923,8 +27915,8 @@ msgid "Sign in to Claude Code: run `claude auth login`."
 msgstr "Войдите в Claude Code: выполните `claude auth login`."
 
 #: src/ui/doji/
-msgid "Your messages, and what Doji reads to answer them (prices, drawings, scripts and chart pictures), are sent to Anthropic by the Claude Code on this computer, under your own Claude sign-in, which Doji never sees or keeps. Anthropic decides what a subscription may be used for: if in doubt, use an API key instead."
-msgstr "Ваши сообщения и то, что Doji читает для ответа (цены, рисунки, скрипты и изображения графиков), отправляются в Anthropic программой Claude Code на этом компьютере с вашим собственным входом в Claude, который Doji никогда не видит и не хранит. Anthropic решает, для чего можно использовать подписку: если сомневаетесь, используйте ключ API."
+msgid "Your messages, and what Doji reads to answer them (prices, drawings, scripts and chart pictures), go to whoever answers: your AI provider from Settings ▸ AI, or Anthropic through Claude Code under your own Claude sign-in, which Doji never sees or keeps. Anthropic decides what a subscription may be used for: if in doubt, use an API key."
+msgstr "Ваши сообщения и всё, что Doji читает для ответа (цены, рисунки, скрипты и изображения графиков), получает тот, кто отвечает: ваш провайдер ИИ из Настройки ▸ ИИ или, через Claude Code под вашим собственным входом в Claude, который Doji не видит и не хранит, компания Anthropic. Anthropic решает, для чего можно использовать подписку: если сомневаетесь, используйте ключ API."
 
 #: src/ui/doji/transcript.rs
 msgid "Asked"
@@ -30544,3 +30536,219 @@ msgstr "Превышено ограничение на размер файлов
 #: src/store/scripts/transfer/mod.rs
 msgid "Invalid indicator export data ({detail})."
 msgstr "Недопустимые данные экспорта индикаторов ({detail})."
+
+msgid "Go to date"
+msgstr "Перейти к дате"
+
+msgid "Go to date…"
+msgstr "Перейти к дате…"
+
+msgid "Go to"
+msgstr "Перейти"
+
+msgid "Custom range"
+msgstr "Свой период"
+
+msgid "Enter the date as YYYY-MM-DD."
+msgstr "Введите дату в формате ГГГГ-ММ-ДД."
+
+msgid "Enter the date as YYYY-MM-DD and the time as HH:MM."
+msgstr "Введите дату в формате ГГГГ-ММ-ДД, а время — ЧЧ:ММ."
+
+msgid "The start of the range is after its end."
+msgstr "Начало периода позже его конца."
+
+msgid "Loading older history…"
+msgstr "Загрузка более ранней истории…"
+
+msgid "Older history could not be loaded. Try again."
+msgstr "Не удалось загрузить более раннюю историю. Повторите попытку."
+
+msgid "This chart has no bars that far back, so it went to the oldest one."
+msgstr "У этого графика нет столь ранних свечей, поэтому он перешёл к самой старой."
+
+#: src/ui/watchlist/sidebar/header.rs
+msgid "Show as heatmap"
+msgstr "Показать тепловой картой"
+
+#: src/ui/watchlist/sidebar/header.rs
+msgid "Show as list"
+msgstr "Показать списком"
+
+#: src/model/chart/context/mod.rs
+msgid "High and low price labels"
+msgstr "Метки максимальной и минимальной цены"
+
+#: src/model/chart/context/mod.rs
+msgid "High and low price lines"
+msgstr "Линии максимальной и минимальной цены"
+
+#: src/ui/chart/settings/canvas.rs
+msgid "High and low"
+msgstr "Максимум и минимум"
+
+#: src/ui/chart/settings/canvas.rs
+msgid "The newest price: its label on the price axis and its line across the chart. It takes the color of the price change."
+msgstr "Последняя цена: её метка на ценовой шкале и линия через весь график. Принимает цвет изменения цены."
+
+#: src/ui/chart/settings/canvas.rs
+msgid "The highest and lowest prices in view: their labels on the price axis and their lines across the chart."
+msgstr "Самая высокая и самая низкая цена в видимой области: их метки на ценовой шкале и линии через весь график."
+
+#: src/model/labels.rs
+msgctxt "highest price tag"
+msgid "High"
+msgstr "Макс"
+
+#: src/model/labels.rs
+msgctxt "lowest price tag"
+msgid "Low"
+msgstr "Мин"
+
+#: src/pine_studio/drawer/intro.rs
+msgid "An error stops the script from running."
+msgstr "Ошибка не даёт скрипту запуститься."
+
+#: src/pine_studio/drawer/intro.rs
+msgid "A warning lets it run."
+msgstr "С предупреждением он запускается."
+
+#: src/ui/chart/card/events.rs
+msgid "Hide news on chart"
+msgstr "Скрыть новости на графике"
+
+#: src/ui/chart/card/events.rs
+msgid "Latest news"
+msgstr "Последние новости"
+
+#: src/ui/chart/settings/events.rs
+msgid "A lightning bolt on the newest bar when a story about the market is less than a day old."
+msgstr "Молния на последнем баре, когда есть новость о рынке, которой меньше суток."
+
+#: src/ui/workspace/toolbar.rs
+msgid "Hide News"
+msgstr "Скрыть новости"
+
+#: src/ui/workspace/toolbar.rs
+msgid "Show News"
+msgstr "Показать новости"
+
+#: src/ui/news/mod.rs
+msgid "{time} · {publisher}"
+msgstr "{time} · {publisher}"
+
+#: src/ui/news/panel/mod.rs
+msgid "No news for the markets of this watchlist."
+msgstr "Нет новостей по рынкам этого списка наблюдения."
+
+#: src/ui/news/panel/mod.rs
+msgid "No news for this market."
+msgstr "Нет новостей по этому рынку."
+
+#: src/ui/news/panel/mod.rs
+msgid "{symbol} • News"
+msgstr "{symbol} • Новости"
+
+#: src/ui/news/panel/mod.rs
+msgid "News"
+msgstr "Новости"
+
+#: src/ui/news/panel/mod.rs
+msgid "Close news"
+msgstr "Закрыть новости"
+
+#: src/ui/news/panel/mod.rs
+msgid "Providers"
+msgstr "Источники"
+
+#: src/ui/news/panel/mod.rs
+msgid "All providers"
+msgstr "Все источники"
+
+#: src/ui/news/panel/mod.rs
+msgid "Loading older stories…"
+msgstr "Загрузка более ранних новостей…"
+
+#: src/ui/news/panel/mod.rs
+msgid "Loading news…"
+msgstr "Загрузка новостей…"
+
+#: src/ui/news/panel/mod.rs
+msgid "News could not be loaded."
+msgstr "Не удалось загрузить новости."
+
+#: src/ui/news/panel/mod.rs
+msgid "No stories yet."
+msgstr "Новостей пока нет."
+
+#: src/ui/news/panel/mod.rs
+msgid "No stories from the chosen providers."
+msgstr "Нет новостей от выбранных источников."
+
+#: src/ui/news/panel/mod.rs
+msgctxt "news scope"
+msgid "All"
+msgstr "Все"
+
+#: src/ui/news/popover.rs
+msgid "Latest updates"
+msgstr "Последние обновления"
+
+#: src/ui/news/popover.rs
+msgid "See all news"
+msgstr "Все новости"
+
+#: src/ui/news/story.rs
+msgid "Next story"
+msgstr "Следующая новость"
+
+#: src/ui/news/story.rs
+msgid "Previous story"
+msgstr "Предыдущая новость"
+
+#: src/ui/news/story.rs
+msgid "Back to the news"
+msgstr "Назад к новостям"
+
+#: src/ui/news/story.rs
+msgid "{date} · {length}"
+msgstr "{date} · {length}"
+
+#: src/ui/news/story.rs
+msgid "Read the full story at {publisher}"
+msgstr "Читать полностью на {publisher}"
+
+#: src/ui/news/story.rs
+msgid "{count} min read"
+msgid_plural "{count} min read"
+msgstr[0] "{count} мин чтения"
+msgstr[1] "{count} мин чтения"
+msgstr[2] "{count} мин чтения"
+
+#: src/ui/chart/settings/templates/mod.rs
+msgid "A template with that name already exists. Replacing it gives it this chart's current look. Charts that already use it keep theirs."
+msgstr "Шаблон с таким именем уже существует. После замены он получит текущий вид этого графика. Графики, которые уже его используют, сохранят свой вид."
+
+#: src/ui/chart/settings/templates/mod.rs
+msgid "Replaced “{name}”."
+msgstr "«{name}» заменён."
+
+#: src/ui/drawing/layer/menu.rs
+msgid "Mixed"
+msgstr "Разные"
+
+#: src/ui/pine/logs_view/mod.rs
+msgid "Logs cleared"
+msgstr "Журналы очищены"
+
+#: src/ui/pine/logs_view/mod.rs
+msgid "New messages appear here as the script writes them."
+msgstr "Новые сообщения появляются здесь по мере того, как скрипт их пишет."
+
+#: src/ui/chart/settings/events.rs
+msgid "Medium-importance releases"
+msgstr "Публикации средней важности"
+
+#: src/ui/chart/settings/events.rs
+msgid "Marked in amber; the important ones are red."
+msgstr "Отмечаются янтарным цветом, а важные — красным."

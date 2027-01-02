@@ -48,22 +48,6 @@ msgstr "\"{key}\" इस वर्शन में मौजूद कोई {se
 msgid "\"{section}\" is not an object, so none of it was read."
 msgstr "\"{section}\" कोई ऑब्जेक्ट नहीं है, इसलिए इसका कुछ भी नहीं पढ़ा गया।"
 
-#: src/model/labels.rs
-msgid "$100K and up"
-msgstr "$100K और अधिक"
-
-#: src/model/labels.rs
-msgid "$10K and up"
-msgstr "$10K और अधिक"
-
-#: src/model/labels.rs
-msgid "$1K and up"
-msgstr "$1K और अधिक"
-
-#: src/model/labels.rs
-msgid "$1M and up"
-msgstr "$1M और अधिक"
-
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "% of account"
 msgstr "खाते का %"
@@ -1795,6 +1779,10 @@ msgstr "स्टोकेस्टिक को कीमत के बजा�
 #: src/ui/paper/account_sheet.rs
 msgid "Applies to every market. 1× means no borrowing."
 msgstr "हर मार्केट पर लागू। 1× का मतलब कोई उधार नहीं।"
+
+#: src/ui/paper/accounts.rs
+msgid "Applies to every market."
+msgstr "हर मार्केट पर लागू।"
 
 #: src/ui/pine/settings_popover.rs src/ui/pine/setup/dialog.rs
 #: src/ui/settings/mcp/security.rs src/ui/settings/mcp/server.rs
@@ -13674,6 +13662,10 @@ msgid "Read lines {start}–{end}"
 msgstr "लाइनें {start}–{end} पढ़ीं"
 
 #: src/ui/settings/data_sources/mod.rs
+msgid "Read all"
+msgstr "सब पढ़ें"
+
+#: src/ui/settings/data_sources/mod.rs
 msgid "Read now"
 msgstr "अभी पढ़ें"
 
@@ -17979,14 +17971,6 @@ msgstr "पिछला ऑटोसेव लिखा नहीं जा स�
 msgid "The last price's tag shows the price alone."
 msgstr "आखिरी कीमत के टैग में केवल कीमत दिखती है।"
 
-#: src/ui/chart/settings/canvas.rs
-msgid "The dotted line across the chart at the last price."
-msgstr "आखिरी कीमत पर चार्ट के आर-पार बिंदीदार लाइन।"
-
-#: src/ui/chart/settings/canvas.rs
-msgid "The last price's tag on the price axis."
-msgstr "कीमत अक्ष पर आखिरी कीमत का टैग।"
-
 #: src/model/pine/bundled/mod.rs
 msgid "The least-squares line of recent closes with deviation bands."
 msgstr "हाल के क्लोज़ की लीस्ट-स्क्वेयर लाइन, विचलन बैंड के साथ।"
@@ -19147,8 +19131,12 @@ msgid "To share this chart, DegenView uploads its image to {destination}."
 msgstr "यह चार्ट शेयर करने के लिए DegenView इसकी इमेज {destination} पर अपलोड करता है।"
 
 #: src/ui/drawing/content/sheet.rs
-msgid "To show its text and the author's picture, DegenView sends this post's link to {host}, asks X's embed service for the author's picture and downloads it from X's image server. The few lines and the picture it gets back are kept on the card. Nothing else is sent: no account, no cookies, nothing about your charts."
-msgstr "पोस्ट का टेक्स्ट और लेखक की तस्वीर दिखाने के लिए DegenView इस पोस्ट का लिंक {host} को भेजता है, X की एम्बेड सेवा से लेखक की तस्वीर माँगता है और उसे X के इमेज सर्वर से डाउनलोड करता है। जवाब में मिली कुछ पंक्तियाँ और तस्वीर कार्ड पर रखी जाती हैं। और कुछ नहीं भेजा जाता: न खाता, न कुकी, न आपके चार्ट की कोई जानकारी।"
+msgid "To show its text and the author's picture, DegenView sends this post's link to {host} and the author's handle to {avatar_host}, a service not run by X. Both see your IP address. The few lines and the picture they send back are kept on the card. Nothing else is sent: no account, no cookies, nothing about your charts."
+msgstr "पोस्ट का टेक्स्ट और लेखक की तस्वीर दिखाने के लिए DegenView इस पोस्ट का लिंक {host} को और लेखक का हैंडल {avatar_host} को भेजता है, जो X की सेवा नहीं है। दोनों को आपका IP पता दिखता है। वापस आई कुछ पंक्तियाँ और तस्वीर कार्ड पर रखी जाती हैं। और कुछ नहीं भेजा जाता: न कोई खाता, न कुकी, न आपके चार्ट के बारे में कुछ।"
+
+#: src/ui/drawing/content/sheet.rs
+msgid "Avatars provided by Unavatar"
+msgstr "अवतार Unavatar की ओर से"
 
 #: src/model/alert/feed.rs src/model/mcp/activity.rs
 msgid "Today"
@@ -21597,6 +21585,10 @@ msgstr "{total} में से {allowed}"
 #: src/model/broker/ticket.rs src/ui/broker/panel.rs src/ui/trade/tables.rs
 msgid "{amount} (spend)"
 msgstr "{amount} (खर्च)"
+
+#: src/model/labels.rs
+msgid "{amount} and up"
+msgstr "{amount} और अधिक"
 
 #: src/ui/chart/table_view.rs
 msgid "{amount} bar"
@@ -24080,6 +24072,16 @@ msgctxt "order side in a sentence"
 msgid "SELL"
 msgstr "बिक्री"
 
+#: src/model/paper/ticket.rs
+msgctxt "order unit"
+msgid "shares"
+msgstr "शेयर"
+
+#: src/model/paper/ticket.rs
+msgctxt "order unit"
+msgid "units"
+msgstr "इकाइयाँ"
+
 #: src/ui/trade/order_sheet/form.rs
 msgctxt "order size"
 msgid "Amount"
@@ -26337,8 +26339,8 @@ msgid "Sign in to Claude Code: run `claude auth login`."
 msgstr "Claude Code में साइन इन करें: `claude auth login` चलाएँ।"
 
 #: src/ui/doji/
-msgid "Your messages, and what Doji reads to answer them (prices, drawings, scripts and chart pictures), are sent to Anthropic by the Claude Code on this computer, under your own Claude sign-in, which Doji never sees or keeps. Anthropic decides what a subscription may be used for: if in doubt, use an API key instead."
-msgstr "आपके संदेश और उनका उत्तर देने के लिए Doji जो पढ़ता है (कीमतें, ड्रॉइंग, स्क्रिप्ट और चार्ट चित्र), इस कंप्यूटर के Claude Code द्वारा आपके अपने Claude साइन-इन से Anthropic को भेजे जाते हैं; Doji उसे कभी न देखता है न रखता है। सब्सक्रिप्शन का उपयोग किसलिए हो सकता है, यह Anthropic तय करता है: संदेह हो तो इसके बजाय API कुंजी का उपयोग करें।"
+msgid "Your messages, and what Doji reads to answer them (prices, drawings, scripts and chart pictures), go to whoever answers: your AI provider from Settings ▸ AI, or Anthropic through Claude Code under your own Claude sign-in, which Doji never sees or keeps. Anthropic decides what a subscription may be used for: if in doubt, use an API key."
+msgstr "आपके संदेश, और उनका उत्तर देने के लिए Doji जो पढ़ता है (कीमतें, ड्रॉइंग, स्क्रिप्ट और चार्ट की तस्वीरें), उत्तर देने वाले के पास जाते हैं: सेटिंग्स ▸ AI वाला आपका AI प्रदाता, या Claude Code के ज़रिए आपके अपने Claude साइन-इन से Anthropic, जिसे Doji कभी नहीं देखता और न रखता है। सब्सक्रिप्शन किस काम में लिया जा सकता है, यह Anthropic तय करता है: संदेह हो तो API कुंजी इस्तेमाल करें।"
 
 #: src/ui/doji/transcript.rs
 msgid "Asked"
@@ -28883,3 +28885,218 @@ msgstr "इंडिकेटर स्थानांतरण फ़ाइल 
 #: src/store/scripts/transfer/mod.rs
 msgid "Invalid indicator export data ({detail})."
 msgstr "इंडिकेटर निर्यात का डेटा अमान्य है ({detail})।"
+
+msgid "Go to date"
+msgstr "तारीख पर जाएँ"
+
+msgid "Go to date…"
+msgstr "तारीख पर जाएँ…"
+
+msgid "Go to"
+msgstr "यहाँ जाएँ"
+
+msgid "Custom range"
+msgstr "कस्टम रेंज"
+
+msgid "Enter the date as YYYY-MM-DD."
+msgstr "तारीख YYYY-MM-DD के रूप में लिखें।"
+
+msgid "Enter the date as YYYY-MM-DD and the time as HH:MM."
+msgstr "तारीख YYYY-MM-DD और समय HH:MM के रूप में लिखें।"
+
+msgid "The start of the range is after its end."
+msgstr "रेंज की शुरुआत उसके अंत के बाद है।"
+
+msgid "Loading older history…"
+msgstr "पुराना इतिहास लोड हो रहा है…"
+
+msgid "Older history could not be loaded. Try again."
+msgstr "पुराना इतिहास लोड नहीं हो सका। फिर कोशिश करें।"
+
+msgid "This chart has no bars that far back, so it went to the oldest one."
+msgstr "इस चार्ट में इतनी पुरानी कैंडल नहीं हैं, इसलिए यह सबसे पुरानी पर गया।"
+
+#: src/ui/watchlist/sidebar/header.rs
+msgid "Show as heatmap"
+msgstr "हीटमैप के रूप में दिखाएँ"
+
+#: src/ui/watchlist/sidebar/header.rs
+msgid "Show as list"
+msgstr "सूची के रूप में दिखाएँ"
+
+#: src/model/chart/context/mod.rs
+msgid "High and low price labels"
+msgstr "हाई और लो कीमत के टैग"
+
+#: src/model/chart/context/mod.rs
+msgid "High and low price lines"
+msgstr "हाई और लो कीमत की लाइनें"
+
+#: src/ui/chart/settings/canvas.rs
+msgid "High and low"
+msgstr "हाई और लो"
+
+#: src/ui/chart/settings/canvas.rs
+msgid "The newest price: its label on the price axis and its line across the chart. It takes the color of the price change."
+msgstr "सबसे नई कीमत: कीमत अक्ष पर उसका लेबल और चार्ट के आर-पार उसकी लाइन। इसका रंग कीमत के बदलाव के अनुसार होता है।"
+
+#: src/ui/chart/settings/canvas.rs
+msgid "The highest and lowest prices in view: their labels on the price axis and their lines across the chart."
+msgstr "दिख रही सबसे ऊँची और सबसे नीची कीमत: कीमत अक्ष पर उनके लेबल और चार्ट के आर-पार उनकी लाइनें।"
+
+#: src/model/labels.rs
+msgctxt "highest price tag"
+msgid "High"
+msgstr "हाई"
+
+#: src/model/labels.rs
+msgctxt "lowest price tag"
+msgid "Low"
+msgstr "लो"
+
+#: src/pine_studio/drawer/intro.rs
+msgid "An error stops the script from running."
+msgstr "गड़बड़ी होने पर स्क्रिप्ट नहीं चलती।"
+
+#: src/pine_studio/drawer/intro.rs
+msgid "A warning lets it run."
+msgstr "चेतावनी होने पर भी वह चलती है।"
+
+#: src/ui/chart/card/events.rs
+msgid "Hide news on chart"
+msgstr "चार्ट पर समाचार छिपाएँ"
+
+#: src/ui/chart/card/events.rs
+msgid "Latest news"
+msgstr "ताज़ा समाचार"
+
+#: src/ui/chart/settings/events.rs
+msgid "A lightning bolt on the newest bar when a story about the market is less than a day old."
+msgstr "जब बाज़ार के बारे में कोई खबर एक दिन से कम पुरानी हो, तो सबसे नई बार पर बिजली का निशान।"
+
+#: src/ui/workspace/toolbar.rs
+msgid "Hide News"
+msgstr "समाचार छिपाएँ"
+
+#: src/ui/workspace/toolbar.rs
+msgid "Show News"
+msgstr "समाचार दिखाएँ"
+
+#: src/ui/news/mod.rs
+msgid "{time} · {publisher}"
+msgstr "{time} · {publisher}"
+
+#: src/ui/news/panel/mod.rs
+msgid "No news for the markets of this watchlist."
+msgstr "इस वॉचलिस्ट के बाज़ारों के लिए कोई समाचार नहीं।"
+
+#: src/ui/news/panel/mod.rs
+msgid "No news for this market."
+msgstr "इस बाज़ार के लिए कोई समाचार नहीं।"
+
+#: src/ui/news/panel/mod.rs
+msgid "{symbol} • News"
+msgstr "{symbol} • समाचार"
+
+#: src/ui/news/panel/mod.rs
+msgid "News"
+msgstr "समाचार"
+
+#: src/ui/news/panel/mod.rs
+msgid "Close news"
+msgstr "समाचार बंद करें"
+
+#: src/ui/news/panel/mod.rs
+msgid "Providers"
+msgstr "प्रदाता"
+
+#: src/ui/news/panel/mod.rs
+msgid "All providers"
+msgstr "सभी प्रदाता"
+
+#: src/ui/news/panel/mod.rs
+msgid "Loading older stories…"
+msgstr "पुरानी खबरें लोड हो रही हैं…"
+
+#: src/ui/news/panel/mod.rs
+msgid "Loading news…"
+msgstr "समाचार लोड हो रहे हैं…"
+
+#: src/ui/news/panel/mod.rs
+msgid "News could not be loaded."
+msgstr "समाचार लोड नहीं हो सके।"
+
+#: src/ui/news/panel/mod.rs
+msgid "No stories yet."
+msgstr "अभी कोई खबर नहीं।"
+
+#: src/ui/news/panel/mod.rs
+msgid "No stories from the chosen providers."
+msgstr "चुने गए प्रदाताओं से कोई खबर नहीं।"
+
+#: src/ui/news/panel/mod.rs
+msgctxt "news scope"
+msgid "All"
+msgstr "सभी"
+
+#: src/ui/news/popover.rs
+msgid "Latest updates"
+msgstr "नवीनतम अपडेट"
+
+#: src/ui/news/popover.rs
+msgid "See all news"
+msgstr "सभी समाचार देखें"
+
+#: src/ui/news/story.rs
+msgid "Next story"
+msgstr "अगली खबर"
+
+#: src/ui/news/story.rs
+msgid "Previous story"
+msgstr "पिछली खबर"
+
+#: src/ui/news/story.rs
+msgid "Back to the news"
+msgstr "समाचारों पर वापस"
+
+#: src/ui/news/story.rs
+msgid "{date} · {length}"
+msgstr "{date} · {length}"
+
+#: src/ui/news/story.rs
+msgid "Read the full story at {publisher}"
+msgstr "पूरी खबर {publisher} पर पढ़ें"
+
+#: src/ui/news/story.rs
+msgid "{count} min read"
+msgid_plural "{count} min read"
+msgstr[0] "पढ़ने में {count} मिनट"
+msgstr[1] "पढ़ने में {count} मिनट"
+
+#: src/ui/chart/settings/templates/mod.rs
+msgid "A template with that name already exists. Replacing it gives it this chart's current look. Charts that already use it keep theirs."
+msgstr "इस नाम का टेम्पलेट पहले से मौजूद है। बदलने पर उसे इस चार्ट का मौजूदा लुक मिल जाता है। जो चार्ट पहले से इसका इस्तेमाल करते हैं, उनका लुक वैसा ही रहता है।"
+
+#: src/ui/chart/settings/templates/mod.rs
+msgid "Replaced “{name}”."
+msgstr "“{name}” बदला गया।"
+
+#: src/ui/drawing/layer/menu.rs
+msgid "Mixed"
+msgstr "मिश्रित"
+
+#: src/ui/pine/logs_view/mod.rs
+msgid "Logs cleared"
+msgstr "लॉग साफ़ किए गए"
+
+#: src/ui/pine/logs_view/mod.rs
+msgid "New messages appear here as the script writes them."
+msgstr "स्क्रिप्ट के लिखते ही नए संदेश यहाँ दिखाई देते हैं।"
+
+#: src/ui/chart/settings/events.rs
+msgid "Medium-importance releases"
+msgstr "मध्यम महत्व की घोषणाएँ"
+
+#: src/ui/chart/settings/events.rs
+msgid "Marked in amber; the important ones are red."
+msgstr "एम्बर रंग में दिखती हैं; महत्वपूर्ण वाली लाल में।"

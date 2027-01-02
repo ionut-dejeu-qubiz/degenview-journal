@@ -361,22 +361,6 @@ msgstr "„{key}“ ist keine Farbe in „{section}“, die diese Version kennt.
 msgid "\"{section}\" is not an object, so none of it was read."
 msgstr "„{section}“ ist kein Objekt, daher wurde nichts davon gelesen."
 
-#: src/model/liquidation/mod.rs
-msgid "$100K and up"
-msgstr "Ab $100K"
-
-#: src/model/liquidation/mod.rs
-msgid "$10K and up"
-msgstr "Ab $10K"
-
-#: src/model/liquidation/mod.rs
-msgid "$1K and up"
-msgstr "Ab $1K"
-
-#: src/model/liquidation/mod.rs
-msgid "$1M and up"
-msgstr "Ab $1M"
-
 #: src/ui/drawing/properties/forecast_pages.rs
 msgid "% of account"
 msgstr "% des Kontos"
@@ -1942,6 +1926,10 @@ msgstr "Wendet die Stochastik auf den RSI statt auf den Preis an. Sie erreicht d
 #: src/ui/paper/account_sheet.rs
 msgid "Applies to every market. 1× means no borrowing."
 msgstr "Gilt für jeden Markt. 1× bedeutet ohne Fremdkapital."
+
+#: src/ui/paper/accounts.rs
+msgid "Applies to every market."
+msgstr "Gilt für jeden Markt."
 
 #: src/ui/pine/settings_popover.rs src/ui/settings/mcp/security.rs
 #: src/ui/settings/mcp/server.rs
@@ -12744,6 +12732,10 @@ msgid "Read lines {start}–{end}"
 msgstr "Zeilen {start}–{end} gelesen"
 
 #: src/ui/settings/data_sources/mod.rs
+msgid "Read all"
+msgstr "Alle lesen"
+
+#: src/ui/settings/data_sources/mod.rs
 msgid "Read now"
 msgstr "Jetzt lesen"
 
@@ -16659,14 +16651,6 @@ msgstr "Das letzte Autosave konnte nicht geschrieben werden. Wähle „Layout sp
 msgid "The last price's tag shows the price alone."
 msgstr "Das Label des letzten Preises zeigt nur den Preis."
 
-#: src/ui/chart/settings/canvas.rs
-msgid "The dotted line across the chart at the last price."
-msgstr "Die gepunktete Linie quer durch den Chart auf Höhe des letzten Preises."
-
-#: src/ui/chart/settings/canvas.rs
-msgid "The last price's tag on the price axis."
-msgstr "Das Label des letzten Preises an der Preisachse."
-
 #: src/model/pine/bundled/mod.rs
 msgid "The least-squares line of recent closes with deviation bands."
 msgstr "Die Kleinste-Quadrate-Gerade der jüngsten Schlusskurse mit Abweichungsbändern."
@@ -17708,8 +17692,12 @@ msgid "To share this chart, DegenView uploads its image to {destination}."
 msgstr "Um diesen Chart zu teilen, lädt DegenView sein Bild zu {destination} hoch."
 
 #: src/ui/drawing/content/sheet.rs
-msgid "To show its text and the author's picture, DegenView sends this post's link to {host}, asks X's embed service for the author's picture and downloads it from X's image server. The few lines and the picture it gets back are kept on the card. Nothing else is sent: no account, no cookies, nothing about your charts."
-msgstr "Um den Text und das Bild des Autors anzuzeigen, sendet DegenView den Link dieses Posts an {host}, fragt beim Einbettungsdienst von X nach dem Bild des Autors und lädt es vom Bildserver von X herunter. Die wenigen Zeilen und das Bild, die zurückkommen, werden auf der Karte gespeichert. Sonst wird nichts gesendet: kein Konto, keine Cookies, nichts über deine Charts."
+msgid "To show its text and the author's picture, DegenView sends this post's link to {host} and the author's handle to {avatar_host}, a service not run by X. Both see your IP address. The few lines and the picture they send back are kept on the card. Nothing else is sent: no account, no cookies, nothing about your charts."
+msgstr "Um den Text und das Bild des Autors anzuzeigen, sendet DegenView den Link dieses Posts an {host} und den Benutzernamen des Autors an {avatar_host}, einen Dienst, der nicht von X betrieben wird. Beide sehen deine IP-Adresse. Die wenigen Zeilen und das Bild, die zurückkommen, werden auf der Karte gespeichert. Sonst wird nichts gesendet: kein Konto, keine Cookies, nichts über deine Charts."
+
+#: src/ui/drawing/content/sheet.rs
+msgid "Avatars provided by Unavatar"
+msgstr "Profilbilder von Unavatar"
 
 #: src/model/alert/feed.rs src/model/mcp/activity.rs
 msgid "Today"
@@ -20002,6 +19990,10 @@ msgstr "{allowed} von {total}"
 msgid "{amount} (spend)"
 msgstr "{amount} (Ausgabe)"
 
+#: src/model/liquidation/mod.rs
+msgid "{amount} and up"
+msgstr "Ab {amount}"
+
 #: src/ui/chart/table_view.rs
 msgid "{amount} bar"
 msgid_plural "{amount} bars"
@@ -22229,6 +22221,16 @@ msgstr "KAUF"
 msgctxt "order side in a sentence"
 msgid "SELL"
 msgstr "VERKAUF"
+
+#: src/model/paper/ticket.rs
+msgctxt "order unit"
+msgid "shares"
+msgstr "Anteile"
+
+#: src/model/paper/ticket.rs
+msgctxt "order unit"
+msgid "units"
+msgstr "Einheiten"
 
 #: src/ui/trade/order_sheet/form.rs
 msgctxt "order size"
@@ -26301,8 +26303,8 @@ msgid "Sign in to Claude Code: run `claude auth login`."
 msgstr "Melde dich bei Claude Code an: führe `claude auth login` aus."
 
 #: src/ui/doji/
-msgid "Your messages, and what Doji reads to answer them (prices, drawings, scripts and chart pictures), are sent to Anthropic by the Claude Code on this computer, under your own Claude sign-in, which Doji never sees or keeps. Anthropic decides what a subscription may be used for: if in doubt, use an API key instead."
-msgstr "Deine Nachrichten und was Doji zum Antworten liest (Kurse, Zeichnungen, Skripte und Chartbilder) werden vom Claude Code auf diesem Computer mit deiner eigenen Claude-Anmeldung an Anthropic gesendet; Doji sieht oder speichert sie nie. Anthropic bestimmt, wofür ein Abonnement genutzt werden darf: Im Zweifel nimm stattdessen einen API-Schlüssel."
+msgid "Your messages, and what Doji reads to answer them (prices, drawings, scripts and chart pictures), go to whoever answers: your AI provider from Settings ▸ AI, or Anthropic through Claude Code under your own Claude sign-in, which Doji never sees or keeps. Anthropic decides what a subscription may be used for: if in doubt, use an API key."
+msgstr "Deine Nachrichten und was Doji zum Antworten liest (Kurse, Zeichnungen, Skripte und Chartbilder) gehen an den, der antwortet: deinen KI-Anbieter aus Einstellungen ▸ KI oder über Claude Code mit deiner eigenen Claude-Anmeldung, die Doji nie sieht oder speichert, an Anthropic. Anthropic bestimmt, wofür ein Abonnement genutzt werden darf: Im Zweifel nimm einen API-Schlüssel."
 
 #: src/ui/doji/transcript.rs
 msgid "Asked"
@@ -28885,3 +28887,218 @@ msgstr "Die Indikatorübertragung überschreitet die zulässige Dateigröße."
 #: src/store/scripts/transfer/mod.rs
 msgid "Invalid indicator export data ({detail})."
 msgstr "Ungültige Daten im Indikatorexport ({detail})."
+
+msgid "Go to date"
+msgstr "Gehe zu Datum"
+
+msgid "Go to date…"
+msgstr "Gehe zu Datum …"
+
+msgid "Go to"
+msgstr "Gehe zu"
+
+msgid "Custom range"
+msgstr "Zeitraum"
+
+msgid "Enter the date as YYYY-MM-DD."
+msgstr "Gib das Datum als JJJJ-MM-TT ein."
+
+msgid "Enter the date as YYYY-MM-DD and the time as HH:MM."
+msgstr "Gib das Datum als JJJJ-MM-TT und die Uhrzeit als HH:MM ein."
+
+msgid "The start of the range is after its end."
+msgstr "Der Anfang des Zeitraums liegt nach seinem Ende."
+
+msgid "Loading older history…"
+msgstr "Ältere Daten werden geladen …"
+
+msgid "Older history could not be loaded. Try again."
+msgstr "Ältere Daten konnten nicht geladen werden. Versuche es erneut."
+
+msgid "This chart has no bars that far back, so it went to the oldest one."
+msgstr "So weit zurück hat dieser Chart keine Kerzen, daher zeigt er die älteste."
+
+#: src/ui/watchlist/sidebar/header.rs
+msgid "Show as heatmap"
+msgstr "Als Heatmap anzeigen"
+
+#: src/ui/watchlist/sidebar/header.rs
+msgid "Show as list"
+msgstr "Als Liste anzeigen"
+
+#: src/model/chart/context/mod.rs
+msgid "High and low price labels"
+msgstr "Labels für Hoch und Tief"
+
+#: src/model/chart/context/mod.rs
+msgid "High and low price lines"
+msgstr "Linien für Hoch und Tief"
+
+#: src/ui/chart/settings/canvas.rs
+msgid "High and low"
+msgstr "Hoch und Tief"
+
+#: src/ui/chart/settings/canvas.rs
+msgid "The newest price: its label on the price axis and its line across the chart. It takes the color of the price change."
+msgstr "Der neueste Kurs: sein Label an der Preisachse und seine Linie quer durch den Chart. Er übernimmt die Farbe der Kursänderung."
+
+#: src/ui/chart/settings/canvas.rs
+msgid "The highest and lowest prices in view: their labels on the price axis and their lines across the chart."
+msgstr "Der höchste und der tiefste Kurs im Sichtbereich: ihre Labels an der Preisachse und ihre Linien quer durch den Chart."
+
+#: src/model/labels.rs
+msgctxt "highest price tag"
+msgid "High"
+msgstr "Hoch"
+
+#: src/model/labels.rs
+msgctxt "lowest price tag"
+msgid "Low"
+msgstr "Tief"
+
+#: src/pine_studio/drawer/intro.rs
+msgid "An error stops the script from running."
+msgstr "Ein Fehler verhindert, dass das Skript läuft."
+
+#: src/pine_studio/drawer/intro.rs
+msgid "A warning lets it run."
+msgstr "Mit einer Warnung läuft es trotzdem."
+
+#: src/ui/chart/card/events.rs
+msgid "Hide news on chart"
+msgstr "Nachrichten im Chart ausblenden"
+
+#: src/ui/chart/card/events.rs
+msgid "Latest news"
+msgstr "Neueste Nachrichten"
+
+#: src/ui/chart/settings/events.rs
+msgid "A lightning bolt on the newest bar when a story about the market is less than a day old."
+msgstr "Ein Blitz auf der neuesten Kerze, wenn eine Meldung zum Markt weniger als einen Tag alt ist."
+
+#: src/ui/workspace/toolbar.rs
+msgid "Hide News"
+msgstr "Nachrichten ausblenden"
+
+#: src/ui/workspace/toolbar.rs
+msgid "Show News"
+msgstr "Nachrichten einblenden"
+
+#: src/ui/news/mod.rs
+msgid "{time} · {publisher}"
+msgstr "{time} · {publisher}"
+
+#: src/ui/news/panel/mod.rs
+msgid "No news for the markets of this watchlist."
+msgstr "Keine Nachrichten zu den Märkten dieser Watchlist."
+
+#: src/ui/news/panel/mod.rs
+msgid "No news for this market."
+msgstr "Keine Nachrichten zu diesem Markt."
+
+#: src/ui/news/panel/mod.rs
+msgid "{symbol} • News"
+msgstr "{symbol} • Nachrichten"
+
+#: src/ui/news/panel/mod.rs
+msgid "News"
+msgstr "Nachrichten"
+
+#: src/ui/news/panel/mod.rs
+msgid "Close news"
+msgstr "Nachrichten schließen"
+
+#: src/ui/news/panel/mod.rs
+msgid "Providers"
+msgstr "Anbieter"
+
+#: src/ui/news/panel/mod.rs
+msgid "All providers"
+msgstr "Alle Anbieter"
+
+#: src/ui/news/panel/mod.rs
+msgid "Loading older stories…"
+msgstr "Ältere Meldungen werden geladen…"
+
+#: src/ui/news/panel/mod.rs
+msgid "Loading news…"
+msgstr "Nachrichten werden geladen…"
+
+#: src/ui/news/panel/mod.rs
+msgid "News could not be loaded."
+msgstr "Nachrichten konnten nicht geladen werden."
+
+#: src/ui/news/panel/mod.rs
+msgid "No stories yet."
+msgstr "Noch keine Meldungen."
+
+#: src/ui/news/panel/mod.rs
+msgid "No stories from the chosen providers."
+msgstr "Keine Meldungen der ausgewählten Anbieter."
+
+#: src/ui/news/panel/mod.rs
+msgctxt "news scope"
+msgid "All"
+msgstr "Alle"
+
+#: src/ui/news/popover.rs
+msgid "Latest updates"
+msgstr "Neueste Meldungen"
+
+#: src/ui/news/popover.rs
+msgid "See all news"
+msgstr "Alle Nachrichten ansehen"
+
+#: src/ui/news/story.rs
+msgid "Next story"
+msgstr "Nächste Meldung"
+
+#: src/ui/news/story.rs
+msgid "Previous story"
+msgstr "Vorherige Meldung"
+
+#: src/ui/news/story.rs
+msgid "Back to the news"
+msgstr "Zurück zu den Nachrichten"
+
+#: src/ui/news/story.rs
+msgid "{date} · {length}"
+msgstr "{date} · {length}"
+
+#: src/ui/news/story.rs
+msgid "Read the full story at {publisher}"
+msgstr "Ganzen Artikel bei {publisher} lesen"
+
+#: src/ui/news/story.rs
+msgid "{count} min read"
+msgid_plural "{count} min read"
+msgstr[0] "{count} Min. Lesezeit"
+msgstr[1] "{count} Min. Lesezeit"
+
+#: src/ui/chart/settings/templates/mod.rs
+msgid "A template with that name already exists. Replacing it gives it this chart's current look. Charts that already use it keep theirs."
+msgstr "Eine Vorlage mit diesem Namen gibt es bereits. Beim Ersetzen übernimmt sie das aktuelle Aussehen dieses Charts. Charts, die sie bereits nutzen, behalten ihres."
+
+#: src/ui/chart/settings/templates/mod.rs
+msgid "Replaced “{name}”."
+msgstr "„{name}“ ersetzt."
+
+#: src/ui/drawing/layer/menu.rs
+msgid "Mixed"
+msgstr "Gemischt"
+
+#: src/ui/pine/logs_view/mod.rs
+msgid "Logs cleared"
+msgstr "Logs gelöscht"
+
+#: src/ui/pine/logs_view/mod.rs
+msgid "New messages appear here as the script writes them."
+msgstr "Neue Meldungen erscheinen hier, sobald das Skript sie schreibt."
+
+#: src/ui/chart/settings/events.rs
+msgid "Medium-importance releases"
+msgstr "Ereignisse mittlerer Wichtigkeit"
+
+#: src/ui/chart/settings/events.rs
+msgid "Marked in amber; the important ones are red."
+msgstr "In Bernstein markiert; die wichtigen sind rot."

@@ -35,6 +35,12 @@ The offset counts from the **newest** bar. Two consequences are deliberate:
   added to the offset (`ChartCard::keep_view_on_its_bars`) so the same bars stay on screen.
 - A bar that arrives mid-drag with the newest bar on screen moves the chart a slot under the
   pointer, as there; the compensation for a held view is applied to the drag too.
+- The newest bar also moves back, when a replay cuts the series. The same rule holds, counted from
+  the oldest bar last seen: a view that showed the newest bar keeps its offset, any other stays on
+  its bars, so a replay start picked in history stays where it was picked. Where that would leave
+  the whole series left of the plot (a start on an earlier date than the view), the view goes to
+  the newest bar. Leaving the replay closes any empty space past the newest bar
+  (`set_series_cutoff`), so the present comes back where the right margin puts it.
 
 The Canvas right margin stays the default placement of the newest bar; panning into empty space is
 temporary viewport state and never writes the Canvas setting. It goes on until two bars are left on
@@ -63,6 +69,7 @@ measurement](drawing-tools.md) leaves the axes and panes to be dragged.
 | Reset button | Both of the above. |
 | Alt+R (⌥R), the plot or time-axis menu's Reset chart view | The same, on the focused chart (the menu: the clicked one). Linked charts follow all three. A text field keeps the key. |
 | Scroll / zoom buttons | As before; the scroll buttons stop at the newest bar, only a drag goes on into empty space. |
+| Alt+G (⌥G), the navigation group's calendar button, the plot or time-axis menu's Go to date… | [Go to](#go-to) on the focused chart (the button and the menu: the one clicked). |
 | Scroll to the most recent bar button, Alt+Shift+→ (⌥⇧→) | `right_offset = 0` (`HorizontalViewport::follow_latest`): the newest bar goes back to where the right margin puts it, the zoom and the price range stay. The shortcut acts on the focused chart, linked charts follow, a text field keeps the key. See [the button](#scroll-to-the-most-recent-bar-button). |
 | Wheel | Zoom the bars about the right edge, as the time-axis drag and the zoom buttons do (`HorizontalViewport::zoom_at` with the anchor at 1, which is `set_visible`). |
 | Ctrl/⌘ + wheel, trackpad pinch | Zoom the bars about the pointer: the bar under it stays under it (`zoom_at`; `f` is the pointer's fraction of the plot's width, `right_offset += (1 − f)(S − S′)` for `S` slots before and `S′` after, the offset moved before it is clamped). Ctrl/⌘ + wheel steps as the plain wheel does; a pinch is egui's zoom factor (spreading shows fewer bars). A pointer off the plot zooms about the right edge. |
@@ -203,9 +210,9 @@ Both tiles give way to the bottom group on a short window, as the options below 
 order things happened with drawing and indicator steps; a new step ends the redo line. A stored view is a
 `ViewStep` the card makes (`ChartCard::view_step`): the whole `ChartViewport`, plus two numbers.
 
-- `arrivals`: the card counts every bar that arrives at the newest end. The offset counts from the newest
-  bar, so a stored view that did not show the newest bar is moved by the bars that arrived since it was
-  stored when it is put back (`restore_step`), the rule the live view follows (`keep_view_on_its_bars`);
+- `arrivals`: the card counts how far the newest end moves (up as bars arrive, down as a replay
+  cuts them). The offset counts from the newest bar, so a stored view that did not show the newest
+  bar is moved by as much as that bar moved since it was stored when it is put back (`restore_step`), the rule the live view follows (`keep_view_on_its_bars`);
   one that did show the newest bar keeps its offset and follows it.
 - `epoch`: which series the offset counts in. It moves when a chart switches to, from or between
   price-based types (`set_chart_type`) and when a price-based construction is edited (noticed in the next
@@ -305,9 +312,48 @@ page was cut by the request, so a bar is never split across two pages.
 | OKX | Yes, every timeframe (`history-candles` pages of 300 with an `after` cursor, folded; spaced 100 ms for its 20 requests per 2 seconds). Bucket opens match Binance and Coinbase (`live_sources_cut_the_same_buckets`). |
 | Alpaca | Yes, every timeframe (needs the API keys; `start`/`end` bars). Not verified live. |
 | DexScreener | Hourly only. A first candle that began before the 180 days is left out. GeckoTerminal's free API serves the last 180 days (`before_timestamp` older than that is HTTP 401, taken as the start of history), so daily bars arrive whole (about 180) and 1W / 1M / 3M / 1Y are shallow by nature. |
-| CoinGecko, crypto market caps, prediction markets, CoinMarketCap | No: no time-range fetch is implemented. The chart reaches back to its first load (CoinGecko keeps what later refreshes leave behind; line charts do not). |
+| Crypto market caps (`CRYPTOCAP`) | Yes, every timeframe it serves, back to late 2013 (`ETH.D`, `OTHERS`, `OTHERS.D`: July 2017), in pages of at most four request windows, one a second. |
+| CoinGecko, prediction markets, CoinMarketCap | No: no time-range fetch is implemented. The chart reaches back to its first load (CoinGecko keeps what later refreshes leave behind; line charts do not). |
 
 There is no loading indicator; the view does not move while a page loads.
+
+## Go to
+
+TradingView's "Go to" sheet (`ui::chart::go_to_sheet`), with its Date and Custom range tabs.
+`workspace::go_to` owns it; dates and times are in the chart's time zone, and days after today cannot
+be picked on the calendar. Today is the newest bar's day where that is dated past the wall clock's.
+The calendar's title leads to lists of months and years. A click outside the sheet closes it, as
+Cancel does; Esc stops a load first and closes on the next press. Return with nothing focused is
+"Go to" (`kit::focus::default_enter`).
+
+`model::chart::go_to` says which candle a moment falls on, as TradingView picks it (measured
+2026-12-30 on 1h and 1D): the one it is inside, or, where the market was shut then (a night, a
+weekend, a holiday), the next one; the newest where none comes after. Both ends of a range follow the
+same rule. A price-based chart goes to its own bars of those candles. The range fields open on the
+first and last bar on screen; left as written they carry the bars' instants, so the hour a clock
+falls back over is not read twice.
+
+- **Date** puts that bar in the middle at the zoom already set, with the [bar marker](#scrolling-to-a-bar).
+- **Custom range** fits exactly the bars from one moment to the other across the plot, at least two
+  of them, so the zoom may go below the usual 20 bars, down to `MIN_ZOOM`; a view that tight zooms
+  both ways from where it is. A range shorter than the right margin itself leaves the margin out
+  (`ChartViewport::margin_folded`, saved with the chart). It returns once zoomed out far enough
+  (`ChartCard::unfold_margin`), with "Scroll to the latest bar", when a linked chart leads back to
+  the newest bar, and with a view reset.
+  TradingView stops zooming out at a few pixels a bar and then keeps the end of a wide range; this
+  chart has no such limit and shows all of it.
+- Either refits the price scale to the bars shown. A price range the user had placed is placed
+  again on those bars, so "Auto" stays off. Linked charts follow, as they do any pan. It is not an
+  undo step.
+
+**Older history** is loaded first (`Chart::seek`, the same pages as [scrolling back](#older-history),
+asked until the moment is held), while the sheet says so and Cancel stops it. Unlike the logs'
+"Scroll to bar", scripts run again over the longer history. Where there is nothing older (the source
+does not page, its history starts later, or the chart holds `history::FULL_CANDLES` bars) the chart
+goes to its oldest bar, in the middle of the plot, and says so.
+
+The button is on the workspace's charts only (`ChartCard::offer_go_to`), not on Pine Studio's preview,
+and only where the plot has room for it beside the other controls (`buttons::navigation_group`).
 
 ## Scrolling to a bar
 
@@ -372,8 +418,8 @@ drag of the plot pins it.
 - Price-based chart types navigate on their constructed bars' index, and "near the oldest bar" means
   the oldest constructed bar, so scrolling back there fetches older *source* candles and rebuilds.
   Not tested.
-- **Replay** is untested end to end: replay cuts the bars the chart receives, so whitespace and
-  stepping follow from the bar list, and a stepped-in bar adjusts the offset like a live one.
+- Replay cuts the bars the chart receives, so whitespace and stepping follow from the bar list, and
+  a bar stepped in or out moves the offset like a live one.
 - Alert lines, paper-trading overlays and Pine drawings are projected through the same `View` as
   before; they were not exercised by panning tests beyond the shared geometry.
 - Not driven in the running app: all of the above was exercised through egui's input pipeline in

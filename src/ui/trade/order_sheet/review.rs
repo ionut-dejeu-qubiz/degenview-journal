@@ -70,26 +70,7 @@ pub(super) fn show(
     let outcome = dialog::show(ui.ctx(), Id::unique("trade-confirm"), &spec, |ui| {
         ui.add_space(14.0);
         for (name, value) in &lines {
-            ui.horizontal(|ui| {
-                ui.set_width(ui.available_width());
-                ui.label(kit::text(
-                    name,
-                    kit::size::BODY,
-                    kit::REGULAR,
-                    theme::text_secondary(),
-                ));
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    ui.add(
-                        egui::Label::new(kit::text(
-                            value,
-                            kit::size::BODY,
-                            kit::MEDIUM,
-                            theme::text_primary(),
-                        ))
-                        .wrap(),
-                    );
-                });
-            });
+            kit::figure_row(ui, &kit::FigureRow::new(name, value));
             ui.add_space(4.0);
         }
     });

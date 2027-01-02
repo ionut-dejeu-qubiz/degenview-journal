@@ -269,6 +269,7 @@ pub(crate) fn order_row(order: &PaperOrder) -> OrderRow {
     OrderRow {
         id: order.id.to_string(),
         market: order.instrument.symbol.clone(),
+        name: order.instrument.written(),
         side: side(order.side),
         kind: kind_label(order.kind).to_owned(),
         market_order: order.kind == PaperOrderType::Market,
@@ -482,7 +483,7 @@ impl TradingBackend for PaperBackend {
     }
 
     fn market(&self, market: &MarketRef) -> MarketAccess {
-        let instrument = match instrument(market) {
+        let mut instrument = match instrument(market) {
             Ok(instrument) => instrument,
             Err(reason) => return MarketAccess::Unavailable(reason),
         };
@@ -494,6 +495,8 @@ impl TradingBackend for PaperBackend {
         }
         let refused = {
             let host = self.host();
+            // The sheet names a market by id alone: a DEX pair's unit is read from its name.
+            host.give_name(&mut instrument);
             let Some(snapshot) = self.snapshot(&host) else {
                 return MarketAccess::Unavailable(Unavailable {
                     kind: UnavailableKind::Waiting,
